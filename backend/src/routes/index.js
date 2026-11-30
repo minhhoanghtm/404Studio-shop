@@ -3,7 +3,7 @@ import authRouter from "../modules/auth/auth.route.js";
 import userRouter from "../modules/users/user.route.js";
 import categoryRouter from "../modules/categories/category.route.js";
 import { productRouter, productVariantRouter } from "../modules/products/product.route.js";
-import reviewRouter from "../modules/reviews/review.route.js";
+import reviewRouter, { adminReviewRouter } from "../modules/reviews/review.route.js";
 import { cartRouter, cartItemRouter } from "../modules/carts/cart.route.js";
 import { orderRouter, orderItemRouter } from "../modules/orders/order.route.js";
 import paymentRouter from "../modules/payments/payment.route.js";
@@ -117,6 +117,7 @@ rootRouter.use("/admin", roleRouter);
 rootRouter.use("/admin/pages", authenticate, authorize("content:manage"), adminPageRouter);
 rootRouter.use("/admin/page-sections", authenticate, authorize("content:manage"), adminPageSectionRouter);
 rootRouter.use("/admin/campaigns", authenticate, authorize("coupon:manage"), adminCampaignRouter);
+rootRouter.use("/admin/reviews", adminReviewRouter);
 
 // Tracking, Recommendations & Vector AI routes
 rootRouter.use("/events", trackingRouter);

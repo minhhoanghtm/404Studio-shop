@@ -78,7 +78,13 @@ export class ComfyUIProvider extends BaseAIProvider {
         const image = outputs.flatMap((output) => output?.images || [])[0];
         if (image?.filename) {
           const query = new URLSearchParams({ filename: image.filename, subfolder: image.subfolder || "", type: image.type || "output" });
-          return { url: `${this.baseUrl}/view?${query.toString()}`, revisedPrompt: null };
+          const viewUrl = `${this.baseUrl}/view?${query.toString()}`;
+          const viewRes = await fetch(viewUrl, { signal: AbortSignal.timeout(15_000) });
+          if (!viewRes.ok) throw new Error(`ComfyUI /view HTTP ${viewRes.status}`);
+          const arrayBuffer = await viewRes.arrayBuffer();
+          const mimeType = viewRes.headers.get("content-type")?.split(";")[0]?.trim() || "image/png";
+          const dataUri = `data:${mimeType};base64,${Buffer.from(arrayBuffer).toString("base64")}`;
+          return { url: dataUri, sourceUrl: viewUrl, revisedPrompt: null };
         }
       }
       await new Promise((resolve) => setTimeout(resolve, 1_000));

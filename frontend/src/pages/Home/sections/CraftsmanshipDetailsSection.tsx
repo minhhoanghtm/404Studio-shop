@@ -142,19 +142,19 @@ export const CraftsmanshipDetailsSection: React.FC = () => {
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
 
             {/* Overlay Badges */}
-            <div className="absolute top-6 left-6 flex flex-wrap gap-2">
+            <div className="editorial-dark-card absolute top-6 left-6 flex flex-wrap gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-black/60 backdrop-blur-md text-[10px] uppercase tracking-widest text-white border border-white/20">
-                <Shield className="w-3 h-3 text-[var(--accent)]" />
+                <Shield className="w-3 h-3 text-[#D4AF37]" />
                 {selected.purity}
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-black/60 backdrop-blur-md text-[10px] uppercase tracking-widest text-white border border-white/20">
-                <Compass className="w-3 h-3 text-[var(--accent)]" />
+                <Compass className="w-3 h-3 text-[#D4AF37]" />
                 {selected.origin}
               </span>
             </div>
 
             {/* Texture Zoom Label */}
-            <div className="absolute bottom-6 left-6 right-6 text-white">
+            <div className="editorial-dark-card absolute bottom-6 left-6 right-6 text-white">
               <span className="text-[10px] uppercase tracking-[0.3em] text-white/70 block mb-1">
                 MACRO TEXTURE SPECIFICATION
               </span>

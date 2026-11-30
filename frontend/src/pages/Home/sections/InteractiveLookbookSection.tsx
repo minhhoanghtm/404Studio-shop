@@ -191,7 +191,7 @@ export const InteractiveLookbookSection: React.FC = () => {
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/30 pointer-events-none" />
 
           {/* Bottom Look Editorial Information */}
-          <div className="absolute bottom-8 left-8 right-8 text-white flex flex-col sm:flex-row sm:items-end justify-between gap-4 pointer-events-none">
+          <div className="editorial-dark-card absolute bottom-8 left-8 right-8 text-white flex flex-col sm:flex-row sm:items-end justify-between gap-4 pointer-events-none">
             <div className="space-y-1.5 max-w-xl">
               <span className="text-[10px] font-mono tracking-[0.25em] uppercase text-[#D4AF37] block font-medium">
                 {currentLook.lookNumber}
@@ -263,7 +263,7 @@ export const InteractiveLookbookSection: React.FC = () => {
                       <button
                         type="button"
                         onClick={(e) => handleQuickAdd(hs, e)}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-[11px] font-mono uppercase tracking-wider font-semibold bg-[var(--text-primary)] text-[var(--inverse-text)] hover:bg-[var(--accent)] hover:text-white transition-colors"
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-[11px] font-mono uppercase tracking-wider font-semibold bg-[var(--text-primary)] text-[var(--inverse-text)] hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] transition-colors"
                       >
                         <ShoppingBag className="w-3.5 h-3.5" />
                         <span>Thêm túi</span>

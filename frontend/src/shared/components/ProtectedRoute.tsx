@@ -4,7 +4,10 @@ import { useAuthStore } from '../stores/useAuthStore';
 import { getAccessToken, getRefreshToken } from '../api/client';
 import { isJwtExpired } from '../utils/authSync';
 import { canAccessRoute, hasPermission, ROUTE_PERMISSIONS } from '../config/routePermissions';
-import { ForbiddenPage } from '@/pages/Forbidden/ForbiddenPage';
+
+const ForbiddenPage = React.lazy(() =>
+  import('@/pages/Forbidden/ForbiddenPage').then((m) => ({ default: m.ForbiddenPage }))
+);
 
 interface ProtectedRouteProps {
   children: React.ReactNode;

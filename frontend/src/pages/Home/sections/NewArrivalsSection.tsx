@@ -6,6 +6,7 @@ import { Product } from '../../../shared/types';
 import { adaptBackendProduct } from '../../../shared/utils/productAdapter';
 import { formatCurrency } from '../../../shared/utils/formatters';
 import { useCartStore } from '../../../shared/stores/useCartStore';
+import { AtelierImage } from '../../../shared/components/AtelierImage';
 
 export const NewArrivalsSection: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
@@ -106,7 +107,7 @@ export const NewArrivalsSection: React.FC = () => {
             {/* Left: Featured Star Product Spotlight */}
             <div className="lg:col-span-7 group relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] shadow-xl flex flex-col justify-between">
               <Link to={`/products/${starProduct.slug}`} className="block relative aspect-[4/5] overflow-hidden">
-                <img
+                <AtelierImage
                   src={starProduct.featuredImage}
                   alt={starProduct.name}
                   className="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-105"
@@ -120,7 +121,7 @@ export const NewArrivalsSection: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="absolute bottom-6 left-6 right-6 text-white space-y-2">
+                <div className="editorial-dark-card absolute bottom-6 left-6 right-6 text-white space-y-2">
                   <span className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#D4AF37]">
                     {starProduct.subCategory || 'Haute Couture'}
                   </span>
@@ -148,7 +149,7 @@ export const NewArrivalsSection: React.FC = () => {
                   <button
                     type="button"
                     onClick={(e) => handleQuickAdd(starProduct, e)}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-mono uppercase tracking-wider font-semibold bg-[var(--text-primary)] text-[var(--inverse-text)] hover:bg-[var(--accent)] hover:text-white transition-all shadow-md"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-mono uppercase tracking-wider font-semibold bg-[var(--text-primary)] text-[var(--inverse-text)] hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] transition-all shadow-md"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Thêm nhanh</span>
@@ -171,14 +172,14 @@ export const NewArrivalsSection: React.FC = () => {
                   className="group flex flex-col justify-between rounded-xl border border-[var(--border)] bg-[var(--bg-card)] overflow-hidden shadow-sm hover:shadow-md transition-shadow"
                 >
                   <Link to={`/products/${p.slug}`} className="relative aspect-[3/4] overflow-hidden block">
-                    <img
+                    <AtelierImage
                       src={p.featuredImage}
                       alt={p.name}
                       className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                       loading="lazy"
                     />
                     <div className="absolute top-3 left-3">
-                      <span className="px-2 py-0.5 rounded text-[9px] font-mono uppercase tracking-wider bg-[var(--bg-card)]/90 backdrop-blur-md text-[var(--accent)] border border-[var(--border)] font-semibold">
+                      <span className="px-2 py-0.5 rounded text-[11px] font-mono uppercase tracking-wider bg-[var(--bg-card)]/95 backdrop-blur-md text-[var(--accent)] border border-[var(--border)] font-semibold">
                         NEW
                       </span>
                     </div>
@@ -186,7 +187,7 @@ export const NewArrivalsSection: React.FC = () => {
 
                   <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
                     <div>
-                      <p className="text-[10px] font-mono tracking-wider uppercase text-[var(--text-muted)] truncate">
+                      <p className="text-[11px] font-mono tracking-wider uppercase text-[var(--text-secondary)] truncate">
                         {p.subCategory || 'Atelier'}
                       </p>
                       <Link
@@ -204,10 +205,11 @@ export const NewArrivalsSection: React.FC = () => {
                       <button
                         type="button"
                         onClick={(e) => handleQuickAdd(p, e)}
-                        className="w-7 h-7 rounded-full bg-[var(--border)]/60 hover:bg-[var(--accent)] hover:text-white flex items-center justify-center text-[var(--text-primary)] transition-colors"
+                        className="w-9 h-9 rounded-full bg-[var(--border)]/60 hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] flex items-center justify-center text-[var(--text-primary)] transition-colors"
                         title="Thêm nhanh vào túi"
+                        aria-label={`Thêm nhanh ${p.name} vào túi`}
                       >
-                        <Plus className="w-3.5 h-3.5" />
+                        <Plus className="w-4 h-4" />
                       </button>
                     </div>
                   </div>

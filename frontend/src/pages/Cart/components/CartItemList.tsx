@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Trash2, Plus, Minus } from 'lucide-react';
 import { CartItem } from '../../../shared/types';
 import { formatCurrency } from '../../../shared/utils/formatters';
+import { AtelierImage } from '../../../shared/components/AtelierImage';
 
 interface CartItemListProps {
   items: CartItem[];
@@ -28,7 +29,7 @@ export const CartItemList: React.FC<CartItemListProps> = ({
               to={`/products/${item.productSlug}`}
               className="w-24 h-32 rounded-xl overflow-hidden bg-[var(--bg-alt)] border border-[var(--border)] flex-shrink-0"
             >
-              <img
+              <AtelierImage
                 src={item.image}
                 alt={item.name}
                 className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"

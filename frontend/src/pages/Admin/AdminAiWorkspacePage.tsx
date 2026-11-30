@@ -502,27 +502,39 @@ export const AdminAiWorkspacePage: React.FC = () => {
             <div className="lg:col-span-3 h-full min-h-0 p-3 sm:p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border)] flex flex-col shadow-xs overflow-hidden">
               {/* Message log */}
               <div className="flex-1 min-h-0 overflow-y-auto admin-content-scrollbar space-y-3.5 pr-2 text-xs">
-                {messages.map((msg, idx) => (
-                  <div key={idx} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
-                    <div
-                      className={`max-w-[85%] p-3.5 rounded-2xl leading-relaxed whitespace-pre-wrap ${
-                        msg.role === 'user'
-                          ? 'bg-[var(--accent)] text-[var(--accent-contrast)] font-medium rounded-tr-xs shadow-sm'
-                          : 'bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] rounded-tl-xs shadow-sm'
-                      }`}
-                    >
-                      {msg.role === 'assistant' ? <SafeMarkdown content={msg.content || ''} /> : msg.content}
-                    </div>
+                {messages.map((msg, idx) => {
+                  const isImageOnly =
+                    msg.role === 'assistant' &&
+                    msg.cardType === 'poster_preview' &&
+                    (msg.cardData?.generationType === 'AI_GENERATED_IMAGE' || msg.cardData?.responseMode === 'IMAGE_ONLY');
+                  const showTextBubble = msg.role === 'user' || (!isImageOnly && Boolean(msg.content?.trim()));
 
-                    {/* Generative Cards */}
-                    {msg.cardType === 'kpi_metrics' && <AdminAiKpiCard data={msg.cardData} />}
-                    {msg.cardType === 'chart_line' && <AdminAiChartCard data={msg.cardData} type="line" />}
-                    {msg.cardType === 'chart_bar' && <AdminAiChartCard data={msg.cardData} type="bar" />}
-                    {msg.cardType === 'poster_preview' && <AdminAiPosterCard data={msg.cardData} />}
-                    {msg.cardType === 'product_list' && <AdminAiProductListCard data={msg.cardData} />}
-                    {msg.cardType === 'confirmation_required' && <AdminAiConfirmationCard data={msg.cardData} />}
-                  </div>
-                ))}
+                  return (
+                    <div key={idx} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
+                      {showTextBubble && (
+                        <div
+                          className={`max-w-[85%] p-3.5 rounded-2xl leading-relaxed whitespace-pre-wrap ${
+                            msg.role === 'user'
+                              ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border border-[var(--accent)] font-medium rounded-tr-xs shadow-sm'
+                              : 'bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] rounded-tl-xs shadow-sm'
+                          }`}
+                        >
+                          {msg.role === 'assistant' ? <SafeMarkdown content={msg.content || ''} /> : msg.content}
+                        </div>
+                      )}
+
+                      {/* Generative Cards */}
+                      {msg.cardType === 'kpi_metrics' && <AdminAiKpiCard data={msg.cardData} />}
+                      {msg.cardType === 'chart_line' && <AdminAiChartCard data={msg.cardData} type="line" />}
+                      {msg.cardType === 'chart_bar' && <AdminAiChartCard data={msg.cardData} type="bar" />}
+                      {(msg.cardType === 'poster_preview' || msg.cardType === 'image_error') && (
+                        <AdminAiPosterCard data={msg.cardData} />
+                      )}
+                      {msg.cardType === 'product_list' && <AdminAiProductListCard data={msg.cardData} />}
+                      {msg.cardType === 'confirmation_required' && <AdminAiConfirmationCard data={msg.cardData} />}
+                    </div>
+                  );
+                })}
 
                 {isLoading && (
                   <div className="flex items-center gap-2 p-3 bg-[var(--surface)] border border-[var(--border)] rounded-2xl w-fit text-[var(--text-muted)] text-xs shadow-sm">
@@ -822,6 +834,9 @@ export const AdminAiWorkspacePage: React.FC = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {[
+                  { id: 'comfyui', name: 'Local AI (ComfyUI)', defaultModel: 'local-workflow', badgeColor: 'text-emerald-500 bg-emerald-500/10' },
+                  { id: 'cloudflare', name: 'Cloudflare Workers AI (FLUX.1 Schnell)', defaultModel: '@cf/black-forest-labs/flux-1-schnell', badgeColor: 'text-orange-500 bg-orange-500/10' },
+                  { id: 'pollinations', name: 'Pollinations AI', defaultModel: 'black-forest-labs/flux.1-schnell', badgeColor: 'text-teal-500 bg-teal-500/10' },
                   { id: 'openai', name: 'OpenAI GPT & GPT Image', defaultModel: 'gpt-4o', badgeColor: 'text-green-500 bg-green-500/10' },
                   { id: 'gemini', name: 'Google Gemini 2.0 & Imagen', defaultModel: 'gemini-2.0-flash-001', badgeColor: 'text-blue-500 bg-blue-500/10' },
                   { id: 'claude', name: 'Anthropic Claude 3.5 Sonnet', defaultModel: 'claude-3-5-sonnet-20241022', badgeColor: 'text-purple-500 bg-purple-500/10' },

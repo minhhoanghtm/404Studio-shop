@@ -59,6 +59,37 @@ const ORDER_STATUS_MAP = {
   returned: "Đã hoàn hàng",
 };
 
+async function buildVerifiedCartSnapshot(userId) {
+  const carts = await cartService.getCart(userId);
+  const cart = Array.isArray(carts) ? carts[0] : carts;
+  if (!cart || !cart.total_items) {
+    return {
+      total_items: 0,
+      total_price: 0,
+      total_price_formatted: "0đ",
+      items: [],
+    };
+  }
+  const items = await cartService.getCartItems(cart._id, userId);
+  return {
+    total_items: Number(cart.total_items || 0),
+    total_price: Number(cart.total_price || 0),
+    total_price_formatted: `${Number(cart.total_price || 0).toLocaleString("vi-VN")}đ`,
+    items: (items || []).map((it) => ({
+      id: String(it._id),
+      product_id: it.product_id?._id ? String(it.product_id._id) : String(it.product_id || ""),
+      variant_id: it.variant_id?._id ? String(it.variant_id._id) : (it.variant_id ? String(it.variant_id) : null),
+      product_name: it.product_id?.name || "Sản phẩm",
+      quantity: Number(it.quantity || 1),
+      price: Number(it.current_price ?? it.price ?? 0),
+      price_formatted: `${Number(it.current_price ?? it.price ?? 0).toLocaleString("vi-VN")}đ`,
+      color: it.variant_id?.color || "",
+      size: it.variant_id?.size || "",
+      image: it.variant_id?.image_url || it.product_id?.displayProduct?.[0] || "",
+    })),
+  };
+}
+
 // ============================================================================
 // ZOD VALIDATION SCHEMAS FOR AGENT TOOLS
 // ============================================================================
@@ -67,8 +98,14 @@ const searchProductsArgsSchema = z.object({
   keyword: z.string().max(300).optional(),
   query: z.string().max(300).optional(),
   category_slug: z.string().max(100).optional(),
+  category: z.string().max(100).optional(),
+  gender: z.string().max(30).optional(),
+  occasion: z.string().max(100).optional(),
+  style: z.string().max(100).optional(),
+  material: z.string().max(100).optional(),
   min_price: z.union([z.number(), z.string()]).optional(),
   max_price: z.union([z.number(), z.string()]).optional(),
+  max_price_exclusive: z.boolean().optional(),
   color: z.string().max(50).optional(),
   size: z.string().max(20).optional(),
   in_stock: z.boolean().optional(),
@@ -419,15 +456,19 @@ export class AiToolRegistry {
           const args = parsed.data;
           let minPrice = parseFlexiblePrice(args.min_price ?? rawArgs.minPrice);
           let maxPrice = parseFlexiblePrice(args.max_price ?? rawArgs.maxPrice);
+          let maxPriceExclusive = args.max_price_exclusive ?? rawArgs.maxPriceExclusive;
           const queryText = (args.keyword || args.query || "thời trang").trim();
 
-          if (maxPrice === undefined || minPrice === undefined) {
+          if (maxPrice === undefined || minPrice === undefined || maxPriceExclusive === undefined) {
             const parsedNL = parseNaturalLanguageQuery(queryText);
             if (maxPrice === undefined && parsedNL.extractedFilters?.maxPrice !== null) {
               maxPrice = parsedNL.extractedFilters.maxPrice;
             }
             if (minPrice === undefined && parsedNL.extractedFilters?.minPrice !== null) {
               minPrice = parsedNL.extractedFilters.minPrice;
+            }
+            if (maxPriceExclusive === undefined && parsedNL.extractedFilters?.maxPriceExclusive) {
+              maxPriceExclusive = true;
             }
           }
 
@@ -436,8 +477,14 @@ export class AiToolRegistry {
               query: queryText,
               sourceType: "product",
               categorySlug: args.category_slug,
+              category: args.category,
+              gender: args.gender,
+              occasion: args.occasion,
+              style: args.style,
+              material: args.material,
               minPrice,
               maxPrice,
+              maxPriceExclusive: Boolean(maxPriceExclusive),
               color: args.color,
               size: args.size,
               inStock: args.in_stock ?? true,
@@ -454,8 +501,10 @@ export class AiToolRegistry {
             if (!seenIds.has(idStr)) {
               seenIds.add(idStr);
               const pNum = Number(r.metadata?.price || 0);
-              if (maxPrice !== undefined && maxPrice !== null && pNum > maxPrice) {
-                continue;
+              if (maxPrice !== undefined && maxPrice !== null) {
+                if (maxPriceExclusive ? pNum >= maxPrice : pNum > maxPrice) {
+                  continue;
+                }
               }
               if (minPrice !== undefined && minPrice !== null && pNum < minPrice) {
                 continue;
@@ -473,6 +522,8 @@ export class AiToolRegistry {
             id: r.sourceId,
             name: r.title || r.metadata?.name,
             slug: r.metadata?.slug,
+            category_name: r.metadata?.categoryName || "Thời trang",
+            description: r.metadata?.description || "",
             price_number: r.metadata?.price,
             new_price: `${Number(r.metadata?.price || 0).toLocaleString("vi-VN")}đ`,
             old_price: `${Number(r.metadata?.oldPrice || r.metadata?.price || 0).toLocaleString("vi-VN")}đ`,
@@ -480,6 +531,7 @@ export class AiToolRegistry {
             in_stock: Boolean(r.metadata?.inStock),
             available_colors: r.metadata?.colors || [],
             available_sizes: r.metadata?.sizes || [],
+            variants: r.metadata?.variants || [],
             rating: r.metadata?.rating || 0,
             sold: r.metadata?.sold || 0,
             image: r.metadata?.image || null,
@@ -719,7 +771,15 @@ export class AiToolRegistry {
                 });
               }
               if (!chosenVariant && (reqItem.color || reqItem.size)) {
-                unavailableItems.push({ product_id: String(product._id), name: product.name, reason: "Màu hoặc kích cỡ đã chọn không khả dụng" });
+                const availColors = [...new Set(inStockVariants.map((v) => v.color).filter(Boolean))];
+                const availSizes = [...new Set(inStockVariants.map((v) => v.size).filter(Boolean))];
+                unavailableItems.push({
+                  product_id: String(product._id),
+                  name: product.name,
+                  reason: `Màu hoặc kích cỡ đã chọn không khả dụng (hiện có màu: ${availColors.join(", ") || "N/A"}; size: ${availSizes.join(", ") || "N/A"})`,
+                  available_colors: availColors,
+                  available_sizes: availSizes,
+                });
                 continue;
               }
               if (!chosenVariant && inStockVariants.length > 0) {
@@ -986,7 +1046,15 @@ export class AiToolRegistry {
                 });
               }
               if (!chosenVariant && (reqItem.color || reqItem.size)) {
-                unavailableItems.push({ product_id: String(product._id), name: product.name, reason: "Màu hoặc kích cỡ đã chọn không khả dụng" });
+                const availColors = [...new Set(inStockVariants.map((v) => v.color).filter(Boolean))];
+                const availSizes = [...new Set(inStockVariants.map((v) => v.size).filter(Boolean))];
+                unavailableItems.push({
+                  product_id: String(product._id),
+                  name: product.name,
+                  reason: `Màu hoặc kích cỡ đã chọn không khả dụng (hiện có màu: ${availColors.join(", ") || "N/A"}; size: ${availSizes.join(", ") || "N/A"})`,
+                  available_colors: availColors,
+                  available_sizes: availSizes,
+                });
                 continue;
               }
               if (!chosenVariant && inStockVariants.length > 0) {
@@ -1098,6 +1166,20 @@ export class AiToolRegistry {
           this.metrics.confirmedActionsExecuted++;
           this.metrics.successfulCalls++;
 
+          let verifiedCart = null;
+          try {
+            verifiedCart = await buildVerifiedCartSnapshot(userId);
+          } catch {
+            verifiedCart = {
+              total_items: latestCartResult?.cart?.total_items || 0,
+              total_price: latestCartResult?.cart?.total_price || 0,
+              total_price_formatted: `${Number(
+                latestCartResult?.cart?.total_price || 0
+              ).toLocaleString("vi-VN")}đ`,
+              items: [],
+            };
+          }
+
           return {
             success: true,
             status: "EXECUTED",
@@ -1105,12 +1187,11 @@ export class AiToolRegistry {
             message: `Đã thêm thành công ${verifiedItems.length} sản phẩm vào giỏ hàng!`,
             addedItems: verifiedItems,
             unavailableItems,
+            verifiedCart,
             cartSummary: {
-              total_items: latestCartResult?.cart?.total_items || 0,
-              total_price: latestCartResult?.cart?.total_price || 0,
-              total_price_formatted: `${Number(
-                latestCartResult?.cart?.total_price || 0
-              ).toLocaleString("vi-VN")}đ`,
+              total_items: verifiedCart.total_items,
+              total_price: verifiedCart.total_price,
+              total_price_formatted: verifiedCart.total_price_formatted,
             },
           };
         }
@@ -1447,11 +1528,203 @@ export class AiToolRegistry {
             return { success: false, code: "INVALID_ARGS", message: "Vui lòng cung cấp mã món hàng (itemId) và số lượng hợp lệ." };
           }
           const updated = await cartService.updateCartItem(itemId, { quantity }, userId);
+          let verifiedCart = null;
+          try {
+            verifiedCart = await buildVerifiedCartSnapshot(userId);
+          } catch {}
           this.metrics.successfulCalls++;
           return {
             success: true,
+            status: "EXECUTED",
+            actionType: "update_cart",
             message: "Đã cập nhật số lượng món hàng thành công!",
             cart: updated,
+            verifiedCart,
+          };
+        }
+
+        case "updateCartVariant":
+        case "update_cart_variant": {
+          if (!userId) {
+            this.metrics.blockedAuthCalls++;
+            return { success: false, code: "AUTH_REQUIRED", message: "Quý khách cần đăng nhập để đổi biến thể sản phẩm trong giỏ hàng." };
+          }
+          if (userRole === "admin") {
+            this.metrics.blockedAuthCalls++;
+            return { success: false, code: "FORBIDDEN_ROLE", message: "Quản trị viên không được phép sửa giỏ hàng khách hàng." };
+          }
+
+          const currentSnapshot = await buildVerifiedCartSnapshot(userId);
+          const cartItems = currentSnapshot.items || [];
+          if (cartItems.length === 0) {
+            return { success: false, code: "EMPTY_CART", message: "Giỏ hàng của quý khách hiện đang trống." };
+          }
+
+          const itemId = rawArgs.item_id || rawArgs.itemId;
+          let targetCartItem = itemId ? cartItems.find((it) => it.id === String(itemId)) : null;
+          if (!targetCartItem && rawArgs.product_id) {
+            targetCartItem = cartItems.find((it) => it.product_id === String(rawArgs.product_id)) || null;
+          }
+          if (!targetCartItem) {
+            return {
+              success: false,
+              code: "ITEM_NOT_FOUND",
+              message: "Không tìm thấy sản phẩm cần đổi size/màu trong giỏ hàng hiện tại.",
+            };
+          }
+
+          const product = await Product.findOne({ _id: targetCartItem.product_id, is_active: true }).lean();
+          if (!product) {
+            return { success: false, code: "NOT_FOUND", message: "Sản phẩm không còn tồn tại trong hệ thống." };
+          }
+
+          const variants = await ProductVariant.find({ product_id: product._id }).lean();
+          if (variants.length === 0) {
+            return {
+              success: false,
+              code: "NO_VARIANTS",
+              message: `Sản phẩm ${product.name} không có biến thể màu/size để thay đổi.`,
+            };
+          }
+
+          const inStockVariants = variants.filter((v) => v.is_active !== false && Number(v.stock || 0) > 0);
+          const desiredColor = rawArgs.color ? String(rawArgs.color).trim() : targetCartItem.color;
+          const desiredSize = rawArgs.size ? String(rawArgs.size).trim() : targetCartItem.size;
+          const desiredQty = Math.max(1, Number(rawArgs.quantity || targetCartItem.quantity || 1));
+
+          let chosenVariant = null;
+          if (rawArgs.variant_id && mongoose.Types.ObjectId.isValid(rawArgs.variant_id)) {
+            chosenVariant = inStockVariants.find((v) => String(v._id) === String(rawArgs.variant_id)) || null;
+          }
+          if (!chosenVariant) {
+            chosenVariant = inStockVariants.find((v) => {
+              const colorMatch =
+                !desiredColor ||
+                toNoAccent(String(v.color || "")).toLowerCase() === toNoAccent(String(desiredColor)).toLowerCase();
+              const sizeMatch =
+                !desiredSize ||
+                String(v.size || "").toUpperCase() === String(desiredSize).toUpperCase();
+              return colorMatch && sizeMatch;
+            }) || null;
+          }
+          // If original item's color doesn't exist for newly requested size, allow match solely on requested color/size if unambiguous
+          if (!chosenVariant && (rawArgs.color || rawArgs.size)) {
+            const explicitMatches = inStockVariants.filter((v) => {
+              const colorMatch =
+                !rawArgs.color ||
+                toNoAccent(String(v.color || "")).toLowerCase() === toNoAccent(String(rawArgs.color)).toLowerCase();
+              const sizeMatch =
+                !rawArgs.size ||
+                String(v.size || "").toUpperCase() === String(rawArgs.size).toUpperCase();
+              return colorMatch && sizeMatch;
+            });
+            if (explicitMatches.length === 1) {
+              chosenVariant = explicitMatches[0];
+            }
+          }
+
+          const availColors = [...new Set(inStockVariants.map((v) => v.color).filter(Boolean))];
+          const availSizes = [...new Set(inStockVariants.map((v) => v.size).filter(Boolean))];
+
+          if (!chosenVariant || Number(chosenVariant.stock || 0) < desiredQty) {
+            return {
+              success: false,
+              code: "OUT_OF_STOCK_OR_INVALID",
+              message: `Biến thể yêu cầu cho ${product.name} hiện không còn đủ hàng (hiện có màu: ${availColors.join(", ") || "N/A"}; size: ${availSizes.join(", ") || "N/A"}).`,
+              available_colors: availColors,
+              available_sizes: availSizes,
+            };
+          }
+
+          const resolvedUnitPrice = Number(chosenVariant.price || product.new_price || product.price || 0);
+          const pendingItem = {
+            item_id: targetCartItem.id,
+            product_id: String(product._id),
+            variant_id: String(chosenVariant._id),
+            name: product.name,
+            color: chosenVariant.color || desiredColor || "Tiêu chuẩn",
+            size: chosenVariant.size || desiredSize || "Freesize",
+            previous_color: targetCartItem.color,
+            previous_size: targetCartItem.size,
+            quantity: desiredQty,
+            unit_price: resolvedUnitPrice,
+            image: chosenVariant.image_url || product.displayProduct?.[0] || "",
+          };
+
+          const isConfirmed = Boolean(
+            authContext?.isConfirmedByGate === true || authContext?.confirmed === true
+          );
+
+          if (!isConfirmed) {
+            this.metrics.pendingConfirmations++;
+            const totalEstimatedPrice = resolvedUnitPrice * desiredQty;
+            const actionId = crypto.randomUUID();
+            const expiresAt = Date.now() + 10 * 60 * 1000;
+            const actionToken = generateActionToken({
+              actionId,
+              userId: String(userId),
+              items: [pendingItem],
+              expiresAt,
+            });
+
+            return {
+              success: true,
+              status: "PENDING_CONFIRMATION",
+              requiresConfirmation: true,
+              actionId,
+              actionType: "update_cart_variant",
+              actionToken,
+              expiresAt,
+              message: `Sẵn sàng đổi ${product.name} sang ${pendingItem.color} / Size ${pendingItem.size} (SL ${desiredQty}). Vui lòng xác nhận để cập nhật giỏ hàng.`,
+              items: [pendingItem],
+              totalEstimatedPrice,
+              totalEstimatedPriceFormatted: `${totalEstimatedPrice.toLocaleString("vi-VN")}đ`,
+            };
+          }
+
+          // Execute atomic-like swap (if target variant differs, remove old & add new; restore old if add fails)
+          if (String(chosenVariant._id) === String(targetCartItem.variant_id || "")) {
+            if (desiredQty !== targetCartItem.quantity) {
+              await cartService.updateCartItem(targetCartItem.id, { quantity: desiredQty }, userId);
+            }
+          } else {
+            await cartService.deleteCartItem(targetCartItem.id, userId);
+            try {
+              await cartService.addCartItem(userId, {
+                product_id: String(product._id),
+                variant_id: String(chosenVariant._id),
+                quantity: desiredQty,
+              });
+            } catch (swapErr) {
+              // Best-effort rollback of previous cart item
+              if (targetCartItem.product_id) {
+                try {
+                  await cartService.addCartItem(userId, {
+                    product_id: targetCartItem.product_id,
+                    variant_id: targetCartItem.variant_id || undefined,
+                    quantity: targetCartItem.quantity,
+                  });
+                } catch {}
+              }
+              throw swapErr;
+            }
+          }
+
+          const verifiedCart = await buildVerifiedCartSnapshot(userId);
+          this.metrics.confirmedActionsExecuted++;
+          this.metrics.successfulCalls++;
+          return {
+            success: true,
+            status: "EXECUTED",
+            actionType: "update_cart_variant",
+            message: `Đã đổi ${product.name} sang màu ${pendingItem.color}, size ${pendingItem.size} trong giỏ hàng!`,
+            updatedItem: pendingItem,
+            verifiedCart,
+            cartSummary: {
+              total_items: verifiedCart.total_items,
+              total_price: verifiedCart.total_price,
+              total_price_formatted: verifiedCart.total_price_formatted,
+            },
           };
         }
 
@@ -1468,11 +1741,18 @@ export class AiToolRegistry {
             return { success: false, code: "INVALID_ARGS", message: "Vui lòng cung cấp mã món hàng (itemId) cần xóa." };
           }
           const removed = await cartService.deleteCartItem(itemId, userId);
+          let verifiedCart = null;
+          try {
+            verifiedCart = await buildVerifiedCartSnapshot(userId);
+          } catch {}
           this.metrics.successfulCalls++;
           return {
             success: true,
+            status: "EXECUTED",
+            actionType: "remove_from_cart",
             message: "Đã xóa sản phẩm khỏi giỏ hàng thành công!",
             cart: removed,
+            verifiedCart,
           };
         }
 

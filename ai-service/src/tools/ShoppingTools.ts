@@ -16,14 +16,20 @@ export class ShoppingTools {
     return [
       {
         name: 'searchProducts',
-        description: 'Tìm kiếm sản phẩm theo ngữ nghĩa (Semantic Search), tên, phong cách, danh mục, khoảng giá và tồn kho.',
+        description: 'Tìm kiếm sản phẩm theo ngữ nghĩa (Semantic Search), tên, phong cách, dịp sử dụng, danh mục, khoảng giá và tồn kho.',
         parameters: {
           type: 'object',
           properties: {
             keyword: { type: 'string', description: 'Từ khóa hoặc mô tả sản phẩm cần tìm' },
             category_slug: { type: 'string', description: 'Slug danh mục sản phẩm' },
+            category: { type: 'string', description: 'Loại trang phục (ao, quan, dam_vay, ao_khoac, ao_so_mi, ao_thun, do_the_thao, phu_kien)' },
+            gender: { type: 'string', description: 'Giới tính nếu khách yêu cầu (nam, nu, unisex)' },
+            occasion: { type: 'string', description: 'Hoàn cảnh sử dụng (wedding, office, beach, sport, date)' },
+            style: { type: 'string', description: 'Phong cách (minimalist, office, casual, vintage)' },
+            material: { type: 'string', description: 'Chất liệu nếu khách yêu cầu (cotton, linen, voan, len, denim, kaki)' },
             min_price: { type: 'number', description: 'Giá tối thiểu (VND)' },
             max_price: { type: 'number', description: 'Giá tối đa (VND)' },
+            max_price_exclusive: { type: 'boolean', description: 'True nếu khách nói dưới X (nhỏ hơn nghiêm ngặt)' },
             color: { type: 'string', description: 'Màu sắc mong muốn' },
             size: { type: 'string', description: 'Kích cỡ (S, M, L, XL...)' },
             in_stock: { type: 'boolean', description: 'Chỉ tìm sản phẩm còn hàng' },
@@ -93,6 +99,21 @@ export class ShoppingTools {
             quantity: { type: 'number', description: 'Số lượng mới' },
           },
           required: ['item_id', 'quantity'],
+        },
+      },
+      {
+        name: 'updateCartVariant',
+        description: 'Đổi màu sắc hoặc kích thước của một sản phẩm đã có trong giỏ hàng (có bước xác nhận trước khi thực thi).',
+        parameters: {
+          type: 'object',
+          properties: {
+            item_id: { type: 'string', description: 'ID mục giỏ hàng (cart item ID)' },
+            product_id: { type: 'string', description: 'ID sản phẩm' },
+            variant_id: { type: 'string', description: 'ID biến thể mới (nếu biết)' },
+            color: { type: 'string', description: 'Màu sắc mới' },
+            size: { type: 'string', description: 'Kích thước mới' },
+            quantity: { type: 'number', description: 'Số lượng (nếu đổi)' },
+          },
         },
       },
       {
@@ -253,6 +274,7 @@ export class ShoppingTools {
       checkStock: 'check_stock',
       addToCart: 'add_to_cart',
       updateCart: 'update_cart',
+      updateCartVariant: 'update_cart_variant',
       removeFromCart: 'remove_from_cart',
       getWishlist: 'get_wishlist',
       addToWishlist: 'add_to_wishlist',

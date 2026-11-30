@@ -2,7 +2,6 @@ import React from 'react';
 import { useProductFilters } from './hooks/useProductFilters';
 import { ProductFilterBar } from './components/ProductFilterBar';
 import { ProductGrid } from './components/ProductGrid';
-import { Sparkles } from 'lucide-react';
 
 export const ProductsPage: React.FC = () => {
   const {
@@ -10,6 +9,8 @@ export const ProductsPage: React.FC = () => {
     handleSelectCategory,
     selectedSubCategory,
     setSelectedSubCategory,
+    searchQuery,
+    setSearchQuery,
     sortBy,
     setSortBy,
     onlyInStock,
@@ -20,6 +21,7 @@ export const ProductsPage: React.FC = () => {
     totalCount,
     availableSubCategories,
     paginatedProducts,
+    isLoading,
     resetFilters,
   } = useProductFilters();
 
@@ -27,29 +29,34 @@ export const ProductsPage: React.FC = () => {
     switch (selectedCategory) {
       case 'women':
         return {
-          title: 'Thời trang Nữ May sẵn',
+          eyebrow: 'WOMEN · LỤA TƠ TẰM & PHOM DÁNG RỦ',
+          title: 'Thời Trang Nữ May Sẵn',
           subtitle: 'Những đường cắt xéo toán học, lụa 30-momme và áo khoác len nguyên chất.',
         };
       case 'men':
         return {
-          title: 'Thời trang Nam May đo & Áo khoác',
-          subtitle: 'Kỹ nghệ may đo Savile Row giao hòa cùng chủ nghĩa tối giản kiến trúc Paris.',
+          eyebrow: 'MEN · MAY ĐO KIẾN TRÚC',
+          title: 'Thời Trang Nam May Đo & Áo Khoác',
+          subtitle: 'Kỹ nghệ may đo kiến trúc cân bằng cấu trúc vai sắc nét và sự thoải mái đương đại.',
         };
       case 'accessories':
         return {
-          title: 'Đồ da Thủ công & Vật phẩm Điêu khắc',
+          eyebrow: 'ACCESSORIES · DA THUỘC THẢO MỘC',
+          title: 'Đồ Da Thủ Công & Vật Phẩm Điêu Khắc',
           subtitle: 'Thuộc da thảo mộc truyền thống, hoàn thiện cạnh thủ công và đánh số định danh.',
         };
       case 'couture':
         return {
-          title: 'Haute Couture & Độc bản May đo',
-          subtitle: 'Sản phẩm may đo riêng theo số đo nhân trắc học, chế tác tại xưởng Paris.',
+          eyebrow: 'ATELIER CAPSULE · ĐỘC BẢN MAY ĐO',
+          title: 'Haute Couture & Độc Bản May Đo',
+          subtitle: 'Sản phẩm may đo riêng theo số đo nhân trắc học với số lượng giới hạn.',
         };
       case 'all':
       default:
         return {
+          eyebrow: 'ATELIER ARCHIVE · FW26',
           title: 'Kho Lưu Trữ Sản Phẩm Toàn Diện',
-          subtitle: 'Khám phá các thiết kế trình diễn sàn runway Thu/Đông 2026 và các ấn phẩm giới hạn.',
+          subtitle: 'Khám phá các thiết kế trình diễn và ấn phẩm may đo kiến trúc từ Atelier Vérité.',
         };
     }
   };
@@ -57,28 +64,39 @@ export const ProductsPage: React.FC = () => {
   const header = getCategoryHeader();
 
   return (
-    <div className="w-full min-h-screen bg-[var(--bg)] text-[var(--text)] py-16 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-12">
-        {/* Page Editorial Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-3">
-          <span className="text-[10px] font-sans font-semibold tracking-widest text-[var(--accent)] uppercase inline-flex items-center gap-1.5">
-            <Sparkles className="w-3 h-3" /> Danh mục lưu trữ Atelier Vérité
-          </span>
-          <h1 className="font-display text-4xl sm:text-6xl text-[var(--text)] tracking-tight leading-[0.95]">
+    <div className="w-full min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)]">
+      {/* Selective Deep Ink Archive Banner (Catalog.dc.html reference) */}
+      <section
+        aria-label="Tiêu đề kho lưu trữ sản phẩm"
+        className="w-full bg-[#1A1A17] text-[#FAF8F3] border-b border-[var(--border)] py-12 sm:py-16 px-4 sm:px-6 lg:px-8"
+      >
+        <div className="max-w-7xl mx-auto space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="font-mono text-[11px] tracking-[0.22em] uppercase text-[#F0D478] font-medium">
+              {header.eyebrow}
+            </span>
+            <span className="font-mono av-num-tabular text-[11px] tracking-[0.14em] uppercase text-[#FAF8F3]/75">
+              ARCHIVE · {totalCount} TÁC PHẨM
+            </span>
+          </div>
+          <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-normal tracking-tight leading-[1.04] text-[#FAF8F3]">
             {header.title}
           </h1>
-          <p className="text-sm sm:text-base text-[var(--text-muted)] font-sans max-w-xl mx-auto font-light leading-relaxed">
+          <p className="text-sm sm:text-base text-[#FAF8F3]/85 font-sans max-w-2xl font-light leading-relaxed">
             {header.subtitle}
           </p>
         </div>
+      </section>
 
-        {/* Filter Controls */}
+      <div className="max-w-7xl mx-auto py-10 sm:py-14 px-4 sm:px-6 lg:px-8 space-y-10">
         <ProductFilterBar
           selectedCategory={selectedCategory}
           onSelectCategory={handleSelectCategory}
           selectedSubCategory={selectedSubCategory}
           onSelectSubCategory={setSelectedSubCategory}
           availableSubCategories={availableSubCategories}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
           sortBy={sortBy}
           onSortChange={setSortBy}
           onlyInStock={onlyInStock}
@@ -86,13 +104,13 @@ export const ProductsPage: React.FC = () => {
           totalCount={totalCount}
         />
 
-        {/* Product Grid */}
         <ProductGrid
           products={paginatedProducts}
           currentPage={currentPage}
           totalPages={totalPages}
           onPageChange={setCurrentPage}
           onResetFilters={resetFilters}
+          isLoading={isLoading}
         />
       </div>
     </div>

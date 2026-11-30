@@ -19,6 +19,7 @@ export class ToolRegistry {
       'check_stock',
       'add_to_cart',
       'update_cart',
+      'update_cart_variant',
       'remove_from_cart',
       'get_wishlist',
       'add_to_wishlist',

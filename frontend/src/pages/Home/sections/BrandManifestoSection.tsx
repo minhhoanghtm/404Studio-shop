@@ -55,7 +55,7 @@ export const BrandManifestoSection: React.FC = () => {
             <div className="pt-2 flex flex-wrap items-center gap-6">
               <Link
                 to="/about"
-                className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-full text-xs uppercase tracking-widest font-mono font-semibold bg-[var(--text-primary)] text-[var(--inverse-text)] hover:bg-[var(--accent)] hover:text-white transition-all shadow-md group"
+                className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-full text-xs uppercase tracking-widest font-mono font-semibold bg-[var(--text-primary)] text-[var(--inverse-text)] hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] transition-all shadow-md group"
               >
                 <span>Khám phá triết lý may đo</span>
                 <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />

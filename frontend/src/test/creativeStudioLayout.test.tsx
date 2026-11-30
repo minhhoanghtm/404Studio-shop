@@ -109,6 +109,15 @@ describe('Admin Layout & Creative Studio 1-Page Fit Suite', () => {
           content: 'ATELIER VÉRITÉ',
         },
       ],
+      versionHistory: [
+        {
+          version: 1,
+          name: 'Draft 1',
+          canvas: { width: 1080, height: 1350 },
+          background: { type: 'color', value: '#1a1918' },
+          layers: [],
+        },
+      ],
     };
 
     const { container } = render(
@@ -131,8 +140,9 @@ describe('Admin Layout & Creative Studio 1-Page Fit Suite', () => {
     expect(screen.getByText('Fit')).toBeDefined();
     expect(screen.getByDisplayValue('Poster Xuân Hè 2026')).toBeDefined();
 
-    // Layers should list our layer
+    // Layers should list our layer and not render Version History
     expect(screen.getByText('Tiêu đề')).toBeDefined();
+    expect(screen.queryByText(/Version History/i)).toBeNull();
   });
 
   it('should render AI Workspace navigation tabs with synchronized admin-tab-active and admin-tab-inactive classes', async () => {

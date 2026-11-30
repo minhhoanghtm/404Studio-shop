@@ -285,18 +285,29 @@ export const ADMIN_TOOL_DEFINITIONS = [
   },
   {
     name: "generate_poster",
-    description: "Thiết kế poster quảng cáo đa tầng (Layered Canvas) với background, sản phẩm, huy hiệu giảm giá, typography và nút Mua ngay.",
+    description: "Tạo ảnh poster/banner quảng cáo bằng Image Generation Provider hoặc layout có thể chỉnh sửa theo yêu cầu quản trị viên.",
     level: 2,
     parameters: {
       type: "object",
       properties: {
-        title: { type: "string", default: "BLACK FRIDAY SALE" },
-        subtitle: { type: "string", default: "SẴN SÀNG BỨT PHÁ" },
-        badgeText: { type: "string", default: "FREESHIP 0Đ" },
-        discountText: { type: "string", default: "GIẢM ĐẾN 50% + VOUCHER 20%" },
-        dateText: { type: "string", default: "DUY NHẤT HÔM NAY" },
-        style: { type: "string", enum: ["brick_red", "luxury_noir", "champagne"], default: "brick_red" },
-        preset: { type: "string", enum: ["instagram_portrait", "instagram_post", "facebook_post", "story_reel", "website_hero", "mobile_banner"] },
+        mode: { type: "string", enum: ["IMAGE_GENERATION", "EDITABLE_LAYOUT"], default: "IMAGE_GENERATION" },
+        campaign: { type: "string" },
+        productCategory: { type: "string" },
+        productIdentity: { type: "string" },
+        occasion: { type: "string" },
+        artDirection: { type: "string" },
+        colorPalette: { type: "string" },
+        aspectRatio: { type: "string" },
+        typographyRequirements: { type: "string" },
+        promotionalCopy: { type: "string" },
+        title: { type: "string" },
+        subtitle: { type: "string" },
+        badgeText: { type: "string" },
+        discountText: { type: "string" },
+        dateText: { type: "string" },
+        style: { type: "string", enum: ["brick_red", "luxury_noir", "champagne", "editorial_neutral", "minimalist"], default: "editorial_neutral" },
+        preset: { type: "string", enum: ["instagram_portrait", "instagram_post", "facebook_post", "story_reel", "website_hero", "mobile_banner"], default: "instagram_portrait" },
+        visualDirection: { type: "string" },
       },
     },
   },
@@ -702,10 +713,12 @@ export class AdminAiAgentService {
   async createLivePlan(history, message, mode, provider, authContext) {
     const plannerPrompt = [
       "Return ONLY valid JSON for an authenticated fashion-commerce admin assistant.",
-      'Schema: {"intent":"GENERAL_CHAT|BUSINESS_ANALYTICS|REVENUE_ANALYSIS|ORDER_ANALYSIS|INVENTORY_ANALYSIS|CUSTOMER_ANALYSIS|MARKETING_STRATEGY|MARKETING_COPYWRITING|CAMPAIGN_PLANNING|POSTER_GENERATION|BANNER_GENERATION|IMAGE_EDITING|PRODUCT_MANAGEMENT|PROMOTION_MANAGEMENT|REPORT_GENERATION|MULTI_STEP_TASK|CLARIFICATION_REQUIRED","toolCalls":[{"name":"get_revenue_summary|compare_revenue|get_revenue_trend|get_sales_statistics|get_top_selling_products|get_slow_moving_products|get_inventory_summary|get_low_stock_products|get_order_statistics|get_customer_statistics|get_profit_summary|search_admin_products|prepare_voucher|prepare_banner_publication|prepare_campaign|prepare_promotion|prepare_product_description","args":{}}],"creativeBrief":{"title":"","subtitle":"","dateText":"","ctaText":"","style":"editorial_neutral","visualDirection":""}}',
-      "Choose tools only when live business data is needed. Never invent discounts, dates, products, vouchers, or campaigns.",
-      "Only prepare a voucher, banner or campaign draft when the user explicitly supplies the required details; missing details require clarification. These actions require confirmation. For prepare_product_description require an existing productId and explicitly supplied description. For prepare_promotion supply a seasonal campaign with an explicit discountRule. For prepare_campaign supply name, slug, type (flash_sale or seasonal), startAt and endAt as ISO dates; seasonal also needs discountRule with scope all, discountType and discountValue.",
-      "A poster/banner request needs a concise creativeBrief grounded in the current request. General chat and copywriting need no business tool.",
+      'Schema: {"intent":"GENERAL_CHAT|BUSINESS_ANALYTICS|REVENUE_ANALYSIS|ORDER_ANALYSIS|INVENTORY_ANALYSIS|CUSTOMER_ANALYSIS|MARKETING_STRATEGY|MARKETING_COPYWRITING|CAMPAIGN_PLANNING|GENERATE_IMAGE|POSTER_GENERATION|BANNER_GENERATION|EDITABLE_LAYOUT|IMAGE_EDITING|PRODUCT_MANAGEMENT|PROMOTION_MANAGEMENT|REPORT_GENERATION|MULTI_STEP_TASK|CLARIFICATION_REQUIRED","toolCalls":[{"name":"get_revenue_summary|compare_revenue|get_revenue_trend|get_sales_statistics|get_top_selling_products|get_slow_moving_products|get_inventory_summary|get_low_stock_products|get_order_statistics|get_customer_statistics|get_profit_summary|search_admin_products|prepare_voucher|prepare_banner_publication|prepare_campaign|prepare_promotion|prepare_product_description","args":{}}],"creativeBrief":{"mode":"IMAGE_GENERATION","campaign":"","productCategory":"","productIdentity":"","occasion":"","artDirection":"","style":"editorial_neutral","colorPalette":"","preset":"instagram_portrait","aspectRatio":"","typographyRequirements":"","promotionalCopy":"","discountText":"","campaignDates":"","title":"","subtitle":"","ctaText":"","visualDirection":""}}',
+      "Choose tools only when live business data is needed. Never invent discounts (NEVER invent 30%, 40%, 50%, 70%), dates, products, vouchers, or campaigns.",
+      "Do NOT carry over any discount from an earlier campaign/flash-sale turn into a new image/poster unless the user explicitly mentions that discount in the current request.",
+      "For image/poster/banner creation (e.g. 'Tạo poster sale 12.12', 'Tạo poster sale giày dép cho 12.12', 'Tạo poster bộ sưu tập mùa đông', 'Tạo ảnh banner ngang', 'Tạo ảnh Instagram portrait'): set intent=POSTER_GENERATION (or BANNER_GENERATION / GENERATE_IMAGE) and creativeBrief.mode='IMAGE_GENERATION'. Set mode='EDITABLE_LAYOUT' ONLY if the user explicitly asks for editable layers or a studio template.",
+      "Ground creativeBrief strictly in what the user asked: e.g. 'giày dép' -> productCategory='giày dép', 'túi xách' -> productCategory='túi xách', 'mùa đông' -> campaign/occasion='Bộ sưu tập mùa đông' (NEVER change winter collection to Black Friday or 12.12!). For horizontal banner choose preset='website_hero'; for Instagram portrait choose preset='instagram_portrait'.",
+      "Only prepare a voucher, banner or campaign draft when the user explicitly supplies the required details; missing details require clarification. These actions require confirmation.",
       `User request: ${message}`,
     ].join("\\n");
     const result = await aiRouter.executeChatWithFallback({
@@ -723,7 +736,7 @@ export class AdminAiAgentService {
     }
   }
 
-  async processAdminChat(message, { conversationId, mode = "auto", provider = "auto", context = {}, attachments = [] } = {}, authContext = {}) {
+  async processAdminChat(message, { conversationId, mode = "auto", provider = "auto", context = {}, attachments = [], publicBaseUrl = null } = {}, authContext = {}) {
     const { userId } = authContext;
     let conv = conversationId && mongoose.isValidObjectId(conversationId)
       ? await AdminAiConversation.findOne({ _id: conversationId, adminId: userId })
@@ -757,19 +770,121 @@ export class AdminAiAgentService {
       const result = await this.executeTool(call.name, args, authContext);
       toolExecutions.push({ id: `tool_${Date.now()}_${toolExecutions.length}`, toolName: call.name, args, result });
     }
-    if (["POSTER_GENERATION", "BANNER_GENERATION"].includes(plan.intent)) {
-      const brief = plan.creativeBrief && typeof plan.creativeBrief === "object" ? plan.creativeBrief : {};
+
+    const isImageIntent = ["GENERATE_IMAGE", "POSTER_GENERATION", "BANNER_GENERATION", "EDITABLE_LAYOUT"].includes(plan.intent);
+    const brief = plan.creativeBrief && typeof plan.creativeBrief === "object" ? plan.creativeBrief : {};
+    const requestedImageMode =
+      plan.intent === "EDITABLE_LAYOUT" || brief.mode === "EDITABLE_LAYOUT"
+        ? "EDITABLE_LAYOUT"
+        : "IMAGE_GENERATION";
+
+    if (isImageIntent) {
       const result = await adminImageGenerationService.generatePosterPipeline({
-        title: brief.title,
-        subtitle: brief.subtitle,
-        dateText: brief.dateText,
-        ctaText: brief.ctaText,
+        mode: requestedImageMode,
+        campaign: brief.campaign || "",
+        productCategory: brief.productCategory || "",
+        productIdentity: brief.productIdentity || "",
+        occasion: brief.occasion || "",
+        artDirection: brief.artDirection || "",
+        colorPalette: brief.colorPalette || "",
+        aspectRatio: brief.aspectRatio || "",
+        typographyRequirements: brief.typographyRequirements || "",
+        promotionalCopy: brief.promotionalCopy || "",
+        discountText: brief.discountText || "",
+        campaignDates: brief.campaignDates || brief.dateText || "",
+        title: brief.title || "",
+        subtitle: brief.subtitle || "",
+        dateText: brief.dateText || "",
+        ctaText: brief.ctaText || "",
         style: brief.style || "editorial_neutral",
-        visualDirection: brief.visualDirection,
+        preset: brief.preset || "instagram_portrait",
+        visualDirection: brief.visualDirection || message,
         requestedProvider: provider,
+        regenerate: Boolean(context?.regenerate),
+        conversationId: conv._id,
+        publicBaseUrl,
         authContext,
       });
-      toolExecutions.push({ id: `poster_${Date.now()}`, toolName: "generate_poster", args: brief, result });
+      toolExecutions.push({ id: `poster_${Date.now()}`, toolName: "generate_poster", args: { ...brief, mode: requestedImageMode }, result });
+    }
+
+    const poster = toolExecutions.find((entry) => entry.toolName === "generate_poster");
+
+    // ── IMAGE-ONLY RESPONSE CONTRACT ──
+    if (isImageIntent && requestedImageMode === "IMAGE_GENERATION" && poster) {
+      const imgData = poster.result;
+      if (imgData?.success && imgData?.generationStatus === "COMPLETED" && imgData?.imageUrl) {
+        const providerUsed = imgData.imageProviderUsed;
+        conv.messages.push({
+          role: "assistant",
+          content: "",
+          toolCalls: toolExecutions.map((entry) => ({ id: entry.id, name: entry.toolName, args: entry.args, result: entry.result, status: "success" })),
+          cardType: "poster_preview",
+          cardData: imgData,
+          actionProposal: null,
+        });
+        await conv.save();
+        return {
+          conversationId: conv._id,
+          title: conv.title,
+          mode: conv.mode,
+          responseMode: "IMAGE_ONLY",
+          message: "",
+          cardType: "poster_preview",
+          cardData: imgData,
+          actionProposal: null,
+          toolCalls: toolExecutions,
+          providerUsed: planning.result.actualProvider || planning.result.primaryProvider || planning.result.provider,
+          providerModel: planning.result.model,
+          responseOrigin: "LIVE_LLM",
+          intent: plan.intent || "GENERATE_IMAGE",
+          imageProviderUsed: providerUsed,
+          imageGenerationType: "AI_GENERATED_IMAGE",
+          latencyMs: planning.result.latencyMs || 0,
+          fallbackUsed: Boolean(planning.result.fallbackUsed),
+        };
+      }
+
+      // Honest concise error response when real image generation fails (never return fake layout card)
+      const missingActions = Array.isArray(imgData?.providerAudit)
+        ? imgData.providerAudit
+            .filter((p) => ["comfyui", "cloudflare", "pollinations"].includes(p.provider) && p.requiredUserAction)
+            .map((p) => `- **${p.name}**: ${p.finalStatus} (${p.envVars.join(", ")})`)
+            .slice(0, 3)
+        : [];
+      const errorMessage = [
+        `Không thể tạo ảnh: ${imgData?.errorMessage || "Image Generation Provider chưa khả dụng."}`,
+        ...(missingActions.length ? ["", ...missingActions] : []),
+      ].join("\n");
+
+      conv.messages.push({
+        role: "assistant",
+        content: errorMessage,
+        toolCalls: toolExecutions.map((entry) => ({ id: entry.id, name: entry.toolName, args: entry.args, result: entry.result, status: "failed" })),
+        cardType: "image_error",
+        cardData: imgData,
+        actionProposal: null,
+      });
+      await conv.save();
+      return {
+        conversationId: conv._id,
+        title: conv.title,
+        mode: conv.mode,
+        responseMode: "IMAGE_ERROR",
+        message: errorMessage,
+        cardType: "image_error",
+        cardData: imgData,
+        actionProposal: null,
+        toolCalls: toolExecutions,
+        providerUsed: planning.result.actualProvider || planning.result.primaryProvider || planning.result.provider,
+        providerModel: planning.result.model,
+        responseOrigin: "LIVE_LLM",
+        intent: plan.intent || "GENERATE_IMAGE",
+        imageProviderUsed: null,
+        imageGenerationType: "FAILED",
+        latencyMs: planning.result.latencyMs || 0,
+        fallbackUsed: Boolean(planning.result.fallbackUsed),
+      };
     }
 
     const finalPrompt = [
@@ -790,7 +905,6 @@ export class AdminAiAgentService {
     const assistantContent = String(finalResult.message || "").trim();
     if (!assistantContent) throw new Error("AI_PROVIDER_EMPTY_RESPONSE: Provider returned no answer");
 
-    const poster = toolExecutions.find((entry) => entry.toolName === "generate_poster");
     const actionProposal = toolExecutions.find((entry) => entry.result?.requiresConfirmation)?.result || null;
     const primaryTool = toolExecutions[0];
     const cardType = actionProposal ? "confirmation_required" : poster ? "poster_preview" : primaryTool?.toolName === "get_revenue_summary" ? "kpi_metrics" : primaryTool?.toolName === "get_revenue_trend" ? "chart_line" : primaryTool?.toolName === "compare_revenue" ? "chart_bar" : primaryTool?.toolName === "get_slow_moving_products" ? "product_list" : "none";

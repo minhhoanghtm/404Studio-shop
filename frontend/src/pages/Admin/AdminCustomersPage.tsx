@@ -45,60 +45,12 @@ export const AdminCustomersPage: React.FC = () => {
       if (rawList && rawList.length > 0) {
         setCustomers(rawList);
       } else {
-        setCustomers([
-          {
-            id: 'u-1',
-            fullName: 'Charlotte Vane',
-            email: 'charlotte.vane@atelierverite.com',
-            phone: '0901234567',
-            role: 'user',
-            tier: 'Haute Circle',
-            ordersCount: 4,
-            totalSpent: 168000000,
-            status: 'active',
-            createdAt: '2026-01-15T00:00:00Z',
-          },
-          {
-            id: 'u-2',
-            fullName: 'Jean-Luc Moreau',
-            email: 'jeanluc@moreau.fr',
-            phone: '0912345678',
-            role: 'user',
-            tier: 'Salon Member',
-            ordersCount: 2,
-            totalSpent: 92000000,
-            status: 'active',
-            createdAt: '2026-03-20T00:00:00Z',
-          },
-          {
-            id: 'u-3',
-            fullName: 'Victoria Sterling',
-            email: 'v.sterling@london-arts.co.uk',
-            phone: '0987654321',
-            role: 'user',
-            tier: 'Vanguard Patron',
-            ordersCount: 6,
-            totalSpent: 285000000,
-            status: 'active',
-            createdAt: '2025-11-10T00:00:00Z',
-          },
-          {
-            id: 'u-4',
-            fullName: 'Quản Trị Viên Hệ Thống',
-            email: 'admin@atelierverite.com',
-            phone: '0999999999',
-            role: 'admin',
-            tier: 'Archival Director',
-            ordersCount: 0,
-            totalSpent: 0,
-            status: 'active',
-            createdAt: '2025-01-01T00:00:00Z',
-          },
-        ]);
+        setCustomers([]);
       }
     } catch (err: any) {
       console.error('Failed to load customers:', err);
-      addToast('Không thể tải danh sách khách hàng từ máy chủ. Đang hiển thị bản dự phòng.', 'info');
+      setCustomers([]);
+      addToast('Không thể tải danh sách khách hàng từ máy chủ.', 'error');
     } finally {
       if (!silent) setIsLoading(false);
     }

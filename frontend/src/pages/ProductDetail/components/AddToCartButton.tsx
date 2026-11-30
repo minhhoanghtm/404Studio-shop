@@ -36,13 +36,13 @@ export const AddToCartButton: React.FC<AddToCartButtonProps> = ({
 
   return (
     <div className="space-y-4 pt-3">
-      <div className="flex gap-3 items-stretch">
+      <div className="flex flex-wrap gap-2.5 sm:gap-3 items-stretch">
         {/* Quantity Controls */}
-        <div className="flex items-center border border-[var(--border)] bg-[var(--bg-card)] px-1 text-[var(--text-primary)]">
+        <div className="flex items-center border border-[var(--border)] bg-[var(--bg-card)] px-1 text-[var(--text-primary)] min-h-[44px]">
           <button
             type="button"
             onClick={() => onQuantityChange(Math.max(1, quantity - 1))}
-            className="p-2.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             aria-label="Giảm số lượng"
           >
             <Minus className="w-3.5 h-3.5" />
@@ -51,7 +51,7 @@ export const AddToCartButton: React.FC<AddToCartButtonProps> = ({
           <button
             type="button"
             onClick={() => onQuantityChange(quantity + 1)}
-            className="p-2.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             aria-label="Tăng số lượng"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -63,7 +63,7 @@ export const AddToCartButton: React.FC<AddToCartButtonProps> = ({
           type="button"
           onClick={handleClickAdd}
           disabled={!isAvailable || isAdding}
-          className={`flex-1 py-4 px-6 text-xs font-medium uppercase tracking-[0.2em] transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer ${
+          className={`flex-1 min-w-[180px] min-h-[48px] py-3.5 px-5 text-xs font-medium uppercase tracking-[0.16em] whitespace-nowrap transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer ${
             isAvailable
               ? justAdded
                 ? 'bg-emerald-600 text-white'

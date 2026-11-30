@@ -23,6 +23,7 @@ export interface AdminAiMessage {
     | 'product_list'
     | 'order_list'
     | 'poster_preview'
+    | 'image_error'
     | 'banner_preview'
     | 'campaign_plan'
     | 'confirmation_required'
@@ -131,6 +132,21 @@ export interface AdminAiSettingsData {
     maskedKeys: Record<string, string | null>;
   };
   providers: AIProviderInfo[];
+  imageProviderMatrix?: Array<{
+    provider: string;
+    name: string;
+    envVars: string[];
+    keyPresent: boolean;
+    enabled: boolean;
+    modelConfigured: string;
+    imageGenerationSupported: boolean;
+    authStatus: string;
+    quotaStatus: string;
+    budgetStatus: string;
+    connectivityStatus: string;
+    finalStatus: string;
+    requiredUserAction: string;
+  }>;
   usageSummary: {
     monthSpendUsd: number;
     monthlyBudgetUsd: number;
@@ -221,6 +237,15 @@ export const adminAiApi = {
 
   generateImage: (payload: {
     prompt?: string;
+    mode?: 'IMAGE_GENERATION' | 'EDITABLE_LAYOUT';
+    regenerate?: boolean;
+    campaign?: string;
+    productCategory?: string;
+    productIdentity?: string;
+    occasion?: string;
+    artDirection?: string;
+    colorPalette?: string;
+    aspectRatio?: string;
     title?: string;
     subtitle?: string;
     discountText?: string;
@@ -229,6 +254,7 @@ export const adminAiApi = {
     provider?: string;
     width?: number;
     height?: number;
+    conversationId?: string | null;
   }) => api.post<ApiResponse<any>>('/admin/ai/images/generate', payload),
 
   uploadImageReference: async (file: File) => {

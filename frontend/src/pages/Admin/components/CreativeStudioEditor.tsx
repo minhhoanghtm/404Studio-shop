@@ -50,7 +50,6 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
   const [brandKitLoaded, setBrandKitLoaded] = useState(false);
   const [uploadingAsset, setUploadingAsset] = useState(false);
   const [uploadError, setUploadError] = useState('');
-  const [previewVersion, setPreviewVersion] = useState<number | null>(null);
 
   const handleFit = () => {
     const section = svgRef.current?.closest('section');
@@ -86,7 +85,6 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
 
   const selected = useMemo(() => design?.layers.find((layer) => layer.id === selectedId) || null, [design, selectedId]);
   const selectedLayers = useMemo(() => design?.layers.filter((layer) => selectedIds.includes(layer.id)) || [], [design, selectedIds]);
-  const previewSnapshot = useMemo(() => design?.versionHistory?.find((version) => version.version === previewVersion) || null, [design?.versionHistory, previewVersion]);
   const selectionBounds = useMemo(() => { if (selectedLayers.length < 2) return null; const left = Math.min(...selectedLayers.map((layer) => layer.x)); const top = Math.min(...selectedLayers.map((layer) => layer.y)); const right = Math.max(...selectedLayers.map((layer) => layer.x + layer.width)); const bottom = Math.max(...selectedLayers.map((layer) => layer.y + layer.height)); return { left, top, width: right - left, height: bottom - top }; }, [selectedLayers]);
   const groupMembers = (layer: Layer): string[] => { try { return layer.type === 'group' ? JSON.parse(layer.content || '[]').filter((id: unknown): id is string => typeof id === 'string') : []; } catch { return []; } };
   const parentGroups = (layerId: string) => (design?.layers || []).filter((candidate) => candidate.type === 'group' && groupMembers(candidate).includes(layerId));
@@ -106,7 +104,6 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
   const patchStyles = (id: string, styles: Record<string, unknown>) => patch((value) => ({ ...value, layers: value.layers.map((layer) => layer.id === id ? { ...layer, styles: { ...layer.styles, ...styles } } : layer) }));
   const undo = () => { const previous = history.at(-1); if (!previous || !design) return; setFuture((items) => [clone(design), ...items]); setHistory((items) => items.slice(0, -1)); onChange(previous); };
   const redo = () => { const next = future[0]; if (!next || !design) return; setHistory((items) => [...items, clone(design)]); setFuture((items) => items.slice(1)); onChange(next); };
-  const restoreVersion = (version: NonNullable<AdminDesignProject['versionHistory']>[number]) => { if (!design) return; commit({ ...clone(design), name: version.name, width: version.canvas.width, height: version.canvas.height, background: clone(version.background), layers: clone(version.layers) }); setPreviewVersion(null); };
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -664,11 +661,6 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
           <div className="shrink-0 p-2.5 px-3 border-b border-[var(--border)] flex items-center justify-between bg-[var(--surface)]/40">
             <p className="studio-label flex items-center gap-1.5"><Layers size={14} />Layers ({design.layers.length})</p>
           </div>
-          {(design.versionHistory?.length || 0) > 0 && <div className="shrink-0 border-b border-[var(--border)] p-2 space-y-1 max-h-32 overflow-y-auto admin-content-scrollbar">
-            <p className="studio-label">Version History ({design.versionHistory?.length})</p>
-            {[...(design.versionHistory || [])].reverse().map((version, index) => <div key={`${version.version}-${version.savedAt || ''}-${index}`} className="flex items-center gap-1 text-[10px]"><span className="min-w-0 flex-1 truncate">V{version.version} · {version.name}{version.savedAt ? ` · ${new Date(version.savedAt).toLocaleString('vi-VN')}` : ''}</span><button onClick={() => setPreviewVersion(version.version)} className="studio-icon" title="Preview version" aria-label={`Preview V${version.version} ${version.name}`}>Xem</button><button onClick={() => restoreVersion(version)} className="studio-icon" title="Restore version" aria-label={`Khôi phục V${version.version} ${version.name}`}>Khôi phục</button></div>)}
-            {previewSnapshot && <p role="status" className="text-[10px] text-[var(--text-muted)]">Preview V{previewSnapshot.version}: {previewSnapshot.name} · {previewSnapshot.canvas.width} × {previewSnapshot.canvas.height} · {previewSnapshot.layers.length} layer. Chọn “Khôi phục” để áp dụng; canvas hiện tại chưa bị thay đổi.</p>}
-          </div>}
 
           {/* Scrollable Middle: Layers list + Selected Properties */}
           <div className="flex-1 min-h-0 overflow-y-auto admin-content-scrollbar divide-y divide-[var(--border)] pb-24">

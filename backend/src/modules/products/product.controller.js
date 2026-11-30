@@ -226,6 +226,18 @@ export const getCatalogProducts = async (req, res, next) => {
     return successResponse(res, results);
   } catch (error) { next(error); }
 };
+export const getAdminProducts = async (req, res, next) => {
+  try {
+    const results = await productFacade.searchProducts({
+      ...req.query,
+      search: req.query.search || req.query.q,
+      includeInactive: true,
+    });
+    return successResponse(res, results);
+  } catch (error) {
+    next(error);
+  }
+};
 export const getRandomProducts = async (req, res, next) => {
   const { limit = 10, page = 1, seed } = req.query;
   const numericLimit = parseInt(limit, 10);

@@ -17,6 +17,7 @@ import crypto from "crypto";
 import path from "path";
 import { readFile, rename, unlink } from "node:fs/promises";
 import sharp from "sharp";
+import mongoose from "mongoose";
 
 const ENCRYPTION_SECRET = process.env.ACTION_SECRET || "atelier_verite_ai_default_secret_32_chars";
 const CIPHER_KEY = crypto.createHash("sha256").update(ENCRYPTION_SECRET).digest();
@@ -51,9 +52,11 @@ export const adminAiChatController = async (req, res, next) => {
       userAgent: req.headers["user-agent"] || "unknown",
     };
 
+    const publicBaseUrl = process.env.PUBLIC_BASE_URL?.replace(/\/$/, "") || `${req.protocol}://${req.get("host")}`;
+
     const responseData = await adminAiAgentService.processAdminChat(
       message.trim(),
-      { conversationId, mode, provider: provider || "auto", context, attachments },
+      { conversationId, mode, provider: provider || "auto", context, attachments, publicBaseUrl },
       authContext
     );
 
@@ -370,8 +373,11 @@ export const exportAdminReportController = async (req, res, next) => {
 export const getAdminAiSettingsController = async (req, res, next) => {
   try {
     const settings = await AdminAiSettings.getSettings();
-    const providers = await providerRegistry.getProvidersStatus();
-    const usageSummary = await usageCostTracker.getUsageSummary();
+    const [providers, imageProviderMatrix, usageSummary] = await Promise.all([
+      providerRegistry.getProvidersStatus(),
+      aiRouter.getImageProviderAuditMatrix(),
+      usageCostTracker.getUsageSummary(),
+    ]);
 
     // Mask API keys for safe UI inspection
     const maskedKeys = {
@@ -401,6 +407,7 @@ export const getAdminAiSettingsController = async (req, res, next) => {
           maskedKeys,
         },
         providers,
+        imageProviderMatrix,
         usageSummary,
       },
     });
@@ -492,8 +499,31 @@ export const getAdminAiUsageController = async (req, res, next) => {
 
 export const generateAdminAiImageController = async (req, res, next) => {
   try {
-    const { prompt, width = 1024, height = 1024, style = "brick_red", preset = "instagram_portrait", provider = "auto", title, subtitle, discountText } = req.body;
-    if (!prompt && !title) {
+    const {
+      prompt,
+      mode = "IMAGE_GENERATION",
+      regenerate = false,
+      width = 1024,
+      height = 1024,
+      style = "editorial_neutral",
+      preset = "instagram_portrait",
+      provider = "auto",
+      title,
+      subtitle,
+      discountText,
+      campaign,
+      productCategory,
+      productIdentity,
+      occasion,
+      artDirection,
+      colorPalette,
+      aspectRatio,
+      typographyRequirements,
+      promotionalCopy,
+      campaignDates,
+      conversationId,
+    } = req.body;
+    if (!prompt && !title && !campaign && !productCategory) {
       return res.status(400).json({ success: false, message: "Yêu cầu tạo hình ảnh cần có nội dung mô tả hoặc tiêu đề" });
     }
 
@@ -502,23 +532,71 @@ export const generateAdminAiImageController = async (req, res, next) => {
       role: req.user.role || "admin",
       email: req.user.email || "admin@atelier.local",
     };
+    const publicBaseUrl = process.env.PUBLIC_BASE_URL?.replace(/\/$/, "") || `${req.protocol}://${req.get("host")}`;
 
     const posterResult = await adminImageGenerationService.generatePosterPipeline({
+      mode: mode === "EDITABLE_LAYOUT" ? "EDITABLE_LAYOUT" : "IMAGE_GENERATION",
+      regenerate: Boolean(regenerate),
       title: title || "",
       subtitle: subtitle || "",
       discountText: discountText || "",
+      campaign: campaign || "",
+      productCategory: productCategory || "",
+      productIdentity: productIdentity || "",
+      occasion: occasion || "",
+      artDirection: artDirection || "",
+      colorPalette: colorPalette || "",
+      aspectRatio: aspectRatio || "",
+      typographyRequirements: typographyRequirements || "",
+      promotionalCopy: promotionalCopy || "",
+      campaignDates: campaignDates || "",
       style,
       preset,
       visualDirection: prompt || "",
       requestedProvider: provider,
+      conversationId: conversationId || null,
+      publicBaseUrl,
       authContext,
     });
 
+    // The regenerate control uses this direct endpoint. Keep its result in the
+    // same owned conversation so a successful raster asset survives a reload.
+    // Standalone Studio actions intentionally do not create a conversation.
+    const persistImageMessage = async ({ content, cardType }) => {
+      if (!conversationId || !mongoose.isValidObjectId(conversationId)) return;
+      const conversation = await AdminAiConversation.findOne({
+        _id: conversationId,
+        adminId: req.user.userId,
+      });
+      if (!conversation) return;
+      conversation.messages.push({
+        role: "assistant",
+        content,
+        cardType,
+        cardData: posterResult,
+        actionProposal: null,
+      });
+      await conversation.save();
+    };
+
+    if (posterResult.generationStatus === "FAILED" || posterResult.success === false) {
+      const errorMessage = `Không thể tạo ảnh: ${posterResult.errorMessage || "Image Generation Provider chưa khả dụng."}`;
+      await persistImageMessage({ content: errorMessage, cardType: "image_error" });
+      return res.status(200).json({
+        success: false,
+        message: errorMessage,
+        data: posterResult,
+      });
+    }
+
+    if (posterResult.generationType === "AI_GENERATED_IMAGE") {
+      await persistImageMessage({ content: "", cardType: "poster_preview" });
+    }
+
     return res.status(200).json({
       success: true,
-      message: posterResult.generationType === "AI_GENERATED_IMAGE"
-        ? "Đã tạo nền ảnh và poster có thể chỉnh sửa."
-        : "Đã tạo layout có thể chỉnh sửa; chưa có ảnh AI vì provider không khả dụng.",
+      // Consumers render IMAGE_ONLY results solely through the image card.
+      message: posterResult.generationType === "AI_GENERATED_IMAGE" ? "" : "Đã tạo layout có thể chỉnh sửa.",
       data: posterResult,
     });
   } catch (error) {

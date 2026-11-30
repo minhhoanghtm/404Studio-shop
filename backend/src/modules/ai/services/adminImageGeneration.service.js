@@ -1,10 +1,13 @@
 import fs from "fs";
+import fsp from "fs/promises";
 import path from "path";
 import crypto from "crypto";
+import sharp from "sharp";
 import aiRouter from "./aiRouter.service.js";
 import AdminDesignProject from "../models/adminDesignProject.model.js";
 import AdminImageJob from "../models/adminImageJob.model.js";
 import Product from "../../products/product.model.js";
+import { getBackendListenConfig } from "../../../configs/network.config.js";
 import * as tools from "./adminAiTools.service.js";
 
 // Ensure local asset upload directory exists
@@ -13,16 +16,173 @@ const REFERENCES_DIR = path.resolve(process.cwd(), "uploads", "ai_references");
 if (!fs.existsSync(DESIGNS_DIR)) fs.mkdirSync(DESIGNS_DIR, { recursive: true });
 if (!fs.existsSync(REFERENCES_DIR)) fs.mkdirSync(REFERENCES_DIR, { recursive: true });
 
+const ALLOWED_RASTER_FORMATS = new Set(["png", "jpeg", "webp"]);
+const MAX_GENERATED_IMAGE_BYTES = 20 * 1024 * 1024;
+
+function resolvePublicBaseUrl(reqBaseUrl = null) {
+  const configured = String(process.env.PUBLIC_BASE_URL || "").trim().replace(/\/$/, "");
+  if (configured) return configured;
+  if (reqBaseUrl) return String(reqBaseUrl).trim().replace(/\/$/, "");
+  return getBackendListenConfig(process.env).publicUrl;
+}
+
+export function buildImageCacheKey(params = {}) {
+  const normalized = {
+    mode: params.mode || "IMAGE_GENERATION",
+    campaign: params.campaign || "",
+    productCategory: params.productCategory || "",
+    productIdentity: params.productIdentity || params.productName || params.productId || "",
+    occasion: params.occasion || "",
+    artDirection: params.artDirection || "",
+    style: params.style || "editorial_neutral",
+    colorPalette: params.colorPalette || "",
+    aspectRatio: params.aspectRatio || "",
+    preset: params.preset || "instagram_portrait",
+    width: Number(params.width || 1080),
+    height: Number(params.height || 1350),
+    typographyRequirements: params.typographyRequirements || "",
+    promotionalCopy: params.promotionalCopy || "",
+    discountText: params.discountText || "",
+    campaignDates: params.campaignDates || params.dateText || "",
+    title: params.title || "",
+    subtitle: params.subtitle || "",
+    ctaText: params.ctaText || "",
+    visualDirection: params.visualDirection || "",
+    requestedProvider: params.requestedProvider || "auto",
+    nonce: params.regenerate ? crypto.randomUUID() : "deterministic",
+  };
+  return crypto.createHash("sha256").update(JSON.stringify(normalized)).digest("hex");
+}
+
+export function buildGroundedImagePrompt(brief = {}, realProduct = null) {
+  const segments = [
+    "Photorealistic luxury fashion campaign visual for ATELIER VÉRITÉ.",
+  ];
+  const primarySubject = [brief.productCategory, brief.productIdentity, realProduct?.name].filter(Boolean).join(" / ");
+  if (primarySubject) {
+    segments.push(`Primary featured subject MUST clearly showcase: ${primarySubject}.`);
+  }
+  if (brief.campaign) segments.push(`Campaign event theme: ${brief.campaign}.`);
+  if (brief.occasion) segments.push(`Occasion & setting: ${brief.occasion}.`);
+  if (brief.visualDirection) segments.push(`Visual & art direction: ${brief.visualDirection}.`);
+  if (brief.artDirection) segments.push(`Composition & lighting: ${brief.artDirection}.`);
+  if (brief.style) segments.push(`Design style: ${brief.style}.`);
+  if (brief.colorPalette) segments.push(`Color palette: ${brief.colorPalette}.`);
+  if (brief.campaignDates || brief.dateText) segments.push(`Campaign dates reference: ${brief.campaignDates || brief.dateText}.`);
+  if (brief.discountText) {
+    segments.push(`Authorized promotion highlight: ${brief.discountText}.`);
+  } else {
+    segments.push("Do NOT invent or render any unrequested discount percentage such as 30%, 40%, 50%, or 70%.");
+  }
+  if (brief.promotionalCopy) segments.push(`Copy context: ${brief.promotionalCopy}.`);
+  if (brief.typographyRequirements) segments.push(`Typography mood: ${brief.typographyRequirements}.`);
+  if (realProduct) {
+    segments.push(`Frame editorial scene tailored for ${realProduct.name}; keep studio realism and balanced negative space.`);
+  }
+  segments.push("High-craft editorial photography, natural fabric/material textures, crisp focus, no watermarks, no distorted anatomy.");
+  return segments.join(" ");
+}
+
+export async function validateAndPersistGeneratedImage({ rawImage, jobId, publicBaseUrl = null }) {
+  let buffer = null;
+  if (Buffer.isBuffer(rawImage?.buffer)) {
+    buffer = rawImage.buffer;
+  } else if (typeof rawImage?.b64Data === "string" && rawImage.b64Data.length > 0) {
+    const cleanB64 = rawImage.b64Data.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, "");
+    buffer = Buffer.from(cleanB64, "base64");
+  } else if (typeof rawImage?.url === "string" && /^data:image\/[a-zA-Z0-9+.-]+;base64,/i.test(rawImage.url)) {
+    const cleanB64 = rawImage.url.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/i, "");
+    buffer = Buffer.from(cleanB64, "base64");
+  } else if (typeof rawImage?.url === "string" && /^https?:\/\//i.test(rawImage.url)) {
+    const res = await fetch(rawImage.url, { signal: AbortSignal.timeout(20000) });
+    if (!res.ok) {
+      const err = new Error(`INVALID_IMAGE_RESPONSE: Failed to download generated image (HTTP ${res.status})`);
+      err.code = "INVALID_IMAGE_RESPONSE";
+      throw err;
+    }
+    const contentType = String(res.headers.get("content-type") || "").toLowerCase();
+    if (contentType && (contentType.includes("svg") || contentType.includes("text/html") || contentType.includes("json"))) {
+      const err = new Error(`INVALID_IMAGE_MIME: Unsupported content type (${contentType})`);
+      err.code = "INVALID_IMAGE_MIME";
+      throw err;
+    }
+    const arr = await res.arrayBuffer();
+    buffer = Buffer.from(arr);
+  }
+
+  if (!buffer || buffer.length === 0 || buffer.length > MAX_GENERATED_IMAGE_BYTES) {
+    const err = new Error("INVALID_IMAGE_PAYLOAD: Generated image binary is empty or exceeds size limit.");
+    err.code = "INVALID_IMAGE_PAYLOAD";
+    throw err;
+  }
+
+  let metadata;
+  let decoded;
+  try {
+    const instance = sharp(buffer, { limitInputPixels: 40000000, failOn: "error" });
+    metadata = await instance.metadata();
+    if (!metadata?.format || !ALLOWED_RASTER_FORMATS.has(metadata.format) || !metadata.width || !metadata.height) {
+      throw new Error(`Unsupported raster metadata (${metadata?.format || "unknown"})`);
+    }
+    decoded = await instance.toBuffer();
+  } catch (decodeErr) {
+    const err = new Error(`INVALID_IMAGE_DECODE: ${decodeErr.message}`);
+    err.code = "INVALID_IMAGE_DECODE";
+    throw err;
+  }
+
+  if (!decoded || decoded.length === 0) {
+    const err = new Error("INVALID_IMAGE_DECODE: Decoded buffer is empty.");
+    err.code = "INVALID_IMAGE_DECODE";
+    throw err;
+  }
+
+  const ext = metadata.format === "jpeg" ? "jpg" : metadata.format;
+  const mimeType = metadata.format === "jpeg" ? "image/jpeg" : `image/${metadata.format}`;
+  const assetId = `ASSET_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
+  const fileName = `img_${String(jobId).replace(/[^a-zA-Z0-9_-]/g, "")}_${crypto.randomBytes(4).toString("hex")}.${ext}`;
+  const filePath = path.join(DESIGNS_DIR, fileName);
+  const storageKey = `uploads/designs/${fileName}`;
+
+  await fsp.writeFile(filePath, buffer);
+  const sha256 = crypto.createHash("sha256").update(buffer).digest("hex");
+  const baseUrl = resolvePublicBaseUrl(publicBaseUrl);
+
+  return {
+    assetId,
+    storageKey,
+    imageUrl: `${baseUrl}/${storageKey}`,
+    mimeType,
+    width: metadata.width,
+    height: metadata.height,
+    byteSize: buffer.length,
+    sha256,
+  };
+}
+
 export class AdminImageGenerationService {
   /**
-   * 8-Step High-Fidelity Poster Generation Pipeline
+   * Unified Poster & Image Generation Pipeline
+   * Supports explicit IMAGE_GENERATION (raster asset, no fake layout fallback)
+   * and EDITABLE_LAYOUT (multi-layer studio project).
    */
   async generatePosterPipeline({
+    mode = "EDITABLE_LAYOUT",
+    campaign = "",
+    productCategory = "",
+    productIdentity = "",
+    occasion = "",
+    artDirection = "",
+    colorPalette = "",
+    aspectRatio = "",
+    typographyRequirements = "",
+    promotionalCopy = "",
     title,
     subtitle,
     discountText,
     badgeText,
     dateText,
+    campaignDates = "",
     ctaText,
     style = "editorial_neutral",
     visualDirection = "",
@@ -30,6 +190,9 @@ export class AdminImageGenerationService {
     productId = null,
     productName = null,
     requestedProvider = "auto",
+    regenerate = false,
+    conversationId = null,
+    publicBaseUrl = null,
     authContext = {},
   }) {
     // ── Step 1 & 2: Understand Request & Retrieve Real Business Context ──
@@ -37,6 +200,7 @@ export class AdminImageGenerationService {
     const presetInfo = brandKit.presets.find((p) => p.id === preset) || brandKit.presets[0];
     const width = presetInfo.width || 1080;
     const height = presetInfo.height || 1350;
+    const effectiveRatio = aspectRatio || (width === height ? "1:1" : width > height ? `${width}:${height}` : "4:5");
 
     let realProduct = null;
     if (productId) {
@@ -50,20 +214,224 @@ export class AdminImageGenerationService {
       ? new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(realProduct.new_price)
       : null;
 
-    // ── Step 3: Construct Creative Prompt & Brief ──
-    const safeVisualDirection = String(visualDirection || `${title || "fashion campaign"}; ${subtitle || "editorial launch"}`).slice(0, 1200);
-    const productContext = realProduct
-      ? `Create only an editorial background around the supplied original product cutout (${realProduct.name}). Do not generate, alter, imitate, or place a replacement product, logo, colorway, or print.`
-      : "Do not include product logos, prices, campaign text, or watermarks.";
-    const imageGenPrompt = [
-      "Photorealistic fashion campaign background for ATELIER VÉRITÉ.",
-      `Creative direction from the administrator: ${safeVisualDirection}.`,
-      `Requested visual style: ${style}.`,
-      productContext,
-      "Reserve uncluttered negative space for editable Vietnamese typography; natural skin and fabric realism if a person is requested; physically plausible studio lighting and shadows; no text rendered in image; no watermark; no distorted anatomy or objects.",
-    ].join(" ");
+    // ── Step 3: Construct Subject-Grounded Creative Prompt & Cache Key ──
+    const promptParams = {
+      mode,
+      campaign,
+      productCategory,
+      productIdentity,
+      occasion,
+      artDirection,
+      style,
+      colorPalette,
+      aspectRatio: effectiveRatio,
+      preset,
+      width,
+      height,
+      typographyRequirements,
+      promotionalCopy,
+      discountText: discountText || "",
+      campaignDates: campaignDates || dateText || "",
+      title: title || "",
+      subtitle: subtitle || "",
+      ctaText: ctaText || "",
+      visualDirection: visualDirection || [campaign, productCategory || productIdentity, title, subtitle].filter(Boolean).join("; "),
+      requestedProvider,
+    };
 
-    // ── Step 4: Generate Real Raster Image Asset via Provider ──
+    const imageGenPrompt =
+      mode === "IMAGE_GENERATION"
+        ? buildGroundedImagePrompt(promptParams, realProduct)
+        : [
+            "Photorealistic fashion campaign background for ATELIER VÉRITÉ.",
+            `Creative direction from the administrator: ${String(visualDirection || `${title || "fashion campaign"}; ${subtitle || "editorial launch"}`).slice(0, 1200)}.`,
+            `Requested visual style: ${style}.`,
+            realProduct
+              ? `Create only an editorial background around the supplied original product cutout (${realProduct.name}). Do not generate, alter, imitate, or place a replacement product, logo, colorway, or print.`
+              : "Do not include product logos, prices, campaign text, or watermarks.",
+            "Reserve uncluttered negative space for editable Vietnamese typography; natural skin and fabric realism if a person is requested; physically plausible studio lighting and shadows; no text rendered in image; no watermark; no distorted anatomy or objects.",
+          ].join(" ");
+
+    const cacheKey = buildImageCacheKey({ ...promptParams, prompt: imageGenPrompt, regenerate });
+
+    // ── IMAGE_GENERATION STRICT FLOW (No AI_ASSISTED_LAYOUT fallback, Real ImageJob + Validation) ──
+    if (mode === "IMAGE_GENERATION") {
+      // Cache lookup scoped strictly by adminId + full-parameter cacheKey (skipped on regenerate)
+      if (!regenerate && authContext.userId) {
+        const cachedJob = await AdminImageJob.findOne({
+          adminId: authContext.userId,
+          cacheKey,
+          status: "COMPLETED",
+        }).sort({ createdAt: -1 }).lean();
+
+        if (cachedJob?.storageKey && cachedJob?.resultImageUrl) {
+          const cachedFilePath = path.resolve(process.cwd(), cachedJob.storageKey);
+          if (fs.existsSync(cachedFilePath)) {
+            return {
+              success: true,
+              generationStatus: "COMPLETED",
+              generationType: "AI_GENERATED_IMAGE",
+              responseMode: "IMAGE_ONLY",
+              cached: true,
+              jobId: cachedJob.jobId,
+              imageId: cachedJob.assetId || cachedJob.jobId,
+              imageUrl: cachedJob.resultImageUrl,
+              mimeType: cachedJob.mimeType || "image/png",
+              width: cachedJob.width || width,
+              height: cachedJob.height || height,
+              aspectRatio: effectiveRatio,
+              designId: cachedJob.designId || null,
+              preset,
+              imageProviderUsed: cachedJob.provider,
+              imageModelUsed: cachedJob.model,
+              promptParams,
+            };
+          }
+        }
+      }
+
+      const jobId = `JOB_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
+      const job = new AdminImageJob({
+        jobId,
+        adminId: authContext.userId || null,
+        conversationId: conversationId || null,
+        cacheKey,
+        prompt: imageGenPrompt,
+        provider: requestedProvider || "auto",
+        model: "pending",
+        status: "PROCESSING",
+        progress: 25,
+        requestParams: promptParams,
+      });
+      await job.save();
+
+      try {
+        const genWidth = width > height ? 1792 : 1024;
+        const genHeight = height > width ? 1792 : 1024;
+        const imgRes = await aiRouter.executeImageGenerationWithFallback({
+          prompt: imageGenPrompt,
+          width: genWidth,
+          height: genHeight,
+          n: 1,
+          requestedProvider,
+          authContext,
+        });
+
+        const rawImage = imgRes?.images?.[0];
+        if (!rawImage || (!rawImage.url && !rawImage.b64Data && !rawImage.buffer)) {
+          const err = new Error("EMPTY_IMAGE_RESPONSE: Image provider returned no image data.");
+          err.code = "EMPTY_IMAGE_RESPONSE";
+          throw err;
+        }
+
+        const persisted = await validateAndPersistGeneratedImage({
+          rawImage,
+          jobId,
+          publicBaseUrl,
+        });
+
+        const imageProviderUsed = imgRes.actualProvider || imgRes.primaryProvider || "unknown";
+        const imageModelUsed = imgRes.model || "unknown";
+
+        const designName = `AI Poster — ${campaign || productCategory || title || "Thiết kế"} (${new Date().toLocaleDateString("vi-VN")})`;
+        const project = new AdminDesignProject({
+          adminId: authContext.userId,
+          editability: "FLATTENED_IMAGE",
+          name: designName,
+          preset,
+          width: persisted.width,
+          height: persisted.height,
+          background: {
+            type: "image",
+            value: persisted.imageUrl,
+            textureStyle: style,
+            brightness: 1,
+          },
+          layers: [],
+          thumbnailUrl: persisted.imageUrl,
+          status: "draft",
+          promptHistory: [
+            {
+              prompt: imageGenPrompt,
+              provider: imageProviderUsed,
+              model: imageModelUsed,
+              generatedAt: new Date(),
+            },
+          ],
+          metadata: {
+            jobId,
+            assetId: persisted.assetId,
+            storageKey: persisted.storageKey,
+            mimeType: persisted.mimeType,
+            sha256: persisted.sha256,
+            imageProvider: imageProviderUsed,
+            imageModel: imageModelUsed,
+            generationType: "AI_GENERATED_IMAGE",
+            promptParams,
+          },
+        });
+        await project.save();
+
+        job.status = "COMPLETED";
+        job.progress = 100;
+        job.provider = imageProviderUsed;
+        job.model = imageModelUsed;
+        job.resultImageUrl = persisted.imageUrl;
+        job.assetId = persisted.assetId;
+        job.storageKey = persisted.storageKey;
+        job.mimeType = persisted.mimeType;
+        job.sha256 = persisted.sha256;
+        job.width = persisted.width;
+        job.height = persisted.height;
+        job.byteSize = persisted.byteSize;
+        job.designId = project._id;
+        job.variants = [{ url: persisted.imageUrl, width: persisted.width, height: persisted.height }];
+        await job.save();
+
+        return {
+          success: true,
+          generationStatus: "COMPLETED",
+          generationType: "AI_GENERATED_IMAGE",
+          responseMode: "IMAGE_ONLY",
+          cached: false,
+          jobId,
+          imageId: persisted.assetId,
+          imageUrl: persisted.imageUrl,
+          storageKey: persisted.storageKey,
+          mimeType: persisted.mimeType,
+          width: persisted.width,
+          height: persisted.height,
+          aspectRatio: effectiveRatio,
+          designId: project._id,
+          name: project.name,
+          preset: project.preset,
+          background: project.background,
+          layers: project.layers,
+          imageProviderUsed,
+          imageModelUsed,
+          promptParams,
+        };
+      } catch (err) {
+        job.status = "FAILED";
+        job.errorReason = err.message;
+        await job.save();
+
+        const providerAudit = await aiRouter.getImageProviderAuditMatrix().catch(() => []);
+        return {
+          success: false,
+          generationStatus: "FAILED",
+          generationType: "FAILED",
+          responseMode: "IMAGE_ERROR",
+          jobId,
+          errorCode: err.code || "IMAGE_GENERATION_FAILED",
+          errorMessage: err.message,
+          providerAudit,
+          promptParams,
+        };
+      }
+    }
+
+    // ── EDITABLE_LAYOUT FLOW (explicit Studio layered layout draft) ──
     let generatedBgUrl = null;
     let imageProviderUsed = null;
     let imageModelUsed = null;
@@ -80,8 +448,14 @@ export class AdminImageGenerationService {
         authContext,
       });
 
-      generatedBgUrl = imgRes.images?.[0]?.url || null;
-      if (!generatedBgUrl) throw new Error("Image provider returned no image URL");
+      const rawImage = imgRes.images?.[0];
+      if (!rawImage || (!rawImage.url && !rawImage.b64Data)) throw new Error("Image provider returned no image URL");
+      const persisted = await validateAndPersistGeneratedImage({
+        rawImage,
+        jobId: `LAY_${Date.now()}`,
+        publicBaseUrl,
+      });
+      generatedBgUrl = persisted.imageUrl;
       imageProviderUsed = imgRes.actualProvider || imgRes.primaryProvider || "openai";
       imageModelUsed = imgRes.model || "dall-e-3";
     } catch (err) {

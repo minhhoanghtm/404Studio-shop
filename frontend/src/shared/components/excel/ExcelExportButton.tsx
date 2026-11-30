@@ -108,7 +108,12 @@ export const ExcelExportButton: React.FC<ExcelExportButtonProps> = ({
         productsApi.getProducts({ limit: 500 }),
         categoriesApi.getCategories(),
       ]);
-      let prods = prodRes.data || (prodRes as any) || [];
+      const rawProds = prodRes?.data ?? (prodRes as any);
+      let prods = Array.isArray(rawProds)
+        ? rawProds
+        : Array.isArray(rawProds?.products)
+          ? rawProds.products
+          : [];
       const cats = catRes.data || (catRes as any) || [];
 
       if (!Array.isArray(prods) || prods.length === 0) {

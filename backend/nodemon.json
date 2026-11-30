@@ -1,0 +1,18 @@
+{
+  "watch": ["src"],
+  "ext": "js,mjs,cjs,json",
+  "ignore": [
+    "src/**/__tests__/**",
+    "src/**/*.test.js",
+    "src/**/*.spec.js",
+    "src/scratch/**",
+    "test-results/**",
+    "tmp/**",
+    "uploads/**",
+    "load-tests/**",
+    "scripts/**",
+    "seed/**",
+    "*.log"
+  ],
+  "delay": 500
+}

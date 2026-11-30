@@ -8,15 +8,7 @@ import {
   Plus,
   Send,
   Loader2,
-  TrendingUp,
-  Package,
-  Palette,
-  ShoppingBag,
-  Layers,
-  ChevronDown,
-  Paperclip,
   Image as ImageIcon,
-  Cpu,
 } from 'lucide-react';
 import { useAdminAiStore } from '../../stores/useAdminAiStore';
 import { adminAiApi } from '../../api/adminAiApi';
@@ -34,19 +26,13 @@ export const AdminAiSidebar: React.FC = () => {
   const {
     isSidebarOpen,
     isExpanded,
-    activeMode,
-    activeProvider,
     messages,
     isLoading,
     attachments,
-    toggleSidebar,
     closeSidebar,
     toggleExpanded,
-    setMode,
-    setActiveProvider,
     addAttachment,
     removeAttachment,
-    clearAttachments,
     newConversation,
     sendMessage,
   } = useAdminAiStore();
@@ -193,72 +179,41 @@ export const AdminAiSidebar: React.FC = () => {
         </div>
       </div>
 
-      {/* Provider Selector & Mode Bar */}
-      <div className="px-3 py-2 border-b border-[var(--border)] bg-[var(--bg)] flex items-center justify-between gap-2 text-xs">
-        {/* Model Provider Dropdown */}
-        <div className="flex items-center gap-1.5">
-          <Cpu className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-          <select
-            value={activeProvider}
-            onChange={(e) => setActiveProvider(e.target.value)}
-            className="bg-[var(--surface)] text-[var(--text)] border border-[var(--border)] rounded px-2 py-0.5 text-[11px] font-mono outline-none cursor-pointer focus:border-[var(--accent)]"
-            title="Lựa chọn AI Model Provider"
-          >
-            <option value="auto">⚡ Auto (Thông minh)</option>
-            <option value="openai">🟢 OpenAI (GPT-4o & GPT Image)</option>
-            <option value="gemini">🔵 Google Gemini 2.0</option>
-            <option value="claude">🟣 Anthropic Claude 3.5</option>
-            <option value="deepseek">🔷 DeepSeek V3</option>
-          </select>
-        </div>
-
-        {/* Mode Selector */}
-        <div className="flex items-center gap-1 overflow-x-auto text-[10px] font-mono">
-          {[
-            { id: 'auto', label: 'Tự Động' },
-            { id: 'analytics', label: 'Doanh Thu' },
-            { id: 'marketing', label: 'Marketing' },
-            { id: 'creative', label: 'Poster' },
-          ].map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setMode(m.id)}
-              className={`px-2 py-0.5 rounded shrink-0 transition-all cursor-pointer ${
-                activeMode === m.id
-                  ? 'bg-[var(--accent)] text-[var(--accent-contrast)] font-bold'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {/* Chat Messages Log */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 font-sans text-xs overscroll-contain">
-        {messages.map((msg, idx) => (
-          <div key={idx} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
-            <div
-              className={`max-w-[92%] p-3.5 rounded-2xl leading-relaxed whitespace-pre-wrap ${
-                msg.role === 'user'
-                  ? 'bg-[var(--accent)] text-[var(--accent-contrast)] font-medium rounded-tr-xs shadow-sm'
-                  : 'bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] rounded-tl-xs shadow-sm'
-              }`}
-            >
-              {msg.role === 'assistant' ? <SafeMarkdown content={msg.content} /> : msg.content}
-            </div>
+        {messages.map((msg, idx) => {
+          const isImageOnly =
+            msg.role === 'assistant' &&
+            msg.cardType === 'poster_preview' &&
+            (msg.cardData?.generationType === 'AI_GENERATED_IMAGE' || msg.cardData?.responseMode === 'IMAGE_ONLY');
+          const showTextBubble = msg.role === 'user' || (!isImageOnly && Boolean(msg.content?.trim()));
 
-            {/* Injected Generative Card Presentation */}
-            {msg.cardType === 'kpi_metrics' && <AdminAiKpiCard data={msg.cardData} />}
-            {msg.cardType === 'chart_line' && <AdminAiChartCard data={msg.cardData} type="line" />}
-            {msg.cardType === 'chart_bar' && <AdminAiChartCard data={msg.cardData} type="bar" />}
-            {msg.cardType === 'poster_preview' && <AdminAiPosterCard data={msg.cardData} />}
-            {msg.cardType === 'product_list' && <AdminAiProductListCard data={msg.cardData} />}
-            {msg.cardType === 'confirmation_required' && <AdminAiConfirmationCard data={msg.cardData} />}
-          </div>
-        ))}
+          return (
+            <div key={idx} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
+              {showTextBubble && (
+                <div
+                  className={`max-w-[92%] p-3.5 rounded-2xl leading-relaxed whitespace-pre-wrap ${
+                    msg.role === 'user'
+                      ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border border-[var(--accent)] font-medium rounded-tr-xs shadow-sm'
+                      : 'bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] rounded-tl-xs shadow-sm'
+                  }`}
+                >
+                  {msg.role === 'assistant' ? <SafeMarkdown content={msg.content} /> : msg.content}
+                </div>
+              )}
+
+              {/* Injected Generative Card Presentation */}
+              {msg.cardType === 'kpi_metrics' && <AdminAiKpiCard data={msg.cardData} />}
+              {msg.cardType === 'chart_line' && <AdminAiChartCard data={msg.cardData} type="line" />}
+              {msg.cardType === 'chart_bar' && <AdminAiChartCard data={msg.cardData} type="bar" />}
+              {(msg.cardType === 'poster_preview' || msg.cardType === 'image_error') && (
+                <AdminAiPosterCard data={msg.cardData} />
+              )}
+              {msg.cardType === 'product_list' && <AdminAiProductListCard data={msg.cardData} />}
+              {msg.cardType === 'confirmation_required' && <AdminAiConfirmationCard data={msg.cardData} />}
+            </div>
+          );
+        })}
 
         {isLoading && (
           <div className="flex items-center gap-2 p-3 bg-[var(--surface)] border border-[var(--border)] rounded-2xl w-fit text-[var(--text-muted)] text-xs shadow-sm">

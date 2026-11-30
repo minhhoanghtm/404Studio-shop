@@ -69,6 +69,31 @@ export default defineConfig(({ mode, command }) => {
         '@': path.resolve(__dirname, './src'),
       },
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id: string) {
+            if (id.includes('node_modules')) {
+              if (id.includes('lucide-react')) {
+                return 'vendor-icons';
+              }
+              if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/react-router-dom/')) {
+                return 'vendor-react';
+              }
+              if (id.includes('motion')) {
+                return 'vendor-motion';
+              }
+              if (id.includes('socket.io-client')) {
+                return 'vendor-socket';
+              }
+              if (id.includes('zustand')) {
+                return 'vendor-state';
+              }
+            }
+          },
+        },
+      },
+    },
     ...(requiresServerEnv
       ? {
           server: {
@@ -80,7 +105,47 @@ export default defineConfig(({ mode, command }) => {
                 target: backendTarget,
                 ws: true,
                 changeOrigin: true,
+                configure: (proxy) => {
+                  proxy.on('error', (err) => {
+                    console.warn(`[Vite Proxy WS] ${err.message}`);
+                  });
+                },
               },
+              '/api': {
+                target: backendTarget,
+                changeOrigin: true,
+                secure: false,
+                timeout: 120000,
+                proxyTimeout: 120000,
+                configure: (proxy) => {
+                  proxy.on('error', (err, _req, res) => {
+                    if (res && 'writeHead' in res && !res.headersSent) {
+                      res.writeHead(502, { 'Content-Type': 'application/json' });
+                      res.end(
+                        JSON.stringify({
+                          success: false,
+                          code: 'BACKEND_UNAVAILABLE',
+                          message: `Máy chủ backend tạm thời không phản hồi (${err.message}).`,
+                        })
+                      );
+                    }
+                  });
+                },
+              },
+              '/uploads': {
+                target: backendTarget,
+                changeOrigin: true,
+                secure: false,
+                timeout: 120000,
+                proxyTimeout: 120000,
+              },
+            },
+          },
+          preview: {
+            host,
+            port: previewPort,
+            strictPort,
+            proxy: {
               '/api': {
                 target: backendTarget,
                 changeOrigin: true,
@@ -89,14 +154,8 @@ export default defineConfig(({ mode, command }) => {
               '/uploads': {
                 target: backendTarget,
                 changeOrigin: true,
-                secure: false,
               },
             },
-          },
-          preview: {
-            host,
-            port: previewPort,
-            strictPort,
           },
         }
       : {}),

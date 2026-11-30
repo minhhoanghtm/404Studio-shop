@@ -312,10 +312,106 @@ export const favoritesApi = {
 // ============================================================================
 // REVIEWS APIs
 // ============================================================================
+export interface CreateReviewPayload {
+  productId: string;
+  orderId: string;
+  rating: number;
+  comment: string;
+  consentToDisplay: boolean;
+  images?: File[];
+}
+
+export interface AdminReviewFilter {
+  status?: 'pending' | 'approved' | 'rejected';
+  featured?: boolean;
+  page?: number;
+  limit?: number;
+  search?: string;
+  productId?: string;
+}
+
+export interface ModerateReviewPayload {
+  status?: 'pending' | 'approved' | 'rejected';
+  featured?: boolean;
+  featuredOrder?: number;
+  staffNote?: string;
+}
+
 export const reviewsApi = {
-  getProductReviews: (productId: string) => api.get<ApiResponse<any[]>>(`/reviews/${productId}`),
-  createReview: (payload: { productId: string; rating: number; comment: string; orderId?: string }) =>
-    api.post<ApiResponse<any>>('/reviews', payload),
+  getProductReviews: (productId: string, params?: { page?: number; limit?: number }) => {
+    const query = new URLSearchParams();
+    if (params?.page) query.set('page', params.page.toString());
+    if (params?.limit) query.set('limit', params.limit.toString());
+    const qs = query.toString();
+    return api.get<ApiResponse<any>>(`/products/${encodeURIComponent(productId)}/reviews${qs ? `?${qs}` : ''}`);
+  },
+  getFeaturedReviews: () => api.get<ApiResponse<any[]>>('/reviews/featured'),
+  createReview: (payload: FormData | CreateReviewPayload) => {
+    if (payload instanceof FormData) {
+      return api.post<ApiResponse<any>>('/reviews', payload);
+    }
+    const formData = new FormData();
+    formData.append('productId', payload.productId);
+    formData.append('orderId', payload.orderId);
+    formData.append('rating', String(payload.rating));
+    formData.append('comment', payload.comment);
+    formData.append('consentToDisplay', payload.consentToDisplay ? 'true' : 'false');
+    if (payload.images && payload.images.length > 0) {
+      payload.images.forEach((file) => {
+        formData.append('images', file);
+      });
+    }
+    return api.post<ApiResponse<any>>('/reviews', formData);
+  },
+  checkCanReview: async (productId: string): Promise<{ canReview: boolean; orderId?: string }> => {
+    try {
+      const res = await ordersApi.getMyOrders();
+      const rawOrders: any = res?.data || res;
+      const ordersList: any[] = Array.isArray(rawOrders) ? rawOrders : (rawOrders.orders || rawOrders.items || []);
+      for (const order of ordersList) {
+        const isDelivered = order.status === 'delivered' || order.status === 'Đã giao hàng' || order.status === 'Đã giao thành công';
+        if (isDelivered && Array.isArray(order.items)) {
+          const matchedItem = order.items.find((item: any) => {
+            const pId = String(item.product_id || item.product?._id || item.product || item.id || '');
+            return pId === String(productId);
+          });
+          if (matchedItem) {
+            return { canReview: true, orderId: order._id || order.id };
+          }
+        }
+      }
+      return { canReview: false };
+    } catch {
+      return { canReview: false };
+    }
+  },
+
+  // Admin / Staff Moderation APIs
+  getAdminReviews: (params?: AdminReviewFilter) => {
+    const query = new URLSearchParams();
+    if (params?.status) query.set('status', params.status);
+    if (params?.featured !== undefined) query.set('featured', String(params.featured));
+    if (params?.page) query.set('page', String(params.page));
+    if (params?.limit) query.set('limit', String(params.limit));
+    if (params?.search) query.set('search', params.search);
+    if (params?.productId) query.set('productId', params.productId);
+    const qs = query.toString();
+    return api.get<ApiResponse<{ reviews: any[]; pagination: any }>>(`/admin/reviews${qs ? `?${qs}` : ''}`);
+  },
+
+  moderateReview: (reviewId: string, payload: ModerateReviewPayload) => {
+    return api.patch<ApiResponse<any>>(`/admin/reviews/${encodeURIComponent(reviewId)}`, payload);
+  },
+
+  reorderFeaturedReviews: async (items: Array<{ id: string; featuredOrder: number }>) => {
+    return Promise.all(
+      items.map((item) =>
+        api.patch<ApiResponse<any>>(`/admin/reviews/${encodeURIComponent(item.id)}`, {
+          featuredOrder: item.featuredOrder,
+        })
+      )
+    );
+  },
 };
 
 // ============================================================================
@@ -410,8 +506,13 @@ export const campaignsApi = {
 // SHIPPING APIs
 // ============================================================================
 export const shippingApi = {
-  calculateFee: (payload: { toDistrictId?: number; toWardCode?: string; weight?: number }) =>
-    api.post<ApiResponse<{ totalFee: number; serviceFee?: number }>>('/shipping/fee', payload),
+  getProvinces: () => api.get<ApiResponse<any[]>>('/shipping/provinces'),
+  getDistricts: (provinceId: number) =>
+    api.get<ApiResponse<any[]>>(`/shipping/districts?provinceId=${encodeURIComponent(provinceId)}`),
+  getWards: (districtId: number) =>
+    api.get<ApiResponse<any[]>>(`/shipping/wards?districtId=${encodeURIComponent(districtId)}`),
+  calculateFee: (payload: { districtId?: number; wardCode?: string; weight?: number; serviceTypeId?: number }) =>
+    api.post<ApiResponse<{ total?: number; service_fee?: number; is_fallback?: boolean }>>('/shipping/calculate-fee', payload),
 };
 
 // ============================================================================
@@ -481,8 +582,17 @@ export const aiApi = {
 // ============================================================================
 export const adminApi = {
   getStats: () => api.get<ApiResponse<any>>('/order/admin/kpi'),
-  getRevenue: (type: 'week' | 'month' | 'year' = 'month') =>
-    api.get<ApiResponse<any>>(`/order/admin/revenue?type=${type}`),
+  getRevenue: (
+    type: 'week' | 'month' | 'quarter' | '90d' | 'year' | 'custom' = 'month',
+    params?: { startDate?: string; endDate?: string }
+  ) => {
+    const query = new URLSearchParams({ type });
+    if (params?.startDate) query.set('startDate', params.startDate);
+    if (params?.endDate) query.set('endDate', params.endDate);
+    return api.get<ApiResponse<Array<{ date: string; revenue: number; orders?: number }>>>(
+      `/order/admin/revenue?${query.toString()}`
+    );
+  },
   getOrderStats: (userId?: string) =>
     api.get<ApiResponse<any>>(`/order/admin/stats${userId ? `?userId=${userId}` : ''}`),
   getVoucherStats: () => api.get<ApiResponse<any>>('/vouchers/admin/stats'),
@@ -511,6 +621,16 @@ export const adminApi = {
     api.put<ApiResponse<any>>(`/user/admin/${id}/status`, { status }),
   getConversations: () => api.get<ApiResponse<any[]>>('/admin/conversations'),
   getMessages: (conversationId: string) => api.get<ApiResponse<any[]>>(`/admin/messages/${conversationId}`),
+  getProducts: (params?: { category?: string; sort?: string; page?: number; limit?: number; search?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.category && params.category !== 'all') query.set('category', params.category);
+    if (params?.sort) query.set('sort', params.sort);
+    if (params?.page) query.set('page', params.page.toString());
+    if (params?.limit) query.set('limit', params.limit.toString());
+    if (params?.search) query.set('q', params.search);
+    const qs = query.toString();
+    return api.get<ApiResponse<{ products: any[]; pagination?: any }>>(`/products/admin${qs ? `?${qs}` : ''}`);
+  },
   createProduct: (data: any) => api.post<ApiResponse<any>>('/products', data),
   updateProduct: (id: string, data: any) => api.put<ApiResponse<any>>(`/products/${id}`, data),
   createAdminFormProduct: (data: any) => api.post<ApiResponse<any>>('/products/admin-form', data),

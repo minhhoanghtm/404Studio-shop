@@ -62,7 +62,7 @@ export const CartSummary: React.FC<CartSummaryProps> = ({
 
       <button
         onClick={onProceedToCheckout}
-        className="w-full py-4 px-6 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold text-xs uppercase tracking-widest rounded-xl transition-all flex items-center justify-center gap-2 shadow-xl hover:scale-[1.01]"
+        className="w-full py-4 px-6 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-semibold text-xs uppercase tracking-widest rounded-xl transition-all flex items-center justify-center gap-2 shadow-xl hover:scale-[1.01]"
       >
         <span>{vi.cart.checkoutCta}</span>
         <ArrowRight className="w-4 h-4" />

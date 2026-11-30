@@ -74,6 +74,7 @@ app.use("/uploads", express.static("uploads"));
 // REST APIs mapping
 app.use(apiTracingMiddleware);
 app.use("/api", maintenanceMiddleware, rootRouter);
+app.use(maintenanceMiddleware, rootRouter);
 
 // Centralized error routing
 app.use(errorHandler);

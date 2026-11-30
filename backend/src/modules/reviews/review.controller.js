@@ -1,51 +1,69 @@
 import reviewService from "./review.service.js";
 import { successResponse } from "../../common/responses/index.js";
-import { getSystemSettings } from "../../common/utils/featureFlags.js";
-import { AppError } from "../../common/exceptions/AppError.js";
 
-export const getReviewsByProductIdController = async (req, res, next) => {
+/**
+ * POST /reviews
+ * Customer creates a review with optional images
+ */
+export const createReviewController = async (req, res, next) => {
   try {
-    const { productId } = req.params;
-    const reviews = await reviewService.getReviewsByProductId(productId);
+    const userId = req.user?.userId || req.user?._id;
+    const review = await reviewService.createReview(userId, req.body, req.files);
+    return successResponse(res, review, "Gửi đánh giá thành công. Đánh giá sẽ được hiển thị sau khi duyệt.", 201);
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * GET /products/:id/reviews
+ * Public endpoint to fetch approved reviews for a product with pagination
+ */
+export const getProductReviewsController = async (req, res, next) => {
+  try {
+    const productId = req.params.id || req.params.productId;
+    const result = await reviewService.getProductReviews(productId, req.query);
+    return successResponse(res, result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * GET /reviews/featured
+ * Public endpoint to fetch featured approved reviews (cached in Redis 5 min)
+ */
+export const getFeaturedReviewsController = async (req, res, next) => {
+  try {
+    const reviews = await reviewService.getFeaturedReviews();
     return successResponse(res, reviews);
   } catch (error) {
     next(error);
   }
 };
 
-export const createReviewController = async (req, res, next) => {
+/**
+ * GET /admin/reviews
+ * Admin/Staff endpoint to filter and paginate reviews
+ */
+export const getAdminReviewsController = async (req, res, next) => {
   try {
-    const user_id = req.user?.userId;
-    const review = await reviewService.createReview(user_id, req.body);
-    return successResponse(res, review, "Thêm đánh giá thành công", 201);
+    const result = await reviewService.getAdminReviews(req.query);
+    return successResponse(res, result);
   } catch (error) {
     next(error);
   }
 };
 
-export const updateReviewController = async (req, res, next) => {
+/**
+ * PATCH /admin/reviews/:id
+ * Admin/Staff endpoint to moderate a review (approve, reject, pin/unpin, featuredOrder, staffNote)
+ */
+export const moderateReviewController = async (req, res, next) => {
   try {
-    const { reviewId } = req.params;
-    const settings = await getSystemSettings();
-    if (settings?.disallowReviewEditDelete && req.user?.role !== "admin") {
-      throw new AppError("Chính sách hệ thống không cho phép chỉnh sửa đánh giá sản phẩm sau khi đã đăng.", 403, "REVIEW_MODIFICATION_DISABLED");
-    }
-    const review = await reviewService.updateReview(reviewId, req.body);
-    return successResponse(res, review, "Cập nhật đánh giá thành công");
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const deleteReviewController = async (req, res, next) => {
-  try {
-    const { reviewId } = req.params;
-    const settings = await getSystemSettings();
-    if (settings?.disallowReviewEditDelete && req.user?.role !== "admin") {
-      throw new AppError("Chính sách hệ thống không cho phép xóa đánh giá sản phẩm đã đăng.", 403, "REVIEW_MODIFICATION_DISABLED");
-    }
-    await reviewService.deleteReview(reviewId);
-    return successResponse(res, null, "Xóa đánh giá thành công");
+    const reviewId = req.params.id || req.params.reviewId;
+    const updatedReview = await reviewService.moderateReview(reviewId, req.body, req.user);
+    return successResponse(res, updatedReview, "Cập nhật đánh giá thành công");
   } catch (error) {
     next(error);
   }

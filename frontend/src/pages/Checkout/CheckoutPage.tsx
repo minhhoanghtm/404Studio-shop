@@ -3,26 +3,35 @@ import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useCartStore } from '@/shared/stores/useCartStore';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
 import { useToastStore } from '@/shared/stores/useToastStore';
-import { checkoutReservationsApi, ordersApi, paymentsApi } from '@/shared/api';
+import {
+  checkoutReservationsApi,
+  ordersApi,
+  paymentsApi,
+  shippingApi,
+  vouchersApi,
+} from '@/shared/api';
 import { CartItem, ShippingAddress } from '@/shared/types';
 import { ShippingAddressForm } from './components/ShippingAddressForm';
 import { DeliveryMethodSelector } from './components/DeliveryMethodSelector';
 import { PaymentMethodSelector } from './components/PaymentMethodSelector';
 import type { PaymentMethod } from './components/PaymentMethodSelector';
 import { CheckoutSummary } from './components/CheckoutSummary';
+import { ErrorState, LoadingState } from '@/shared/components/StatePanel';
 import { vi } from '@/shared/locales/vi/common';
-import { ArrowLeft, AlertTriangle, Trash2 } from 'lucide-react';
+import { ArrowLeft, AlertTriangle, Trash2, Lock } from 'lucide-react';
+
+const CHECKOUT_STEPS = [
+  { num: '01', label: 'Thông tin giao hàng', anchor: '#sec-co-customer' },
+  { num: '02', label: 'Vận chuyển', anchor: '#sec-co-delivery' },
+  { num: '03', label: 'Thanh toán', anchor: '#sec-co-payment' },
+  { num: '04', label: 'Xác nhận', anchor: '#sec-co-summary' },
+];
 
 export const CheckoutPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const reservationId = searchParams.get('reservationId');
-  const {
-    items,
-    appliedCoupon,
-    clearCart,
-    removeInvalidItems,
-  } = useCartStore();
+  const { items, appliedCoupon, clearCart, removeInvalidItems, removeCoupon } = useCartStore();
 
   const { user } = useAuthStore();
   const { addToast } = useToastStore();
@@ -30,32 +39,121 @@ export const CheckoutPage: React.FC = () => {
   const [reservationLoading, setReservationLoading] = useState(Boolean(reservationId));
   const [reservationError, setReservationError] = useState('');
 
+  const [voucherCodeOverride, setVoucherCodeOverride] = useState<string | null>(null);
+  const [voucherStatusText, setVoucherStatusText] = useState('');
+  const [voucherErrorText, setVoucherErrorText] = useState('');
+  const [voucherValidating, setVoucherValidating] = useState(false);
+
+  const [ghnEstimateFee, setGhnEstimateFee] = useState<number | null>(null);
+  const [ghnLoading, setGhnLoading] = useState(false);
+
   useEffect(() => {
     let active = true;
-    if (!reservationId) { setReservedItems([]); setReservationLoading(false); setReservationError(''); return () => { active = false; }; }
-    setReservationLoading(true); setReservationError('');
-    void checkoutReservationsApi.get(reservationId).then((response) => {
-      if (!active) return;
-      const reservation = response.data;
-      if (!reservation || reservation.status !== 'ACTIVE' || !Array.isArray(reservation.items) || reservation.items.length === 0) throw new Error('Phiên giữ hàng đã hết hạn hoặc không hợp lệ.');
-      setReservedItems(reservation.items.map((item: any) => ({ productId: String(item.productId || item.product_id || ''), variantId: item.variantId || item.product_variant_id || undefined, productSlug: String(item.slug || ''), name: String(item.name || 'Sản phẩm'), price: Number(item.unitPrice ?? item.price ?? 0), quantity: Number(item.quantity), selectedColor: String(item.color || 'Mặc định'), selectedColorHex: '#1E1E24', selectedSize: String(item.size || 'Freesize'), image: String(item.image || '') })));
-    }).catch((error) => { if (active) { setReservedItems([]); setReservationError(error instanceof Error ? error.message : 'Không thể tải phiên giữ hàng.'); } }).finally(() => { if (active) setReservationLoading(false); });
-    return () => { active = false; };
+    if (!reservationId) {
+      setReservedItems([]);
+      setReservationLoading(false);
+      setReservationError('');
+      return () => {
+        active = false;
+      };
+    }
+    setReservationLoading(true);
+    setReservationError('');
+    void checkoutReservationsApi
+      .get(reservationId)
+      .then((response) => {
+        if (!active) return;
+        const reservation = response.data;
+        if (
+          !reservation ||
+          reservation.status !== 'ACTIVE' ||
+          !Array.isArray(reservation.items) ||
+          reservation.items.length === 0
+        ) {
+          throw new Error('Phiên giữ hàng đã hết hạn hoặc không hợp lệ.');
+        }
+        setReservedItems(
+          reservation.items.map((item: any) => ({
+            productId: String(item.productId || item.product_id || ''),
+            variantId: item.variantId || item.product_variant_id || undefined,
+            productSlug: String(item.slug || ''),
+            name: String(item.name || 'Sản phẩm'),
+            price: Number(item.unitPrice ?? item.price ?? 0),
+            quantity: Number(item.quantity),
+            selectedColor: String(item.color || 'Mặc định'),
+            selectedColorHex: '#1E1E24',
+            selectedSize: String(item.size || 'Freesize'),
+            image: String(item.image || ''),
+          }))
+        );
+      })
+      .catch((error) => {
+        if (active) {
+          setReservedItems([]);
+          setReservationError(
+            error instanceof Error ? error.message : 'Không thể tải phiên giữ hàng.'
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setReservationLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [reservationId]);
 
+  const effectiveVoucherCode =
+    voucherCodeOverride === null ? appliedCoupon?.code || '' : voucherCodeOverride;
+
   const checkoutItems = reservationId ? reservedItems : items;
-  const quoteKey = JSON.stringify({ items: checkoutItems.map((item) => ({ product_id: item.productId, ...(item.variantId && /^[a-f\d]{24}$/i.test(item.variantId) ? { variant_id: item.variantId } : {}), quantity: item.quantity })), ...(appliedCoupon?.code ? { voucher_code: appliedCoupon.code } : {}), ...(reservationId ? { reservation_id: reservationId } : {}) });
-  const [quote, setQuote] = useState<NonNullable<Awaited<ReturnType<typeof ordersApi.quote>>['data']> | null>(null);
+  const quoteKey = JSON.stringify({
+    items: checkoutItems.map((item) => ({
+      product_id: item.productId,
+      ...(item.variantId && /^[a-f\d]{24}$/i.test(item.variantId)
+        ? { variant_id: item.variantId }
+        : {}),
+      quantity: item.quantity,
+    })),
+    ...(effectiveVoucherCode ? { voucher_code: effectiveVoucherCode } : {}),
+    ...(reservationId ? { reservation_id: reservationId } : {}),
+  });
+
+  const [quote, setQuote] = useState<
+    NonNullable<Awaited<ReturnType<typeof ordersApi.quote>>['data']> | null
+  >(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [quoteError, setQuoteError] = useState('');
 
   useEffect(() => {
     let active = true;
     const input = JSON.parse(quoteKey);
-    if (reservationLoading || reservationError || !input.items.length) { setQuote(null); setQuoteLoading(false); setQuoteError(''); return () => { active = false; }; }
-    setQuote(null); setQuoteLoading(true); setQuoteError('');
-    void ordersApi.quote(input).then((response) => { if (active && response.data) setQuote(response.data); }).catch((error) => { if (active) setQuoteError(error instanceof Error ? error.message : 'Không thể tính đơn hàng.'); }).finally(() => { if (active) setQuoteLoading(false); });
-    return () => { active = false; };
+    if (reservationLoading || reservationError || !input.items.length) {
+      setQuote(null);
+      setQuoteLoading(false);
+      setQuoteError('');
+      return () => {
+        active = false;
+      };
+    }
+    setQuote(null);
+    setQuoteLoading(true);
+    setQuoteError('');
+    void ordersApi
+      .quote(input)
+      .then((response) => {
+        if (active && response.data) setQuote(response.data);
+      })
+      .catch((error) => {
+        if (active)
+          setQuoteError(error instanceof Error ? error.message : 'Không thể tính đơn hàng.');
+      })
+      .finally(() => {
+        if (active) setQuoteLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [quoteKey, reservationLoading, reservationError]);
 
   const objectId = /^[a-f\d]{24}$/i;
@@ -83,21 +181,93 @@ export const CheckoutPage: React.FC = () => {
   const shipping = quote?.shipping ?? 0;
   const tax = quote?.tax ?? 0;
   const total = quote?.total ?? 0;
-  const quotedItems = checkoutItems.map((item) => ({ ...item, price: quote?.items.find((line) => line.product_id === item.productId && String(line.variant_id || '') === String(item.variantId && objectId.test(item.variantId) ? item.variantId : ''))?.unitPrice ?? item.price }));
+  const quotedItems = checkoutItems.map((item) => ({
+    ...item,
+    price:
+      quote?.items.find(
+        (line) =>
+          line.product_id === item.productId &&
+          String(line.variant_id || '') ===
+            String(item.variantId && objectId.test(item.variantId) ? item.variantId : '')
+      )?.unitPrice ?? item.price,
+  }));
 
-  if (reservationLoading) return <div role="status" className="p-8">Đang tải phiên giữ hàng...</div>;
-  if (reservationError) return <div role="alert" className="p-8">{reservationError}</div>;
+  const handleGhnLocationChange = async (loc: { districtId?: number; wardCode?: string }) => {
+    if (!loc.districtId || !loc.wardCode) {
+      setGhnEstimateFee(null);
+      return;
+    }
+    setGhnLoading(true);
+    try {
+      const res = await shippingApi.calculateFee({
+        districtId: loc.districtId,
+        wardCode: loc.wardCode,
+        weight: Math.max(500, checkoutItems.length * 450),
+      });
+      const fee = Number(res?.data?.total ?? res?.data?.service_fee ?? 0);
+      setGhnEstimateFee(fee > 0 ? fee : null);
+    } catch {
+      setGhnEstimateFee(null);
+    } finally {
+      setGhnLoading(false);
+    }
+  };
+
+  const handleApplyVoucher = async (code: string) => {
+    setVoucherValidating(true);
+    setVoucherErrorText('');
+    setVoucherStatusText('');
+    try {
+      const res = await vouchersApi.applyVoucher(code, subtotal || 1000000);
+      const ok = res?.success !== false;
+      if (!ok) {
+        throw new Error(res?.message || 'Mã ưu đãi không hợp lệ.');
+      }
+      setVoucherCodeOverride(code);
+      setVoucherStatusText(`Đã gửi yêu cầu xác thực mã ${code} tới máy chủ.`);
+    } catch (err: any) {
+      setVoucherErrorText(
+        err?.message || 'Mã ưu đãi không hợp lệ, đã hết hạn hoặc chưa đủ điều kiện áp dụng.'
+      );
+    } finally {
+      setVoucherValidating(false);
+    }
+  };
+
+  const handleRemoveVoucher = () => {
+    setVoucherCodeOverride('');
+    setVoucherStatusText('');
+    setVoucherErrorText('');
+    removeCoupon();
+  };
+
+  if (reservationLoading) {
+    return (
+      <div className="max-w-4xl mx-auto py-16 px-4">
+        <LoadingState label="Đang tải phiên giữ hàng từ máy chủ..." />
+      </div>
+    );
+  }
+  if (reservationError) {
+    return (
+      <div className="max-w-4xl mx-auto py-16 px-4">
+        <ErrorState message={reservationError} />
+      </div>
+    );
+  }
   if (checkoutItems.length === 0) {
     return (
-      <div className="w-full bg-[var(--bg)] text-[var(--text)] min-h-[70vh] flex items-center justify-center p-8">
-        <div className="text-center space-y-4">
-          <h2 className="font-display text-3xl text-[var(--text)]">Túi mua sắm trống</h2>
-          <p className="text-xs text-[var(--text-muted)]">Vui lòng chọn sản phẩm trước khi tiến hành thanh toán.</p>
+      <div className="w-full bg-[var(--bg-page)] text-[var(--text-primary)] min-h-[70vh] flex items-center justify-center p-8">
+        <div className="text-center space-y-4 max-w-md border border-[var(--border)] bg-[var(--bg-card)] p-10">
+          <h2 className="font-serif text-3xl text-[var(--text-primary)]">Túi mua sắm trống</h2>
+          <p className="text-xs text-[var(--text-muted)]">
+            Vui lòng chọn sản phẩm trước khi tiến hành thanh toán.
+          </p>
           <Link
             to="/products"
-            className="inline-block px-6 py-3 bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[#9E7B15] font-semibold text-xs uppercase tracking-widest rounded-lg shadow-md"
+            className="inline-flex min-h-[44px] items-center justify-center px-6 py-3 bg-[var(--accent)] text-[var(--accent-contrast)] font-mono font-semibold text-xs uppercase tracking-widest"
           >
-            Quay lại cửa hàng
+            Quay lại kho lưu trữ
           </Link>
         </div>
       </div>
@@ -113,7 +283,13 @@ export const CheckoutPage: React.FC = () => {
     e.preventDefault();
     if (!quote || quoteLoading || quoteError) return;
 
-    if (!formData.firstName || !formData.lastName || !formData.addressLine1 || !formData.city || !formData.postalCode) {
+    if (
+      !formData.firstName ||
+      !formData.lastName ||
+      !formData.addressLine1 ||
+      !formData.city ||
+      !formData.postalCode
+    ) {
       addToast({
         type: 'error',
         title: 'Địa chỉ chưa đầy đủ',
@@ -138,7 +314,14 @@ export const CheckoutPage: React.FC = () => {
       let order: any;
       if (!orderId) {
         const response = await ordersApi.createOrder({
-          items: quotedItems.map((item) => ({ product_id: item.productId, ...(item.variantId && objectId.test(item.variantId) ? { variant_id: item.variantId } : {}), quantity: item.quantity, price: item.price })),
+          items: quotedItems.map((item) => ({
+            product_id: item.productId,
+            ...(item.variantId && objectId.test(item.variantId)
+              ? { variant_id: item.variantId }
+              : {}),
+            quantity: item.quantity,
+            price: item.price,
+          })),
           shipping_address: {
             full_name: `${formData.firstName} ${formData.lastName}`.trim(),
             phone: formData.phone,
@@ -149,7 +332,7 @@ export const CheckoutPage: React.FC = () => {
           },
           payment_method: paymentMethod,
           ...(reservationId ? { reservation_id: reservationId } : {}),
-          ...(appliedCoupon?.code ? { voucher_code: appliedCoupon.code } : {}),
+          ...(effectiveVoucherCode ? { voucher_code: effectiveVoucherCode } : {}),
         });
         order = response.order || response.data?.order || response.data;
         orderId = order?._id || order?.id;
@@ -182,9 +365,10 @@ export const CheckoutPage: React.FC = () => {
         addToast({
           type: 'error',
           title: 'Yêu cầu đăng nhập',
-          message: 'Chức năng đặt hàng hiện yêu cầu đăng nhập tài khoản. Đang chuyển hướng đến trang đăng nhập...',
+          message:
+            'Chức năng đặt hàng hiện yêu cầu đăng nhập tài khoản. Đang chuyển hướng đến trang đăng nhập...',
         });
-        setTimeout(() => navigate('/account/login?redirect=/checkout'), 1600);
+        setTimeout(() => navigate('/login?redirect=/checkout'), 1600);
         return;
       }
       addToast({
@@ -198,51 +382,97 @@ export const CheckoutPage: React.FC = () => {
   };
 
   return (
-    <div className="w-full bg-[var(--bg-page)] text-[var(--text-primary)] min-h-screen py-16 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-10">
-        <div className="flex items-center justify-between border-b border-[var(--border)] pb-6">
-          <div>
+    <div className="w-full bg-[var(--bg-page)] text-[var(--text-primary)] min-h-screen py-10 sm:py-14 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-8">
+        {/* Top Editorial Header */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border)] pb-6">
+          <div className="space-y-2">
             <Link
               to="/cart"
-              className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-[var(--accent)] hover:underline mb-2"
+              className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent)] hover:underline"
             >
               <ArrowLeft className="w-3.5 h-3.5" /> Trở lại túi mua sắm
             </Link>
-            <h1 className="font-display text-3xl sm:text-4xl text-[var(--text-primary)]">
+            <h1 className="font-serif text-3xl sm:text-5xl font-normal text-[var(--text-primary)] leading-tight">
               {vi.checkout.title}
             </h1>
           </div>
-          <p className="text-xs text-[var(--text-muted)] font-sans hidden sm:block">
-            {vi.checkout.subtitle}
-          </p>
+          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--status-success)] border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-2 self-start sm:self-end">
+            <Lock className="w-3.5 h-3.5" />
+            <span>Quiet Luxury Checkout · 256-Bit</span>
+          </div>
         </div>
 
-        {/* Cảnh báo sản phẩm lỗi / dữ liệu mẫu kèm nút Xóa sản phẩm lỗi */}
+        {/* 4-Step Editorial Progress Bar */}
+        <nav
+          aria-label="Tiến trình hoàn tất đơn hàng"
+          className="bg-[var(--bg-alt)] border border-[var(--border)] p-3.5 sm:p-4"
+        >
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {CHECKOUT_STEPS.map((st, idx) => (
+              <a
+                key={st.num}
+                href={st.anchor}
+                className="flex flex-col gap-1.5 text-left p-2.5 bg-[var(--bg-card)] border border-[var(--border)] hover:border-[var(--accent)] transition-colors"
+              >
+                <span className="font-mono av-num-tabular text-[10px] tracking-[0.14em] text-[var(--accent)] font-semibold">
+                  BƯỚC {st.num}
+                </span>
+                <span className="text-xs font-medium text-[var(--text-primary)]">{st.label}</span>
+                <span
+                  className={`h-0.5 w-full ${
+                    idx === 0 ? 'bg-[var(--accent)]' : 'bg-[var(--border)]'
+                  }`}
+                />
+              </a>
+            ))}
+          </div>
+        </nav>
+
+        {/* Invalid Sample Product Warning */}
         {invalidItems.length > 0 && (
-          <div className="bg-red-950/40 border border-red-500/40 rounded-sm p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 backdrop-blur-sm">
+          <div className="bg-red-950/15 border border-[var(--status-error)]/40 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="flex items-center gap-2 text-red-400 font-medium text-sm">
+              <div className="flex items-center gap-2 text-[var(--status-error)] font-medium text-sm">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>Phát hiện {invalidItems.length} sản phẩm dữ liệu mẫu chưa có mã Backend</span>
               </div>
               <p className="text-xs text-[var(--text-secondary)]">
-                Sản phẩm lỗi: <strong className="text-[var(--text-primary)]">{invalidItems.map((it) => it.name).join(', ')}</strong>. Vui lòng xóa các mục này để tiếp tục thanh toán an toàn.
+                Sản phẩm lỗi:{' '}
+                <strong className="text-[var(--text-primary)]">
+                  {invalidItems.map((it) => it.name).join(', ')}
+                </strong>
+                . Vui lòng xóa các mục này để tiếp tục thanh toán an toàn.
               </p>
             </div>
             <button
               type="button"
               onClick={() => removeInvalidItems()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-red-600/30 hover:bg-red-600/50 text-red-200 border border-red-500/60 rounded text-xs font-mono font-medium transition-colors shrink-0 shadow-sm"
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 border border-[var(--status-error)] text-[var(--status-error)] hover:bg-[var(--status-error)] hover:text-white text-xs font-mono font-medium transition-colors shrink-0"
             >
               <Trash2 className="w-3.5 h-3.5" /> Xóa sản phẩm lỗi ({invalidItems.length})
             </button>
           </div>
         )}
 
-        <form onSubmit={handlePlaceOrder} className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-          <div className="lg:col-span-8 space-y-8">
-            <ShippingAddressForm formData={formData} onChange={handleChange} />
-            {quote && <DeliveryMethodSelector baseShipping={shipping} />}
+        {/* Responsive 60/40 Split Workspace */}
+        <form
+          onSubmit={handlePlaceOrder}
+          className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start"
+        >
+          <div className="lg:col-span-7 space-y-6">
+            <ShippingAddressForm
+              formData={formData}
+              onChange={handleChange}
+              onGhnLocationChange={handleGhnLocationChange}
+            />
+            {quote && (
+              <DeliveryMethodSelector
+                baseShipping={shipping}
+                ghnEstimateFee={ghnEstimateFee}
+                ghnLoading={ghnLoading}
+              />
+            )}
             <PaymentMethodSelector
               method={paymentMethod}
               onSelectMethod={(method) => {
@@ -250,7 +480,8 @@ export const CheckoutPage: React.FC = () => {
                   addToast({
                     type: 'info',
                     title: 'Đơn hàng đang chờ thanh toán',
-                    message: 'Để tránh tạo hoặc thanh toán trùng, hãy hoàn tất hoặc liên hệ hỗ trợ cho đơn hàng hiện tại.',
+                    message:
+                      'Để tránh tạo hoặc thanh toán trùng, hãy hoàn tất hoặc liên hệ hỗ trợ cho đơn hàng hiện tại.',
                   });
                   return;
                 }
@@ -259,17 +490,29 @@ export const CheckoutPage: React.FC = () => {
             />
           </div>
 
-          <div className="lg:col-span-4">
-            {quoteLoading ? <div role="status" className="p-4">Đang tính đơn hàng...</div> : quoteError ? <div role="alert" className="p-4">{quoteError}</div> : quote && <CheckoutSummary
-              items={quotedItems}
-              subtotal={subtotal}
-              discount={discount}
-              shipping={shipping}
-              tax={tax}
-              total={total}
-              isProcessing={isProcessing}
-              onSubmit={handlePlaceOrder}
-            />}
+          <div id="sec-co-summary" className="lg:col-span-5">
+            {quoteLoading ? (
+              <LoadingState label="Đang xác thực báo giá từ máy chủ..." />
+            ) : quoteError ? (
+              <ErrorState title="Không thể tính báo giá đơn hàng" message={quoteError} />
+            ) : quote ? (
+              <CheckoutSummary
+                items={quotedItems}
+                subtotal={subtotal}
+                discount={discount}
+                shipping={shipping}
+                tax={tax}
+                total={total}
+                isProcessing={isProcessing}
+                onSubmit={handlePlaceOrder}
+                activeVoucherCode={effectiveVoucherCode || undefined}
+                voucherStatusText={voucherStatusText}
+                voucherErrorText={voucherErrorText}
+                voucherValidating={voucherValidating}
+                onApplyVoucher={handleApplyVoucher}
+                onRemoveVoucher={handleRemoveVoucher}
+              />
+            ) : null}
           </div>
         </form>
       </div>

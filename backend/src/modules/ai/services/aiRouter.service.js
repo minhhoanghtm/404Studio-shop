@@ -27,6 +27,129 @@ export class AIRouter {
     return policy.allowPaidFallback && policy.monthlyBudgetUsd > 0;
   }
 
+  async getImageProviderAuditMatrix() {
+    const policy = this.getImageRoutingPolicy();
+    const specs = [
+      {
+        id: "comfyui",
+        envVars: ["COMFYUI_ENABLED", "COMFYUI_BASE_URL", "COMFYUI_WORKFLOW_PATH"],
+        keyPresent: Boolean(process.env.COMFYUI_WORKFLOW_PATH && process.env.COMFYUI_BASE_URL),
+        enabled: String(process.env.COMFYUI_ENABLED).toLowerCase() === "true",
+        modelConfigured: "local-workflow",
+        imageGenerationSupported: true,
+      },
+      {
+        id: "cloudflare",
+        envVars: ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_IMAGE_MODEL"],
+        keyPresent: Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN),
+        enabled: Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN),
+        modelConfigured: process.env.CLOUDFLARE_IMAGE_MODEL || "@cf/black-forest-labs/flux-1-schnell",
+        imageGenerationSupported: true,
+      },
+      {
+        id: "pollinations",
+        envVars: ["POLLINATIONS_API_KEY", "POLLINATIONS_IMAGE_MODEL"],
+        keyPresent: Boolean(process.env.POLLINATIONS_API_KEY),
+        enabled: Boolean(process.env.POLLINATIONS_API_KEY),
+        modelConfigured: process.env.POLLINATIONS_IMAGE_MODEL || "black-forest-labs/flux.1-schnell",
+        imageGenerationSupported: true,
+      },
+      {
+        id: "openai",
+        envVars: ["OPENAI_API_KEY", "OPENAI_IMAGE_MODEL", "OPENAI_BASE_URL"],
+        keyPresent: Boolean(process.env.OPENAI_API_KEY),
+        enabled: Boolean(process.env.OPENAI_API_KEY) && policy.allowPaidFallback,
+        modelConfigured: process.env.OPENAI_IMAGE_MODEL || "gpt-image-1-mini",
+        imageGenerationSupported: true,
+      },
+      {
+        id: "gemini",
+        envVars: ["GEMINI_API_KEY", "GEMINI_IMAGE_MODEL"],
+        keyPresent: Boolean(process.env.GEMINI_API_KEY),
+        enabled: Boolean(process.env.GEMINI_API_KEY) && policy.allowPaidFallback,
+        modelConfigured: process.env.GEMINI_IMAGE_MODEL || "imagen-3.0-generate-002",
+        imageGenerationSupported: true,
+      },
+      {
+        id: "flux",
+        envVars: ["FLUX_API_KEY", "FLUX_IMAGE_MODEL"],
+        keyPresent: Boolean(process.env.FLUX_API_KEY),
+        enabled: false,
+        modelConfigured: process.env.FLUX_IMAGE_MODEL || "black-forest-labs/flux-1-schnell",
+        imageGenerationSupported: false,
+      },
+      {
+        id: "openrouter",
+        envVars: ["OPENROUTER_API_KEY"],
+        keyPresent: Boolean(process.env.OPENROUTER_API_KEY),
+        enabled: false,
+        modelConfigured: "chat/embeddings only (no image adapter)",
+        imageGenerationSupported: false,
+      },
+    ];
+
+    const matrix = [];
+    for (const s of specs) {
+      const provider = providerRegistry.getProvider(s.id);
+      const profile = provider?.getImageCostProfile?.() || { kind: "UNKNOWN", estimatedCostUsd: null };
+      const allowedByPolicy = provider ? this.isImageProviderAllowed(provider, policy) : false;
+
+      let finalStatus = "NOT_CONFIGURED";
+      let authStatus = s.keyPresent ? "UNVERIFIED" : "MISSING_API_KEY";
+      let connectivityStatus = "NOT_TESTED";
+      let quotaStatus = profile.kind === "ZERO_COST_LOCAL" ? "LOCAL_ZERO_COST" : "UNKNOWN";
+      let budgetStatus = allowedByPolicy ? "ALLOWED" : "BUDGET_BLOCKED";
+      let requiredUserAction = "";
+
+      if (s.id === "openrouter" || s.id === "flux") {
+        // Neither adapter can send a direct image-generation request in this
+        // deployment. A Flux key alone must not misleadingly appear to be the
+        // remaining requirement for a runnable provider.
+        finalStatus = "MODEL_NOT_SUPPORTED";
+        connectivityStatus = "NOT_APPLICABLE";
+        requiredUserAction = s.id === "openrouter"
+          ? "OpenRouter chỉ hỗ trợ Chat/Vision/Embedding trong hệ thống; cấu hình ComfyUI local, Cloudflare Workers AI hoặc Pollinations để tạo ảnh."
+          : "FluxProvider hiện chưa có direct endpoint adapter khả dụng; hãy dùng ComfyUI, Cloudflare Workers AI hoặc Pollinations.";
+      } else if (s.id === "comfyui") {
+        const st = await provider.getStatus();
+        finalStatus = st === PROVIDER_STATUS.LOCAL_PROVIDER_UNAVAILABLE ? "SERVICE_OFFLINE" : "NOT_TESTED";
+        authStatus = "NOT_REQUIRED";
+        connectivityStatus = st === PROVIDER_STATUS.LOCAL_PROVIDER_UNAVAILABLE ? "OFFLINE_OR_UNCONFIGURED" : "CONFIGURED_UNVERIFIED";
+        requiredUserAction = "Chạy ComfyUI local, đặt COMFYUI_ENABLED=true, COMFYUI_BASE_URL và COMFYUI_WORKFLOW_PATH tới workflow JSON hợp lệ.";
+      } else if (!s.keyPresent) {
+        finalStatus = "MISSING_API_KEY";
+        requiredUserAction = `Cần cấu hình biến môi trường ${s.envVars.join(" / ")} ở backend.`;
+      } else if (!allowedByPolicy) {
+        finalStatus = "BUDGET_BLOCKED";
+        requiredUserAction = profile.kind === "METERED_UNKNOWN"
+          ? "Đặt AI_IMAGE_ALLOW_METERED_FREE_TIER=true nếu tài khoản có hạn mức phù hợp."
+          : "Đang tắt paid fallback (AI_IMAGE_ALLOW_PAID_FALLBACK=false hoặc AI_IMAGE_MONTHLY_BUDGET_USD=0).";
+      } else {
+        const st = await provider.getStatus();
+        finalStatus = st === PROVIDER_STATUS.CONNECTED ? "AVAILABLE" : st === PROVIDER_STATUS.INVALID_KEY ? "INVALID_API_KEY" : "NOT_TESTED";
+        authStatus = st === PROVIDER_STATUS.INVALID_KEY ? "INVALID_API_KEY" : st === PROVIDER_STATUS.CONNECTED ? "VERIFIED" : "CONFIGURED_UNVERIFIED";
+        connectivityStatus = st === PROVIDER_STATUS.CONNECTED ? "REACHABLE" : "NOT_TESTED";
+      }
+
+      matrix.push({
+        provider: s.id,
+        name: provider?.name || "OpenRouter Gateway",
+        envVars: s.envVars,
+        keyPresent: s.keyPresent,
+        enabled: s.enabled,
+        modelConfigured: s.modelConfigured,
+        imageGenerationSupported: s.imageGenerationSupported,
+        authStatus,
+        quotaStatus,
+        budgetStatus,
+        connectivityStatus,
+        finalStatus,
+        requiredUserAction,
+      });
+    }
+    return matrix;
+  }
+
   async getImageCandidates({ requestedProvider = "auto" } = {}) {
     const policy = this.getImageRoutingPolicy();
     const freePriority = ["comfyui", "cloudflare", "pollinations"];
@@ -34,13 +157,21 @@ export class AIRouter {
     const requested = requestedProvider === "premium_paid" ? paidPriority : requestedProvider === "auto" ? freePriority : [requestedProvider];
     const priority = requestedProvider === "auto" && policy.allowPaidFallback ? [...freePriority, ...paidPriority] : requested;
     const candidates = [];
+    let blockedByBudgetCount = 0;
     for (const id of priority) {
       const provider = providerRegistry.getProvider(id);
-      if (!provider || !provider.hasCapability(AI_CAPABILITIES.IMAGE_GENERATION) || !this.isImageProviderAllowed(provider, policy)) continue;
+      if (!provider || !provider.hasCapability(AI_CAPABILITIES.IMAGE_GENERATION)) continue;
+      if (!this.isImageProviderAllowed(provider, policy)) {
+        const st = await provider.getStatus();
+        if (st === PROVIDER_STATUS.CONNECTED || st === PROVIDER_STATUS.CONFIGURED_UNVERIFIED) {
+          blockedByBudgetCount += 1;
+        }
+        continue;
+      }
       const status = await provider.getStatus();
       if (status === PROVIDER_STATUS.CONNECTED || status === PROVIDER_STATUS.CONFIGURED_UNVERIFIED) candidates.push(provider);
     }
-    return { policy, candidates };
+    return { policy, candidates, blockedByBudgetCount };
   }
 
   /**
@@ -231,14 +362,24 @@ export class AIRouter {
    * Execute Image Generation with Quota and Budget Enforcement
    */
   async executeImageGenerationWithFallback({ prompt, width = 1024, height = 1024, n = 1, requestedProvider = "auto", authContext = {} }) {
-    const { policy, candidates } = await this.getImageCandidates({ requestedProvider });
+    const settings = await AdminAiSettings.getSettings();
+    const effectiveRequestedProvider =
+      requestedProvider && requestedProvider !== "auto"
+        ? requestedProvider
+        : settings.imageDefaultProvider || "auto";
+
+    const { policy, candidates, blockedByBudgetCount } = await this.getImageCandidates({ requestedProvider: effectiveRequestedProvider });
     if (!candidates.length) {
+      if (blockedByBudgetCount > 0) {
+        const error = new Error("BUDGET_BLOCKED: Provider tạo ảnh đã có key nhưng bị chặn bởi chính sách ngân sách / paid fallback (AI_IMAGE_ALLOW_PAID_FALLBACK=false hoặc AI_IMAGE_MONTHLY_BUDGET_USD=0).");
+        error.code = "BUDGET_BLOCKED";
+        throw error;
+      }
       const error = new Error("NO_ELIGIBLE_FREE_IMAGE_PROVIDER: No configured zero-cost provider is available. Paid and unverified-metered providers remain blocked by policy.");
       error.code = "NO_ELIGIBLE_FREE_IMAGE_PROVIDER";
       throw error;
     }
 
-    const settings = await AdminAiSettings.getSettings();
     const startTime = Date.now();
     let lastError = null;
     for (let index = 0; index < candidates.length; index += 1) {

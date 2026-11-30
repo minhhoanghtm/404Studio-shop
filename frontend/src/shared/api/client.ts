@@ -226,6 +226,14 @@ export const refreshAccessToken = async (): Promise<string> => {
       const token = data?.data?.accessToken || data?.accessToken;
       const newRefreshToken = data?.data?.refreshToken || data?.refreshToken;
 
+      if (res.status >= 500) {
+        throw new ApiError(
+          data?.message || 'Máy chủ tạm thời gián đoạn, vui lòng thử lại.',
+          res.status,
+          { ...data, code: data?.code || 'REFRESH_SERVER_ERROR' }
+        );
+      }
+
       if (!res.ok || !token) {
         const errCode = data?.code || (res.status === 401 ? 'REFRESH_INVALID' : 'REFRESH_FAILED');
         const errMsg = 'Phiên đăng nhập đã hết hạn';
@@ -237,7 +245,10 @@ export const refreshAccessToken = async (): Promise<string> => {
       return token;
     } catch (err: any) {
       if (!(err instanceof ApiError)) {
-        handleAuthSessionExpired('Phiên đăng nhập đã hết hạn');
+        // Transient network / proxy restart error: preserve session instead of forcing logout
+        throw new ApiError('Không thể kết nối máy chủ để làm mới phiên', 0, {
+          code: 'REFRESH_NETWORK_ERROR',
+        });
       }
       throw err;
     } finally {
@@ -283,7 +294,10 @@ export async function request<T = any>(
     if (isJwtExpired(token, 60_000)) {
       try {
         token = await refreshAccessToken();
-      } catch {
+      } catch (refreshErr: any) {
+        if (refreshErr instanceof ApiError && (refreshErr.status === 0 || refreshErr.status >= 500)) {
+          throw refreshErr;
+        }
         // refreshAccessToken already handled auto-logout; rethrow
         throw new ApiError('Phiên đăng nhập đã hết hạn', 401, { code: 'REFRESH_EXPIRED' });
       }
@@ -300,13 +314,29 @@ export async function request<T = any>(
     ? AbortSignal.any([options.signal, controller.signal])
     : controller.signal;
 
+  const method = (options.method || 'GET').toUpperCase();
+  const canRetryGateway = method === 'GET' || method === 'HEAD';
+  const fetchWithGatewayRetry = async (): Promise<Response> => {
+    const delays = [400, 900];
+    let attempt = 0;
+    while (true) {
+      const res = await fetch(url, {
+        ...options,
+        headers,
+        credentials: 'include',
+        signal,
+      });
+      if (canRetryGateway && (res.status === 502 || res.status === 504) && attempt < delays.length && !signal.aborted) {
+        await new Promise((r) => window.setTimeout(r, delays[attempt]));
+        attempt += 1;
+        continue;
+      }
+      return res;
+    }
+  };
+
   try {
-    let response = await fetch(url, {
-      ...options,
-      headers,
-      credentials: 'include',
-      signal,
-    });
+    let response = await fetchWithGatewayRetry();
 
     // 2. Reactive 401 Interception: Attempt single-flight refresh once, then retry
     if (response.status === 401 && !isAuthBypassEndpoint(endpoint)) {

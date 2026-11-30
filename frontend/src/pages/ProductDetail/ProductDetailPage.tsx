@@ -14,6 +14,7 @@ import { ColorVariantSelector } from './components/ColorVariantSelector';
 import { SizeSelector } from './components/SizeSelector';
 import { AddToCartButton } from './components/AddToCartButton';
 import { ProductAccordion } from './components/ProductAccordion';
+import { HorizontalCraftGallery } from './components/HorizontalCraftGallery';
 import { ProductReviewsSection } from './components/ProductReviewsSection';
 import {
   CompleteTheLookSection,
@@ -225,8 +226,29 @@ export const ProductDetailPage: React.FC = () => {
   }
 
   return (
-    <div className="w-full bg-[var(--bg-page)] text-[var(--text-primary)] min-h-screen pt-3 pb-16 sm:pt-5 sm:pb-20 transition-colors duration-300">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
+    <div
+      className="w-full min-h-screen pt-4 pb-16 sm:pt-6 sm:pb-20 transition-colors duration-300 bg-[#0D0D12] text-[#F5EEEB]"
+      style={
+        {
+          '--bg': '#0D0D12',
+          '--bg-page': '#0D0D12',
+          '--bg-card': '#181820',
+          '--bg-alt': '#14141A',
+          '--surface': '#181820',
+          '--text': '#F5EEEB',
+          '--text-primary': '#F5EEEB',
+          '--text-secondary': '#C5BEBA',
+          '--text-muted': '#A39B95',
+          '--border': 'rgba(245, 238, 235, 0.14)',
+          '--accent': '#D4AF37',
+          '--accent-contrast': '#121217',
+          '--input-background': '#14141A',
+          '--input-foreground': '#F5EEEB',
+          '--input-border': 'rgba(245, 238, 235, 0.16)',
+        } as React.CSSProperties
+      }
+    >
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-10">
         {/* Breadcrumb Navigation */}
         <nav
           aria-label="Breadcrumb"
@@ -253,13 +275,13 @@ export const ProductDetailPage: React.FC = () => {
         </nav>
 
         {/* =========================================================================
-            STAGE 1: PRODUCT DETAILS (2 COLUMNS)
-            Left: Sticky Gallery (Contained strictly within this stage)
-            Right: Product Information & Spec Accordion (Natural document scroll)
+            STAGE 1: 65/35 ASYMMETRIC NOIR ATELIER PURCHASE STAGE
+            Left (~65% / 8 cols): Editorial Photography Gallery
+            Right (~35% / 4 cols): Sticky Purchase Panel
             ========================================================================= */}
-        <div className="product-details-stage grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-start relative">
-          {/* Cột Trái: Sticky Product Gallery (6 cols) */}
-          <div className="lg:col-span-6 w-full">
+        <div className="product-details-stage grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start relative">
+          {/* Cột Trái (~65%): Product Gallery */}
+          <div className="lg:col-span-7 xl:col-span-8 w-full">
             <ProductGallery
               images={currentGalleryImages}
               productName={product.name}
@@ -267,8 +289,8 @@ export const ProductDetailPage: React.FC = () => {
             />
           </div>
 
-          {/* Cột Phải: Thông tin tác phẩm & Tương tác mua sắm (6 cols) */}
-          <div className="lg:col-span-6 space-y-6 sm:space-y-7">
+          {/* Cột Phải (~35%): Sticky Purchase Panel & Spec Accordion */}
+          <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-24 self-start space-y-6 bg-[#14141A] border border-white/15 p-6 sm:p-7">
             {/* Header info */}
             <div className="space-y-3 pb-6 border-b border-[var(--border)]">
               <div className="flex items-center justify-between text-xs">
@@ -384,11 +406,20 @@ export const ProductDetailPage: React.FC = () => {
             <ProductAccordion product={product} />
           </div>
         </div>
+      </div>
 
+      {/* =========================================================================
+          STAGE 1B: 5-CHAPTER HORIZONTAL CRAFTSMANSHIP SCROLLTELLING GALLERY
+          Desktop: GSAP ScrollTrigger Pinned Scrubbed Track
+          Mobile & Reduced Motion: Native CSS Scroll-Snap Swipe
+          ========================================================================= */}
+      <div className="mt-14 sm:mt-16">
+        <HorizontalCraftGallery product={product} galleryImages={currentGalleryImages} />
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 pt-12">
         {/* =========================================================================
             STAGE 2: FULL-WIDTH CUSTOMER REVIEWS
-            Extracted out of right accordion into full-width section
-            Sticky gallery ends naturally before this section begins
             ========================================================================= */}
         <ProductReviewsSection
           productId={product.id}

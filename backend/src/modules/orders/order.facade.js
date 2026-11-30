@@ -40,8 +40,8 @@ class OrderFacade {
     return await orderQueries.getKPIs();
   }
 
-  async getRevenueOverview(type) {
-    return await orderQueries.getRevenueOverview(type);
+  async getRevenueOverview(type, options) {
+    return await orderQueries.getRevenueOverview(type, options);
   }
 
   async getOrderStats(userId) {

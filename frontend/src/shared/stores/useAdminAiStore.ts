@@ -31,6 +31,7 @@ interface AdminAiStoreState {
   sendMessage: (content: string, routeContext?: any) => Promise<void>;
   confirmAction: (actionProposal: any) => Promise<boolean>;
   cancelAction: (actionId: string) => Promise<boolean>;
+  regenerateImage: (cardData: any) => Promise<void>;
   fetchInsights: () => Promise<void>;
   loadSettings: () => Promise<void>;
   testConnection: (providerId: string) => Promise<any>;
@@ -140,7 +141,7 @@ export const useAdminAiStore = create<AdminAiStoreState>((set, get) => ({
         const returnedConvId = res.data.conversationId;
         const assistantMsg: AdminAiMessage = {
           role: 'assistant',
-          content: res.data.message,
+          content: res.data.message || '',
           cardType: res.data.cardType as any,
           cardData: res.data.cardData,
           actionProposal: res.data.actionProposal,
@@ -227,6 +228,79 @@ export const useAdminAiStore = create<AdminAiStoreState>((set, get) => ({
     return true;
     } catch (err: any) { set({ error: err.message || 'Không thể hủy xác nhận' }); return false; }
     finally { set({ isLoading: false }); }
+  },
+
+  regenerateImage: async (cardData: any) => {
+    if (get().isLoading) return;
+    set({ isLoading: true, error: null });
+    try {
+      const { conversationId, activeProvider } = get();
+      const params = cardData?.promptParams || {};
+      const res: any = await adminAiApi.generateImage({
+        prompt: params.visualDirection || cardData?.name || '',
+        mode: 'IMAGE_GENERATION',
+        regenerate: true,
+        campaign: params.campaign || '',
+        productCategory: params.productCategory || '',
+        productIdentity: params.productIdentity || '',
+        occasion: params.occasion || '',
+        artDirection: params.artDirection || '',
+        colorPalette: params.colorPalette || '',
+        aspectRatio: params.aspectRatio || '',
+        title: params.title || '',
+        subtitle: params.subtitle || '',
+        discountText: params.discountText || '',
+        style: params.style || 'editorial_neutral',
+        preset: params.preset || cardData?.preset || 'instagram_portrait',
+        provider: params.requestedProvider || activeProvider || 'auto',
+        conversationId,
+      });
+
+      const payload = res?.data;
+      if (res?.success && payload?.generationStatus === 'COMPLETED' && payload?.imageUrl) {
+        set((state) => ({
+          messages: [
+            ...state.messages,
+            {
+              role: 'assistant',
+              content: '',
+              cardType: 'poster_preview',
+              cardData: payload,
+              createdAt: new Date().toISOString(),
+            },
+          ],
+        }));
+      } else {
+        const errMsg = payload?.errorMessage || res?.message || 'Không thể tạo lại ảnh.';
+        set((state) => ({
+          messages: [
+            ...state.messages,
+            {
+              role: 'assistant',
+              content: `Không thể tạo ảnh: ${errMsg}`,
+              cardType: 'image_error',
+              cardData: payload || { generationStatus: 'FAILED', errorMessage: errMsg },
+              createdAt: new Date().toISOString(),
+            },
+          ],
+        }));
+      }
+    } catch (err: any) {
+      set((state) => ({
+        messages: [
+          ...state.messages,
+          {
+            role: 'assistant',
+            content: `Không thể tạo ảnh: ${err?.message || 'Lỗi kết nối.'}`,
+            cardType: 'image_error',
+            cardData: { generationStatus: 'FAILED', errorMessage: err?.message },
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      }));
+    } finally {
+      set({ isLoading: false });
+    }
   },
 
   fetchInsights: async () => {

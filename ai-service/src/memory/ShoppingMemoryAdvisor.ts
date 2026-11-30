@@ -1,8 +1,6 @@
 import { ChatMemory } from './ChatMemory.js';
 import { CandidateProduct, ChatMessage, ShoppingMemoryState } from '../types/index.js';
 
-const PRODUCT_QUERY_PATTERN = /(?:áo|ao|quần|quan|váy|vay|đầm|dam|jacket|blazer|polo|shirt|t[- ]?shirt|thể thao|the thao|sportswear|sport|giày|giay|túi|tui|phụ kiện|phu kien)/iu;
-
 export interface AdvisorContext {
   userId?: string | null;
   role?: string;
@@ -22,7 +20,8 @@ export class ShoppingMemoryAdvisor {
   }
 
   /**
-   * Before advising: Load past messages and extract conversation entity state
+   * Before advising: Load past messages and extract non-destructive turn entity cues.
+   * Topic switches and intent transitions are resolved downstream by the Semantic Planner.
    */
   public async beforeCall(
     conversationId: string,
@@ -32,33 +31,20 @@ export class ShoppingMemoryAdvisor {
     let state = await this.memory.getState(conversationId);
 
     const lower = userPrompt.toLowerCase().trim();
+    const isCartRemovalOrUpdate = /(?:bỏ|bo|xóa|xoa|bớt|bot|giảm|giam|tăng|tang|sửa|sua|cập nhật|cap nhat).*?(?:khỏi\s*giỏ|khoi\s*gio|trong\s*giỏ|trong\s*gio|giỏ\s*hàng|gio\s*hang)/iu.test(lower);
 
-    // 0. Reset selection if user asks for a fresh search: "Tìm áo thun", "Gợi ý đầm dạ hội", "Search váy"
-    if (
-      /^(?:tìm|search|gợi ý|tìm kiếm|xem)/iu.test(lower) ||
-      PRODUCT_QUERY_PATTERN.test(lower) ||
-      /tìm.*(giúp|hộ|cho)|gợi ý.*cho/iu.test(lower)
-    ) {
-      state = await this.memory.updateState(conversationId, {
-        selectedProduct: null,
-        selectedColor: null,
-        selectedSize: null,
-        candidateProducts: [],
-        userIntent: 'SEARCH_PRODUCTS',
-      });
-    }
-
-    // 1. Detect candidate selection: "mẫu đầu tiên", "mẫu 1", "cái đầu", "mẫu số 2", "cái thứ 2"
-    if (state.candidateProducts.length > 0 && !state.selectedProduct) {
+    // 1. Detect candidate selection: "mẫu đầu tiên", "mẫu 1", "cái đầu", "mẫu số 2", "mẫu thứ hai"
+    if (state.candidateProducts.length > 0 && !isCartRemovalOrUpdate) {
       let chosenIndex = -1;
-      if (/mẫu\s*(đầu|1|nhất|tiên)|cái\s*(đầu|1|nhất|tiên)|thứ\s*1/i.test(lower)) {
+      if (/mẫu\s*(đầu|1|nhất|tiên|thứ\s*nhất|thứ\s*1)|cái\s*(đầu|1|nhất|tiên)|thứ\s*(1|nhất)\b/iu.test(lower)) {
         chosenIndex = 0;
-      } else if (/mẫu\s*(2|hai|nhì)|cái\s*(2|hai|nhì)|thứ\s*2/i.test(lower)) {
+      } else if (/mẫu\s*(?:số\s*)?(2|hai|nhì|thứ\s*hai|thứ\s*2)|cái\s*(2|hai|nhì)|thứ\s*(2|hai)\b/iu.test(lower)) {
         chosenIndex = 1;
-      } else if (/mẫu\s*(3|ba)|cái\s*(3|ba)|thứ\s*3/i.test(lower)) {
+      } else if (/mẫu\s*(?:số\s*)?(3|ba|thứ\s*ba|thứ\s*3)|cái\s*(3|ba)|thứ\s*(3|ba)\b/iu.test(lower)) {
         chosenIndex = 2;
+      } else if (/mẫu\s*(?:số\s*)?(4|bốn|tư|thứ\s*tư|thứ\s*4)|cái\s*(4|bốn|tư)|thứ\s*(4|bốn|tư)\b/iu.test(lower)) {
+        chosenIndex = 3;
       } else {
-        // Try matching candidate product name substring
         for (let i = 0; i < state.candidateProducts.length; i++) {
           const candidate = state.candidateProducts[i];
           if (candidate?.name && lower.includes(candidate.name.toLowerCase())) {
@@ -72,13 +58,14 @@ export class ShoppingMemoryAdvisor {
         const selected = state.candidateProducts[chosenIndex];
         state = await this.memory.updateState(conversationId, {
           selectedProduct: selected,
-          userIntent: 'SELECT_VARIANT',
         });
       }
     }
 
     // 2. Extract Color with Unicode boundary
-    const colorMatch = lower.match(/(?:^|[^\p{L}\p{N}])(đen|trắng|be|nâu|xanh|đỏ|hồng|xám|vàng|tím|ghi)(?:$|[^\p{L}\p{N}])/iu);
+    const colorMatch = lower.match(
+      /(?:^|[^\p{L}\p{N}])(?:màu\s+)?(xanh navy|xanh indigo|xanh rêu|xanh dương|trắng kem|đen|trắng|be|nâu|xanh|đỏ|hồng|xám|vàng|tím|ghi|kem|real)(?:$|[^\p{L}\p{N}])/iu
+    );
     if (colorMatch) {
       state = await this.memory.updateState(conversationId, {
         selectedColor: colorMatch[1]?.trim().toLowerCase(),
@@ -86,7 +73,8 @@ export class ShoppingMemoryAdvisor {
     }
 
     // 3. Extract Size with Unicode boundary
-    const sizeMatch = lower.match(/(?:^|[^\p{L}\p{N}])(?:size|cỡ)?\s*([sml]|xl|xxl|2xl|3xl)(?:$|[^\p{L}\p{N}])/iu);
+    const sizeMatch = lower.match(/(?:^|[^\p{L}\p{N}])(?:size|cỡ|kích\s*cỡ)\s*(xxs|xs|[sml]|xl|xxl|2xl|3xl|28|29|30|31|32|33|34)(?:$|[^\p{L}\p{N}])/iu)
+      || lower.match(/(?:^|[^\p{L}\p{N}])(xxs|xs|[sml]|xl|xxl|2xl|3xl)(?:$|[^\p{L}\p{N}])/iu);
     if (sizeMatch && !/oversize/i.test(lower)) {
       const s = (sizeMatch[1] || '').toUpperCase();
       state = await this.memory.updateState(conversationId, {
@@ -103,29 +91,14 @@ export class ShoppingMemoryAdvisor {
       }
     }
 
-    // 5. Intent classification
-    if (/(?:chính\s*sách|chinh\s*sach|đổi\s*trả|doi\s*tra|bảo\s*hành|bao\s*hanh|giao\s*hàng|giao\s*hang|vận\s*chuyển|van\s*chuyen|hoàn\s*tiền|hoan\s*tien)/iu.test(lower)) {
-      state = await this.memory.updateState(conversationId, {
-        userIntent: 'POLICY_INQUIRY',
-        selectedProduct: null,
-      });
-    } else if (/(?:gặp|chuyển|nói\s*chuyện|liên\s*hệ)\s*(?:nhân\s*viên|tư\s*vấn\s*viên|người\s*thật|cskh)|(?:gặp|chat\s*với)\s*nhân\s*viên/iu.test(lower)) {
-      state = await this.memory.updateState(conversationId, {
-        userIntent: 'HANDOFF_TO_STAFF',
-      });
-    } else if (/(?:xem|kiểm\s*tra|check|coi)\s*(?:giỏ|gio|gio\s*hang|giỏ\s*hàng)/iu.test(lower) || lower === 'giỏ hàng' || lower === 'xem giỏ hàng') {
-      state = await this.memory.updateState(conversationId, {
-        userIntent: 'VIEW_CART',
-      });
-    } else if (/thêm.*vào.*giỏ|cho.*vào.*giỏ|mua|đặt.*hàng/iu.test(lower)) {
-      if (!state.userIntent || state.userIntent === 'SEARCH_PRODUCTS' || state.userIntent === 'POLICY_INQUIRY') {
-        state = await this.memory.updateState(conversationId, {
-          userIntent: 'ADD_TO_CART',
-        });
-      }
-    }
-
     return { history, state };
+  }
+
+  public async updateState(
+    conversationId: string,
+    patch: Partial<ShoppingMemoryState>
+  ): Promise<ShoppingMemoryState> {
+    return this.memory.updateState(conversationId, patch);
   }
 
   /**

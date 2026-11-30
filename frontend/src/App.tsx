@@ -8,9 +8,13 @@ import {
   QuickSearchModal,
   ToastContainer,
   ScrollToTop,
-  PromotionalPopup,
 } from './shared/components';
-import { AiAssistantModal } from './shared/components/AiAssistantModal';
+const PromotionalPopup = lazy(() =>
+  import('./shared/components/PromotionalPopup').then((m) => ({ default: m.PromotionalPopup }))
+);
+const AiAssistantModal = lazy(() =>
+  import('./shared/components/AiAssistantModal').then((m) => ({ default: m.AiAssistantModal }))
+);
 import { ConsentProvider } from './shared/consent';
 import { ModalProvider } from './shared/context/ModalContext';
 import { Z_INDEX } from './shared/config/zIndex';
@@ -94,6 +98,7 @@ const AdminLoyaltyCustomersPage = lazy(() => import('./pages/Admin').then(m => (
 const AdminLoyaltyTransactionsPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminLoyaltyTransactionsPage })));
 const AdminLoyaltySettingsPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminLoyaltySettingsPage })));
 const AdminAiWorkspacePage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminAiWorkspacePage })));
+const AdminReviewsPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminReviewsPage })));
 
 // Admin Enterprise Policy Management Pages
 const AdminPoliciesPage = lazy(() => import('./pages/AdminPolicies').then(m => ({ default: m.AdminPoliciesPage })));
@@ -180,6 +185,7 @@ const AdminPortalRouteWrapper: React.FC = () => {
 // Main Storefront Layout Wrapper
 const RootLayout: React.FC = () => {
   const [isAiOpen, setIsAiOpen] = useState(false);
+  const [isFooterNear, setIsFooterNear] = useState(false);
   const location = useLocation();
   const isHomeRoute = location.pathname === '/';
   const validateCartWithBackend = useCartStore((s) => s.validateCartWithBackend);
@@ -192,8 +198,11 @@ const RootLayout: React.FC = () => {
 
   useEffect(() => {
     if (!maintenanceMode || isAdmin) {
-      void validateCartWithBackend();
-      void refreshWishlist();
+      const timer = setTimeout(() => {
+        void validateCartWithBackend();
+        void refreshWishlist();
+      }, 1200);
+      return () => clearTimeout(timer);
     }
   }, [validateCartWithBackend, refreshWishlist, maintenanceMode, isAdmin, isAuthenticated, user?.id]);
 
@@ -204,6 +213,22 @@ const RootLayout: React.FC = () => {
     window.addEventListener('open-stylist-ai', handleOpenAi);
     return () => window.removeEventListener('open-stylist-ai', handleOpenAi);
   }, []);
+
+  // Observe footer presence to gracefully push up & shrink the Stylist AI button when footer is visible
+  useEffect(() => {
+    const footerEl = document.querySelector('footer');
+    if (!footerEl) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsFooterNear(entry.isIntersecting);
+      },
+      { threshold: 0.01, rootMargin: '0px 0px 0px 0px' }
+    );
+
+    observer.observe(footerEl);
+    return () => observer.disconnect();
+  }, [location.pathname]);
 
   // If maintenance mode is active and user is NOT an admin: show MaintenancePage
   if (maintenanceMode && !isAdmin) {
@@ -241,27 +266,33 @@ const RootLayout: React.FC = () => {
       <CartDrawer />
       <QuickSearchModal />
       <ToastContainer />
-      <PromotionalPopup />
+      <Suspense fallback={null}>
+        <PromotionalPopup />
+      </Suspense>
 
       {/* Stylist AI Assistant Floating Action Button */}
       <button
         onClick={() => setIsAiOpen(true)}
         style={{ zIndex: Z_INDEX.sticky }}
-        className="fixed bottom-6 right-6 bg-[var(--surface)]/95 border border-[var(--border)] hover:border-[var(--accent)] text-[var(--accent)] p-3.5 rounded-full shadow-2xl backdrop-blur-md flex items-center gap-2 group transition-all duration-300 hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+        className={`fixed right-6 min-h-[40px] bg-[var(--surface)]/95 border border-[var(--border)] hover:border-[var(--accent)] text-[var(--accent)] rounded-full shadow-2xl backdrop-blur-md flex items-center gap-2 group transition-all duration-300 hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[var(--accent)] ${
+          isFooterNear
+            ? 'bottom-28 px-3 py-2 scale-90 sm:scale-95'
+            : 'bottom-6 px-4 py-2.5'
+        }`}
         title="Trợ lý Stylist AI Maison"
         aria-label="Mở Trợ lý Stylist AI"
       >
-        <Sparkles className="w-5 h-5 text-[var(--accent)] group-hover:rotate-12 transition-transform" />
-        <span className="text-xs uppercase tracking-widest font-serif font-medium pr-1 hidden sm:inline-block text-[var(--text)]">
+        <Sparkles className="w-4 h-4 text-[var(--accent)] group-hover:rotate-12 transition-transform" />
+        <span className="text-xs uppercase tracking-widest font-serif font-medium hidden sm:inline-block text-[var(--text)]">
           Stylist AI
-        </span>
-        <span className="relative flex h-2 w-2 -mr-0.5">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--accent)] opacity-75"></span>
-          <span className="relative inline-flex rounded-full h-2 w-2 bg-[var(--accent)]"></span>
         </span>
       </button>
 
-      <AiAssistantModal isOpen={isAiOpen} onClose={() => setIsAiOpen(false)} />
+      {isAiOpen && (
+        <Suspense fallback={null}>
+          <AiAssistantModal isOpen={isAiOpen} onClose={() => setIsAiOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 };
@@ -273,9 +304,12 @@ const AppInitializer: React.FC<{ children: React.ReactNode }> = ({ children }) =
   usePresenceTracker();
 
   useEffect(() => {
-    void hydrateSession();
-    void useWebsiteSettingsStore.getState().fetchSettings();
-    const unsubSettings = useWebsiteSettingsStore.getState().initSocketListener();
+    let unsubSettings: (() => void) | undefined;
+    const timer = setTimeout(() => {
+      void hydrateSession();
+      void useWebsiteSettingsStore.getState().fetchSettings();
+      unsubSettings = useWebsiteSettingsStore.getState().initSocketListener();
+    }, 1200);
 
     // Global 403 Forbidden Toast Listener
     const handleForbidden = (e: any) => {
@@ -316,9 +350,10 @@ const AppInitializer: React.FC<{ children: React.ReactNode }> = ({ children }) =
     );
 
     return () => {
+      clearTimeout(timer);
+      unsubSettings?.();
       window.removeEventListener('auth:forbidden', handleForbidden);
       window.removeEventListener('app:maintenance', handleMaintenance);
-      unsubSettings();
       cleanup();
     };
   }, [hydrateSession]);
@@ -385,6 +420,7 @@ const AppRoutes: React.FC = () => {
                 {/* Specialized Customer Routes */}
                 <Route path="verify-otp" element={<VerifyOtpPage />} />
                 <Route path="order-lookup" element={<OrderLookupPage />} />
+                <Route path="payment/:id" element={<PaymentResultPage />} />
                 <Route path="payment-result" element={<PaymentResultPage />} />
                 <Route path="vouchers" element={<VouchersPage />} />
                 <Route path="lookbooks" element={<LookbooksPage />} />
@@ -530,6 +566,14 @@ const AppRoutes: React.FC = () => {
                   element={
                     <Suspense fallback={<PageLoadingFallback />}>
                       <AdminChatPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="reviews"
+                  element={
+                    <Suspense fallback={<PageLoadingFallback />}>
+                      <AdminReviewsPage />
                     </Suspense>
                   }
                 />

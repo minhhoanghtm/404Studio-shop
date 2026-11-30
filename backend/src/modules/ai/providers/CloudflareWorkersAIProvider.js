@@ -15,6 +15,7 @@ export class CloudflareWorkersAIProvider extends BaseAIProvider {
 
   get accountId() { return process.env.CLOUDFLARE_ACCOUNT_ID || ""; }
   get apiToken() { return process.env.CLOUDFLARE_API_TOKEN || ""; }
+  get imageModel() { return process.env.CLOUDFLARE_IMAGE_MODEL || this.defaultModel; }
 
   getImageCostProfile() {
     // Workers AI is metered in Neurons. The account's included allocation and
@@ -38,7 +39,7 @@ export class CloudflareWorkersAIProvider extends BaseAIProvider {
     if (!(this.accountId && this.apiToken)) throw new Error("CLOUDFLARE_NOT_CONFIGURED");
     if (n !== 1) throw new Error("CLOUDFLARE_FLUX_SCHNELL_ONE_IMAGE_PER_REQUEST");
 
-    const targetModel = model || this.defaultModel;
+    const targetModel = model || this.imageModel;
     try {
       const response = await fetch(`${API_ROOT}/${encodeURIComponent(this.accountId)}/ai/run/${encodeURIComponent(targetModel)}`, {
         method: "POST",

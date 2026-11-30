@@ -24,10 +24,17 @@
       })();
     </script>
 
-    <!-- Google Fonts for Luxury Editorial Typography with Vietnamese support -->
+    <!-- Preload LCP Hero Image for Immediate Zero-Delay Discovery -->
+    <link rel="preload" as="image" href="https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&fm=webp&w=900&h=1440&q=85" media="(max-width: 767px)" fetchpriority="high" type="image/webp" />
+    <link rel="preload" as="image" href="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&fm=webp&w=1800&h=1080&q=85" media="(min-width: 768px)" fetchpriority="high" type="image/webp" />
+
+    <!-- Google Fonts: Strictly 2 families (Cormorant Garamond & Plus Jakarta Sans) with display=swap and asynchronous non-blocking stylesheet -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,600&family=Italiana&family=Plus+Jakarta+Sans:wght@200;300;400;500;600;700;800&family=Syne:wght@400;500;600;700;800&family=Cinzel:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="preload" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript>
+      <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    </noscript>
   </head>
   <body class="bg-[var(--bg-page)] text-[var(--text-primary)] antialiased transition-colors duration-300">
     <div id="root"></div>

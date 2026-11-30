@@ -1,21 +1,35 @@
 import {
-  ChatMessage,
   ChatResponsePayload,
   CandidateProduct,
-  ToolDefinition,
+  CustomerIntent,
+  StructuredConstraints,
 } from '../types/index.js';
-import { PromptTemplate } from './PromptTemplate.js';
 import { ShoppingMemoryAdvisor } from '../memory/ShoppingMemoryAdvisor.js';
 import { QuestionAnswerAdvisor } from '../rag/QuestionAnswerAdvisor.js';
 import { ToolRegistry } from '../tools/ToolRegistry.js';
 import { SafetyGuardrails } from '../security/SafetyGuardrails.js';
 import { BackendAuthContext } from '../tools/NodeBackendClient.js';
+import {
+  LlmConfig,
+  planDeterministicFallback,
+  planIntentWithLlm,
+  resolveLlmConfig,
+  SemanticPlan,
+} from './IntentPlanner.js';
+import {
+  buildFallbackResponse,
+  generateDynamicResponse,
+  ResponseContext,
+} from './ResponseGenerator.js';
 
-// Product nouns are valid search requests in Vietnamese even when the customer
-// does not prefix them with "tìm". Keep this deterministic so a provider
-// outage can never turn a catalogue request into a generic greeting.
-const PRODUCT_QUERY_PATTERN = /(?:áo|ao|quần|quan|váy|vay|đầm|dam|jacket|blazer|polo|shirt|t[- ]?shirt|thể thao|the thao|sportswear|sport|giày|giay|túi|tui|phụ kiện|phu kien)/iu;
-const EXPLICIT_SEARCH_PATTERN = /^(?:tìm|search|gợi ý|tìm kiếm|xem)\b/iu;
+function normalizeStr(s: string): string {
+  return String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .trim();
+}
 
 function extractSearchItems(result: unknown): CandidateProduct[] {
   const value = result as any;
@@ -40,12 +54,48 @@ function extractSearchItems(result: unknown): CandidateProduct[] {
         id: String(id),
         name: String(product?.name || product?.title || 'Sản phẩm Atelier'),
         slug: product?.slug,
+        categoryName: product?.category_name || product?.categoryName,
+        description: product?.description,
         price: Number.isFinite(numericPrice) ? numericPrice : undefined,
         finalPrice: Number.isFinite(numericPrice) ? numericPrice : undefined,
+        stock: typeof product?.stock === 'number' ? product.stock : undefined,
         image: product?.image || product?.displayProduct?.[0] || '',
+        available_colors: Array.isArray(product?.available_colors)
+          ? product.available_colors
+          : Array.isArray(product?.colors)
+            ? product.colors
+            : undefined,
+        available_sizes: Array.isArray(product?.available_sizes)
+          ? product.available_sizes
+          : Array.isArray(product?.sizes)
+            ? product.sizes
+            : undefined,
+        variants: Array.isArray(product?.variants) ? product.variants : undefined,
       } satisfies CandidateProduct;
     })
     .filter((product: CandidateProduct | null): product is CandidateProduct => product !== null);
+}
+
+function pickExactProductMatch(candidates: CandidateProduct[], productName?: string | null): CandidateProduct | null {
+  if (candidates.length === 0) return null;
+  if (!productName) return candidates.length === 1 ? candidates[0] : null;
+  const target = normalizeStr(productName)
+    .replace(/^(?:them|mua|xem|tim|lay|doi|bo|thanh\s*toan)\s+/i, '')
+    .trim();
+  if (!target) return candidates.length === 1 ? candidates[0] : null;
+
+  const exact = candidates.find((c) => normalizeStr(c.name) === target);
+  if (exact) return exact;
+
+  const matching = candidates.filter((c) => normalizeStr(c.name).includes(target));
+  if (matching.length === 1) return matching[0];
+
+  const isGenericCategoryTerm = /^(?:ao|quan|vay|dam|ao khoac|ao thun|ao so mi|phu kien)$/i.test(target);
+  if (isGenericCategoryTerm) {
+    return null;
+  }
+
+  return matching[0] || (candidates.length === 1 ? candidates[0] : null);
 }
 
 export interface ChatClientOptions {
@@ -60,10 +110,7 @@ export interface ChatClientOptions {
 
 export class ChatClientBuilder {
   private defaultSystemPrompt =
-    'Bạn là Trợ lý Mua sắm Thông minh & Stylist AI cao cấp của Atelier Vérité (Thời trang Haute Couture & Ready-to-Wear). ' +
-    'Luôn giao tiếp bằng tiếng Việt lịch thiệp, tinh tế, sang trọng. ' +
-    'Khi khách hàng muốn mua hoặc thêm vào giỏ hàng, hãy chủ động hỗ trợ từng bước: tìm sản phẩm thật, hỏi chọn mẫu, hỏi màu sắc/kích cỡ, kiểm tra tồn kho và thêm vào giỏ hàng thật qua hệ thống. ' +
-    'Tuyệt đối không bịa đặt sản phẩm, giá cả hay tồn kho. Giá và tồn kho luôn lấy từ dữ liệu hệ thống được cung cấp.';
+    'Bạn là Trợ lý Mua sắm Thông minh & Stylist AI cao cấp của Atelier Vérité (Thời trang Haute Couture & Ready-to-Wear).';
   private memoryAdvisor?: ShoppingMemoryAdvisor;
   private ragAdvisor?: QuestionAnswerAdvisor;
   private toolRegistry?: ToolRegistry;
@@ -104,9 +151,9 @@ export class ChatClientBuilder {
       memoryAdvisor: this.memoryAdvisor,
       ragAdvisor: this.ragAdvisor,
       toolRegistry: this.toolRegistry,
-      apiKey: this.apiKey || process.env.OPENROUTER_API_KEY || process.env.OPENAI_API_KEY,
-      baseUrl: this.baseUrl || (process.env.OPENROUTER_API_KEY ? 'https://openrouter.ai/api/v1' : 'https://api.openai.com/v1'),
-      model: this.model || process.env.OPENROUTER_MODEL || process.env.OPENAI_MODEL || 'meta-llama/llama-3.1-70b-instruct',
+      apiKey: this.apiKey,
+      baseUrl: this.baseUrl,
+      model: this.model,
     });
   }
 }
@@ -168,6 +215,7 @@ export class ChatClientPromptRequest {
 
 export class ChatClient {
   private readonly options: ChatClientOptions;
+  private readonly executedActionIds: Set<string> = new Set();
 
   constructor(options: ChatClientOptions) {
     this.options = options;
@@ -181,9 +229,14 @@ export class ChatClient {
     return new ChatClientPromptRequest(this);
   }
 
-  /**
-   * Orchestrate LLM turn: Memory Advisors, RAG, Tool Calling, Structured Output
-   */
+  private getLlmConfig(): LlmConfig {
+    return resolveLlmConfig({
+      apiKey: this.options.apiKey,
+      baseUrl: this.options.baseUrl,
+      model: this.options.model,
+    });
+  }
+
   public async executePrompt(params: {
     userText: string;
     systemPrompt?: string;
@@ -193,6 +246,7 @@ export class ChatClient {
     cancelAction?: boolean | Record<string, unknown>;
   }): Promise<ChatResponsePayload> {
     const { userText, conversationId, authContext } = params;
+    const llmConfig = this.getLlmConfig();
 
     // 1. Safety Guardrails evaluation
     const guardrail = SafetyGuardrails.evaluateInput(userText);
@@ -204,35 +258,65 @@ export class ChatClient {
       };
     }
 
-    // 2. Chat Memory Advisor: load history & extract entities
-    let memoryState = this.options.memoryAdvisor
-      ? (await this.options.memoryAdvisor.beforeCall(conversationId, userText)).state
-      : null;
+    // 2. Load Conversation Memory
+    const memoryResult = this.options.memoryAdvisor
+      ? await this.options.memoryAdvisor.beforeCall(conversationId, userText)
+      : { history: [], state: null };
+    const history = memoryResult.history;
+    const memoryState = memoryResult.state;
 
-    // 3. Handle explicit Cancel Action
-    if (params.cancelAction) {
+    // 3. Handle explicit or natural-language Cancel Action
+    const lowerTrim = userText.toLowerCase().trim();
+    const isNaturalCancel =
+      Boolean(memoryState?.pendingAction) &&
+      /^(?:hủy|huy|hủy bỏ|huy bo|thôi|thoi|không thêm nữa|khong them nua|không mua nữa|khong mua nua|bỏ qua|bo qua|cancel)$/iu.test(
+        lowerTrim
+      );
+
+    if (params.cancelAction || isNaturalCancel) {
+      const cancelReply = 'Đã hủy thao tác theo yêu cầu của quý khách. Quý khách cần hỗ trợ thêm điều gì khác không ạ?';
       if (this.options.memoryAdvisor) {
         await this.options.memoryAdvisor.afterCall(
           conversationId,
           { role: 'user', content: userText },
-          { role: 'assistant', content: 'Đã hủy thao tác theo yêu cầu của bạn.' },
-          { pendingAction: null, selectedProduct: null }
+          { role: 'assistant', content: cancelReply },
+          { pendingAction: null, selectedProduct: null, selectedColor: null, selectedSize: null }
         );
       }
       return {
         conversationId,
-        reply: 'Đã hủy thao tác theo yêu cầu của bạn. Quý khách có muốn khám phá mẫu trang phục nào khác không ạ?',
+        reply: cancelReply,
         pendingAction: null,
         actionResult: { status: 'CANCELLED' },
       };
     }
 
-    // 4. Handle explicit Confirm Action (Confirmation Gate for cart / order)
-    if (params.confirmAction && this.options.toolRegistry) {
-      const toolToRun = (params.confirmAction.actionType as string) || 'addToCart';
-      const items = params.confirmAction.items as any[];
+    // 4. Handle explicit Confirm Action (Confirmation Gate for cart / variant swap / checkout)
+    const pendingToConfirm =
+      params.confirmAction ||
+      (memoryState?.pendingAction && /^(?:xác nhận|xac nhan|đồng ý|dong y|confirm|ok|được)$/iu.test(lowerTrim)
+        ? memoryState.pendingAction
+        : undefined);
+
+    if (pendingToConfirm && this.options.toolRegistry) {
+      const actionId = String(pendingToConfirm.actionId || '');
+      if (actionId && this.executedActionIds.has(actionId)) {
+        return {
+          conversationId,
+          reply: 'Thao tác xác nhận này đã được thực hiện trước đó (chống lặp lại).',
+          pendingAction: null,
+          actionResult: { success: false, code: 'REPLAY_BLOCKED' },
+        };
+      }
+
+      const toolToRun = (pendingToConfirm.actionType as string) || 'addToCart';
+      const items = pendingToConfirm.items as any[];
       const firstItem = items?.[0];
-      const isCheckoutConfirmation = toolToRun === 'start_checkout' || toolToRun === 'prepareCheckout' || toolToRun === 'prepare_checkout';
+      const isCheckoutConfirmation =
+        toolToRun === 'start_checkout' || toolToRun === 'prepareCheckout' || toolToRun === 'prepare_checkout';
+      const isVariantSwapConfirmation =
+        toolToRun === 'update_cart_variant' || toolToRun === 'updateCartVariant';
+
       const confirmationArgs = isCheckoutConfirmation
         ? {
             items: (items || []).map((item) => ({
@@ -242,11 +326,12 @@ export class ChatClient {
               size: item.size,
               quantity: item.quantity || 1,
             })),
-            reservation_id: params.confirmAction.reservationId,
+            reservation_id: pendingToConfirm.reservationId,
             confirmed: true,
           }
-        : firstItem
+        : isVariantSwapConfirmation && firstItem
           ? {
+              item_id: firstItem.item_id || firstItem.itemId,
               product_id: firstItem.product_id || firstItem.productId,
               variant_id: firstItem.variant_id || firstItem.variantId,
               color: firstItem.color,
@@ -254,18 +339,47 @@ export class ChatClient {
               quantity: firstItem.quantity || 1,
               confirmed: true,
             }
-          : { ...params.confirmAction, confirmed: true };
+          : firstItem
+            ? {
+                product_id: firstItem.product_id || firstItem.productId,
+                variant_id: firstItem.variant_id || firstItem.variantId,
+                color: firstItem.color,
+                size: firstItem.size,
+                quantity: firstItem.quantity || 1,
+                confirmed: true,
+              }
+            : { ...pendingToConfirm, confirmed: true };
 
-      const execResult = await this.options.toolRegistry.executeTool(
+      const execResult: any = await this.options.toolRegistry.executeTool(
         toolToRun,
         confirmationArgs,
         authContext
       );
+      const executedConfirmTools = [toolToRun];
+
+      // Verify backend cart after add/swap mutations if verifiedCart wasn't already returned
+      if (execResult?.success && !isCheckoutConfirmation && !execResult?.verifiedCart) {
+        try {
+          const verifiedCart = await this.options.toolRegistry.executeTool('getMyCart', {}, authContext);
+          executedConfirmTools.push('getMyCart');
+          if (verifiedCart && typeof verifiedCart === 'object') {
+            execResult.verifiedCart = verifiedCart;
+          }
+        } catch {
+          // non-blocking verification fallback
+        }
+      }
+
+      if (execResult.success && actionId) {
+        this.executedActionIds.add(actionId);
+      }
 
       const reply = execResult.success
         ? isCheckoutConfirmation
-          ? execResult.message || 'Phiên thanh toán đã sẵn sàng.'
-          : `Đã thêm sản phẩm vào giỏ hàng thành công! Quý khách có muốn tiến hành thanh toán hay tiếp tục chọn đồ ạ?`
+          ? execResult.message || 'Phiên thanh toán đã sẵn sàng. Quý khách có thể chuyển sang trang Checkout.'
+          : isVariantSwapConfirmation
+            ? execResult.message || 'Đã cập nhật biến thể sản phẩm trong giỏ hàng thành công!'
+            : 'Đã thêm sản phẩm vào giỏ hàng thành công! Quý khách muốn xem giỏ hàng hay tiếp tục chọn mẫu khác ạ?'
         : `Không thể hoàn tất thao tác: ${execResult.message || 'Lỗi hệ thống'}`;
 
       if (this.options.memoryAdvisor) {
@@ -273,562 +387,662 @@ export class ChatClient {
           conversationId,
           { role: 'user', content: userText },
           { role: 'assistant', content: reply },
-          { pendingAction: null, selectedProduct: null }
+          { pendingAction: null, selectedProduct: null, selectedColor: null, selectedSize: null }
         );
       }
 
       return {
         conversationId,
         reply,
+        intent: isCheckoutConfirmation
+          ? 'CHECKOUT'
+          : isVariantSwapConfirmation
+            ? 'UPDATE_CART_VARIANT'
+            : 'ADD_TO_CART',
         actionResult: execResult,
         pendingAction: null,
+        executedTools: executedConfirmTools,
       };
     }
 
-    // 5. Multi-turn Workflow orchestration based on Memory & Intent
-    const lower = userText.toLowerCase().trim();
-    const isPolicyInquiry =
-      /(?:chính\s*sách|chinh\s*sach|đổi\s*trả|doi\s*tra|giao\s*hàng|giao\s*hang|bảo\s*hành|bao\s*hanh|bảng\s*size|bang\s*size|vận\s*chuyển|van\s*chuyen|hoàn\s*tiền|hoan\s*tien|liên\s*hệ|lien\s*he)/iu.test(lower) ||
-      memoryState?.userIntent === 'POLICY_INQUIRY';
+    // 5. Semantic Intent Planning (Live LLM Planner -> transparent deterministic fallback when offline)
+    const plan: SemanticPlan = llmConfig.apiKey
+      ? await planIntentWithLlm({ userText, history, memoryState, llmConfig })
+      : planDeterministicFallback(userText, memoryState, 'MISSING_CONFIG', 'No LLM API key configured');
 
-    // Step Policy / RAG (evaluated first so questions don't get hijacked by shopping intent)
-    if (isPolicyInquiry) {
-      let policyText = '';
-      let policySources: Array<{ id: string; title?: string; snippet?: string; score?: number }> = [];
+    const intent: CustomerIntent = plan.intent;
+    const executedTools: string[] = [];
 
+    // Merge constraints cleanly when continuing/refining previous topic; reset when topic changed
+    const baseConstraints: StructuredConstraints =
+      !plan.topicChanged && memoryState?.activeConstraints
+        ? { ...memoryState.activeConstraints }
+        : {};
+
+    const effectiveConstraints: StructuredConstraints = { ...baseConstraints };
+    for (const [k, v] of Object.entries(plan.constraints || {})) {
+      if (v !== undefined && v !== null && v !== '') {
+        (effectiveConstraints as any)[k] = v;
+      }
+    }
+    if (plan.topicChanged) {
+      effectiveConstraints.productName = plan.constraints.productName ?? null;
+    }
+
+    let candidateProducts: CandidateProduct[] = !plan.topicChanged
+      ? [...(memoryState?.candidateProducts || [])]
+      : [];
+    let selectedProduct: CandidateProduct | null = !plan.topicChanged
+      ? memoryState?.selectedProduct || null
+      : null;
+    let selectedColor = !plan.topicChanged ? memoryState?.selectedColor || null : null;
+    let selectedSize = !plan.topicChanged ? memoryState?.selectedSize || null : null;
+    let quantity = !plan.topicChanged ? memoryState?.quantity || 1 : 1;
+
+    if (effectiveConstraints.color) selectedColor = effectiveConstraints.color;
+    if (effectiveConstraints.size) selectedSize = effectiveConstraints.size;
+    if (effectiveConstraints.quantity) quantity = effectiveConstraints.quantity;
+
+    if (
+      plan.candidateIndex !== null &&
+      candidateProducts.length > 0 &&
+      plan.candidateIndex >= 0 &&
+      plan.candidateIndex < candidateProducts.length &&
+      intent !== 'REMOVE_FROM_CART' &&
+      intent !== 'UPDATE_CART' &&
+      intent !== 'UPDATE_CART_VARIANT'
+    ) {
+      selectedProduct = candidateProducts[plan.candidateIndex] || null;
+    }
+
+    let suggestedVariants: { colors?: string[]; sizes?: string[] } | undefined;
+    let missingFields: Array<'color' | 'size'> = [];
+    let missingVariantReason: string | undefined;
+    let pendingAction: any = null;
+    let actionResult: any = null;
+    let cartData: any = null;
+    let orderData: any = null;
+    let policySources: Array<{ id: string; title?: string; snippet?: string; score?: number }> = [];
+    let productDetailsList: any[] = [];
+    let quickReplies: Array<{ label: string; action?: string; url?: string; payload?: any }> | undefined;
+    let handoffReady = false;
+
+    // 6. Execute Tools based on Semantic Intent
+    const registry = this.options.toolRegistry;
+
+    if (intent === 'HUMAN_SUPPORT') {
+      handoffReady = true;
+      quickReplies = [{ label: 'Chuyển sang nhân viên', action: 'switch_to_staff' }];
+    } else if (intent === 'POLICY_LOOKUP') {
       if (this.options.ragAdvisor) {
         const rag = await this.options.ragAdvisor.retrieveContext(userText);
         if (rag.sources.length > 0) {
-          policyText = rag.sources[0]?.snippet || '';
           policySources = rag.sources;
         }
       }
-
-      if (!policyText && this.options.toolRegistry) {
+      if (policySources.length === 0 && registry) {
         try {
-          const pResult: any = await this.options.toolRegistry.executeTool(
-            'searchPublishedPolicies',
-            { query: userText },
-            authContext
-          );
+          const pResult: any = await registry.executeTool('searchPublishedPolicies', { query: userText }, authContext);
+          executedTools.push('searchPublishedPolicies');
           if (pResult?.chunks?.length > 0) {
-            policyText = pResult.chunks.map((c: any) => c.content).join('\n\n');
             policySources = pResult.chunks.map((c: any, idx: number) => ({
               id: `policy-${idx}`,
               title: c.title || 'Chính sách Atelier Vérité',
-              snippet: String(c.content).slice(0, 300),
+              snippet: String(c.content).slice(0, 500),
             }));
-          }
-        } catch {
-          // Fall through to standard policy
-        }
-      }
-
-      if (!policyText) {
-        policyText =
-          'Chính sách đổi trả của Atelier Vérité: Quý khách được đổi trả sản phẩm trong vòng 7 ngày kể từ ngày nhận hàng với điều kiện sản phẩm còn nguyên tem mác, chưa qua sử dụng hoặc giặt ủi. Atelier Vérité hỗ trợ đổi size hoặc đổi sang mẫu khác hoàn toàn miễn phí tại hệ thống boutique hoặc qua dịch vụ thu hồi tận nơi.';
-        policySources = [
-          {
-            id: 'policy-default',
-            title: 'Chính sách đổi trả & hoàn tiền Atelier Vérité',
-            snippet: policyText,
-          },
-        ];
-      }
-
-      const reply = `Theo quy định và chính sách chính thức của Atelier Vérité:\n\n${policyText}\n\nQuý khách có cần tư vấn chi tiết thêm về điều kiện đổi trả hay hướng dẫn gửi lại hàng không ạ?`;
-
-      if (this.options.memoryAdvisor) {
-        await this.options.memoryAdvisor.afterCall(
-          conversationId,
-          { role: 'user', content: userText },
-          { role: 'assistant', content: reply },
-          { userIntent: 'POLICY_INQUIRY', selectedProduct: null }
-        );
-      }
-
-      return {
-        conversationId,
-        reply,
-        sources: policySources,
-      };
-    }
-
-    const isHandoffIntent =
-      /(?:gặp|chuyển|nói\s*chuyện|liên\s*hệ)\s*(?:nhân\s*viên|tư\s*vấn\s*viên|người\s*thật|cskh)|(?:gặp|chat\s*với)\s*nhân\s*viên/iu.test(lower) ||
-      lower === 'gặp nhân viên' ||
-      memoryState?.userIntent === 'HANDOFF_TO_STAFF';
-
-    if (isHandoffIntent) {
-      const reply =
-        'Dạ, em đã sẵn sàng chuyển quý khách đến bộ phận Chuyên viên Tư vấn & CSKH của Atelier Vérité.\n\n' +
-        'Quý khách vui lòng chọn tab **"Chat với nhân viên"** ở thanh tiêu đề bên trên hoặc nhấn nút chuyển nhanh bên dưới để bắt đầu cuộc trò chuyện trực tiếp ạ!';
-
-      if (this.options.memoryAdvisor) {
-        await this.options.memoryAdvisor.afterCall(
-          conversationId,
-          { role: 'user', content: userText },
-          { role: 'assistant', content: reply },
-          { userIntent: 'HANDOFF_TO_STAFF' }
-        );
-      }
-
-      return {
-        conversationId,
-        reply,
-        intent: 'HANDOFF_TO_STAFF',
-        handoffReady: true,
-        quickReplies: [
-          { label: 'Chuyển sang nhân viên', action: 'switch_to_staff' },
-        ],
-      };
-    }
-
-    const isViewCartIntent =
-      /(?:xem|kiểm\s*tra|check|coi)\s*(?:giỏ|gio|gio\s*hang|giỏ\s*hàng)/iu.test(lower) ||
-      lower === 'giỏ hàng' ||
-      lower === 'xem giỏ hàng' ||
-      memoryState?.userIntent === 'VIEW_CART';
-
-    if (isViewCartIntent) {
-      let cartSummary = '';
-      if (this.options.toolRegistry) {
-        try {
-          const cartRes: any = await this.options.toolRegistry.executeTool('getMyCart', {}, authContext);
-          if (cartRes?.items?.length > 0) {
-            cartSummary = `\nHiện tại giỏ hàng của quý khách có ${cartRes.items.length} món sản phẩm (Tạm tính: ${cartRes.totalPriceFormatted || cartRes.total || '0đ'}).`;
           }
         } catch {
           // ignore
         }
       }
-
-      const reply = `Dạ, quý khách có thể kiểm tra và quản lý chi tiết giỏ hàng của mình tại đây.${cartSummary}\nQuý khách muốn xem trang giỏ hàng hay tìm thêm trang phục nào khác ạ?`;
-
-      if (this.options.memoryAdvisor) {
-        await this.options.memoryAdvisor.afterCall(
-          conversationId,
-          { role: 'user', content: userText },
-          { role: 'assistant', content: reply },
-          { userIntent: 'VIEW_CART' }
-        );
+      if (policySources.length === 0) {
+        const defaultPolicy =
+          'Atelier Vérité hỗ trợ đổi trả sản phẩm trong vòng 7 ngày kể từ ngày nhận hàng với điều kiện sản phẩm còn nguyên tem mác, chưa qua sử dụng hoặc giặt ủi. Hỗ trợ đổi size hoặc đổi mẫu miễn phí tại boutique hoặc thu hồi tận nơi.';
+        policySources = [{ id: 'policy-default', title: 'Chính sách đổi trả & hoàn tiền Atelier Vérité', snippet: defaultPolicy }];
       }
-
-      return {
-        conversationId,
-        reply,
-        intent: 'VIEW_CART',
-        quickReplies: [
-          { label: 'Xem giỏ hàng', action: 'view_cart', url: '/cart' },
-          { label: 'Tìm áo', action: 'search' },
-        ],
-      };
-    }
-
-    const isCheckoutIntent = /(?:thanh\s*toán|đặt\s*hàng|mua\s*ngay|chốt\s*đơn|tiến\s*hành\s*thanh\s*toán|checkout|place\s*order|mua\s*sản\s*phẩm\s*vừa\s*chọn)/iu.test(lower);
-    if (isCheckoutIntent && this.options.toolRegistry) {
-      const cartResult: any = await this.options.toolRegistry.executeTool('getMyCart', {}, authContext);
-      if (cartResult?.success === false) {
-        return { conversationId, reply: cartResult.message || 'Không thể kiểm tra giỏ hàng lúc này.', intent: 'CHECKOUT_PREPARE', metadata: { responseType: 'error' } };
+    } else if (intent === 'ORDER_TRACKING' && registry) {
+      const orderIdMatch = userText.match(/\b([a-f\d]{24})\b/i);
+      if (orderIdMatch) {
+        orderData = await registry.executeTool('check_order_status', { order_id: orderIdMatch[1] }, authContext);
+        executedTools.push('check_order_status');
+      } else {
+        orderData = await registry.executeTool('getMyOrders', { limit: 5 }, authContext);
+        executedTools.push('getMyOrders');
       }
-      if (typeof cartResult === 'string' || !Array.isArray(cartResult?.items) || cartResult.items.length === 0) {
-        return {
-          conversationId,
-          reply: 'Giỏ hàng của quý khách đang trống. Hãy chọn sản phẩm và biến thể trước khi tiến hành thanh toán.',
-          intent: 'CHECKOUT_PREPARE',
-          metadata: { responseType: 'cart_summary' },
-        };
-      }
-
-      const requestedTerms = lower
-        .replace(/(?:thanh\s*toán|đặt\s*hàng|mua\s*ngay|chốt\s*đơn|tiến\s*hành|checkout|place\s*order|mua\s*sản\s*phẩm\s*vừa\s*chọn)/giu, ' ')
-        .trim()
-        .split(/\s+/)
-        .filter((term) => term.length > 1);
-      const matchingItems = requestedTerms.length === 0
-        ? cartResult.items
-        : cartResult.items.filter((item: any) => {
-            const name = String(item.product_name || item.name || '').toLocaleLowerCase('vi-VN');
-            return requestedTerms.every((term) => name.includes(term));
-          });
-
-      if (matchingItems.length === 0) {
-        return {
-          conversationId,
-          reply: 'Em chưa tìm thấy sản phẩm được yêu cầu trong giỏ hàng hiện tại. Quý khách vui lòng chọn đúng sản phẩm trong giỏ trước khi thanh toán.',
-          intent: 'CHECKOUT_PREPARE',
-          metadata: { responseType: 'cart_summary' },
-        };
-      }
-      if (matchingItems.some((item: any) => !item.product_id)) {
-        return {
-          conversationId,
-          reply: 'Hiện chưa thể xác minh đầy đủ thông tin sản phẩm trong giỏ để chuẩn bị thanh toán. Quý khách vui lòng thử lại sau.',
-          intent: 'CHECKOUT_PREPARE',
-          metadata: { responseType: 'error' },
-        };
-      }
-
-      const checkoutResult: any = await this.options.toolRegistry.executeTool(
-        'prepareCheckout',
-        {
-          items: matchingItems.map((item: any) => ({
-            product_id: item.product_id,
-            variant_id: item.variant_id || null,
-            color: item.color || undefined,
-            size: item.size || undefined,
-            quantity: Number(item.quantity || 1),
-          })),
-        },
-        authContext
-      );
-
-      const reply = checkoutResult?.message || 'Không thể chuẩn bị phiên thanh toán lúc này.';
-      if (this.options.memoryAdvisor) {
-        await this.options.memoryAdvisor.afterCall(
-          conversationId,
-          { role: 'user', content: userText },
-          { role: 'assistant', content: reply },
-          { userIntent: 'CHECKOUT_PREPARE', pendingAction: checkoutResult?.requiresConfirmation ? checkoutResult : null }
-        );
-      }
-      return {
-        conversationId,
-        reply,
-        intent: 'CHECKOUT_PREPARE',
-        pendingAction: checkoutResult?.requiresConfirmation ? checkoutResult : null,
-        actionResult: checkoutResult,
-        metadata: { responseType: checkoutResult?.requiresConfirmation ? 'confirmation_required' : 'error' },
-      };
-    }
-
-    const hasExplicitProductQuery = PRODUCT_QUERY_PATTERN.test(lower);
-    const isSearchIntent =
-      EXPLICIT_SEARCH_PATTERN.test(lower) ||
-      /tìm.*giúp|gợi ý.*cho|xem.*sản phẩm|kiếm.*áo|kiếm.*quần|kiếm.*váy|kiếm.*đầm/iu.test(lower) ||
-      hasExplicitProductQuery;
-
-    const isAddToCartIntent =
-      /thêm.*vào.*giỏ|cho.*vào.*giỏ|mua|đặt.*hàng/i.test(lower) ||
-      memoryState?.userIntent === 'ADD_TO_CART';
-
-    // Step A: User asks to search product OR add to cart with no product selected yet
-    if ((isSearchIntent || isAddToCartIntent) && (!memoryState?.selectedProduct || memoryState.candidateProducts.length === 0)) {
-      if (this.options.toolRegistry) {
-        // Run real semantic search
-        const searchResult = await this.options.toolRegistry.executeTool(
-          'searchProducts',
-          { keyword: userText, limit: 4 },
-          authContext
-        );
-
-        const foundProducts = extractSearchItems(searchResult);
-
-        if (foundProducts.length > 0) {
-          const targetProduct = foundProducts[0];
-
-          // If action is explicitly ADD_TO_CART
-          if (isAddToCartIntent) {
-            // Check if user already provided color & size
-            const hasColor = Boolean(memoryState?.selectedColor);
-            const hasSize = Boolean(memoryState?.selectedSize);
-
-            // If user already specified color & size, execute addToCart directly!
-            if (hasColor && hasSize) {
-              const qty = memoryState?.quantity || 1;
-              const addRes = await this.options.toolRegistry.executeTool(
-                'addToCart',
-                {
-                  product_id: targetProduct.id,
-                  color: memoryState!.selectedColor,
-                  size: memoryState!.selectedSize,
-                  quantity: qty,
-                },
-                authContext
-              );
-
-              const reply = addRes.success
-                ? `Đã kiểm tra tồn kho và thêm thành công **${targetProduct.name}** (Màu: ${memoryState!.selectedColor}, Size: ${memoryState!.selectedSize}, Số lượng: ${qty}) vào giỏ hàng của quý khách!`
-                : addRes.message || 'Không thể thêm sản phẩm vào giỏ hàng.';
-
-              if (this.options.memoryAdvisor) {
-                await this.options.memoryAdvisor.afterCall(
-                  conversationId,
-                  { role: 'user', content: userText },
-                  { role: 'assistant', content: reply },
-                  { selectedProduct: null, userIntent: null }
-                );
-              }
-
-              return {
-                conversationId,
-                reply,
-                selectedProduct: targetProduct,
-                candidateProducts: foundProducts,
-                actionResult: addRes,
-                intent: 'ADD_TO_CART',
-                quickReplies: [
-                  { label: 'Xem giỏ hàng', action: 'view_cart', url: '/cart' },
-                  { label: 'Tiếp tục mua sắm', action: 'search' },
-                ],
-              };
-            }
-
-            // Otherwise, get variants and ask for color/size with quick replies
-            let colors: string[] = [];
-            let sizes: string[] = [];
-            try {
-              const varRes = await this.options.toolRegistry.executeTool(
-                'getProductVariants',
-                { product_id: targetProduct.id },
-                authContext
-              );
-              if (Array.isArray(varRes) && varRes.length > 0) {
-                const c = [...new Set(varRes.map((v) => v.color).filter((value): value is string => typeof value === 'string' && value.trim().length > 0))];
-                const s = [...new Set(varRes.map((v) => v.size).filter((value): value is string => typeof value === 'string' && value.trim().length > 0))];
-                if (c.length) colors = c as string[];
-                if (s.length) sizes = s as string[];
-              }
-            } catch {
-              // fallback
-            }
-
-            if (this.options.memoryAdvisor) {
-              await this.options.memoryAdvisor.setCandidateProducts(conversationId, foundProducts);
-              await this.options.memoryAdvisor.afterCall(
-                conversationId,
-                { role: 'user', content: userText },
-                {
-                  role: 'assistant',
-                  content: `Atelier đã chọn mẫu **${targetProduct.name}** theo yêu cầu thêm vào giỏ hàng của quý khách. Quý khách vui lòng chọn màu sắc và kích cỡ:`,
-                },
-                { selectedProduct: targetProduct, candidateProducts: foundProducts, userIntent: 'ADD_TO_CART' }
-              );
-            }
-
-            const productBulletList = foundProducts
-              .map((p, idx) => `${idx + 1}. **${p.name}** - ${typeof p.finalPrice === 'number' ? p.finalPrice.toLocaleString('vi-VN') + 'đ' : ''}`)
-              .join('\n');
-
-            return {
-              conversationId,
-              reply: `Atelier Vérité đã chọn mẫu **${targetProduct.name}** theo yêu cầu thêm vào giỏ hàng của quý khách.\n\n${productBulletList}\n\nQuý khách vui lòng chọn màu sắc và kích cỡ bên dưới (hoặc bấm chọn mẫu khác) để em thêm vào giỏ hàng nhé:`,
-              intent: 'ADD_TO_CART',
-              selectedProduct: targetProduct,
-              candidateProducts: foundProducts,
-              suggestedVariants: { colors, sizes },
-              quickReplies: [
-                ...colors.map((c) => ({ label: `Màu ${c}`, action: 'select_color', payload: c })),
-                ...sizes.map((s) => ({ label: `Size ${s}`, action: 'select_size', payload: s })),
-                { label: 'Xem giỏ hàng', action: 'view_cart', url: '/cart' },
-              ],
-            };
-          }
-
-          // Search intent (browse/recommend)
-          if (this.options.memoryAdvisor) {
-            await this.options.memoryAdvisor.setCandidateProducts(conversationId, foundProducts);
-            await this.options.memoryAdvisor.afterCall(
-              conversationId,
-              { role: 'user', content: userText },
-              {
-                role: 'assistant',
-                content: `Atelier Vérité tìm thấy các thiết kế phù hợp với yêu cầu của quý khách. Quý khách ưng ý mẫu nào nhất ạ?`,
-              },
-              { userIntent: 'SEARCH_PRODUCTS', candidateProducts: foundProducts }
-            );
-          }
-
-          const productBulletList = foundProducts
-            .map((p, idx) => `${idx + 1}. **${p.name}** - ${typeof p.finalPrice === 'number' ? p.finalPrice.toLocaleString('vi-VN') + 'đ' : ''}`)
-            .join('\n');
-
-          return {
-            conversationId,
-            reply: `Atelier Vérité tìm thấy các thiết kế phù hợp với yêu cầu của quý khách:\n\n${productBulletList}\n\nQuý khách muốn chọn mẫu nào (ví dụ: *Mẫu đầu tiên*, *Mẫu 2*) ạ?`,
-            intent: 'PRODUCT_SEARCH',
-            candidateProducts: foundProducts,
+    } else if (intent === 'VIEW_CART' && registry) {
+      cartData = await registry.executeTool('getMyCart', {}, authContext);
+      executedTools.push('getMyCart');
+      quickReplies = [
+        { label: 'Xem giỏ hàng', action: 'view_cart', url: '/cart' },
+        { label: 'Thanh toán', action: 'checkout' },
+      ];
+    } else if ((intent === 'REMOVE_FROM_CART' || intent === 'UPDATE_CART' || intent === 'UPDATE_CART_VARIANT') && registry) {
+      cartData = await registry.executeTool('getMyCart', {}, authContext);
+      executedTools.push('getMyCart');
+      const items: any[] = Array.isArray(cartData?.items) ? cartData.items : [];
+      if (cartData?.success === false) {
+        actionResult = cartData;
+      } else if (items.length === 0) {
+        actionResult = { success: false, code: 'EMPTY_CART', message: 'Giỏ hàng của quý khách hiện đang trống.' };
+      } else {
+        let targetItem: any = null;
+        if (plan.cartItemIndex !== null && plan.cartItemIndex >= 0 && plan.cartItemIndex < items.length) {
+          targetItem = items[plan.cartItemIndex];
+        } else if (effectiveConstraints.productName) {
+          const targetName = normalizeStr(effectiveConstraints.productName);
+          targetItem =
+            items.find((it) => normalizeStr(it.product_name || it.name || '') === targetName) ||
+            items.find((it) => normalizeStr(it.product_name || it.name || '').includes(targetName)) ||
+            null;
+        } else if (items.length === 1) {
+          targetItem = items[0];
+        }
+        if (!targetItem) {
+          actionResult = {
+            success: false,
+            code: 'ITEM_NOT_FOUND',
+            message: 'Em chưa xác định được món hàng cần cập nhật trong giỏ. Quý khách vui lòng nêu tên sản phẩm hoặc số thứ tự trong giỏ hàng ạ.',
           };
-        }
-
-        const searchFailure = searchResult as any;
-        const reply = typeof searchResult === 'string'
-          ? 'Hiện cửa hàng chưa tìm thấy mẫu phù hợp với yêu cầu của quý khách. Quý khách có thể thử một kiểu dáng, màu sắc hoặc khoảng giá khác.'
-          : searchFailure?.success === false
-            ? 'Hiện em chưa thể truy cập danh mục sản phẩm. Quý khách vui lòng thử lại sau ít phút.'
-            : 'Hiện cửa hàng chưa tìm thấy mẫu phù hợp với yêu cầu của quý khách. Quý khách có thể thử một kiểu dáng, màu sắc hoặc khoảng giá khác.';
-
-        if (this.options.memoryAdvisor) {
-          await this.options.memoryAdvisor.afterCall(
-            conversationId,
-            { role: 'user', content: userText },
-            { role: 'assistant', content: reply },
-            { userIntent: null, candidateProducts: [], selectedProduct: null }
-          );
-        }
-
-        return { conversationId, reply, intent: 'PRODUCT_SEARCH', candidateProducts: [] };
-      }
-    }
-
-    // Step B: User has selected a product (e.g. "Mẫu đầu tiên"), now check/ask variants
-    if (memoryState?.selectedProduct) {
-      const selected = memoryState.selectedProduct;
-      const needColor = !memoryState.selectedColor;
-      const needSize = !memoryState.selectedSize;
-
-      // If missing color or size, ask user with quick replies
-      if (needColor || needSize) {
-        let colors: string[] = [];
-        let sizes: string[] = [];
-        let variantHint = '';
-        if (this.options.toolRegistry) {
-          const varRes = await this.options.toolRegistry.executeTool(
-            'getProductVariants',
-            { product_id: selected.id },
+        } else if (intent === 'REMOVE_FROM_CART') {
+          actionResult = await registry.executeTool('removeFromCart', { item_id: targetItem.id }, authContext);
+          executedTools.push('removeFromCart');
+          if (actionResult?.success) {
+            actionResult.actionType = 'remove_from_cart';
+            actionResult.status = 'EXECUTED';
+          }
+        } else if (intent === 'UPDATE_CART_VARIANT') {
+          const swapRes: any = await registry.executeTool(
+            'updateCartVariant',
+            {
+              item_id: targetItem.id,
+              product_id: targetItem.product_id,
+              color: effectiveConstraints.color || undefined,
+              size: effectiveConstraints.size || undefined,
+              quantity: effectiveConstraints.quantity || targetItem.quantity,
+            },
             authContext
           );
-          if (Array.isArray(varRes) && varRes.length > 0) {
-            const c = [...new Set(varRes.map((v) => v.color).filter((value): value is string => typeof value === 'string' && value.trim().length > 0))];
-            const s = [...new Set(varRes.map((v) => v.size).filter((value): value is string => typeof value === 'string' && value.trim().length > 0))];
-            if (c.length) colors = c as string[];
-            if (s.length) sizes = s as string[];
-            variantHint = colors.length || sizes.length
-              ? `\n(Màu hiện có: ${colors.join(', ') || 'chưa xác minh'} | Size: ${sizes.join(', ') || 'chưa xác minh'})`
-              : '';
+          executedTools.push('updateCartVariant');
+          actionResult = swapRes;
+          if (swapRes?.requiresConfirmation || swapRes?.status === 'PENDING_CONFIRMATION') {
+            pendingAction = swapRes;
+          }
+        } else {
+          const newQty = effectiveConstraints.quantity || 1;
+          actionResult = await registry.executeTool(
+            'updateCart',
+            { item_id: targetItem.id, quantity: newQty },
+            authContext
+          );
+          executedTools.push('updateCart');
+          if (actionResult?.success) {
+            actionResult.actionType = 'update_cart';
+            actionResult.status = 'EXECUTED';
           }
         }
-
-        const reply = `Quý khách đã chọn **${selected.name}**. Quý khách muốn chọn màu sắc và kích cỡ nào${variantHint} để thêm vào giỏ hàng ạ?`;
-        if (this.options.memoryAdvisor) {
-          await this.options.memoryAdvisor.afterCall(
-            conversationId,
-            { role: 'user', content: userText },
-            { role: 'assistant', content: reply }
-          );
-        }
-
-        return {
-          conversationId,
-          reply,
-          selectedProduct: selected,
-          candidateProducts: memoryState.candidateProducts,
-          suggestedVariants: { colors, sizes },
-          quickReplies: [
-            ...colors.map((c) => ({ label: `Màu ${c}`, action: 'select_color', payload: c })),
-            ...sizes.map((s) => ({ label: `Size ${s}`, action: 'select_size', payload: s })),
-          ],
+      }
+    } else if (intent === 'CHECKOUT' && registry) {
+      cartData = await registry.executeTool('getMyCart', {}, authContext);
+      executedTools.push('getMyCart');
+      if (cartData?.success === false) {
+        actionResult = cartData;
+      } else if (typeof cartData === 'string' || !Array.isArray(cartData?.items) || cartData.items.length === 0) {
+        actionResult = {
+          success: false,
+          code: 'EMPTY_CART',
+          message: 'Giỏ hàng của quý khách đang trống. Hãy chọn sản phẩm và biến thể trước khi tiến hành thanh toán.',
         };
+      } else {
+        const lowerClean = userText
+          .toLowerCase()
+          .replace(/(?:thanh\s*toán|thanh\s*toan|đặt\s*hàng|dat\s*hang|mua\s*ngay|chốt\s*đơn|chot\s*don|tiến\s*hành|checkout|place\s*order|giúp\s*tôi|giup\s*toi)/giu, ' ')
+          .trim();
+        const terms = lowerClean.split(/\s+/).filter((t) => t.length > 1);
+        const matchingItems =
+          terms.length === 0
+            ? cartData.items
+            : cartData.items.filter((item: any) => {
+                const name = String(item.product_name || item.name || '').toLocaleLowerCase('vi-VN');
+                return terms.every((t) => name.includes(t));
+              });
+
+        if (matchingItems.length === 0) {
+          actionResult = {
+            success: false,
+            code: 'CHECKOUT_ITEM_NOT_IN_CART',
+            message: 'Em chưa tìm thấy sản phẩm được yêu cầu trong giỏ hàng hiện tại. Quý khách vui lòng chọn đúng sản phẩm trong giỏ trước khi thanh toán.',
+          };
+        } else if (matchingItems.some((item: any) => !item.product_id)) {
+          actionResult = {
+            success: false,
+            code: 'INVALID_CART_ITEM',
+            message: 'Hiện chưa thể xác minh đầy đủ thông tin sản phẩm trong giỏ để chuẩn bị thanh toán.',
+          };
+        } else {
+          const checkoutRes: any = await registry.executeTool(
+            'prepareCheckout',
+            {
+              items: matchingItems.map((item: any) => ({
+                product_id: item.product_id,
+                variant_id: item.variant_id || null,
+                color: item.color || undefined,
+                size: item.size || undefined,
+                quantity: Number(item.quantity || 1),
+              })),
+            },
+            authContext
+          );
+          executedTools.push('prepareCheckout');
+          if (checkoutRes?.requiresConfirmation) {
+            pendingAction = checkoutRes;
+          }
+          actionResult = checkoutRes;
+        }
+      }
+    } else if ((intent === 'ADD_TO_CART' || intent === 'BUY_INTENT') && registry) {
+      // Check if explicit productName names a different product than currently selectedProduct
+      const reqNameNorm = normalizeStr(plan.constraints?.productName || '');
+      const selNameNorm = normalizeStr(selectedProduct?.name || '');
+      const switchedExplicitProduct =
+        plan.candidateIndex === null &&
+        Boolean(selectedProduct) &&
+        Boolean(reqNameNorm) &&
+        !selNameNorm.includes(reqNameNorm) &&
+        !reqNameNorm.includes(selNameNorm);
+
+      if (switchedExplicitProduct) {
+        selectedProduct = null;
+        selectedColor = plan.constraints?.color || null;
+        selectedSize = plan.constraints?.size || null;
+        quantity = plan.constraints?.quantity || 1;
       }
 
-      // If user has provided product + color + size, check stock & execute addToCart!
-      if (this.options.toolRegistry) {
-        const qty = memoryState.quantity || 1;
-        const addRes = await this.options.toolRegistry.executeTool(
-          'addToCart',
-          {
-            product_id: selected.id,
-            color: memoryState.selectedColor,
-            size: memoryState.selectedSize,
-            quantity: qty,
-          },
+      // If BUY_INTENT, check current cart silently to see if product is already in cart
+      if (intent === 'BUY_INTENT') {
+        try {
+          const maybeCart = await registry.executeTool('getMyCart', {}, authContext);
+          executedTools.push('getMyCart');
+          if (maybeCart && typeof maybeCart === 'object' && Array.isArray((maybeCart as any).items)) {
+            cartData = maybeCart;
+          }
+        } catch {
+          // ignore if guest / unauthenticated
+        }
+      }
+
+      // 1. Identify target product (never re-search unnecessarily during variant follow-ups)
+      if (!selectedProduct) {
+        const queryName = effectiveConstraints.productName || plan.searchQueries[0] || userText;
+        const searchArgs: Record<string, unknown> = { keyword: queryName, limit: 4 };
+        if (effectiveConstraints.category) searchArgs.category = effectiveConstraints.category;
+        if (effectiveConstraints.maxPrice) searchArgs.max_price = effectiveConstraints.maxPrice;
+
+        const searchResult = await registry.executeTool('searchProducts', searchArgs, authContext);
+        executedTools.push('searchProducts');
+        const found = extractSearchItems(searchResult);
+
+        const matched = pickExactProductMatch(found, effectiveConstraints.productName || plan.searchQueries[0]);
+        if (matched) {
+          selectedProduct = matched;
+          candidateProducts = [matched];
+        } else if (found.length > 0) {
+          candidateProducts = found;
+        } else {
+          candidateProducts = [];
+        }
+      } else {
+        candidateProducts = [selectedProduct];
+      }
+
+      if (selectedProduct) {
+        // 2. Load real available variants
+        let variants: Array<{ variant_id?: string; color?: string; size?: string; stock?: number }> = [];
+        try {
+          const varRes = await registry.executeTool('getProductVariants', { product_id: selectedProduct.id }, authContext);
+          executedTools.push('getProductVariants');
+          if (Array.isArray(varRes)) {
+            variants = varRes;
+          }
+        } catch {
+          variants = selectedProduct.variants || [];
+        }
+
+        const inStockVars = variants.filter((v) => Number(v.stock ?? 1) > 0);
+        const availColors = [...new Set(inStockVars.map((v) => v.color).filter((c): c is string => Boolean(c && c.trim())))];
+        const availSizes = [...new Set(inStockVars.map((v) => v.size).filter((s): s is string => Boolean(s && s.trim())))];
+        suggestedVariants = { colors: availColors, sizes: availSizes };
+        selectedProduct = {
+          ...selectedProduct,
+          available_colors: availColors,
+          available_sizes: availSizes,
+          variants: inStockVars.map((v) => ({
+            variant_id: String(v.variant_id || ''),
+            color: v.color,
+            size: v.size,
+            stock: Number(v.stock || 0),
+          })),
+        };
+        candidateProducts = [selectedProduct];
+
+        if (intent === 'BUY_INTENT') {
+          quickReplies = [
+            { label: `Thêm ${selectedProduct.name} vào giỏ`, action: 'add_to_cart' },
+            ...(Array.isArray(cartData?.items) && cartData.items.length > 0
+              ? [{ label: `Thanh toán ${selectedProduct.name}`, action: 'checkout' }]
+              : []),
+            ...availColors.map((c) => ({ label: `Màu ${c}`, action: 'select_color', payload: c })),
+            ...availSizes.map((s) => ({ label: `Size ${s}`, action: 'select_size', payload: s })),
+          ];
+        } else if ((selectedColor || selectedSize) && inStockVars.length > 0) {
+          const matchingVars = inStockVars.filter((v) => {
+            const cOk =
+              !selectedColor ||
+              normalizeStr(v.color || '') === normalizeStr(selectedColor) ||
+              normalizeStr(v.color || '').includes(normalizeStr(selectedColor));
+            const sOk = !selectedSize || String(v.size || '').toUpperCase() === String(selectedSize).toUpperCase();
+            return cOk && sOk;
+          });
+
+          if (matchingVars.length === 0) {
+            missingVariantReason = `Hiện tại **${selectedProduct.name}** không còn biến thể theo yêu cầu (màu/size quý khách chọn chưa khả dụng). Hiện có màu: **${availColors.join(', ') || 'Tiêu chuẩn'}** | Size: **${availSizes.join(', ') || 'Freesize'}**.`;
+            // Clear the invalid part so follow-up can supply a valid option cleanly
+            if (selectedSize && !availSizes.some((s) => s.toUpperCase() === selectedSize!.toUpperCase())) {
+              selectedSize = null;
+            }
+            if (selectedColor && !availColors.some((c) => normalizeStr(c).includes(normalizeStr(selectedColor!)))) {
+              selectedColor = null;
+            }
+            quickReplies = [
+              ...availColors.map((c) => ({ label: `Màu ${c}`, action: 'select_color', payload: c })),
+              ...availSizes.map((s) => ({ label: `Size ${s}`, action: 'select_size', payload: s })),
+            ];
+          } else {
+            const nextColors = [...new Set(matchingVars.map((v) => v.color).filter((c): c is string => Boolean(c && c.trim())))];
+            const nextSizes = [...new Set(matchingVars.map((v) => v.size).filter((s): s is string => Boolean(s && s.trim())))];
+            const resolvedColor = selectedColor || (nextColors.length === 1 ? nextColors[0] : null);
+            const resolvedSize = selectedSize || (nextSizes.length === 1 ? nextSizes[0] : null);
+            selectedColor = resolvedColor;
+            selectedSize = resolvedSize;
+
+            if (nextColors.length > 1 && !resolvedColor) missingFields.push('color');
+            if (nextSizes.length > 1 && !resolvedSize) missingFields.push('size');
+
+            if (missingFields.length > 0) {
+              suggestedVariants = {
+                colors: resolvedColor ? [] : nextColors,
+                sizes: resolvedSize ? [] : nextSizes,
+              };
+              quickReplies = [
+                ...(resolvedColor ? [] : nextColors.map((c) => ({ label: `Màu ${c}`, action: 'select_color', payload: c }))),
+                ...(resolvedSize ? [] : nextSizes.map((s) => ({ label: `Size ${s}`, action: 'select_size', payload: s }))),
+              ];
+            } else {
+              const targetVar = matchingVars[0];
+              const addRes = await registry.executeTool(
+                'addToCart',
+                {
+                  product_id: selectedProduct.id,
+                  variant_id: targetVar?.variant_id,
+                  color: targetVar?.color || resolvedColor || undefined,
+                  size: targetVar?.size || resolvedSize || undefined,
+                  quantity,
+                },
+                authContext
+              );
+              executedTools.push('addToCart');
+              actionResult = addRes;
+              if (addRes?.requiresConfirmation || addRes?.status === 'PENDING_CONFIRMATION') {
+                pendingAction = addRes;
+              }
+              quickReplies = [
+                { label: 'Xem giỏ hàng', action: 'view_cart', url: '/cart' },
+                { label: 'Tiếp tục mua sắm', action: 'search' },
+              ];
+            }
+          }
+        } else if (inStockVars.length === 1) {
+          const onlyVar = inStockVars[0];
+          const addRes = await registry.executeTool(
+            'addToCart',
+            {
+              product_id: selectedProduct.id,
+              variant_id: onlyVar?.variant_id,
+              color: onlyVar?.color,
+              size: onlyVar?.size,
+              quantity,
+            },
+            authContext
+          );
+          executedTools.push('addToCart');
+          actionResult = addRes;
+          if (addRes?.requiresConfirmation || addRes?.status === 'PENDING_CONFIRMATION') {
+            pendingAction = addRes;
+          }
+        } else if (variants.length === 0) {
+          const addRes = await registry.executeTool(
+            'addToCart',
+            { product_id: selectedProduct.id, quantity },
+            authContext
+          );
+          executedTools.push('addToCart');
+          actionResult = addRes;
+          if (addRes?.requiresConfirmation || addRes?.status === 'PENDING_CONFIRMATION') {
+            pendingAction = addRes;
+          }
+        } else {
+          // Determine which variant dimension(s) actually have >1 choice
+          if (availColors.length > 1 && !selectedColor) missingFields.push('color');
+          else if (availColors.length === 1 && !selectedColor) selectedColor = availColors[0];
+          if (availSizes.length > 1 && !selectedSize) missingFields.push('size');
+          else if (availSizes.length === 1 && !selectedSize) selectedSize = availSizes[0];
+
+          quickReplies = [
+            ...(selectedColor ? [] : availColors.map((c) => ({ label: `Màu ${c}`, action: 'select_color', payload: c }))),
+            ...(selectedSize ? [] : availSizes.map((s) => ({ label: `Size ${s}`, action: 'select_size', payload: s }))),
+            { label: 'Xem giỏ hàng', action: 'view_cart', url: '/cart' },
+          ];
+        }
+      }
+    } else if (intent === 'PRODUCT_COMPARISON' && registry) {
+      let targets = plan.compareIndices.length >= 2
+        ? plan.compareIndices.map((i) => candidateProducts[i]).filter((p): p is CandidateProduct => Boolean(p))
+        : candidateProducts.slice(0, 3);
+
+      if (targets.length < 2 && plan.searchQueries.length > 0) {
+        const res = await registry.executeTool('searchProducts', { keyword: plan.searchQueries[0], limit: 3 }, authContext);
+        executedTools.push('searchProducts');
+        targets = extractSearchItems(res);
+        candidateProducts = targets;
+      }
+
+      for (const item of targets.slice(0, 3)) {
+        const det = await registry.executeTool('getProductDetails', { product_id: item.id }, authContext);
+        executedTools.push('getProductDetails');
+        if (det && typeof det === 'object' && (det as any).name) {
+          productDetailsList.push(det);
+        }
+      }
+    } else if (intent === 'PRODUCT_DETAILS' && registry) {
+      let target = selectedProduct || candidateProducts[0] || null;
+      const requestedName = effectiveConstraints.productName || plan.searchQueries[0];
+      if (!target || (requestedName && !normalizeStr(target.name).includes(normalizeStr(requestedName)))) {
+        const res = await registry.executeTool(
+          'searchProducts',
+          { keyword: requestedName || userText, limit: 4 },
           authContext
         );
-
-        let reply = '';
-        let pendingAction = null;
-
-        if (addRes.requiresConfirmation || addRes.status === 'PENDING_CONFIRMATION') {
-          reply = `Đã kiểm tra tồn kho cho **${selected.name}** (${memoryState.selectedColor}, size ${memoryState.selectedSize}, số lượng: ${qty}). Quý khách vui lòng bấm nút "Xác nhận" để thêm vào giỏ hàng nhé!`;
-          pendingAction = addRes;
-        } else if (addRes.success) {
-          reply = `Đã kiểm tra tồn kho và thêm thành công **${selected.name}** (${memoryState.selectedColor}, size ${memoryState.selectedSize}, x${qty}) vào giỏ hàng của quý khách! Quý khách có thể xem giỏ hàng hoặc tiếp tục mua sắm.`;
-        } else {
-          reply = addRes.message || 'Không thể thêm sản phẩm vào giỏ hàng. Quý khách vui lòng thử lại.';
-        }
-
-        if (this.options.memoryAdvisor) {
-          await this.options.memoryAdvisor.afterCall(
-            conversationId,
-            { role: 'user', content: userText },
-            { role: 'assistant', content: reply },
-            { pendingAction, selectedProduct: null, userIntent: null }
-          );
-        }
-
-        return {
-          conversationId,
-          reply,
-          selectedProduct: selected,
-          actionResult: addRes,
-          pendingAction,
-          quickReplies: [
-            { label: 'Xem giỏ hàng', action: 'view_cart', url: '/cart' },
-            { label: 'Tìm áo khác', action: 'search' },
-          ],
-        };
+        executedTools.push('searchProducts');
+        const found = extractSearchItems(res);
+        target = pickExactProductMatch(found, requestedName) || found[0] || null;
+        candidateProducts = target ? [target] : found;
       }
+      if (target) {
+        selectedProduct = target;
+        const det = await registry.executeTool('getProductDetails', { product_id: target.id }, authContext);
+        executedTools.push('getProductDetails');
+        if (det && typeof det === 'object') {
+          productDetailsList.push(det);
+        }
+        try {
+          const varRes = await registry.executeTool('getProductVariants', { product_id: target.id }, authContext);
+          executedTools.push('getProductVariants');
+          if (Array.isArray(varRes)) {
+            const inStockVars = varRes.filter((v: any) => Number(v.stock ?? 1) > 0);
+            const availColors = [...new Set(inStockVars.map((v: any) => v.color).filter((c: any): c is string => Boolean(c && String(c).trim())))];
+            const availSizes = [...new Set(inStockVars.map((v: any) => v.size).filter((s: any): s is string => Boolean(s && String(s).trim())))];
+            suggestedVariants = { colors: availColors, sizes: availSizes };
+            selectedProduct = {
+              ...target,
+              available_colors: availColors,
+              available_sizes: availSizes,
+              variants: inStockVars.map((v: any) => ({
+                variant_id: String(v.variant_id || ''),
+                color: v.color,
+                size: v.size,
+                stock: Number(v.stock || 0),
+              })),
+            };
+          }
+        } catch {
+          // non-blocking
+        }
+        candidateProducts = [selectedProduct];
+      }
+    } else if (
+      (intent === 'SEARCH_PRODUCT' ||
+        intent === 'BUDGET_RECOMMENDATION' ||
+        intent === 'OCCASION_RECOMMENDATION' ||
+        intent === 'FASHION_ADVICE' ||
+        intent === 'OUTFIT_RECOMMENDATION') &&
+      registry
+    ) {
+      const queries = plan.searchQueries.length > 0 ? plan.searchQueries : [userText];
+      const combinedMap = new Map<string, CandidateProduct>();
+
+      for (const q of queries.slice(0, 3)) {
+        // Strip leaked price/budget clauses so keyword fallback matches actual catalog attributes
+        const cleanedKeyword = String(q || '')
+          .replace(/(?:dưới|duoi|trên|tren|từ|tu|tối\s*đa|toi\s*da|không\s*quá|khong\s*qua|khoảng|khoang|ngân\s*sách|ngan\s*sach|tầm|tam)\s*\d+(?:[.,]\d+)?\s*(?:k|nghìn|ngàn|nghin|ngan|tr|triệu|trieu|đ|d|vnd)?(?:\s*(?:đến|den|tới|toi|-|~)\s*\d+(?:[.,]\d+)?\s*(?:k|nghìn|ngàn|nghin|ngan|tr|triệu|trieu|đ|d|vnd)?)?/giu, ' ')
+          .replace(/\b(?:quần\s*bò|quan\s*bo)\b/giu, 'quần jean')
+          .replace(/\s+/g, ' ')
+          .trim() || (effectiveConstraints.category ? effectiveConstraints.category.replace(/_/g, ' ') : q);
+
+        const searchArgs: Record<string, unknown> = {
+          keyword: cleanedKeyword,
+          limit: queries.length > 1 ? 2 : 4,
+        };
+        if (queries.length === 1 && effectiveConstraints.category) searchArgs.category = effectiveConstraints.category;
+        if (effectiveConstraints.gender) searchArgs.gender = effectiveConstraints.gender;
+        if (effectiveConstraints.occasion) searchArgs.occasion = effectiveConstraints.occasion;
+        if (effectiveConstraints.style) searchArgs.style = effectiveConstraints.style;
+        if (effectiveConstraints.material) searchArgs.material = effectiveConstraints.material;
+        if (effectiveConstraints.minPrice !== null && effectiveConstraints.minPrice !== undefined) {
+          searchArgs.min_price = effectiveConstraints.minPrice;
+        }
+        if (effectiveConstraints.maxPrice !== null && effectiveConstraints.maxPrice !== undefined) {
+          searchArgs.max_price = effectiveConstraints.maxPrice;
+        }
+        if (effectiveConstraints.maxPriceExclusive) {
+          searchArgs.max_price_exclusive = true;
+        }
+        if (effectiveConstraints.color && queries.length === 1) searchArgs.color = effectiveConstraints.color;
+        if (effectiveConstraints.size) searchArgs.size = effectiveConstraints.size;
+        if (effectiveConstraints.inStock) searchArgs.in_stock = true;
+
+        const searchResult = await registry.executeTool('searchProducts', searchArgs, authContext);
+        executedTools.push('searchProducts');
+        for (const item of extractSearchItems(searchResult)) {
+          if (!combinedMap.has(item.id)) {
+            combinedMap.set(item.id, item);
+          }
+        }
+      }
+
+      candidateProducts = Array.from(combinedMap.values()).slice(0, 4);
+      selectedProduct = null;
     }
 
+    // 7. Dynamic Response Generation via Live LLM (or transparent fallback)
+    const responseCtx: ResponseContext = {
+      userText,
+      intent,
+      constraints: effectiveConstraints,
+      history,
+      candidateProducts,
+      selectedProduct,
+      suggestedVariants,
+      missingFields,
+      selectedVariant: { color: selectedColor, size: selectedSize, quantity },
+      missingVariantReason,
+      actionResult,
+      pendingAction,
+      cartData,
+      orderData,
+      policySources,
+      productDetailsList,
+      executedTools,
+    };
 
-    // Step D: General assistance via real LLM API or fallback
-    const systemPrompt = params.systemPrompt || this.options.defaultSystemPrompt || '';
-    const llmReply = await this.callLlmApi([
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userText },
-    ]);
+    const generated = llmConfig.apiKey
+      ? await generateDynamicResponse(responseCtx, llmConfig)
+      : buildFallbackResponse(responseCtx, plan.fallbackReason || 'MISSING_CONFIG', plan.fallbackDetail);
 
+    // 8. Persist turn & memory state
     if (this.options.memoryAdvisor) {
+      const shouldResetCandidates = intent === 'GENERAL_CONVERSATION' || intent === 'HUMAN_SUPPORT';
       await this.options.memoryAdvisor.afterCall(
         conversationId,
         { role: 'user', content: userText },
-        { role: 'assistant', content: llmReply }
+        { role: 'assistant', content: generated.reply },
+        {
+          userIntent: intent,
+          activeConstraints: effectiveConstraints,
+          candidateProducts: shouldResetCandidates ? memoryState?.candidateProducts || [] : candidateProducts,
+          selectedProduct,
+          selectedColor,
+          selectedSize,
+          quantity,
+          pendingAction,
+          lastCartItems: Array.isArray(cartData?.items) ? cartData.items : memoryState?.lastCartItems || [],
+        }
       );
     }
 
+    const isFallback = plan.origin === 'fallback' || generated.origin === 'fallback';
+
     return {
       conversationId,
-      reply: llmReply,
-      candidateProducts: memoryState?.candidateProducts || [],
+      reply: generated.reply,
+      intent,
+      extractedConstraints: effectiveConstraints,
+      candidateProducts:
+        intent === 'GENERAL_CONVERSATION' ||
+        intent === 'HUMAN_SUPPORT' ||
+        intent === 'POLICY_LOOKUP' ||
+        intent === 'VIEW_CART' ||
+        intent === 'CHECKOUT' ||
+        intent === 'ORDER_TRACKING' ||
+        intent === 'REMOVE_FROM_CART' ||
+        intent === 'UPDATE_CART' ||
+        intent === 'UPDATE_CART_VARIANT'
+          ? []
+          : candidateProducts,
+      selectedProduct,
+      pendingAction,
+      actionResult,
+      executedTools,
+      sources: policySources.length > 0 ? policySources : undefined,
+      quickReplies,
+      suggestedVariants,
+      handoffReady: handoffReady || undefined,
+      metadata: {
+        aiOrigin: generated.origin,
+        provider: llmConfig.provider,
+        model: llmConfig.model,
+        fallback: isFallback,
+        fallbackReason: generated.fallbackReason || plan.fallbackReason || null,
+        fallbackDetail: generated.fallbackDetail || plan.fallbackDetail || null,
+      },
     };
-  }
-
-  /**
-   * Call external LLM provider with fallback handling
-   */
-  private async callLlmApi(messages: ChatMessage[]): Promise<string> {
-    const apiKey = this.options.apiKey;
-    const baseUrl = this.options.baseUrl || 'https://openrouter.ai/api/v1';
-    const model = this.options.model || 'meta-llama/llama-3.1-70b-instruct';
-
-    if (!apiKey || apiKey.startsWith('sk-or-v1-your')) {
-      return 'Dịch vụ tư vấn AI hiện chưa sẵn sàng. Quý khách có thể thử lại sau hoặc chuyển sang Chat với nhân viên để được hỗ trợ ngay.';
-    }
-
-    try {
-      const res = await fetch(`${baseUrl}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          messages,
-          temperature: 0.3,
-          max_tokens: 800,
-        }),
-        signal: AbortSignal.timeout(15000),
-      });
-
-      if (!res.ok) {
-        throw new Error(`LLM provider error: ${res.status}`);
-      }
-
-      const json = await res.json() as any;
-      return json?.choices?.[0]?.message?.content || 'Xin lỗi quý khách, hệ thống AI đang cập nhật.';
-    } catch {
-      return 'Dịch vụ tư vấn AI đang tạm thời gián đoạn. Quý khách vui lòng thử lại sau hoặc chuyển sang Chat với nhân viên.';
-    }
   }
 }

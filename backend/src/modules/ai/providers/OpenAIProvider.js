@@ -1,12 +1,4 @@
-import fs from "fs";
-import path from "path";
 import BaseAIProvider, { AI_CAPABILITIES, PROVIDER_STATUS } from "./BaseAIProvider.js";
-import { getBackendListenConfig } from "../../../configs/network.config.js";
-
-const DESIGNS_DIR = path.resolve(process.cwd(), "uploads", "designs");
-if (!fs.existsSync(DESIGNS_DIR)) {
-  fs.mkdirSync(DESIGNS_DIR, { recursive: true });
-}
 
 export class OpenAIProvider extends BaseAIProvider {
   constructor(apiKey = null) {
@@ -33,6 +25,10 @@ export class OpenAIProvider extends BaseAIProvider {
     return this.customApiKey || process.env.OPENAI_API_KEY || "";
   }
 
+  getBaseUrl() {
+    return String(process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").trim().replace(/\/$/, "");
+  }
+
   getImageCostProfile() {
     return { kind: "METERED_KNOWN", estimatedCostUsd: 0.02 };
   }
@@ -41,7 +37,7 @@ export class OpenAIProvider extends BaseAIProvider {
     const key = this.getApiKey();
     if (!key) return PROVIDER_STATUS.NOT_CONFIGURED;
     try {
-      const res = await fetch("https://api.openai.com/v1/models", {
+      const res = await fetch(`${this.getBaseUrl()}/models`, {
         headers: { Authorization: `Bearer ${key}` },
         signal: AbortSignal.timeout(6000),
       });
@@ -191,7 +187,7 @@ export class OpenAIProvider extends BaseAIProvider {
       size,
     };
 
-    const res = await fetch("https://api.openai.com/v1/images/generations", {
+    const res = await fetch(`${this.getBaseUrl()}/images/generations`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -207,16 +203,11 @@ export class OpenAIProvider extends BaseAIProvider {
     }
 
     const data = await res.json();
-    const images = (data.data || []).map((item, idx) => {
-      let imgUrl = item.url;
-      if (!imgUrl && item.b64_json) {
-        const filename = `gen_${Date.now()}_${idx}.png`;
-        const filepath = path.join(DESIGNS_DIR, filename);
-        fs.writeFileSync(filepath, Buffer.from(item.b64_json, "base64"));
-        imgUrl = `${getBackendListenConfig(process.env).publicUrl}/uploads/designs/${filename}`;
-      }
+    const images = (data.data || []).map((item) => {
       return {
-        url: imgUrl,
+        // The image service validates and persists every provider response.
+        // Avoid an untracked duplicate file before validation succeeds.
+        url: item.url || null,
         b64Data: item.b64_json ? `data:image/png;base64,${item.b64_json}` : null,
         revisedPrompt: item.revised_prompt || prompt,
         width,

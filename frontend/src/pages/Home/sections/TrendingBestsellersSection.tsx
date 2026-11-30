@@ -4,6 +4,7 @@ import { Award, TrendingUp, ArrowRight, Plus } from 'lucide-react';
 import { useHomeRecommendations } from '../hooks/useHomeRecommendations';
 import { formatCurrency } from '../../../shared/utils/formatters';
 import { useCartStore } from '../../../shared/stores/useCartStore';
+import { AtelierImage } from '../../../shared/components/AtelierImage';
 
 export const TrendingBestsellersSection: React.FC = () => {
   const [activeMode, setActiveMode] = useState<'bestseller' | 'trending'>('bestseller');
@@ -84,14 +85,14 @@ export const TrendingBestsellersSection: React.FC = () => {
                 >
                   {/* Top Ranking Badge */}
                   <div className="relative aspect-[3/4] overflow-hidden bg-[var(--bg-page)]">
-                    <img
+                    <AtelierImage
                       src={product.featuredImage}
                       alt={product.name}
                       className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                       loading="lazy"
                     />
                     <div className="absolute top-4 left-4 flex items-center gap-2">
-                      <span className="px-3 py-1 rounded-full text-[10px] font-mono tracking-widest uppercase bg-black/75 text-[#D4AF37] border border-[#D4AF37]/30 backdrop-blur-md font-bold">
+                      <span className="px-3 py-1 rounded-full text-[11px] font-mono tracking-widest uppercase bg-black/75 text-[#D4AF37] border border-[#D4AF37]/30 backdrop-blur-md font-bold">
                         NO. 0{idx + 1}
                       </span>
                     </div>
@@ -99,7 +100,7 @@ export const TrendingBestsellersSection: React.FC = () => {
 
                   <div className="p-6 space-y-3 flex-1 flex flex-col justify-between">
                     <div>
-                      <p className="text-[10px] font-mono tracking-wider uppercase text-[var(--text-muted)]">
+                      <p className="text-[11px] font-mono tracking-wider uppercase text-[var(--text-secondary)]">
                         {product.subCategory || 'Haute Couture'}
                       </p>
                       <Link
@@ -135,7 +136,7 @@ export const TrendingBestsellersSection: React.FC = () => {
                             image: product.featuredImage,
                           });
                         }}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-mono uppercase tracking-wider font-semibold bg-[var(--text-primary)] text-[var(--inverse-text)] hover:bg-[var(--accent)] hover:text-white transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-mono uppercase tracking-wider font-semibold bg-[var(--text-primary)] text-[var(--inverse-text)] hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] transition-colors"
                       >
                         <Plus className="w-3 h-3" />
                         <span>Túi</span>

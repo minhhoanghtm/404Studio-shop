@@ -5,7 +5,7 @@ import { validateEnvironment } from "./configs/validateEnv.js";
 import { getBackendListenConfig } from "./configs/network.config.js";
 import { closeRedisConnection } from "./configs/redis.js";
 import inventoryReservationService from "./modules/inventory/inventoryReservation.service.js";
-import { initSocketServer } from "./sockets/index.js";
+import { initSocketServer, closeSocketServer } from "./sockets/index.js";
 import { initEmailWorker } from "./queues/workers/email.worker.js";
 import { initTrackingWorker } from "./queues/workers/tracking.worker.js";
 import { initVectorSyncWorker } from "./modules/ai/queues/vectorSync.queue.js";
@@ -30,6 +30,7 @@ let httpServerInstance = null;
 const gracefulShutdown = async (signal) => {
   console.log(`\n🛑 [Server] Received ${signal}. Starting graceful shutdown...`);
   if (httpServerInstance) {
+    await closeSocketServer().catch(() => {});
     httpServerInstance.close(async () => {
       console.log("🔌 [Server] HTTP server closed.");
       try {
@@ -43,12 +44,14 @@ const gracefulShutdown = async (signal) => {
         process.exit(1);
       }
     });
+    httpServerInstance.closeIdleConnections?.();
 
-    // Force close after 10s timeout
+    // Force close after 5s timeout
     setTimeout(() => {
       console.error("⏰ [Server] Graceful shutdown timed out. Forcing exit.");
+      httpServerInstance.closeAllConnections?.();
       process.exit(1);
-    }, 10000).unref();
+    }, 5000).unref();
   } else {
     process.exit(0);
   }
@@ -72,6 +75,10 @@ const startServer = async () => {
 
     // 2. Tạo server HTTP bọc ứng dụng Express
     const server = createServer(app);
+    // Keep-alive timeout > Nginx/proxy idle timeout (60s) to prevent premature socket close 502s
+    server.keepAliveTimeout = 65000;
+    server.headersTimeout = 66000;
+    server.requestTimeout = 120000;
     httpServerInstance = server;
 
     // 3. Khởi tạo Socket.IO

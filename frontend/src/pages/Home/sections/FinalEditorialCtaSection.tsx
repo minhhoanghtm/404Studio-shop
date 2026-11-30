@@ -32,8 +32,8 @@ export const FinalEditorialCtaSection: React.FC = () => {
       </div>
 
       <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center" style={{ color: '#ffffff' }}>
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 border border-[var(--accent)]/50 bg-black/70 backdrop-blur-md text-[11px] uppercase tracking-[0.3em] text-[var(--accent)] mb-8 shadow-sm">
-          <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
+        <div className="inline-flex items-center gap-2 px-4 py-1.5 border border-[#D4AF37]/50 bg-black/70 backdrop-blur-md text-[11px] uppercase tracking-[0.3em] text-[#D4AF37] mb-8 shadow-sm">
+          <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
           <span className="font-medium">JOIN THE ATELIER CIRCLE · ĐẶC QUYỀN THƯỢNG LƯU</span>
         </div>
 
@@ -59,10 +59,10 @@ export const FinalEditorialCtaSection: React.FC = () => {
 
           <button
             onClick={handleOpenAi}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 border border-[var(--accent)]/60 bg-black/60 text-white text-xs uppercase tracking-[0.25em] font-medium hover:bg-[var(--accent)]/20 hover:border-[var(--accent)] transition-all duration-300 backdrop-blur-sm shadow-xl cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 border border-[#D4AF37]/60 bg-black/60 text-white text-xs uppercase tracking-[0.25em] font-medium hover:bg-[#D4AF37]/20 hover:border-[#D4AF37] transition-all duration-300 backdrop-blur-sm shadow-xl cursor-pointer"
             style={{ color: '#ffffff' }}
           >
-            <Sparkles className="w-4 h-4 text-[var(--accent)]" />
+            <Sparkles className="w-4 h-4 text-[#D4AF37]" />
             <span>Trò Chuyện Cùng Stylist AI</span>
           </button>
         </div>

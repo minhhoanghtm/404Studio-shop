@@ -14,6 +14,7 @@ export class PollinationsProvider extends BaseAIProvider {
   }
 
   get apiKey() { return process.env.POLLINATIONS_API_KEY || ""; }
+  get imageModel() { return process.env.POLLINATIONS_IMAGE_MODEL || this.defaultModel; }
 
   getImageCostProfile() {
     // Catalog prices vary by model and can change. No key balance/free-credit
@@ -32,7 +33,7 @@ export class PollinationsProvider extends BaseAIProvider {
 
   async generateImage({ prompt, width = 1024, height = 1024, n = 1, model = null }) {
     if (!this.apiKey) throw new Error("POLLINATIONS_NOT_CONFIGURED");
-    const targetModel = model || this.defaultModel;
+    const targetModel = model || this.imageModel;
     try {
       const response = await fetch(`${API_ROOT}/v1/images/generations`, {
         method: "POST",

@@ -30,6 +30,10 @@ export class GeminiProvider extends BaseAIProvider {
     return process.env.OPENROUTER_API_KEY || "";
   }
 
+  getImageCostProfile() {
+    return { kind: "METERED_KNOWN", estimatedCostUsd: 0.03 };
+  }
+
   async getStatus() {
     const key = this.getApiKey();
     if (!key) return this.getOpenRouterKey() ? PROVIDER_STATUS.CONFIGURED_UNVERIFIED : PROVIDER_STATUS.NOT_CONFIGURED;
@@ -270,46 +274,39 @@ export class GeminiProvider extends BaseAIProvider {
     };
   }
 
-  async generateImage({ prompt, width = 1024, height = 1024, n = 1, style = "vivid", model = null }) {
-    // Imagen 3 or OpenRouter Image Generation
+  async generateImage({ prompt, width = 1024, height = 1024, n = 1, model = null }) {
     const directKey = this.getApiKey();
-    if (directKey) {
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${directKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              instances: [{ prompt }],
-              parameters: { sampleCount: Math.min(n, 4), aspectRatio: width >= height ? "1:1" : "3:4" },
-            }),
-            signal: AbortSignal.timeout(90000),
-          }
-        );
-        if (res.ok) {
-          const data = await res.json();
-          const images = (data.predictions || []).map((pred) => ({
-            url: `data:image/png;base64,${pred.bytesBase64Encoded}`,
-            revisedPrompt: prompt,
-            width,
-            height,
-          }));
-          return { provider: "gemini", model: "imagen-3.0-generate-002", images, costUsd: 0.03 * images.length };
-        }
-      } catch (err) {
-        console.warn("[GeminiProvider] Direct Imagen error, falling back:", err.message);
+    if (!directKey) {
+      throw new Error("GEMINI_NOT_CONFIGURED: Cần cấu hình GEMINI_API_KEY cho tạo ảnh Imagen.");
+    }
+    const imageModel = model || process.env.GEMINI_IMAGE_MODEL || this.defaultImageModel;
+    const aspectRatio = width === height ? "1:1" : width > height ? "16:9" : "3:4";
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(imageModel)}:predict?key=${directKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          instances: [{ prompt }],
+          parameters: { sampleCount: Math.min(n, 4), aspectRatio },
+        }),
+        signal: AbortSignal.timeout(90000),
       }
+    );
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => "");
+      const classified = classifyProviderFailure(new Error(`Gemini Imagen HTTP ${res.status}: ${errBody}`));
+      throw new Error(`GEMINI_${classified.status}: ${classified.message}`);
     }
-
-    // Fallback: Generate via OpenRouter or OpenAI
-    if (process.env.OPENAI_API_KEY) {
-      const { OpenAIProvider } = await import("./OpenAIProvider.js");
-      const openai = new OpenAIProvider();
-      return await openai.generateImage({ prompt, width, height, n, style });
-    }
-
-    throw new Error("Không thể tạo hình ảnh với Gemini: Cần cấu hình GEMINI_API_KEY hoặc OPENAI_API_KEY");
+    const data = await res.json();
+    const images = (data.predictions || []).map((pred) => ({
+      url: pred?.bytesBase64Encoded ? `data:image/png;base64,${pred.bytesBase64Encoded}` : null,
+      revisedPrompt: prompt,
+      width,
+      height,
+    })).filter((img) => Boolean(img.url));
+    if (!images.length) throw new Error("GEMINI_INVALID_RESPONSE: Gemini Imagen returned no image payload");
+    return { provider: "gemini", model: imageModel, images, costUsd: 0.03 * images.length };
   }
 }
 

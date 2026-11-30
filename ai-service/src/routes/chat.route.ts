@@ -38,18 +38,20 @@ chatRouter.post(
       const payload = req.body || {};
       const authContext = (req as any).authContext || { userId: null, role: 'guest' };
 
-      const conversationId = String(payload.conversationId || authContext.userId || 'session_default');
+      const rawConversationId = String(payload.conversationId || authContext.userId || 'session_default');
+      const ownerScope = authContext.userId ? `user:${authContext.userId}` : 'guest';
+      const scopedConversationId = `${ownerScope}::${rawConversationId}`;
 
       const response = await chatClient
         .prompt()
         .user(String(payload.content || ''))
-        .conversation(conversationId)
+        .conversation(scopedConversationId)
         .auth(authContext)
         .confirmation(payload.confirmAction, payload.cancelAction)
         .call();
 
       const result = await response.chatResponse();
-      res.status(200).json(result);
+      res.status(200).json({ ...result, conversationId: rawConversationId });
     } catch (err) {
       next(err);
     }
@@ -69,18 +71,20 @@ chatRouter.post(
         role: req.get('X-AI-End-User-Role') || 'guest',
       };
 
-      const conversationId = String(payload.conversationId || authContext.userId || 'dev_session');
+      const rawConversationId = String(payload.conversationId || authContext.userId || 'dev_session');
+      const ownerScope = authContext.userId ? `user:${authContext.userId}` : 'guest';
+      const scopedConversationId = `${ownerScope}::${rawConversationId}`;
 
       const response = await chatClient
         .prompt()
         .user(String(payload.content || ''))
-        .conversation(conversationId)
+        .conversation(scopedConversationId)
         .auth(authContext)
         .confirmation(payload.confirmAction, payload.cancelAction)
         .call();
 
       const result = await response.chatResponse();
-      res.status(200).json(result);
+      res.status(200).json({ ...result, conversationId: rawConversationId });
     } catch (err) {
       next(err);
     }

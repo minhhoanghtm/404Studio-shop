@@ -98,3 +98,10 @@ export const getSocketIO = () => {
   }
   return io;
 };
+
+export const closeSocketServer = async () => {
+  if (!io) return;
+  const current = io;
+  io = null;
+  await new Promise((resolve) => current.close(() => resolve()));
+};

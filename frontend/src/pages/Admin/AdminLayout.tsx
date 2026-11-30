@@ -22,6 +22,9 @@ import {
   X,
   Sun,
   Moon,
+  ChevronsLeft,
+  ChevronsRight,
+  Star,
 } from 'lucide-react';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
 import { useThemeStore } from '@/shared/stores/useThemeStore';
@@ -52,6 +55,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const location = useLocation();
   const prefersReducedMotion = useReducedMotion();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
   const contentScrollRef = useRef<HTMLDivElement>(null);
@@ -123,21 +127,22 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   }, [fullHeight, isMobileMenuOpen]);
 
   const allNavLinks = [
-    { label: 'Thống Kê Doanh Thu', to: '/admin', icon: LayoutDashboard, end: true, permission: PERMISSIONS.DASHBOARD_VIEW, roles: ['admin', 'manager', 'staff'] },
-    { label: 'Admin AI Copilot ✨', to: '/admin/ai-assistant', icon: Sparkles, permission: PERMISSIONS.DASHBOARD_VIEW, roles: ['admin', 'manager', 'staff'] },
-    { label: 'Phân Quyền & Vai Trò', to: '/admin/roles', icon: ShieldCheck, permission: PERMISSIONS.ROLE_MANAGE, roles: ['admin'] },
-    { label: 'Thiết Kế Trang & Layouts', to: '/admin/page-builder', icon: Palette, permission: PERMISSIONS.CONTENT_MANAGE, roles: ['admin', 'manager'] },
-    { label: 'Chính Sách Doanh Nghiệp', to: '/admin/policies', icon: FileText, permission: PERMISSIONS.ROLE_MANAGE, roles: ['admin'] },
-    { label: 'Phân Tích & Tracking', to: '/admin/tracking', icon: Activity, permission: PERMISSIONS.ROLE_MANAGE, roles: ['admin'] },
-    { label: 'Quản Lý Sản Phẩm', to: '/admin/products', icon: Shirt, permission: PERMISSIONS.PRODUCT_VIEW, roles: ['admin', 'manager', 'staff'] },
-    { label: 'Danh Mục Thời Trang', to: '/admin/categories', icon: FolderTree, permission: PERMISSIONS.PRODUCT_VIEW, roles: ['admin', 'manager', 'staff'] },
-    { label: 'Quản Lý Đơn Hàng', to: '/admin/orders', icon: ShoppingBag, permission: PERMISSIONS.ORDER_VIEW, roles: ['admin', 'manager', 'staff'] },
-    { label: 'Hồ Sơ Khách Hàng', to: '/admin/customers', icon: Users, permission: PERMISSIONS.USER_VIEW, roles: ['admin', 'manager', 'staff'] },
-    { label: 'Khách Hàng Thân Thiết & Điểm', to: '/admin/loyalty', icon: Award, permission: PERMISSIONS.DASHBOARD_VIEW, roles: ['admin', 'manager', 'staff'] },
-    { label: 'Chiến Dịch & Popup Sale', to: '/admin/campaigns', icon: Sparkles, permission: PERMISSIONS.COUPON_MANAGE, roles: ['admin', 'manager', 'staff'] },
-    { label: 'Mã Giảm Giá & Ưu Đãi', to: '/admin/coupons', icon: Ticket, permission: PERMISSIONS.COUPON_MANAGE, roles: ['admin', 'manager', 'staff'] },
-    { label: 'Trò Chuyện CSKH', to: '/admin/chats', icon: MessageSquare, permission: PERMISSIONS.CHAT_REPLY, roles: ['admin', 'manager', 'staff'] },
-    { label: 'Cấu Hình Hệ Thống', to: '/admin/settings', icon: Settings, permission: PERMISSIONS.ROLE_MANAGE, roles: ['admin'] },
+    { group: 'OVERVIEW', label: 'Thống Kê Doanh Thu', to: '/admin', icon: LayoutDashboard, end: true, permission: PERMISSIONS.DASHBOARD_VIEW, roles: ['admin', 'manager', 'staff'] },
+    { group: 'OVERVIEW', label: 'Admin AI Copilot ✨', to: '/admin/ai-assistant', icon: Sparkles, permission: PERMISSIONS.DASHBOARD_VIEW, roles: ['admin', 'manager', 'staff'] },
+    { group: 'COMMERCE', label: 'Quản Lý Đơn Hàng', to: '/admin/orders', icon: ShoppingBag, permission: PERMISSIONS.ORDER_VIEW, roles: ['admin', 'manager', 'staff'] },
+    { group: 'COMMERCE', label: 'Quản Lý Sản Phẩm', to: '/admin/products', icon: Shirt, permission: PERMISSIONS.PRODUCT_VIEW, roles: ['admin', 'manager', 'staff'] },
+    { group: 'COMMERCE', label: 'Danh Mục Thời Trang', to: '/admin/categories', icon: FolderTree, permission: PERMISSIONS.PRODUCT_VIEW, roles: ['admin', 'manager', 'staff'] },
+    { group: 'CUSTOMER RELATIONSHIP', label: 'Hồ Sơ Khách Hàng', to: '/admin/customers', icon: Users, permission: PERMISSIONS.USER_VIEW, roles: ['admin', 'manager', 'staff'] },
+    { group: 'CUSTOMER RELATIONSHIP', label: 'Kiểm Duyệt Đánh Giá ⭐', to: '/admin/reviews', icon: Star, roles: ['admin', 'manager', 'staff'] },
+    { group: 'CUSTOMER RELATIONSHIP', label: 'Khách Hàng Thân Thiết & Điểm', to: '/admin/loyalty', icon: Award, permission: PERMISSIONS.DASHBOARD_VIEW, roles: ['admin', 'manager', 'staff'] },
+    { group: 'CUSTOMER RELATIONSHIP', label: 'Chiến Dịch & Popup Sale', to: '/admin/campaigns', icon: Sparkles, permission: PERMISSIONS.COUPON_MANAGE, roles: ['admin', 'manager', 'staff'] },
+    { group: 'CUSTOMER RELATIONSHIP', label: 'Mã Giảm Giá & Ưu Đãi', to: '/admin/coupons', icon: Ticket, permission: PERMISSIONS.COUPON_MANAGE, roles: ['admin', 'manager', 'staff'] },
+    { group: 'CUSTOMER RELATIONSHIP', label: 'Trò Chuyện CSKH', to: '/admin/chats', icon: MessageSquare, permission: PERMISSIONS.CHAT_REPLY, roles: ['admin', 'manager', 'staff'] },
+    { group: 'CONTENT & GOVERNANCE', label: 'Thiết Kế Trang & Layouts', to: '/admin/page-builder', icon: Palette, permission: PERMISSIONS.CONTENT_MANAGE, roles: ['admin', 'manager'] },
+    { group: 'CONTENT & GOVERNANCE', label: 'Phân Tích & Tracking', to: '/admin/tracking', icon: Activity, permission: PERMISSIONS.ROLE_MANAGE, roles: ['admin'] },
+    { group: 'CONTENT & GOVERNANCE', label: 'Chính Sách Doanh Nghiệp', to: '/admin/policies', icon: FileText, permission: PERMISSIONS.ROLE_MANAGE, roles: ['admin'] },
+    { group: 'CONTENT & GOVERNANCE', label: 'Phân Quyền & Vai Trò', to: '/admin/roles', icon: ShieldCheck, permission: PERMISSIONS.ROLE_MANAGE, roles: ['admin'] },
+    { group: 'SYSTEM', label: 'Cấu Hình Hệ Thống', to: '/admin/settings', icon: Settings, permission: PERMISSIONS.ROLE_MANAGE, roles: ['admin'] },
   ];
 
   // RBAC & Role Filtering: Only render menu items matching user role and sufficient permissions (Admins always see all)
@@ -160,10 +165,11 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         />
       )}
 
-      {/* Sidebar Navigation (Desktop: Fixed 260px in-flow; Mobile: Slide-out Drawer <= 1024px) */}
+      {/* Sidebar Navigation (Desktop: Collapsible 260px/76px; Mobile: Slide-out Drawer <= 1024px) */}
       <aside
-        className={`fixed inset-y-0 left-0 w-[260px] max-w-[85vw] h-full bg-[var(--bg-sidebar)] border-r border-[var(--border)] flex flex-col justify-between shrink-0 overscroll-contain transition-transform duration-300 ease-in-out lg:static lg:z-auto lg:h-full lg:max-w-none lg:translate-x-0 lg:shadow-none lg:transition-none ${isMobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0'
-          }`}
+        className={`fixed inset-y-0 left-0 max-w-[85vw] h-full bg-[var(--bg-sidebar)] border-r border-[var(--border)] flex flex-col justify-between shrink-0 overscroll-contain transition-all duration-300 ease-in-out lg:static lg:z-auto lg:h-full lg:max-w-none lg:translate-x-0 lg:shadow-none ${
+          isSidebarCollapsed ? 'w-[260px] lg:w-[76px]' : 'w-[260px]'
+        } ${isMobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0'}`}
         style={{
           overscrollBehavior: 'contain',
           zIndex: isMobileMenuOpen ? Z_INDEX.drawer : undefined,
@@ -171,20 +177,31 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         aria-label="Menu quản trị"
       >
         {/* Sidebar Header: Brand & Logo (Fixed at top) */}
-        <div className="p-5 border-b border-[var(--border)] flex items-center justify-between shrink-0 bg-[var(--bg-sidebar)]">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-sm bg-[var(--accent)]/15 border border-[var(--accent)]/40 flex items-center justify-center text-[var(--accent)] font-display text-xl font-bold">
+        <div className="p-4 border-b border-[var(--border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--bg-sidebar)]">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-sm bg-[var(--accent)]/15 border border-[var(--accent)]/40 flex items-center justify-center text-[var(--accent)] font-display text-xl font-bold shrink-0">
               V
             </div>
-            <div>
-              <span className="font-display text-base tracking-widest text-[var(--text)] uppercase block">
-                Atelier Vérité
-              </span>
-              <span className="text-[10px] font-mono tracking-widest text-[var(--accent)] uppercase block font-semibold">
-                Cổng Quản Trị Admin
-              </span>
-            </div>
+            {!isSidebarCollapsed && (
+              <div className="min-w-0">
+                <span className="font-display text-base tracking-widest text-[var(--text)] uppercase block truncate">
+                  Atelier Vérité
+                </span>
+                <span className="text-[10px] font-mono tracking-widest text-[var(--accent)] uppercase block font-semibold truncate">
+                  404 Studio · Ops OS
+                </span>
+              </div>
+            )}
           </div>
+          <button
+            type="button"
+            onClick={() => setIsSidebarCollapsed((prev) => !prev)}
+            className="hidden lg:inline-flex p-1.5 text-[var(--text-muted)] hover:text-[var(--accent)] border border-[var(--border)] bg-[var(--surface)] rounded-sm transition-colors cursor-pointer shrink-0"
+            title={isSidebarCollapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
+            aria-label={isSidebarCollapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
+          >
+            {isSidebarCollapsed ? <ChevronsRight className="w-4 h-4" /> : <ChevronsLeft className="w-4 h-4" />}
+          </button>
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen(false)}
@@ -195,37 +212,46 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           </button>
         </div>
 
-        {/* Sidebar Nav: Scrollable Menu with Independent Scroll */}
+        {/* Sidebar Nav: Scrollable Menu with 5 Operational Groupings */}
         <nav
           ref={sidebarNavRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-1 text-xs font-sans admin-sidebar-scrollbar"
           style={{ overscrollBehavior: 'contain' }}
           aria-label="Danh mục chức năng admin"
         >
-          {navLinks.map((link) => {
+          {navLinks.map((link, idx) => {
             const Icon = link.icon;
+            const prevGroup = idx > 0 ? navLinks[idx - 1].group : null;
+            const showGroupHeading = !isSidebarCollapsed && link.group !== prevGroup;
             const isCurrentActive = link.end
               ? location.pathname === link.to
               : location.pathname === link.to || location.pathname.startsWith(link.to + '/');
 
             return (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                end={link.end}
-                ref={isCurrentActive ? activeNavRef : undefined}
-                onClick={() => setIsMobileMenuOpen(false)}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 px-3.5 py-2.5 rounded-lg transition-all font-medium uppercase tracking-wider ${
-                    isActive
-                      ? 'admin-tab-active'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--table-row-hover)] border border-transparent'
-                  }`
-                }
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{link.label}</span>
-              </NavLink>
+              <React.Fragment key={link.to}>
+                {showGroupHeading && (
+                  <div className="px-3 pt-3 pb-1 font-mono text-[9.5px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
+                    {link.group}
+                  </div>
+                )}
+                <NavLink
+                  to={link.to}
+                  end={link.end}
+                  title={link.label}
+                  ref={isCurrentActive ? activeNavRef : undefined}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={({ isActive }) =>
+                    `flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-3.5'} py-2.5 rounded-sm transition-all font-medium tracking-wide ${
+                      isActive
+                        ? 'admin-tab-active'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--table-row-hover)] border border-transparent'
+                    }`
+                  }
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  {!isSidebarCollapsed && <span className="truncate">{link.label}</span>}
+                </NavLink>
+              </React.Fragment>
             );
           })}
         </nav>

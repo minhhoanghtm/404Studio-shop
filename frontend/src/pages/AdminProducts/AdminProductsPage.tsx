@@ -33,6 +33,23 @@ import { StatusToggle } from '@/shared/components/StatusToggle';
 
 const ITEMS_PER_PAGE = 10;
 
+const extractProductsList = (res: any): any[] => {
+  const data = res?.data ?? res;
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.products)) return data.products;
+  if (Array.isArray(data?.items)) return data.items;
+  if (Array.isArray(res?.products)) return res.products;
+  return [];
+};
+
+const getProductStock = (p: any): number => {
+  if (Array.isArray(p?.variants) && p.variants.length > 0) {
+    const variantStock = p.variants.reduce((sum: number, v: any) => sum + Number(v?.stock || 0), 0);
+    if (variantStock > 0 || p.stock === undefined || p.stock === null) return variantStock;
+  }
+  return Number(p?.stock || 0);
+};
+
 export const AdminProductsPage: React.FC = () => {
   const { addToast } = useToastStore();
 
@@ -65,17 +82,18 @@ export const AdminProductsPage: React.FC = () => {
   const fetchProducts = useCallback(async (silent = false) => {
     if (!silent) setIsLoading(true);
     try {
-      const res = await productsApi.getProducts({
+      const params = {
         category: selectedCategory !== 'all' ? selectedCategory : undefined,
-        limit: 100,
-      });
-
-      const raw = res?.data || (res as any);
-      if (Array.isArray(raw)) {
-        setProducts(raw);
-      } else {
-        setProducts([]);
+        limit: 500,
+      };
+      let res: any;
+      try {
+        res = await adminApi.getProducts(params);
+      } catch {
+        res = await productsApi.getProducts(params);
       }
+
+      setProducts(extractProductsList(res));
     } catch (_err: any) {
       addToast('Không thể tải danh sách sản phẩm từ máy chủ.', 'error');
       setProducts([]);
@@ -111,12 +129,21 @@ export const AdminProductsPage: React.FC = () => {
     }
   };
 
+  const categoryMap = useMemo(() => {
+    const map = new Map<string, string>();
+    categories.forEach((c) => {
+      const key = c._id || c.id;
+      if (key && c.name) map.set(String(key), c.name);
+    });
+    return map;
+  }, [categories]);
+
   const filteredProducts = products.filter((p) => {
     const matchesSearch =
       (p.name || '').toLowerCase().includes(search.toLowerCase()) ||
       (p.slug || '').toLowerCase().includes(search.toLowerCase());
 
-    const stock = Number(p.stock || 0);
+    const stock = getProductStock(p);
     const matchesStock =
       stockFilter === 'all'
         ? true
@@ -262,7 +289,7 @@ export const AdminProductsPage: React.FC = () => {
                 >
                   <option value="all">Tất cả danh mục</option>
                   {categories.map((c) => (
-                    <option key={c._id || c.id} value={c.slug || c._id || c.id}>
+                    <option key={c._id || c.id} value={c._id || c.id}>
                       {c.name}
                     </option>
                   ))}
@@ -370,7 +397,7 @@ export const AdminProductsPage: React.FC = () => {
                   {paginatedProducts.map((p, idx) => {
                     const id = p.id || p._id;
                     const isSelected = selectedIds.includes(id);
-                    const stock = Number(p.stock || 0);
+                    const stock = getProductStock(p);
                     const variantsCount = Array.isArray(p.variants) ? p.variants.length : 0;
                     const displayImage =
                       p.image ||
@@ -378,10 +405,12 @@ export const AdminProductsPage: React.FC = () => {
                       (Array.isArray(p.images) ? p.images[0] : null) ||
                       'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=100';
 
+                    const categoryId = typeof p.category_id === 'object' ? (p.category_id?._id || p.category_id?.id) : p.category_id;
                     const categoryName =
-                      typeof p.category_id === 'object' && p.category_id?.name
-                        ? p.category_id.name
-                        : p.category || 'Mặc định';
+                      (typeof p.category_id === 'object' && p.category_id?.name) ||
+                      (categoryId ? categoryMap.get(String(categoryId)) : undefined) ||
+                      p.category ||
+                      'Mặc định';
 
                     return (
                       <tr

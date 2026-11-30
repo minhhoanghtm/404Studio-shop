@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ChevronLeft, ChevronRight, ZoomIn, X, Maximize2 } from 'lucide-react';
+import { AtelierImage } from '@/shared/components/AtelierImage';
 
 interface ProductGalleryProps {
   images: string[];
@@ -91,7 +92,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
                   }`}
                   aria-label={`Xem góc nhìn ${idx + 1}`}
                 >
-                  <img
+                  <AtelierImage
                     src={img}
                     alt=""
                     className="w-full h-full object-cover"
@@ -113,7 +114,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
           onTouchEnd={handleTouchEnd}
         >
           {/* Main Product Image (Object Contain - Full Silhouette, Never Cropped) */}
-          <img
+          <AtelierImage
             src={currentImage}
             alt={productName}
             className="w-full h-full object-contain p-2 sm:p-4 transition-transform duration-500"

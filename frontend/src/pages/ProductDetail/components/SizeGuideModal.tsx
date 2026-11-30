@@ -1,5 +1,6 @@
 import React from 'react';
-import { X, Ruler, Sparkles, Check } from 'lucide-react';
+import { Sparkles, Check } from 'lucide-react';
+import { AtelierModal } from '../../../shared/components/AtelierPrimitives';
 
 interface SizeGuideModalProps {
   isOpen: boolean;
@@ -16,41 +17,18 @@ const SIZE_TABLE = [
 ];
 
 export const SizeGuideModal: React.FC<SizeGuideModalProps> = ({ isOpen, onClose }) => {
-  if (!isOpen) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
-      onClick={onClose}
+    <AtelierModal
+      id="product-size-guide"
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Hướng Dẫn Đo & Chọn Size May Đo"
+      maxWidthClass="max-w-2xl"
     >
-      <div
-        className="relative w-full max-w-2xl bg-[var(--bg-page)] border border-[var(--border)] p-6 sm:p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-[var(--border)]">
-          <div className="space-y-1">
-            <div className="flex items-center gap-1.5 text-xs uppercase tracking-widest text-[var(--accent)] font-mono font-medium">
-              <Ruler className="w-3.5 h-3.5" />
-              <span>ATELIER VÉRITÉ · BẢNG QUY CHUẨN THÔNG SỐ</span>
-            </div>
-            <h3 className="font-serif text-2xl text-[var(--text-primary)]">
-              Hướng Dẫn Đo &amp; Chọn Size May Đo
-            </h3>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
-            aria-label="Đóng bảng size"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Measurement Table */}
+      <div className="space-y-6">
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
-            <thead className="bg-[var(--bg-card)] border-b border-[var(--border)] text-[var(--text-muted)] uppercase tracking-wider font-mono">
+            <thead className="bg-[var(--bg-alt)] border-b border-[var(--border)] text-[var(--text-muted)] uppercase tracking-wider font-mono">
               <tr>
                 <th className="py-3 px-3">Kích Cỡ</th>
                 <th className="py-3 px-3">Vòng Ngực (cm)</th>
@@ -61,22 +39,21 @@ export const SizeGuideModal: React.FC<SizeGuideModalProps> = ({ isOpen, onClose 
             </thead>
             <tbody className="divide-y divide-[var(--border)] font-sans">
               {SIZE_TABLE.map((row) => (
-                <tr key={row.size} className="hover:bg-[var(--bg-card)]/50 transition-colors">
-                  <td className="py-3 px-3 font-mono font-semibold text-[var(--text-primary)]">
+                <tr key={row.size} className="hover:bg-[var(--bg-alt)]/50 transition-colors">
+                  <td className="py-3 px-3 font-mono av-num-tabular font-semibold text-[var(--text-primary)]">
                     {row.size}
                   </td>
-                  <td className="py-3 px-3 text-[var(--text-secondary)]">{row.bust}</td>
-                  <td className="py-3 px-3 text-[var(--text-secondary)]">{row.waist}</td>
-                  <td className="py-3 px-3 text-[var(--text-secondary)]">{row.hips}</td>
-                  <td className="py-3 px-3 text-[var(--text-secondary)]">{row.height}</td>
+                  <td className="py-3 px-3 av-num-tabular text-[var(--text-secondary)]">{row.bust}</td>
+                  <td className="py-3 px-3 av-num-tabular text-[var(--text-secondary)]">{row.waist}</td>
+                  <td className="py-3 px-3 av-num-tabular text-[var(--text-secondary)]">{row.hips}</td>
+                  <td className="py-3 px-3 av-num-tabular text-[var(--text-secondary)]">{row.height}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
 
-        {/* Tailoring Advice */}
-        <div className="p-4 bg-[var(--bg-card)] border border-[var(--border)] space-y-2 text-xs text-[var(--text-secondary)]">
+        <div className="p-4 bg-[var(--bg-alt)] border border-[var(--border)] space-y-2 text-xs text-[var(--text-secondary)]">
           <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
             <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
             <span>Đặc Quyền May Đo Riêng Theo Số Đo Cơ Thể</span>
@@ -87,16 +64,17 @@ export const SizeGuideModal: React.FC<SizeGuideModalProps> = ({ isOpen, onClose 
           </p>
         </div>
 
-        {/* Close CTA */}
-        <div className="pt-2 text-center">
+        <div className="pt-1 text-center">
           <button
+            type="button"
             onClick={onClose}
-            className="px-8 py-3 bg-[var(--text-primary)] text-[var(--bg-page)] text-xs uppercase tracking-widest font-semibold hover:opacity-90 transition-opacity"
+            className="min-h-[44px] px-8 py-3 bg-[var(--accent)] text-[var(--accent-contrast)] font-mono text-xs uppercase tracking-widest font-semibold hover:opacity-90 transition-opacity inline-flex items-center gap-2"
           >
-            Đã Hiểu Thông Số
+            <Check className="w-4 h-4" />
+            <span>Đã Hiểu Thông Số</span>
           </button>
         </div>
       </div>
-    </div>
+    </AtelierModal>
   );
 };

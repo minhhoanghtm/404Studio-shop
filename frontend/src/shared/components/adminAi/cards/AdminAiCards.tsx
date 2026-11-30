@@ -12,6 +12,9 @@ import {
   Sparkles,
   ArrowRight,
   ShieldAlert,
+  RefreshCw,
+  Maximize2,
+  AlertCircle,
 } from 'lucide-react';
 import { useAdminAiStore } from '../../../stores/useAdminAiStore';
 
@@ -191,68 +194,176 @@ export const AdminAiChartCard: React.FC<{ data: any; type?: 'line' | 'bar' }> = 
 
 export const AdminAiPosterCard: React.FC<{ data: any }> = ({ data }) => {
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [decodeFailed, setDecodeFailed] = useState(false);
+  const regenerateImage = useAdminAiStore((s: any) => s?.regenerateImage);
+  const isGlobalLoading = useAdminAiStore((s: any) => Boolean(s?.isLoading));
 
   if (!data) return null;
 
+  const isFailedGeneration =
+    data.generationStatus === 'FAILED' ||
+    data.responseMode === 'IMAGE_ERROR' ||
+    data.generationType === 'FAILED';
+
   const bgValue = data.background?.value;
-  const isRealImage = bgValue && (bgValue.startsWith('http') || bgValue.startsWith('data:'));
-  const imageSrc = isRealImage ? bgValue : data.previewUrl || '';
+  const isRealBg = typeof bgValue === 'string' && (bgValue.startsWith('http') || bgValue.startsWith('data:') || bgValue.startsWith('/uploads/'));
+  const imageSrc = data.imageUrl || (isRealBg ? bgValue : data.previewUrl || '');
   const designId = data._id || data.designId;
   const studioHref = designId
     ? `/admin/ai-assistant?tab=creative&designId=${encodeURIComponent(String(designId))}`
     : '/admin/ai-assistant?tab=creative';
+
+  if (isFailedGeneration || (data.generationType === 'AI_GENERATED_IMAGE' && (!imageSrc || decodeFailed))) {
+    return (
+      <div
+        data-testid="admin-image-error-card"
+        className="mt-2 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-300 text-xs flex items-start gap-2"
+      >
+        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+        <div className="space-y-1">
+          <div className="font-semibold">Tạo ảnh thất bại ({data.errorCode || 'PROVIDER_UNAVAILABLE'})</div>
+          {data.errorMessage && <div className="text-[11px] opacity-90">{data.errorMessage}</div>}
+        </div>
+      </div>
+    );
+  }
+
+  const isRasterImageOnly =
+    Boolean(imageSrc) &&
+    (data.generationType === 'AI_GENERATED_IMAGE' ||
+      data.responseMode === 'IMAGE_ONLY' ||
+      Boolean(data.imageUrl));
+
+  // IMAGE-ONLY CARD: prioritize the generated raster artwork without text essays, dark gradients, or AI_ASSISTED_LAYOUT overlays
+  if (isRasterImageOnly) {
+    return (
+      <div
+        data-testid="admin-image-card"
+        className="mt-2 p-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border)] shadow-md space-y-2 max-w-[340px]"
+      >
+        <div
+          onClick={() => setIsFullscreen(true)}
+          className="relative rounded-lg overflow-hidden bg-[var(--surface)] border border-[var(--border)] cursor-zoom-in group"
+          title="Nhấp để xem kích thước lớn"
+        >
+          <img
+            src={imageSrc}
+            alt={data.name || 'Generated image'}
+            onError={() => setDecodeFailed(true)}
+            className="w-full h-auto max-h-[380px] object-contain mx-auto block"
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-1.5 pt-0.5">
+          <div className="flex items-center gap-1">
+            <a
+              href={imageSrc}
+              download={`${(data.name || 'atelier_image').replace(/[^a-zA-Z0-9_-]/g, '_')}.png`}
+              aria-label="Tải ảnh xuống"
+              title="Tải ảnh xuống"
+              className="p-1.5 rounded-lg bg-[var(--surface)] hover:bg-[var(--bg-alt)] border border-[var(--border)] text-[var(--text)] transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+            </a>
+            <button
+              type="button"
+              onClick={() => setIsFullscreen(true)}
+              aria-label="Xem kích thước lớn"
+              title="Xem kích thước lớn"
+              className="p-1.5 rounded-lg bg-[var(--surface)] hover:bg-[var(--bg-alt)] border border-[var(--border)] text-[var(--text)] transition-colors cursor-pointer"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+            </button>
+            {typeof regenerateImage === 'function' && (
+              <button
+                type="button"
+                disabled={isGlobalLoading}
+                onClick={() => void regenerateImage(data)}
+                aria-label="Tạo lại ảnh"
+                title="Tạo lại ảnh"
+                className="p-1.5 rounded-lg bg-[var(--surface)] hover:bg-[var(--bg-alt)] border border-[var(--border)] text-[var(--text)] transition-colors cursor-pointer disabled:opacity-40"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <a
+            href={studioHref}
+            aria-label="Mở Trong Studio"
+            title="Mở Trong Creative Studio"
+            className="px-2.5 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
+          >
+            <span>Studio</span>
+            <ArrowRight className="w-3 h-3" />
+          </a>
+        </div>
+
+        {isFullscreen && (
+          <div
+            onClick={() => setIsFullscreen(false)}
+            className="fixed inset-0 z-[200] bg-black/90 flex items-center justify-center p-4 backdrop-blur-sm cursor-zoom-out"
+          >
+            <div className="relative max-w-4xl max-h-[90vh] flex flex-col items-center">
+              <img
+                src={imageSrc}
+                alt="Generated Image Fullscreen"
+                className="max-h-[82vh] w-auto object-contain rounded-xl shadow-2xl border border-white/20"
+              />
+              <div className="mt-3 flex items-center gap-4 text-white text-xs font-mono">
+                <a
+                  href={imageSrc}
+                  download={`${(data.name || 'atelier_image').replace(/[^a-zA-Z0-9_-]/g, '_')}.png`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="px-3 py-1 bg-[var(--accent)] text-black rounded font-bold hover:bg-yellow-400"
+                >
+                  Tải Về File Gốc
+                </a>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Explicit Studio editable layout preview (only when mode === EDITABLE_LAYOUT / studio gradient draft)
   const fallbackBgStyle =
     data.background?.type === 'gradient'
       ? { background: `linear-gradient(135deg, ${bgValue || '#1a1918'}, ${data.background?.secondaryValue || '#0d0d0c'})` }
-      : { backgroundColor: bgValue && !isRealImage ? bgValue : '#1a1918' };
+      : { backgroundColor: bgValue && !isRealBg ? bgValue : '#1a1918' };
 
   return (
     <div className="mt-3 p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border)] shadow-md space-y-3">
       <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
         <span className="text-xs font-mono font-semibold uppercase tracking-wider text-[var(--accent)] flex items-center gap-1.5">
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Poster AI ({data.preset || 'Instagram 4:5'})</span>
+          <span>Layout Studio ({data.preset || 'Instagram 4:5'})</span>
         </span>
         <div className="flex items-center gap-1.5">
-          {data.imageProviderUsed && (
-            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 font-bold uppercase">
-              {data.imageProviderUsed}
-            </span>
-          )}
           <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[var(--accent)]/15 text-[var(--accent)] border border-[var(--accent)]/30 font-bold">
             {data.width} × {data.height}
           </span>
         </div>
       </div>
 
-      {/* Visual Rendered Mockup */}
       <div
-        onClick={() => imageSrc && setIsFullscreen(true)}
-        className={`relative w-full max-w-[280px] mx-auto rounded-xl overflow-hidden shadow-2xl border border-white/20 bg-neutral-900 group ${imageSrc ? 'cursor-pointer' : ''}`}
-        title={imageSrc ? 'Nhấp để xem toàn màn hình' : data.name || 'Poster'}
+        className="relative w-full max-w-[280px] mx-auto rounded-xl overflow-hidden shadow-2xl border border-white/20 bg-neutral-900"
+        title={data.name || 'Layout Studio'}
       >
-        {imageSrc ? (
-          <img
-            src={imageSrc}
-            alt={data.name || 'Poster'}
-            className="w-full h-auto object-cover transition-transform duration-500 group-hover:scale-105"
-          />
-        ) : (
-          <div className="w-full aspect-[4/5] flex flex-col items-center justify-center p-4 text-center text-white" style={fallbackBgStyle}>
-            <span className="text-[10px] font-mono uppercase tracking-widest opacity-80">AI Assisted Layout</span>
-            <span className="mt-2 font-display text-sm font-semibold line-clamp-2">{data.name || 'Poster 404Studio'}</span>
-          </div>
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent flex items-end justify-between p-3">
-          <div className="text-white text-xs font-bold truncate drop-shadow">{data.name || 'Poster 404Studio'}</div>
-          <span className="text-[9px] font-mono bg-black/60 text-white/90 px-1.5 py-0.5 rounded">
-            {data.layers?.length || 7} layers
+        <div className="w-full aspect-[4/5] flex flex-col items-center justify-center p-4 text-center text-white" style={fallbackBgStyle}>
+          <span className="text-[10px] font-mono uppercase tracking-widest opacity-80">Editable Layout</span>
+          <span className="mt-2 font-display text-sm font-semibold line-clamp-2">{data.name || 'Poster 404Studio'}</span>
+        </div>
+        <div className="p-2.5 bg-neutral-950/90 flex items-center justify-between">
+          <div className="text-white text-xs font-bold truncate">{data.name || 'Poster 404Studio'}</div>
+          <span className="text-[9px] font-mono bg-white/10 text-white/90 px-1.5 py-0.5 rounded">
+            {data.layers?.length || 0} layers
           </span>
         </div>
       </div>
 
-      {/* Action Buttons */}
-      <div className={`grid ${imageSrc ? 'grid-cols-2' : 'grid-cols-1'} gap-2 pt-1`}>
+      <div className="grid grid-cols-1 gap-2 pt-1">
         <a
           href={studioHref}
           className="py-2 px-3 rounded-lg bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] text-xs font-semibold text-center flex items-center justify-center gap-1.5 transition-colors shadow-sm"
@@ -260,45 +371,7 @@ export const AdminAiPosterCard: React.FC<{ data: any }> = ({ data }) => {
           <span>Mở Trong Studio</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </a>
-
-        {imageSrc && (
-          <a
-            href={imageSrc}
-            download={`${data.name || '404Studio_Poster'}.png`}
-            className="py-2 px-3 rounded-lg bg-[var(--surface)] hover:bg-[var(--bg-alt)] border border-[var(--border)] text-[var(--text)] text-xs font-semibold text-center flex items-center justify-center gap-1.5 transition-colors"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Tải Ảnh PNG</span>
-          </a>
-        )}
       </div>
-
-      {/* Fullscreen Lightbox Modal */}
-      {isFullscreen && imageSrc && (
-        <div
-          onClick={() => setIsFullscreen(false)}
-          className="fixed inset-0 z-[200] bg-black/90 flex items-center justify-center p-4 backdrop-blur-sm cursor-zoom-out"
-        >
-          <div className="relative max-w-4xl max-h-[90vh] flex flex-col items-center">
-            <img
-              src={imageSrc}
-              alt="Poster Fullscreen"
-              className="max-h-[82vh] w-auto object-contain rounded-xl shadow-2xl border border-white/20"
-            />
-            <div className="mt-3 flex items-center gap-4 text-white text-xs font-mono">
-              <span>{data.name}</span>
-              <a
-                href={imageSrc}
-                download={`${data.name || 'Poster'}.png`}
-                onClick={(e) => e.stopPropagation()}
-                className="px-3 py-1 bg-[var(--accent)] text-black rounded font-bold hover:bg-yellow-400"
-              >
-                Tải Về File Gốc
-              </a>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

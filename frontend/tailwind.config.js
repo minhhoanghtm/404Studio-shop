@@ -66,10 +66,11 @@ export default {
         }
       },
       fontFamily: {
-        serif: ["Cormorant Garamond", "Italiana", "Cinzel", "serif"],
-        display: ["Cormorant Garamond", "Italiana", "Cinzel", "serif"],
-        heading: ["Plus Jakarta Sans", "Syne", "sans-serif"],
-        sans: ["Plus Jakarta Sans", "Inter", "sans-serif"],
+        serif: ["Cormorant Garamond", "serif"],
+        display: ["Cormorant Garamond", "serif"],
+        heading: ["Plus Jakarta Sans", "sans-serif"],
+        sans: ["Plus Jakarta Sans", "sans-serif"],
+        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Monaco", "Consolas", "monospace"],
       },
       zIndex: {
         'base': '0',

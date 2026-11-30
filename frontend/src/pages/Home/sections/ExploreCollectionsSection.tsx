@@ -115,8 +115,8 @@ export const ExploreCollectionsSection: React.FC = () => {
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/10 transition-opacity duration-500" />
 
                 {/* Top Badge: Item count & Tag */}
-                <div className="absolute top-6 left-6 right-6 flex items-center justify-between text-white/90">
-                  <span className="px-3 py-1 rounded-full text-[10px] font-mono tracking-widest uppercase bg-black/40 backdrop-blur-md border border-white/20 font-medium">
+                <div className="editorial-dark-card absolute top-6 left-6 right-6 flex items-center justify-between text-white/90">
+                  <span className="px-3 py-1 rounded-full text-[10px] font-mono tracking-widest uppercase bg-black/40 backdrop-blur-md border border-white/20 text-white font-medium">
                     {col.tag}
                   </span>
                   <span className="text-[11px] font-mono tracking-wider text-white/80">
@@ -125,7 +125,7 @@ export const ExploreCollectionsSection: React.FC = () => {
                 </div>
 
                 {/* Bottom Content Area */}
-                <div className="absolute bottom-6 left-6 right-6 text-white space-y-2">
+                <div className="editorial-dark-card absolute bottom-6 left-6 right-6 text-white space-y-2">
                   <div className="flex items-end justify-between gap-4">
                     <div>
                       <h3 className="font-serif text-2xl sm:text-3xl text-white font-normal group-hover:text-[#D4AF37] transition-colors">
@@ -136,7 +136,7 @@ export const ExploreCollectionsSection: React.FC = () => {
                       </p>
                     </div>
 
-                    <div className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md border border-white/30 flex items-center justify-center text-white shrink-0 group-hover:bg-[#D4AF37] group-hover:text-black group-hover:border-[#D4AF37] transition-all duration-300">
+                    <div className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md border border-white/30 flex items-center justify-center text-[#ffffff] shrink-0 group-hover:bg-[#D4AF37] group-hover:text-black group-hover:border-[#D4AF37] transition-all duration-300">
                       <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                     </div>
                   </div>

@@ -233,21 +233,44 @@ export const getKPIs = async () => {
   };
 };
 
-export const getRevenueOverview = async (type) => {
-  if (!["week", "month", "year"].includes(type)) {
-    throw new AppError("type phải là week | month | year", 400);
+export const getRevenueOverview = async (type = "month", options = {}) => {
+  const normalizedType = type === "90d" ? "quarter" : type;
+  if (!["week", "month", "quarter", "year", "custom"].includes(normalizedType)) {
+    throw new AppError("type phải là week | month | quarter | 90d | year | custom", 400);
   }
 
-  const now = new Date();
+  let now = new Date();
   const startDate = new Date();
 
-  if (type === "week") {
+  if (normalizedType === "week") {
     startDate.setDate(now.getDate() - 6);
-  } else if (type === "month") {
+  } else if (normalizedType === "month") {
     startDate.setDate(now.getDate() - 29);
-  } else if (type === "year") {
+  } else if (normalizedType === "quarter") {
+    startDate.setDate(now.getDate() - 89);
+  } else if (normalizedType === "year") {
     startDate.setMonth(now.getMonth() - 11);
+  } else if (normalizedType === "custom") {
+    const rawStart = options?.startDate ? new Date(options.startDate) : null;
+    const rawEnd = options?.endDate ? new Date(options.endDate) : null;
+    if (!rawStart || Number.isNaN(rawStart.getTime()) || !rawEnd || Number.isNaN(rawEnd.getTime())) {
+      throw new AppError("Kỳ tùy chọn yêu cầu startDate và endDate hợp lệ", 400);
+    }
+    if (rawStart > rawEnd) {
+      throw new AppError("startDate không được lớn hơn endDate", 400);
+    }
+    const maxSpanMs = 735 * 24 * 60 * 60 * 1000;
+    if (rawEnd.getTime() - rawStart.getTime() > maxSpanMs) {
+      throw new AppError("Khoảng thời gian tùy chọn tối đa 735 ngày", 400);
+    }
+    rawEnd.setHours(23, 59, 59, 999);
+    startDate.setTime(rawStart.getTime());
+    startDate.setHours(0, 0, 0, 0);
+    now = rawEnd;
   }
+
+  const spanDays = Math.ceil((now.getTime() - startDate.getTime()) / (24 * 60 * 60 * 1000));
+  const groupFormat = normalizedType === "year" || spanDays > 120 ? "%Y-%m" : "%Y-%m-%d";
 
   const revenueData = await orderRepository.aggregate([
     {
@@ -270,11 +293,12 @@ export const getRevenueOverview = async (type) => {
       $group: {
         _id: {
           $dateToString: {
-            format: type === "year" ? "%Y-%m" : "%Y-%m-%d",
+            format: groupFormat,
             date: "$createdAtDate",
           },
         },
         totalRevenue: { $sum: "$total_price" },
+        ordersCount: { $sum: 1 },
       },
     },
     {
@@ -285,6 +309,7 @@ export const getRevenueOverview = async (type) => {
   return revenueData.map((item) => ({
     date: item._id,
     revenue: item.totalRevenue,
+    orders: item.ordersCount || 0,
   }));
 };
 

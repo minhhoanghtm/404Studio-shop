@@ -12,6 +12,50 @@ const adminImageJobSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: false,
+      index: true,
+    },
+    conversationId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "AdminAiConversation",
+      default: null,
+      index: true,
+    },
+    cacheKey: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    assetId: {
+      type: String,
+      default: null,
+    },
+    storageKey: {
+      type: String,
+      default: null,
+    },
+    mimeType: {
+      type: String,
+      default: null,
+    },
+    sha256: {
+      type: String,
+      default: null,
+    },
+    width: {
+      type: Number,
+      default: null,
+    },
+    height: {
+      type: Number,
+      default: null,
+    },
+    byteSize: {
+      type: Number,
+      default: null,
+    },
+    requestParams: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
     },
     prompt: {
       type: String,

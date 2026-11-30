@@ -228,8 +228,8 @@ export const kpi = async (req, res, next) => {
 
 export const getRevenueOverview = async (req, res, next) => {
   try {
-    const { type } = req.query;
-    const data = await orderFacade.getRevenueOverview(type);
+    const { type, startDate, endDate } = req.query;
+    const data = await orderFacade.getRevenueOverview(type, { startDate, endDate });
     return successResponse(res, data);
   } catch (error) {
     next(error);

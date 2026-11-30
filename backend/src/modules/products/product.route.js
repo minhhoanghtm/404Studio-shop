@@ -31,7 +31,9 @@ import {
   addAdminFormProduct,
   updateAdminFormProduct,
   getCatalogProducts,
+  getAdminProducts,
 } from "./product.controller.js";
+import { getProductReviewsController } from "../reviews/review.controller.js";
 import {
   downloadProductTemplate,
   exportProductsExcel,
@@ -72,9 +74,17 @@ productRouter.get("/search", validate(searchProductSchema), searchProducts);
 productRouter.get("/category/:categoryid", getProductByCategory);
 productRouter.get("/detail/:id", getProductDetail);
 productRouter.get("/:id/availability", checkAvailability);
+productRouter.get("/:id/reviews", getProductReviewsController);
 productRouter.get("/catalog", validate(searchProductSchema), getCatalogProducts);
 
 // Admin / Staff Product Management endpoints
+productRouter.get(
+  "/admin",
+  authenticate,
+  authorize("product:view"),
+  validate(searchProductSchema),
+  getAdminProducts
+);
 productRouter.post(
   "/admin-form",
   authenticate,

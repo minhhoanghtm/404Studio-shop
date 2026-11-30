@@ -14,8 +14,11 @@ import {
   ArrowDown,
   RotateCcw,
   ExternalLink,
+  Minus,
+  Plus,
+  AlertCircle,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { aiApi } from '../api';
 import { communicationApi, StaffStatusResponse } from '../api/communicationApi';
 import { socketService, MessageNewPayload } from '../services/socketService';
@@ -26,7 +29,7 @@ import { useToastStore } from '../stores/useToastStore';
 import { evaluateSecurityPolicy } from '../utils/aiSecurityGuard';
 import { SecurityVerificationModal, SensitiveActionType } from './security/SecurityVerificationModal';
 import { useModal, ModalPortal } from '../context/ModalContext';
-import { Z_INDEX } from '../config/zIndex';
+import SafeMarkdown from './SafeMarkdown';
 
 type ChatMode = 'ai' | 'staff';
 
@@ -82,6 +85,8 @@ interface ChatMessage {
   quickReplies?: QuickReply[];
   suggestedVariants?: { colors?: string[]; sizes?: string[] };
   handoffReady?: boolean;
+  fallback?: boolean;
+  fallbackReason?: string | null;
   securityAction?: {
     actionType: SensitiveActionType;
     actionButtonLabel: string;
@@ -129,15 +134,6 @@ const textFrom = (data: any) =>
   data?.message ||
   'Hệ thống AI đã tiếp nhận yêu cầu của quý khách.';
 
-const renderSafeMessage = (text: string) =>
-  text.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
-    part.startsWith('**') && part.endsWith('**') ? (
-      <strong key={index}>{part.slice(2, -2)}</strong>
-    ) : (
-      <React.Fragment key={index}>{part}</React.Fragment>
-    )
-  );
-
 const ProductImage: React.FC<{ src?: string; alt: string }> = ({ src, alt }) => {
   const [failed, setFailed] = useState(false);
   if (!src || failed) {
@@ -156,14 +152,26 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
     onClose,
   });
 
+  const location = useLocation();
   const { isAuthenticated, user } = useAuthStore();
   const { addToast } = useToastStore();
 
   // Mode: 'ai' vs 'staff'
   const [currentMode, setCurrentMode] = useState<ChatMode>('ai');
 
-  // Independent message states for each mode
-  const [aiMessages, setAiMessages] = useState<ChatMessage[]>([INITIAL_AI_MESSAGE]);
+  // Independent message states for each mode (preserve AI guest context across login redirect)
+  const [aiMessages, setAiMessages] = useState<ChatMessage[]>(() => {
+    try {
+      const saved = sessionStorage.getItem('atelier_ai_chat_messages');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // Ignore storage read failure
+    }
+    return [INITIAL_AI_MESSAGE];
+  });
   const [staffMessages, setStaffMessages] = useState<ChatMessage[]>([INITIAL_STAFF_WELCOME]);
 
   // Input states
@@ -173,10 +181,27 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
   const [isStaffSending, setIsStaffSending] = useState(false);
   const [networkError, setNetworkError] = useState<string | null>(null);
 
-  // AI Session ID
-  const [aiConversationId, setAiConversationId] = useState<string>(
-    () => `conv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
-  );
+  // AI Session ID (preserved across login within session)
+  const [aiConversationId, setAiConversationId] = useState<string>(() => {
+    try {
+      const saved = sessionStorage.getItem('atelier_ai_chat_conv_id');
+      if (saved) return saved;
+    } catch {
+      // Ignore
+    }
+    return `conv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  });
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('atelier_ai_chat_messages', JSON.stringify(aiMessages.slice(-30)));
+      if (aiConversationId) {
+        sessionStorage.setItem('atelier_ai_chat_conv_id', aiConversationId);
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [aiMessages, aiConversationId]);
 
   // Staff Connection State
   const [staffStatus, setStaffStatus] = useState<StaffStatusResponse>({
@@ -189,7 +214,7 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Guest State in Staff Mode
-  const [guestId, setGuestId] = useState<string>(() => {
+  const [guestId] = useState<string>(() => {
     return localStorage.getItem('atelier_chat_guest_id') || `guest_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
   });
   const [guestConversationId, setGuestConversationId] = useState<string>(() => {
@@ -207,10 +232,11 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
     return Boolean(localStorage.getItem('atelier_chat_guest_conv_id'));
   });
 
-  // Variant selector memory for AI product cards
+  // Variant & quantity selector memory for AI product cards & confirmation cards
   const [selectedVariants, setSelectedVariants] = useState<
-    Record<string, { color?: string; size?: string }>
+    Record<string, { color?: string; size?: string; qty?: number }>
   >({});
+  const [pendingQtyMap, setPendingQtyMap] = useState<Record<string, number>>({});
 
   // Security Verification Modal
   const [securityModalOpen, setSecurityModalOpen] = useState(false);
@@ -547,10 +573,14 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
     ]);
   };
 
-  // Synchronize cart state if AI tool executed cart additions
+  // Synchronize cart state if AI tool executed cart additions/updates/removals
   const syncCartFromResponse = (data: any) => {
     const actionResult = data?.actionResult;
-    if (actionResult?.success && actionResult?.status === 'EXECUTED' && actionResult?.actionType === 'add_to_cart') {
+    if (
+      actionResult?.success &&
+      actionResult?.status === 'EXECUTED' &&
+      ['add_to_cart', 'update_cart', 'update_cart_variant', 'remove_from_cart'].includes(String(actionResult?.actionType))
+    ) {
       void useCartStore.getState().validateCartWithBackend();
       addToast('Đã đồng bộ giỏ hàng từ Stylist AI!', 'success');
     }
@@ -638,6 +668,8 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
           quickReplies: data?.quickReplies || [],
           suggestedVariants: data?.suggestedVariants || null,
           handoffReady: Boolean(data?.handoffReady),
+          fallback: Boolean(data?.metadata?.fallback),
+          fallbackReason: data?.metadata?.fallbackReason || null,
         },
       ]);
     } catch (error: any) {
@@ -836,8 +868,10 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
   // Quick action: Fast add to cart from product card icon
   const handleQuickAddToCart = async (prod: CandidateProduct) => {
     const prodKey = prod.id || prod._id || prod.slug || 'p';
-    const chosenColor = selectedVariants[prodKey]?.color || prod.available_colors?.[0] || 'Đen';
-    const chosenSize = selectedVariants[prodKey]?.size || prod.available_sizes?.[0] || 'M';
+    const inStockVariants = (prod.variants || []).filter((entry) => Number(entry.stock || 0) > 0);
+    const chosenColor = selectedVariants[prodKey]?.color || prod.available_colors?.[0] || inStockVariants[0]?.color || 'Mặc định';
+    const chosenSize = selectedVariants[prodKey]?.size || prod.available_sizes?.[0] || inStockVariants[0]?.size || 'Freesize';
+    const chosenQty = Math.max(1, Number(selectedVariants[prodKey]?.qty || 1));
     const finalPrice = prod.finalPrice ?? prod.price_number ?? prod.price ?? 0;
 
     const variant = prod.variants?.find((entry) => entry.color === chosenColor && entry.size === chosenSize && Number(entry.stock || 0) > 0);
@@ -851,24 +885,10 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
       selectedColor: chosenColor,
       selectedColorHex: '#000000',
       selectedSize: chosenSize,
-      quantity: 1,
+      quantity: chosenQty,
       image: prod.image || '',
     });
-    if (added) addToast(`Đã thêm nhanh ${prod.name || 'sản phẩm'} vào giỏ hàng!`, 'success');
-  };
-
-  const selectColor = (prodKey: string, color: string) => {
-    setSelectedVariants((prev) => ({
-      ...prev,
-      [prodKey]: { ...prev[prodKey], color },
-    }));
-  };
-
-  const selectSize = (prodKey: string, size: string) => {
-    setSelectedVariants((prev) => ({
-      ...prev,
-      [prodKey]: { ...prev[prodKey], size },
-    }));
+    if (added) addToast(`Đã thêm nhanh ${prod.name || 'sản phẩm'} (SL ${chosenQty}) vào giỏ hàng!`, 'success');
   };
 
   if (!isOpen) {
@@ -897,7 +917,8 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
           }}
         >
           <div
-            className="bg-[var(--surface)] border border-[var(--border)] w-full sm:max-w-[420px] sm:h-[640px] h-[95vh] max-h-[calc(100dvh-32px)] sm:rounded-xl shadow-2xl flex flex-col text-[var(--text)] min-w-0 overflow-hidden transition-all duration-250 ease-out"
+            data-testid="ai-chat-dialog"
+            className="bg-[var(--surface)] border border-[var(--border)] w-full sm:max-w-[420px] sm:h-[640px] h-[95dvh] max-h-[calc(100dvh-16px)] sm:max-h-[calc(100dvh-32px)] sm:rounded-xl shadow-2xl flex flex-col text-[var(--text)] min-w-0 overflow-hidden transition-all duration-250 ease-out pb-[env(safe-area-inset-bottom)]"
             style={{ zIndex: contentZIndex }}
           >
           
@@ -915,15 +936,15 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                   <h3 className="font-serif text-sm tracking-wide text-[var(--text)] truncate font-medium">
                     Atelier Vérité Concierge
                   </h3>
-                  <p className="text-[10px] text-[var(--text-muted)] font-sans truncate">
-                    Thời trang Haute Couture & Trợ lý số
+                  <p className="text-[11px] text-[var(--text-secondary)] font-sans truncate">
+                    Thời trang Haute Couture &amp; Trợ lý số
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text)] rounded-lg transition-colors"
+                className="min-w-[36px] min-h-[36px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] rounded-lg transition-colors"
                 aria-label="Đóng"
               >
                 <X className="w-5 h-5" />
@@ -966,18 +987,18 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                   <span
                     className={`w-2 h-2 rounded-full shrink-0 ${
                       staffStatus.isStaffOnline
-                        ? 'bg-emerald-500 shadow-sm shadow-emerald-500/50 animate-pulse'
+                        ? 'bg-emerald-500 shadow-sm shadow-emerald-500/50'
                         : 'bg-amber-500'
                     }`}
                   />
-                  <span className="text-[var(--text-muted)] text-[10.5px] truncate">
+                  <span className="text-[var(--text-secondary)] text-[11px] truncate">
                     {staffStatus.isStaffOnline
                       ? 'Nhân viên đang online'
                       : 'Hiện chưa có nhân viên, để lại tin nhắn, chúng tôi sẽ phản hồi sớm'}
                   </span>
                 </div>
                 {isStaffTyping && (
-                  <span className="text-[10px] text-[var(--accent)] font-mono italic animate-pulse">
+                  <span className="text-[11px] text-[var(--accent)] font-mono italic">
                     Nhân viên đang nhập...
                   </span>
                 )}
@@ -1069,7 +1090,7 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                   <div key={message.id} className="flex justify-center my-3">
                     <div className="px-3.5 py-1.5 rounded-full bg-[var(--bg-alt)] border border-[var(--border)] text-[var(--accent)] text-[11px] font-mono flex items-center gap-1.5 shadow-sm text-center">
                       <Headphones className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                      <span>{renderSafeMessage(message.text)}</span>
+                      <SafeMarkdown content={message.text} />
                     </div>
                   </div>
                 );
@@ -1100,14 +1121,20 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                     }`}
                   >
                     {/* Content text */}
-                    <p className="whitespace-pre-wrap leading-relaxed text-xs">
-                      {renderSafeMessage(message.text)}
-                    </p>
+                    <div className="leading-relaxed text-xs min-w-0">
+                      <SafeMarkdown content={message.text} />
+                    </div>
+
+                    {message.fallback && (
+                      <div className="text-[10px] font-mono text-[var(--text-muted)] border-l-2 border-amber-500/60 pl-2">
+                        Chế độ dự phòng (LLM tạm gián đoạn{message.fallbackReason ? `: ${message.fallbackReason}` : ''})
+                      </div>
+                    )}
 
                     {/* Timestamp & Status */}
                     <div
-                      className={`text-[9.5px] font-mono flex items-center justify-end gap-1 ${
-                        isUser ? 'text-[var(--accent-contrast)]/70' : 'text-[var(--text-muted)]'
+                      className={`text-[11px] font-mono flex items-center justify-end gap-1 ${
+                        isUser ? 'text-[var(--accent-contrast)]/90' : 'text-[var(--text-secondary)]'
                       }`}
                     >
                       <span>{message.timestamp}</span>
@@ -1141,8 +1168,6 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                         <div className="space-y-2">
                           {message.candidateProducts.slice(0, 4).map((prod, pIdx) => {
                             const prodKey = prod.id || prod._id || prod.slug || `prod-${pIdx}`;
-                            const chosenColor = selectedVariants[prodKey]?.color;
-                            const chosenSize = selectedVariants[prodKey]?.size;
                             const displayPrice =
                               typeof prod.finalPrice === 'number'
                                 ? prod.finalPrice
@@ -1151,54 +1176,148 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                                 : typeof prod.price === 'number'
                                 ? prod.price
                                 : null;
+                            const currentChoice = selectedVariants[prodKey] || {};
+                            const cardQty = Math.max(1, Number(currentChoice.qty || 1));
+                            const colors = Array.isArray(prod.available_colors) ? prod.available_colors : [];
+                            const sizes = Array.isArray(prod.available_sizes) ? prod.available_sizes : [];
 
                             return (
                               <div
                                 key={prodKey}
                                 data-testid="ai-product-card"
-                                className="bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] p-2.5 rounded-lg flex items-center justify-between gap-2.5 transition-all"
+                                className="bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] p-2.5 rounded-lg space-y-2 transition-all"
                               >
-                                {/* Left 56px square image */}
-                                <div className="w-14 h-14 shrink-0 rounded bg-[var(--bg-alt)] overflow-hidden border border-[var(--border)] flex items-center justify-center">
-                                  <ProductImage src={prod.image} alt={prod.name || 'Sản phẩm'} />
-                                </div>
+                                <div className="flex items-center justify-between gap-2.5">
+                                  {/* Left 56px square image */}
+                                  <div className="w-14 h-14 shrink-0 rounded bg-[var(--bg-alt)] overflow-hidden border border-[var(--border)] flex items-center justify-center">
+                                    <ProductImage src={prod.image} alt={prod.name || 'Sản phẩm'} />
+                                  </div>
 
-                                {/* Center: Name & Price */}
-                                <div className="flex-1 min-w-0 pr-1">
-                                  <Link
-                                    to={`/products/${prod.slug || ''}`}
-                                    onClick={onClose}
-                                    className="font-serif text-xs font-medium text-[var(--text)] hover:text-[var(--accent)] line-clamp-2 block leading-snug"
-                                  >
-                                    {prod.name || 'Thiết kế Atelier'}
-                                  </Link>
-                                  <div className="font-mono text-xs font-semibold text-[var(--accent)] mt-0.5">
-                                    {displayPrice !== null
-                                      ? formatCurrency(displayPrice)
-                                      : 'Chưa có giá bán'}
+                                  {/* Center: Name & Price */}
+                                  <div className="flex-1 min-w-0 pr-1">
+                                    <Link
+                                      to={`/products/${prod.slug || ''}`}
+                                      onClick={onClose}
+                                      className="font-serif text-xs font-medium text-[var(--text)] hover:text-[var(--accent)] line-clamp-2 block leading-snug"
+                                    >
+                                      {prod.name || 'Thiết kế Atelier'}
+                                    </Link>
+                                    <div className="font-mono text-xs font-semibold text-[var(--accent)] mt-0.5">
+                                      {displayPrice !== null
+                                        ? formatCurrency(displayPrice)
+                                        : 'Chưa có giá bán'}
+                                    </div>
+                                  </div>
+
+                                  {/* Right: 2 buttons ("Xem" + quick cart icon) */}
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <Link
+                                      to={`/products/${prod.slug || ''}`}
+                                      onClick={onClose}
+                                      className="px-2 py-1 text-[11px] font-mono border border-[var(--border)] text-[var(--text)] hover:text-[var(--accent)] hover:border-[var(--accent)] rounded transition-colors"
+                                    >
+                                      Xem
+                                    </Link>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleQuickAddToCart(prod)}
+                                      disabled={displayPrice === null}
+                                      title={displayPrice === null ? 'Sản phẩm chưa có giá bán' : 'Thêm nhanh vào giỏ'}
+                                      aria-label="Thêm nhanh vào giỏ"
+                                      className="p-1.5 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] rounded transition-colors flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
+                                    >
+                                      <ShoppingBag className="w-3.5 h-3.5" />
+                                    </button>
                                   </div>
                                 </div>
 
-                                {/* Right: 2 buttons ("Xem" + quick cart icon) */}
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <Link
-                                    to={`/products/${prod.slug || ''}`}
-                                    onClick={onClose}
-                                    className="px-2 py-1 text-[11px] font-mono border border-[var(--border)] text-[var(--text)] hover:text-[var(--accent)] hover:border-[var(--accent)] rounded transition-colors"
-                                  >
-                                    Xem
-                                  </Link>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleQuickAddToCart(prod)}
-                                    disabled={displayPrice === null}
-                                    title={displayPrice === null ? 'Sản phẩm chưa có giá bán' : 'Thêm nhanh vào giỏ'}
-                                    aria-label="Thêm nhanh vào giỏ"
-                                    className="p-1.5 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] rounded transition-colors flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
-                                  >
-                                    <ShoppingBag className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
+                                {(colors.length > 0 || sizes.length > 0) && (
+                                  <div className="pt-1.5 border-t border-[var(--border)]/60 flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+                                    <div className="flex flex-wrap items-center gap-1 min-w-0">
+                                      {colors.slice(0, 4).map((c) => {
+                                        const isActive = (currentChoice.color || colors[0]) === c;
+                                        return (
+                                          <button
+                                            key={c}
+                                            type="button"
+                                            onClick={() =>
+                                              setSelectedVariants((prev) => ({
+                                                ...prev,
+                                                [prodKey]: { ...prev[prodKey], color: c },
+                                              }))
+                                            }
+                                            className={`px-1.5 py-0.5 rounded border font-mono transition-colors ${
+                                              isActive
+                                                ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent)] font-semibold'
+                                                : 'border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--accent)]'
+                                            }`}
+                                          >
+                                            {c}
+                                          </button>
+                                        );
+                                      })}
+                                      {sizes.slice(0, 5).map((s) => {
+                                        const isActive = (currentChoice.size || sizes[0]) === s;
+                                        return (
+                                          <button
+                                            key={s}
+                                            type="button"
+                                            onClick={() =>
+                                              setSelectedVariants((prev) => ({
+                                                ...prev,
+                                                [prodKey]: { ...prev[prodKey], size: s },
+                                              }))
+                                            }
+                                            className={`px-1.5 py-0.5 rounded border font-mono transition-colors ${
+                                              isActive
+                                                ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent)] font-semibold'
+                                                : 'border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--accent)]'
+                                            }`}
+                                          >
+                                            {s}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                    <div className="inline-flex items-center border border-[var(--border)] rounded bg-[var(--bg-alt)] shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label="Giảm số lượng"
+                                        onClick={() =>
+                                          setSelectedVariants((prev) => ({
+                                            ...prev,
+                                            [prodKey]: {
+                                              ...prev[prodKey],
+                                              qty: Math.max(1, (prev[prodKey]?.qty || 1) - 1),
+                                            },
+                                          }))
+                                        }
+                                        className="px-1.5 py-0.5 text-[var(--text-muted)] hover:text-[var(--text)]"
+                                      >
+                                        <Minus className="w-2.5 h-2.5" />
+                                      </button>
+                                      <span className="px-1.5 font-mono text-[10px] text-[var(--text)]">
+                                        {cardQty}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label="Tăng số lượng"
+                                        onClick={() =>
+                                          setSelectedVariants((prev) => ({
+                                            ...prev,
+                                            [prodKey]: {
+                                              ...prev[prodKey],
+                                              qty: Math.min(20, (prev[prodKey]?.qty || 1) + 1),
+                                            },
+                                          }))
+                                        }
+                                        className="px-1.5 py-0.5 text-[var(--text-muted)] hover:text-[var(--text)]"
+                                      >
+                                        <Plus className="w-2.5 h-2.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
                               </div>
                             );
                           })}
@@ -1312,51 +1431,161 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                     )}
 
                     {/* Pending Action Confirmation Card */}
-                    {message.pendingAction && (
-                      <div className="mt-2 p-2.5 bg-[var(--surface)] border border-[var(--accent)]/50 rounded-lg space-y-2">
-                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--accent)]">
-                          <ShoppingBag className="w-3.5 h-3.5" />
-                          <span>{message.pendingAction.actionType === 'start_checkout' ? 'Xác nhận phiên thanh toán' : 'Xác nhận thêm vào giỏ hàng'}</span>
-                        </div>
-                        {message.pendingAction.totalEstimatedPriceFormatted && (
-                          <div className="text-[11px] text-[var(--text)]">
-                            Tổng tạm tính:{' '}
-                            <span className="font-mono text-[var(--accent)] font-bold">
-                              {message.pendingAction.totalEstimatedPriceFormatted}
+                    {message.pendingAction && (() => {
+                      const pa = message.pendingAction;
+                      const actionKey = String(pa.actionId || message.id);
+                      const isCheckout = pa.actionType === 'start_checkout' || pa.actionType === 'prepare_checkout';
+                      const isVariantSwap = pa.actionType === 'update_cart_variant';
+                      const firstItem = Array.isArray(pa.items) ? pa.items[0] : null;
+                      const baseQty = Math.max(1, Number(firstItem?.quantity || 1));
+                      const activeQty = pendingQtyMap[actionKey] ?? baseQty;
+                      const unitPrice = Number(firstItem?.unit_price || 0);
+                      const dynamicTotal =
+                        !isCheckout && unitPrice > 0
+                          ? formatCurrency(unitPrice * activeQty)
+                          : pa.totalEstimatedPriceFormatted;
+
+                      const adjustedPendingAction =
+                        !isCheckout && Array.isArray(pa.items) && pa.items.length > 0
+                          ? {
+                              ...pa,
+                              items: pa.items.map((it: any, idx: number) =>
+                                idx === 0 ? { ...it, quantity: activeQty } : it
+                              ),
+                            }
+                          : pa;
+
+                      return (
+                        <div
+                          data-testid="ai-confirmation-card"
+                          className="mt-2 p-2.5 bg-[var(--surface)] border border-[var(--accent)]/50 rounded-lg space-y-2"
+                        >
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--accent)]">
+                            <ShoppingBag className="w-3.5 h-3.5" />
+                            <span>
+                              {isCheckout
+                                ? 'Xác nhận phiên thanh toán'
+                                : isVariantSwap
+                                  ? 'Xác nhận đổi biến thể giỏ hàng'
+                                  : 'Xác nhận thêm vào giỏ hàng'}
                             </span>
                           </div>
-                        )}
-                        {Array.isArray(message.pendingAction.items) && message.pendingAction.items.length > 0 && (
-                          <ul className="space-y-1 text-[11px] text-[var(--text)]">
-                            {message.pendingAction.items.map((item: any, index: number) => (
-                              <li key={`${item.product_id || item.productId || index}-${index}`}>
-                                {item.name || 'Sản phẩm'} · {item.color || 'Tiêu chuẩn'} · {item.size || 'Freesize'} · SL {item.quantity || 1}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                        <div className="flex flex-wrap gap-2 pt-1">
-                          <button
-                            type="button"
-                            disabled={isAiLoading}
-                            onClick={() =>
-                              void sendAi('Xác nhận', message.pendingAction ?? undefined)
-                            }
-                            className="px-3 py-1 bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-semibold rounded hover:bg-[#9E7B15] disabled:opacity-50"
-                          >
-                            {message.pendingAction.actionType === 'start_checkout' ? 'Tiếp tục thanh toán' : 'Xác nhận thao tác'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isAiLoading}
-                            onClick={() =>
-                              void sendAi('Hủy', message.pendingAction ?? undefined, true)
-                            }
-                            className="px-3 py-1 border border-[var(--border)] text-[var(--text)] hover:bg-[var(--bg-alt)] rounded text-xs disabled:opacity-50"
-                          >
-                            Hủy bỏ
-                          </button>
+                          {dynamicTotal && (
+                            <div className="text-[11px] text-[var(--text)]">
+                              Tổng tạm tính:{' '}
+                              <span className="font-mono text-[var(--accent)] font-bold">
+                                {dynamicTotal}
+                              </span>
+                            </div>
+                          )}
+                          {Array.isArray(pa.items) && pa.items.length > 0 && (
+                            <ul className="space-y-1.5 text-[11px] text-[var(--text)]">
+                              {pa.items.map((item: any, index: number) => (
+                                <li
+                                  key={`${item.product_id || item.productId || index}-${index}`}
+                                  className="flex flex-wrap items-center justify-between gap-2"
+                                >
+                                  <span>
+                                    {item.name || 'Sản phẩm'} · {item.color || 'Tiêu chuẩn'} · {item.size || 'Freesize'} · SL{' '}
+                                    {index === 0 && !isCheckout ? activeQty : item.quantity || 1}
+                                  </span>
+                                  {index === 0 && !isCheckout && (
+                                    <span className="inline-flex items-center border border-[var(--border)] rounded bg-[var(--bg-alt)]">
+                                      <button
+                                        type="button"
+                                        aria-label="Giảm số lượng xác nhận"
+                                        disabled={isAiLoading || activeQty <= 1}
+                                        onClick={() =>
+                                          setPendingQtyMap((prev) => ({
+                                            ...prev,
+                                            [actionKey]: Math.max(1, activeQty - 1),
+                                          }))
+                                        }
+                                        className="px-1.5 py-0.5 text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-40"
+                                      >
+                                        <Minus className="w-2.5 h-2.5" />
+                                      </button>
+                                      <span className="px-1.5 font-mono text-[10px]">{activeQty}</span>
+                                      <button
+                                        type="button"
+                                        aria-label="Tăng số lượng xác nhận"
+                                        disabled={isAiLoading || activeQty >= 20}
+                                        onClick={() =>
+                                          setPendingQtyMap((prev) => ({
+                                            ...prev,
+                                            [actionKey]: Math.min(20, activeQty + 1),
+                                          }))
+                                        }
+                                        className="px-1.5 py-0.5 text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-40"
+                                      >
+                                        <Plus className="w-2.5 h-2.5" />
+                                      </button>
+                                    </span>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            <button
+                              type="button"
+                              data-testid="ai-confirm-action-btn"
+                              disabled={isAiLoading}
+                              onClick={() => void sendAi('Xác nhận', adjustedPendingAction)}
+                              className="px-3 py-1 bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-semibold rounded hover:bg-[#9E7B15] disabled:opacity-50"
+                            >
+                              {isCheckout ? 'Tiếp tục thanh toán' : 'Xác nhận thao tác'}
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="ai-cancel-action-btn"
+                              disabled={isAiLoading}
+                              onClick={() => void sendAi('Hủy', pa, true)}
+                              className="px-3 py-1 border border-[var(--border)] text-[var(--text)] hover:bg-[var(--bg-alt)] rounded text-xs disabled:opacity-50"
+                            >
+                              Hủy bỏ
+                            </button>
+                          </div>
                         </div>
+                      );
+                    })()}
+
+                    {/* Explicit Mutation Success / Error Status Feedback */}
+                    {!message.pendingAction && message.actionResult?.status === 'EXECUTED' && (
+                      <div
+                        data-testid="ai-action-success"
+                        className="mt-1.5 px-2.5 py-1.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] flex items-center gap-1.5"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {message.actionResult.verifiedCart
+                            ? `Đã xác minh giỏ hàng (${message.actionResult.verifiedCart.total_items} món · ${message.actionResult.verifiedCart.total_price_formatted})`
+                            : message.actionResult.message || 'Thao tác đã hoàn tất.'}
+                        </span>
+                      </div>
+                    )}
+
+                    {!message.pendingAction && message.actionResult?.success === false && message.actionResult?.code && message.actionResult.code !== 'REPLAY_BLOCKED' && (
+                      <div
+                        data-testid="ai-action-error"
+                        className="mt-1.5 px-2.5 py-2 rounded border border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300 text-[11px] space-y-2"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                          <span>{message.actionResult.message || 'Không thể hoàn tất thao tác.'}</span>
+                        </div>
+                        {message.actionResult.code === 'AUTH_REQUIRED' && !isAuthenticated && (
+                          <Link
+                            to={`/login?redirect=${encodeURIComponent(location.pathname + location.search)}`}
+                            state={{ from: location.pathname + location.search }}
+                            onClick={onClose}
+                            data-testid="ai-auth-login-cta"
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-semibold text-[11px] uppercase tracking-wider transition-colors shadow-sm"
+                          >
+                            <Lock className="w-3 h-3" />
+                            <span>Đăng nhập để tiếp tục</span>
+                          </Link>
+                        )}
                       </div>
                     )}
 
@@ -1461,36 +1690,36 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
           {/* ================================================================ */}
           {/* 3. QUICK CHIPS (Specification 4) */}
           {/* ================================================================ */}
-          <div className="px-3 py-1.5 bg-[var(--surface)] border-t border-[var(--border)] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+          <div className="px-3 py-2 bg-[var(--surface)] border-t border-[var(--border)] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
             {currentMode === 'ai' ? (
               <>
                 <button
                   type="button"
                   onClick={() => void sendAi('Tìm áo thun hoặc áo thể thao giúp tôi')}
-                  className="px-2.5 py-1 rounded-full text-[10.5px] font-mono bg-[var(--bg-alt)] hover:bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:text-[var(--accent)] whitespace-nowrap transition-colors"
+                  className="min-h-[30px] px-3 py-1 rounded-full text-[11px] font-mono bg-[var(--bg-alt)] hover:bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:text-[var(--accent)] whitespace-nowrap transition-colors"
                 >
                   Tìm áo
                 </button>
                 <button
                   type="button"
                   onClick={() => void sendAi('Xem giỏ hàng giúp tôi')}
-                  className="px-2.5 py-1 rounded-full text-[10.5px] font-mono bg-[var(--bg-alt)] hover:bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:text-[var(--accent)] whitespace-nowrap transition-colors"
+                  className="min-h-[30px] px-3 py-1 rounded-full text-[11px] font-mono bg-[var(--bg-alt)] hover:bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:text-[var(--accent)] whitespace-nowrap transition-colors"
                 >
                   Xem giỏ hàng
                 </button>
                 <button
                   type="button"
                   onClick={() => void sendAi('Cho tôi hỏi chính sách đổi trả hàng')}
-                  className="px-2.5 py-1 rounded-full text-[10.5px] font-mono bg-[var(--bg-alt)] hover:bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:text-[var(--accent)] whitespace-nowrap transition-colors"
+                  className="min-h-[30px] px-3 py-1 rounded-full text-[11px] font-mono bg-[var(--bg-alt)] hover:bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:text-[var(--accent)] whitespace-nowrap transition-colors"
                 >
                   Chính sách đổi trả
                 </button>
                 <button
                   type="button"
                   onClick={handleHandoffToStaff}
-                  className="px-2.5 py-1 rounded-full text-[10.5px] font-mono bg-[var(--accent)]/15 hover:bg-[var(--accent)] border border-[var(--accent)]/40 text-[var(--accent)] hover:text-[var(--accent-contrast)] whitespace-nowrap transition-colors flex items-center gap-1"
+                  className="min-h-[30px] px-3 py-1 rounded-full text-[11px] font-mono bg-[var(--accent)]/15 hover:bg-[var(--accent)] border border-[var(--accent)]/40 text-[var(--accent)] hover:text-[var(--accent-contrast)] whitespace-nowrap transition-colors flex items-center gap-1"
                 >
-                  <Headphones className="w-2.5 h-2.5" />
+                  <Headphones className="w-3 h-3" />
                   <span>Gặp nhân viên</span>
                 </button>
               </>
@@ -1499,21 +1728,21 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                 <button
                   type="button"
                   onClick={() => void sendStaffMessage('Em muốn tư vấn chọn size may đo ạ')}
-                  className="px-2.5 py-1 rounded-full text-[10.5px] font-mono bg-[var(--bg-alt)] hover:bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:text-[var(--accent)] whitespace-nowrap transition-colors"
+                  className="min-h-[30px] px-3 py-1 rounded-full text-[11px] font-mono bg-[var(--bg-alt)] hover:bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:text-[var(--accent)] whitespace-nowrap transition-colors"
                 >
                   Tư vấn size
                 </button>
                 <button
                   type="button"
                   onClick={() => void sendStaffMessage('Chất liệu trang phục này có co giãn và chống nhăn không ạ?')}
-                  className="px-2.5 py-1 rounded-full text-[10.5px] font-mono bg-[var(--bg-alt)] hover:bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:text-[var(--accent)] whitespace-nowrap transition-colors"
+                  className="min-h-[30px] px-3 py-1 rounded-full text-[11px] font-mono bg-[var(--bg-alt)] hover:bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:text-[var(--accent)] whitespace-nowrap transition-colors"
                 >
                   Tư vấn chất liệu
                 </button>
                 <button
                   type="button"
                   onClick={() => void sendStaffMessage('Tôi muốn kiểm tra tình trạng đơn hàng may đo')}
-                  className="px-2.5 py-1 rounded-full text-[10.5px] font-mono bg-[var(--bg-alt)] hover:bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:text-[var(--accent)] whitespace-nowrap transition-colors"
+                  className="min-h-[30px] px-3 py-1 rounded-full text-[11px] font-mono bg-[var(--bg-alt)] hover:bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:text-[var(--accent)] whitespace-nowrap transition-colors"
                 >
                   Kiểm tra đơn hàng
                 </button>
@@ -1582,10 +1811,10 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
           {/* ================================================================ */}
           {/* 5. FOOTER SECURITY NOTICE */}
           {/* ================================================================ */}
-          <div className="px-3 py-1.5 bg-[var(--surface)] border-t border-[var(--border)] flex items-center gap-1.5 text-[9.5px] text-[var(--text-muted)] shrink-0">
-            <ShieldAlert className="w-3 h-3 text-[var(--accent)] shrink-0" />
+          <div className="px-3 py-2 bg-[var(--surface)] border-t border-[var(--border)] flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] shrink-0">
+            <ShieldAlert className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
             <span className="truncate">
-              Không gửi OTP, mật khẩu, thông tin thẻ. Giá & tồn kho được xác minh trực tiếp.
+              Không gửi OTP, mật khẩu, thông tin thẻ. Giá &amp; tồn kho được xác minh trực tiếp.
             </span>
           </div>
         </div>

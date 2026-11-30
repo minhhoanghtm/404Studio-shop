@@ -572,6 +572,102 @@ Toàn bộ hệ thống quản lý task và kết quả kiểm thử được l�
 - [Root Environment Template](.env.example): Monorepo environment configuration template.
 - [Task Completion Record](project-management/tasks/completed/TASK-ROOT-DEV-COMMAND.md): Complete task record and verification evidence.
 
+---
+
+## 17. Impeccable UI/UX Audit, Refinement & Cross-Viewport QA (29/11/2026)
+
+### 17.1. Environment & Tooling Notes
+- **Domain Verification**: Repository confirmed as **Atelier Vérité** (Luxury Haute Couture e-commerce, React 19 + TypeScript + Vite 8 + Tailwind CSS 3.4), not a ticket-booking site.
+- **Impeccable Skill**: Pre-installed at `.agent/skills/impeccable/` (`SKILL.md` v4.9.1 / engine `0.1.24`). Verified via `.agent/skills/impeccable/scripts/impeccable.cmd context` and `detect`. (Note: `.agents/skills/` for Codex CLI does not currently hold a separate `impeccable` copy, and `npx impeccable update` to `4.12.0` was deferred per session safety rules so active skill references are not mutated mid-session.)
+- **Pre-existing WIP Preserved**: All pre-existing uncommitted changes across `ai-service/`, `backend/`, and `frontend/` (`AdminAiWorkspacePage`, `CreativeStudioEditor`, `AiAssistantModal`, `Home/sections/*`, etc.) were preserved intact.
+
+### 17.2. Key Design Decisions & Files Modified
+1. **Shared Privacy Dock Layering & Viewport Budget (`frontend/src/shared/consent/ConsentBanner.tsx`)**:
+   - Lowered banner `zIndex` from `150` to `Z_INDEX.sticky + 5` (`55`) so it never overlays `CartDrawer` (`100`), `QuickSearchModal` (`120`), `AiAssistantModal` (`120`), or `ConsentPreferencesModal` (`160`).
+   - Compacted padding and constrained desktop width (`max-w-4xl`) so mobile banner height dropped from `370px` (originally obscuring ~75% of mobile viewport) to `264px` (keeping Hero CTAs visible) and desktop `Stylist AI` FAB sits completely unobstructed.
+2. **Resilient Luxury Image Fallback (`frontend/src/shared/components/AtelierImage.tsx`)**:
+   - Created a shared `AtelierImage` component rendering an Atelier monogram placeholder whenever external images fail (`onError`, observed on `photo-1506629905607-4b3d2d4e5c88`, `photo-1541099649105-f69ad21f3246`, `photo-1515886657613-9f3515b0c78f`) or are missing.
+   - Wired into `ProductCard.tsx`, `ProductGallery.tsx`, `CartItemList.tsx`, `CheckoutSummary.tsx`, `NewArrivalsSection.tsx`, and `TrendingBestsellersSection.tsx`.
+3. **Design Tokens, Contrast & Touch Targets (`frontend/src/index.css`, `Header.tsx`, `Footer.tsx`, `ProductFilterBar.tsx`, `ProductCard.tsx`, `AiAssistantModal.tsx`, `App.tsx`)**:
+   - Adjusted Light-mode `--accent` from `#8a6d1a` to `#7B5F13` (`--color-accent-hover: #634B0D`) to meet WCAG AA ≥ 4.5:1 contrast across `#FAF8F3`, `#F1EDE4`, and `#EFEADD`.
+   - Upgraded header icon hit targets (`.atelier-nav-actions button, a`) to `36x36px` desktop / `40x40px` mobile, added vertical padding on `.atelier-nav-links a`, raised `.atelier-logo small` from `8px` to `10px` (`9px` mobile), and added `text-wrap: balance` / `pretty` in `@layer base`.
+   - Replaced the keyboard-inaccessible clickable `<div>` in `ProductFilterBar.tsx` with a native `sr-only peer` checkbox and `focus-visible` ring.
+   - Removed low-contrast opacity overrides (`opacity-40`/`opacity-60`/`opacity-[0.035]`) in `Footer.tsx`, removed decorative pulsing dots in `App.tsx` and `AiAssistantModal.tsx`, and raised micro-labels/chips in `ProductCard.tsx` and `AiAssistantModal.tsx` to `11px`–`12px`.
+
+### 17.3. Verification Matrix (Post-Final-Edit)
+| Check | Status | Evidence / Scope |
+|---|---|---|
+| `npm run lint:frontend` | **PASS** | 0 errors (333 pre-existing warnings across 350 files; 0 warnings on `AtelierImage.tsx`) |
+| `npm run build:frontend` | **PASS** | `tsc -b && vite build` succeeded in `5.65s` |
+| `npm run test:frontend` | **PASS** | 33/33 test files, 259/259 Vitest tests passed (`41.28s`) |
+| Playwright viewport audit (`inspect-ui-after.mjs`) | **PASS** | 24/24 entries across Desktop (`1440x900`), Tablet (`768x1024`), Mobile (`390x844`): `overflowX=false`, `brokenImgs=0` |
+| Playwright interactive UI flows (`verify-flows.mjs`) | **PASS** | 10/10 assertions passed (banner z-index layering, consent storage, header hit sizes, theme toggle, footer preferences modal, keyboard checkbox, `AtelierImage` fallback, cart render, mobile AI chat) |
+| Impeccable detector (`impeccable.cmd detect`) | **PASS** | Changed files: 0 errors, 1 advisory (`animate-bounce` on AI typing dots); live URL scan eliminated all `low-contrast` and `pulsing-dot` findings (485 -> 281 JSON lines) |
+| Official Playwright QA suite (`npm run test:e2e`) | **BLOCKED** | `frontend/e2e/support/qaGlobalSetup.ts` requires `QA_E2E_ENABLED=true` and an isolated `*_qa` DB + `qa.superadmin@atelier.local` stack rather than the local dev server |
+
+### 17.4. Screenshot Artifacts & Remaining Work
+- **Before Screenshots**: `C:/Users/apple fix nts/.gemini/antigravity/brain/4a93adbb-f414-4459-aabf-d96852ca46c3/screenshots/before/` (`before_audit.json`, `home_*`, `products_*`, `product_detail_*`, `collections_*`, `cart_*`, `checkout_*`, `login_*`, `order-lookup_*`, `ai_modal_*`)
+- **After Screenshots**: `C:/Users/apple fix nts/.gemini/antigravity/brain/4a93adbb-f414-4459-aabf-d96852ca46c3/screenshots/after/` (`after_audit.json`, same viewport/route matrix)
+- **Remaining Follow-Ups**:
+  - Replace dead Unsplash URLs in the MongoDB product catalog (`photo-1506629905607-4b3d2d4e5c88`, `photo-1541099649105-f69ad21f3246`, `photo-1515886657613-9f3515b0c78f`) with valid assets; `AtelierImage` currently masks those failures gracefully on the UI.
+  - Configure `http://127.0.0.1:5173` in Google OAuth Authorized JavaScript Origins if testing Google Sign-In on `127.0.0.1` instead of `localhost` (eliminates GSI 403 console error on `/login`).
+  - Run `npm run test:e2e` once the isolated QA Docker stack (`compose.qa.yaml`) is started.
+  - Optionally mirror `.agent/skills/impeccable` to `.agents/skills/impeccable` or run `npx impeccable install --providers=codex --scope=project` if Codex CLI also needs project-local access.
+
+---
+
+## 18. Isolated QA Stack Verification, Stylist AI Guest Flows & Google Sign-In (2026-11-29)
+
+### 18.1. Isolated QA Stack & Database/Redis Verification
+- **Docker Infrastructure**: Started via `docker compose --env-file backend/.env.qa -f compose.qa.yaml up -d --wait` (`atelier_qa_mongo` on `127.0.0.1:27018->27017` and `atelier_qa_redis` on `127.0.0.1:6381->6379`) and seeded via `npm --prefix backend run seed:qa`.
+- **QA App Processes**: QA Backend running on `http://127.0.0.1:5002` (`node --env-file=.env.qa src/server.js`) and QA Frontend running on `http://127.0.0.1:5174` (`npx vite --mode qa`).
+- **Health & Context Checks**:
+  - `GET http://127.0.0.1:5174/api/health` -> `{"status":"OK","services":{"mongodb":"connected","redis":"connected"}}`
+  - `GET /api/admin/ai/qa-context` -> `{"environment":"qa","database":"atelier_verite_qa","databaseHost":"127.0.0.1","databasePort":27018,"redisHost":"127.0.0.1","redisPort":6381,"connected":true,"redisQa":true}`
+
+### 18.2. Stylist AI Unauthenticated Guest Order & Cancel Verification
+- **Order Integrity Check (`atelier_verite_qa.orders`)**:
+  - Orders before test: `1` (`_id: 6b058de30c7f33119446b479`, `transaction_id: "qa-order-0001"`, `status: "delivered"`, `total_price: 3150000`).
+  - Orders after guest order + cancel prompts: `1` (identical document — `ORDERS UNCHANGED: true`, zero mutations in QA DB).
+- **Guest Order Prompt (`"Tôi muốn đặt hàng QA Silk Blazer ngay bây giờ"`)**:
+  - `POST http://127.0.0.1:5002/api/ai/chat` returned HTTP `200`:
+    - `aiMessage.content`: `"⚠️ Tham số thanh toán không hợp lệ: Invalid input: expected string, received null, Invalid input: expected string, received null"`
+    - `actionResult`: `{"success":false,"code":"INVALID_TOOL_ARGS","message":"Tham số thanh toán không hợp lệ: Invalid input: expected string, received null, Invalid input: expected string, received null"}`
+  - UI rendered alert `[data-testid="ai-action-error"]` showing that message.
+  - **Out-of-Scope Backend Gap**: `prepare_checkout` Zod schema validation in `backend/src/modules/ai/services/aiAgent.service.js` rejects `null` fields with `INVALID_TOOL_ARGS` before reaching the guest `!userId` `AUTH_REQUIRED` guard.
+- **Guest Cancel Prompt (`"Tôi muốn hủy đơn hàng của tôi"`)**:
+  - `POST http://127.0.0.1:5002/api/ai/chat` returned HTTP `200`:
+    - `aiMessage.content`: `"Để hủy đơn hàng, bạn cần đăng nhập vào tài khoản của mình. Vui lòng đăng nhập và cho tôi biết nếu bạn cần hỗ trợ thêm!"`
+    - `actionResult`: `{"success":false,"code":"AUTH_REQUIRED","message":"Bạn cần đăng nhập tài khoản khách hàng để hủy giữ hàng."}`
+    - `metadata.lastIntent`: `"cancel_checkout"`
+  - **UI Fix Applied & Verified (`frontend/src/shared/components/AiAssistantModal.tsx`)**: Added `useLocation`, `sessionStorage` chat persistence (`atelier_ai_chat_messages`, `atelier_ai_chat_conv_id`), and `[data-testid="ai-auth-login-cta"]` (`ĐĂNG NHẬP ĐỂ TIẾP TỤC`) button inside `[data-testid="ai-action-error"]` when `actionResult.code === 'AUTH_REQUIRED' && !isAuthenticated`.
+  - Live QA verification evidence: `AI AUTH LOGIN CTA COUNT: 1`, `SESSION STORAGE MESSAGES PRESERVED: true`, screenshot at `C:/Users/apple fix nts/.gemini/antigravity/brain/4a93adbb-f414-4459-aabf-d96852ca46c3/screenshots/after/qa_ai_guest_order_cancel.png`.
+
+### 18.3. Google Sign-In Origin Verification & Header Regression Fix
+- **Google Sign-In**:
+  - On authorized origin `http://localhost:5174/login`: **PASS** (`iframeCount: 1`, `accounts.google.com/gsi/button` HTTP `200`; non-blocking GSI logger warning `[GSI_LOGGER]: Provided button width is invalid: 100%`).
+  - On unauthorized origin `http://127.0.0.1:5174/login`: **FAIL (Expected Origin Block)** — GSI rejected with HTTP `403` (`The given origin is not allowed for the given client ID.`).
+- **Theme Toggle Regression Fix (`frontend/src/shared/components/Header.tsx`)**:
+  - Added `type="button"`, `data-testid="theme-toggle-button"`, `aria-pressed={theme === 'dark'}`, and `title={theme === 'dark' ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}` so Header accessibility attributes match `themeToggle.spec.ts`.
+
+### 18.4. QA Verification Matrix (Post-Final-Edit)
+| Check | Status | Evidence / Scope |
+|---|---|---|
+| `npm run lint:frontend` | **PASS** | `oxlint src` exited `0` (0 errors) |
+| `npm run build:frontend` | **PASS** | `tsc -b && vite build` succeeded (`dist/` built in `4.36s`) |
+| `npm run test:frontend` | **PASS** | `33/33` Vitest files, `259/259` tests passed (`37.63s`) |
+| QA Playwright: `themeToggle.spec.ts` | **PASS** | `9/9` passed across Desktop, Tablet, Mobile Viewports |
+| QA Playwright: `privacyCompliance.spec.ts` | **PASS** | `24/24` passed across Desktop, Tablet, Mobile Viewports |
+| QA Playwright: `customer.aiCartSync.acceptance.spec.ts` | **PASS** | `3/3` passed across Desktop, Tablet, Mobile Viewports |
+| QA Playwright: `customer.cart.acceptance.real.spec.ts` | **PASS** | `3/3` passed across Desktop, Tablet, Mobile Viewports |
+| QA Playwright: `customer.wishlist.acceptance.real.spec.ts` | **PASS** | `3/3` passed across Desktop, Tablet, Mobile Viewports |
+| QA Playwright: `customer.checkoutReservation.acceptance.real.spec.ts` | **PASS (with initial flake)** | Initial 48-test combined run: `5/6` passed (`[Tablet Viewport]` line 5 returned `400` with `QA test addressQA` in street input; `47/48` overall); immediate isolated re-run on `--project="Tablet Viewport"`: `2/2` passed (`20.0s`) |
+| QA Playwright: `adminAi.accessControl.acceptance.real.spec.ts` & `adminAi.confirmation.acceptance.real.spec.ts` | **PASS** | `6/6` passed on `Desktop Viewport` (`1.0m`) |
+| Stylist AI guest order/cancel + Google Sign-In (`qa-ai-and-google.mjs`) | **PASS** | `ORDERS UNCHANGED: true`, `AUTH_REQUIRED` login CTA & `sessionStorage` preserved, Google Sign-In HTTP `200` on `http://localhost:5174/login` |
+| Legacy non-QA Playwright specs (`storefront.spec.ts`, `vectorAiShoppingAgent.spec.ts`, `cartDrawerUi.spec.ts`, `aiSensitiveAccountSecurity.spec.ts`, `campaignPopup.spec.ts`) | **FAIL (Fixture/Spec Mismatch)** | Pre-existing mismatches with QA fixtures (`PromotionalPopup` `QA Winter Asset Banner` intercepts clicks without `addLocatorHandler`, `useHeaderScroll()` hides `.site-chrome` at `600px` scroll, `cartDrawerUi.spec.ts` uses unseeded product ID `6a3f46317302ffeba0d3949c`, and legacy specs expect dev account `charlotte.vane@atelierverite.com` / legacy copy) |
+
+
+
 
 
 

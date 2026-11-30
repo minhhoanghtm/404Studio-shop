@@ -58,16 +58,19 @@ export const AdminCategoriesPage: React.FC = () => {
       }
 
       // Calculate product count per category
-      const prods = prodRes?.data || (prodRes as any) || [];
+      const rawProd = prodRes?.data ?? (prodRes as any);
+      const prods = Array.isArray(rawProd)
+        ? rawProd
+        : Array.isArray(rawProd?.products)
+          ? rawProd.products
+          : [];
       const counts: Record<string, number> = {};
-      if (Array.isArray(prods)) {
-        prods.forEach((p: any) => {
-          if (p.category_id) {
-            const key = String(p.category_id);
-            counts[key] = (counts[key] || 0) + 1;
-          }
-        });
-      }
+      prods.forEach((p: any) => {
+        const key = typeof p.category_id === 'object' ? (p.category_id?._id || p.category_id?.id) : p.category_id;
+        if (key) {
+          counts[String(key)] = (counts[String(key)] || 0) + 1;
+        }
+      });
       setProductCounts(counts);
     } catch (_err: any) {
       addToast('Không thể tải danh sách danh mục từ máy chủ.', 'error');

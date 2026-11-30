@@ -41,12 +41,15 @@ export class InMemoryChatMemory implements ChatMemory {
     if (!state) {
       state = {
         userIntent: null,
+        activeConstraints: {},
+        lastTopic: null,
         candidateProducts: [],
         selectedProduct: null,
         selectedColor: null,
         selectedSize: null,
         quantity: 1,
         pendingAction: null,
+        lastCartItems: [],
         toolResults: [],
       };
       this.states.set(conversationId, state);
@@ -62,8 +65,9 @@ export class InMemoryChatMemory implements ChatMemory {
     const updated: ShoppingMemoryState = {
       ...current,
       ...patch,
-      // If candidates are updated, merge or replace as appropriate
+      activeConstraints: patch.activeConstraints !== undefined ? patch.activeConstraints : current.activeConstraints,
       candidateProducts: patch.candidateProducts !== undefined ? patch.candidateProducts : current.candidateProducts,
+      lastCartItems: patch.lastCartItems !== undefined ? patch.lastCartItems : current.lastCartItems,
       toolResults: patch.toolResults !== undefined ? patch.toolResults : current.toolResults,
     };
     this.states.set(conversationId, updated);

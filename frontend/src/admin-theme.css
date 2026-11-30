@@ -59,9 +59,6 @@ body.admin-active,
   --bg-alt: var(--table-row-hover);
   --text: var(--text-primary);
   --text-muted: var(--text-secondary);
-  --border: var(--border);
-  --accent: var(--accent);
-  --accent-contrast: var(--accent-contrast);
   --input-background: var(--input-bg);
   --input-foreground: var(--text-primary);
   --input-placeholder: var(--text-muted);

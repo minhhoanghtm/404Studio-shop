@@ -85,7 +85,7 @@ export const CampaignStoriesSection: React.FC = () => {
           <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/50 to-transparent flex items-center p-8 sm:p-14 lg:p-20 text-white" />
 
           {/* Campaign Floating Info Content */}
-          <div className="absolute inset-0 p-8 sm:p-14 lg:p-20 flex flex-col justify-between text-white pointer-events-none">
+          <div className="editorial-dark-card absolute inset-0 p-8 sm:p-14 lg:p-20 flex flex-col justify-between text-white pointer-events-none">
             {/* Top Badges */}
             <div className="flex items-center gap-3">
               <span className="px-3.5 py-1.5 rounded-full text-[10px] font-mono tracking-widest uppercase bg-black/60 text-[#D4AF37] border border-[#D4AF37]/40 backdrop-blur-md font-semibold">

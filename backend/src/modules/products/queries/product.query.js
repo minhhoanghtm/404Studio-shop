@@ -103,6 +103,7 @@ export const searchProducts = async (filterQuery) => {
     rating,
     sort = "default",
     semantic,
+    includeInactive = false,
   } = filterQuery;
 
   const rawSearchTerm = (search || keyword).trim();
@@ -116,7 +117,7 @@ export const searchProducts = async (filterQuery) => {
       ? Number(maxPrice)
       : parsedNL?.extractedFilters?.maxPrice ?? undefined;
 
-  const query = { is_active: true };
+  const query = includeInactive ? {} : { is_active: true };
   const searchTermForRegex = parsedNL?.semanticQuery || rawSearchTerm;
 
   if (searchTermForRegex) {

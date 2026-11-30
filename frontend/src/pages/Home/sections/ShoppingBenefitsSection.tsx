@@ -49,7 +49,7 @@ export const ShoppingBenefitsSection: React.FC = () => {
               >
                 <div>
                   <div className="flex items-center justify-between mb-6">
-                    <div className="w-10 h-10 border border-[var(--border)] flex items-center justify-center text-[var(--accent)] group-hover:bg-[var(--accent)] group-hover:text-white transition-colors duration-300">
+                    <div className="w-10 h-10 border border-[var(--border)] flex items-center justify-center text-[var(--accent)] group-hover:bg-[var(--accent)] group-hover:text-[var(--accent-contrast)] transition-colors duration-300">
                       <Icon className="w-4 h-4" />
                     </div>
                     <span className="text-xs font-mono text-[var(--text-muted)] tracking-wider">

@@ -10,6 +10,7 @@ export type SortOption = 'curated' | 'price-asc' | 'price-desc' | 'rating' | 'ne
 export const useProductFilters = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const categoryParam = searchParams.get('category') as Category | null;
+  const queryParam = searchParams.get('q') || '';
 
   const [dbProducts, setDbProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -18,6 +19,7 @@ export const useProductFilters = () => {
     categoryParam || 'all'
   );
   const [selectedSubCategory, setSelectedSubCategory] = useState<string | null>(null);
+  const [searchQuery, setSearchQueryState] = useState<string>(queryParam);
   const [sortBy, setSortBy] = useState<SortOption>('curated');
   const [onlyInStock, setOnlyInStock] = useState<boolean>(false);
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -86,6 +88,18 @@ export const useProductFilters = () => {
     return Array.from(new Set(list.map((p) => p.subCategory).filter(Boolean)));
   }, [selectedCategory, dbProducts]);
 
+  const setSearchQuery = (q: string) => {
+    setSearchQueryState(q);
+    setCurrentPage(1);
+    const next = new URLSearchParams(searchParams);
+    if (q.trim()) {
+      next.set('q', q);
+    } else {
+      next.delete('q');
+    }
+    setSearchParams(next, { replace: true });
+  };
+
   const filteredProducts = useMemo(() => {
     let result = [...dbProducts];
 
@@ -95,6 +109,14 @@ export const useProductFilters = () => {
 
     if (selectedSubCategory) {
       result = result.filter((p) => p.subCategory === selectedSubCategory);
+    }
+
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      result = result.filter((p) => {
+        const hay = `${p.name} ${p.subtitle || ''} ${p.subCategory || ''} ${p.description || ''} ${p.composition || ''}`.toLowerCase();
+        return hay.includes(q);
+      });
     }
 
     if (onlyInStock) {
@@ -123,7 +145,7 @@ export const useProductFilters = () => {
     }
 
     return result;
-  }, [dbProducts, selectedCategory, selectedSubCategory, onlyInStock, sortBy]);
+  }, [dbProducts, selectedCategory, selectedSubCategory, searchQuery, onlyInStock, sortBy]);
 
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage) || 1;
   const paginatedProducts = filteredProducts.slice(
@@ -135,11 +157,22 @@ export const useProductFilters = () => {
     selectedCategory,
     handleSelectCategory,
     selectedSubCategory,
-    setSelectedSubCategory,
+    setSelectedSubCategory: (sub: string | null) => {
+      setSelectedSubCategory(sub);
+      setCurrentPage(1);
+    },
+    searchQuery,
+    setSearchQuery,
     sortBy,
-    setSortBy,
+    setSortBy: (sort: SortOption) => {
+      setSortBy(sort);
+      setCurrentPage(1);
+    },
     onlyInStock,
-    setOnlyInStock,
+    setOnlyInStock: (val: boolean) => {
+      setOnlyInStock(val);
+      setCurrentPage(1);
+    },
     currentPage,
     setCurrentPage,
     totalPages,
@@ -150,11 +183,14 @@ export const useProductFilters = () => {
     resetFilters: () => {
       setSelectedCategory('all');
       setSelectedSubCategory(null);
+      setSearchQueryState('');
       setSortBy('curated');
       setOnlyInStock(false);
       setCurrentPage(1);
-      searchParams.delete('category');
-      setSearchParams(searchParams);
+      const next = new URLSearchParams(searchParams);
+      next.delete('category');
+      next.delete('q');
+      setSearchParams(next, { replace: true });
     },
   };
 };

@@ -8,13 +8,57 @@ export interface ChatMessage {
   metadata?: Record<string, unknown>;
 }
 
+export type CustomerIntent =
+  | 'SEARCH_PRODUCT'
+  | 'PRODUCT_DETAILS'
+  | 'PRODUCT_COMPARISON'
+  | 'FASHION_ADVICE'
+  | 'OCCASION_RECOMMENDATION'
+  | 'BUDGET_RECOMMENDATION'
+  | 'OUTFIT_RECOMMENDATION'
+  | 'ADD_TO_CART'
+  | 'REMOVE_FROM_CART'
+  | 'UPDATE_CART'
+  | 'UPDATE_CART_VARIANT'
+  | 'VIEW_CART'
+  | 'CHECKOUT'
+  | 'BUY_INTENT'
+  | 'ORDER_TRACKING'
+  | 'POLICY_LOOKUP'
+  | 'GENERAL_CONVERSATION'
+  | 'HUMAN_SUPPORT';
+
+export interface StructuredConstraints {
+  productName?: string | null;
+  category?: string | null;
+  gender?: string | null;
+  occasion?: string | null;
+  style?: string | null;
+  color?: string | null;
+  size?: string | null;
+  quantity?: number | null;
+  minPrice?: number | null;
+  maxPrice?: number | null;
+  maxPriceExclusive?: boolean | null;
+  budget?: number | null;
+  material?: string | null;
+  inStock?: boolean | null;
+  productIds?: string[];
+  variantIds?: string[];
+}
+
 export interface CandidateProduct {
   id: string;
   name: string;
   slug?: string;
+  categoryName?: string;
+  description?: string;
   price?: number;
   finalPrice?: number;
+  stock?: number;
   image?: string;
+  available_colors?: string[];
+  available_sizes?: string[];
   variants?: Array<{
     variant_id: string;
     color?: string;
@@ -24,13 +68,16 @@ export interface CandidateProduct {
 }
 
 export interface ShoppingMemoryState {
-  userIntent: string | null;
+  userIntent: CustomerIntent | string | null;
+  activeConstraints: StructuredConstraints;
+  lastTopic: string | null;
   candidateProducts: CandidateProduct[];
   selectedProduct: CandidateProduct | null;
   selectedColor: string | null;
   selectedSize: string | null;
   quantity: number;
   pendingAction: Record<string, unknown> | null;
+  lastCartItems: Array<Record<string, unknown>>;
   toolResults: Array<{
     toolName: string;
     args: Record<string, unknown>;
@@ -91,6 +138,7 @@ export interface ChatResponsePayload {
   conversationId: string | null;
   reply: string;
   intent?: string;
+  extractedConstraints?: StructuredConstraints;
   candidateProducts?: CandidateProduct[];
   selectedProduct?: CandidateProduct | null;
   actionResult?: unknown;

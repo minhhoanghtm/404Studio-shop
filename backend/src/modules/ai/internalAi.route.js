@@ -17,6 +17,7 @@ const ALLOWED_TOOLS = new Set([
   "addToCart", "add_to_cart",
   // 6. Update Cart
   "updateCart", "update_cart",
+  "updateCartVariant", "update_cart_variant",
   // 7. Remove From Cart
   "removeFromCart", "remove_from_cart",
   // 8. Get Wishlist

@@ -1,13 +1,20 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { AccountLayout } from './AccountLayout';
 import { useAuthStore } from '../../shared/stores/useAuthStore';
 import { formatCurrency } from '../../shared/utils/formatters';
-import { ArrowLeft, Printer, Truck } from 'lucide-react';
+import { ArrowLeft, Printer, Truck, Star } from 'lucide-react';
+import { ReviewModal } from '../../shared/components/ReviewModal';
 
 export const AccountOrderDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { orders } = useAuthStore();
+  const [modalOpen, setModalOpen] = useState(false);
+  const [activeReviewProduct, setActiveReviewProduct] = useState<{
+    productId: string;
+    productName: string;
+    orderId: string;
+  } | null>(null);
 
   const order = orders.find((o) => o.id === id || o.orderNumber === id) || orders[0];
 
@@ -26,6 +33,16 @@ export const AccountOrderDetailPage: React.FC = () => {
       </AccountLayout>
     );
   }
+
+  const isDelivered =
+    order.status === 'delivered' ||
+    order.status === 'Đã giao hàng' ||
+    order.status === 'Đã giao thành công';
+
+  const handleOpenReview = (productId: string, productName: string, orderId: string) => {
+    setActiveReviewProduct({ productId, productName, orderId });
+    setModalOpen(true);
+  };
 
   const handlePrint = () => {
     window.print();
@@ -74,29 +91,44 @@ export const AccountOrderDetailPage: React.FC = () => {
         <div className="p-6 rounded-xl bg-[var(--surface)] border border-[var(--border)] space-y-4 shadow-sm">
           <h4 className="font-display text-lg text-[var(--text)]">Sản phẩm trong đơn hàng</h4>
           <div className="divide-y divide-[var(--border)]">
-            {order.items.map((item) => (
-              <div key={item.id} className="py-4 first:pt-0 flex items-center justify-between gap-4 text-xs">
-                <div className="flex items-center gap-4 min-w-0">
-                  <img
-                    src={item.image}
-                    alt=""
-                    className="w-16 h-20 object-cover rounded bg-[var(--bg-alt)] border border-[var(--border)] flex-shrink-0"
-                  />
-                  <div>
-                    <h5 className="font-serif text-[var(--text)] font-medium text-sm">{item.name}</h5>
-                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                      Màu: {item.color} • Kích cỡ: {item.size} • Số lượng: {item.quantity}
-                    </p>
-                    <span className="font-mono text-xs text-[var(--accent)] block mt-1 font-semibold">
-                      {formatCurrency(item.price)} / chiếc
+            {order.items.map((item) => {
+              const productId = (item as any).productId || (item as any).product_id || (item as any).product?._id || item.id;
+              return (
+                <div key={item.id} className="py-4 first:pt-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+                  <div className="flex items-center gap-4 min-w-0">
+                    <img
+                      src={item.image}
+                      alt=""
+                      className="w-16 h-20 object-cover rounded bg-[var(--bg-alt)] border border-[var(--border)] flex-shrink-0"
+                    />
+                    <div>
+                      <h5 className="font-serif text-[var(--text)] font-medium text-sm">{item.name}</h5>
+                      <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                        Màu: {item.color} • Kích cỡ: {item.size} • Số lượng: {item.quantity}
+                      </p>
+                      <span className="font-mono text-xs text-[var(--accent)] block mt-1 font-semibold">
+                        {formatCurrency(item.price)} / chiếc
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
+                    <span className="font-mono text-sm text-[var(--text)] font-semibold">
+                      {formatCurrency(item.price * item.quantity)}
                     </span>
+                    {isDelivered && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenReview(String(productId), item.name, String(order.id || (order as any)._id))}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent)]/10 hover:bg-[var(--accent)]/25 text-[var(--accent)] text-[11px] font-medium tracking-wide border border-[var(--accent)]/30 transition-all cursor-pointer shadow-sm"
+                      >
+                        <Star className="w-3.5 h-3.5 fill-current" />
+                        <span>Viết đánh giá</span>
+                      </button>
+                    )}
                   </div>
                 </div>
-                <span className="font-mono text-sm text-[var(--text)] font-semibold">
-                  {formatCurrency(item.price * item.quantity)}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
@@ -156,6 +188,20 @@ export const AccountOrderDetailPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Review Modal */}
+      {activeReviewProduct && (
+        <ReviewModal
+          isOpen={modalOpen}
+          onClose={() => {
+            setModalOpen(false);
+            setActiveReviewProduct(null);
+          }}
+          productId={activeReviewProduct.productId}
+          productName={activeReviewProduct.productName}
+          orderId={activeReviewProduct.orderId}
+        />
+      )}
     </AccountLayout>
   );
 };

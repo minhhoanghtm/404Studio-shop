@@ -8,17 +8,20 @@ import { useCartStore } from '../stores/useCartStore';
 import { formatCurrency } from '../utils/formatters';
 import { vi } from '../locales/vi/common';
 import { useBehaviorTracking } from '../tracking/useBehaviorTracking';
+import { AtelierImage } from './AtelierImage';
 
 interface ProductCardProps {
   product: Product;
   aspectRatio?: 'editorial' | 'square' | 'tall';
   enableQuickAdd?: boolean;
+  onQuickView?: (product: Product) => void;
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({
   product,
   aspectRatio = 'editorial',
   enableQuickAdd = true,
+  onQuickView,
 }) => {
   const { isInWishlist, toggleWishlist, isSyncing: wishlistPending } = useWishlistStore();
   const { addItem } = useCartStore();
@@ -110,21 +113,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           className="block w-full h-full"
         >
           {/* Primary Image */}
-          {product.featuredImage ? <img
+          <AtelierImage
             src={product.featuredImage}
             alt={product.name}
-            className={`w-full h-full object-cover transition-opacity duration-700 ${isHovered && secondaryImage ? 'opacity-0' : 'opacity-100'
-              }`}
+            className={`w-full h-full object-cover transition-opacity duration-700 ${isHovered && secondaryImage ? 'opacity-0' : 'opacity-100'}`}
             loading="lazy"
-          /> : <span className="flex h-full items-center justify-center text-xs text-[var(--text-muted)]">Không có ảnh</span>}
+          />
 
           {/* Secondary Hover Reveal Image */}
-          {secondaryImage && (
-            <img
+          {secondaryImage && secondaryImage !== product.featuredImage && (
+            <AtelierImage
               src={secondaryImage}
               alt=""
-              className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ${isHovered ? 'opacity-100 scale-105' : 'opacity-0 scale-100'
-                } transition-transform duration-700`}
+              className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ${isHovered ? 'opacity-100 scale-105' : 'opacity-0 scale-100'} transition-transform duration-700`}
               loading="lazy"
             />
           )}
@@ -136,8 +137,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
         {/* Compact Badge (FW26) */}
         {product.badge && (
-          <div className="absolute top-2 left-2 z-10">
-            <span className="px-2 py-0.5 rounded bg-[var(--bg-card)]/95 backdrop-blur-md border border-[var(--border)] text-[9px] uppercase font-sans font-bold tracking-wider text-[var(--accent)] shadow-sm">
+          <div className="absolute top-2.5 left-2.5 z-10">
+            <span className="px-2.5 py-0.5 rounded bg-[var(--bg-card)]/95 backdrop-blur-md border border-[var(--border)] text-[11px] uppercase font-sans font-semibold tracking-wider text-[var(--accent)] shadow-sm">
               {product.badge}
             </span>
           </div>
@@ -148,82 +149,85 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           onClick={handleWishlistToggle}
           disabled={wishlistPending}
           aria-label={isWishlisted ? `Bỏ ${product.name} khỏi danh sách yêu thích` : `Thêm ${product.name} vào danh sách yêu thích`}
-          className={`absolute top-2 right-2 z-10 p-1.5 sm:p-2 rounded-full transition-all duration-300 disabled:opacity-50 disabled:cursor-wait ${isWishlisted
+          className={`absolute top-2 right-2 z-10 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full transition-all duration-300 disabled:opacity-50 disabled:cursor-wait ${isWishlisted
               ? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-lg scale-105'
               : 'bg-[var(--bg-card)]/90 backdrop-blur-md text-[var(--text-primary)] hover:text-[var(--accent)] hover:bg-[var(--bg-card)] border border-[var(--border)] shadow-sm'
             }`}
         >
-          <Heart className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${isWishlisted ? 'fill-current' : ''}`} />
+          <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-current' : ''}`} />
         </button>
 
-        {/* Compact Quick Size Flyout on Hover */}
+        {/* Quick Size Flyout on hover/focus (desktop) */}
         {enableQuickAdd && <div
-          className={`absolute inset-x-2 bottom-2 z-10 transition-all duration-300 ${isHovered ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'
+          className={`absolute inset-x-2 bottom-2 z-20 transition-all duration-300 ${isHovered ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 translate-y-2 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:pointer-events-auto'
             }`}
         >
           <div className="p-2 rounded-lg bg-[var(--bg-card)]/95 backdrop-blur-xl border border-[var(--border)] shadow-xl flex flex-col gap-1.5">
-            <span className="text-[9px] font-sans font-semibold uppercase tracking-wider text-[var(--text-primary)] text-center flex items-center justify-center gap-1">
-              <ShoppingBag className="w-2.5 h-2.5 text-[var(--accent)]" />
-              <span>{isQuickAdded ? 'Đã thêm vào giỏ' : 'Thêm nhanh'}</span>
-            </span>
-            <div className="flex items-center justify-center gap-1 flex-wrap">
-              {cardSizes.map((s) => {
-                const isSelected = selectedQuickSize === s.size && isQuickAdded;
-                return (
-                  <button
-                    key={s.size}
-                    disabled={!s.inStock}
-                    onClick={(e) => s.inStock && handleQuickAdd(s.size, e)}
-                    className={`px-1.5 py-0.5 text-[9px] font-mono rounded border transition-all ${
-                      isSelected
-                        ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)] font-semibold shadow-sm'
-                        : !s.inStock
-                        ? 'opacity-40 cursor-not-allowed line-through bg-[var(--bg-page)] text-[var(--text-muted)] border-[var(--border)]'
-                        : 'bg-[var(--bg-page)] hover:bg-[var(--bg-card)] text-[var(--text-primary)] border-[var(--border)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
-                    }`}
-                    title={!s.inStock ? `${s.size} (Hết hàng)` : s.size}
-                  >
-                    {s.size}
-                  </button>
-                );
-              })}
-            </div>
+            <>
+                <span className="text-[11px] font-sans font-semibold uppercase tracking-wider text-[var(--text-primary)] text-center flex items-center justify-center gap-1">
+                  <ShoppingBag className="w-3 h-3 text-[var(--accent)]" />
+                  <span>{isQuickAdded ? 'Đã thêm vào giỏ' : 'Thêm nhanh'}</span>
+                </span>
+                <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                  {cardSizes.map((s) => {
+                    const isSelected = selectedQuickSize === s.size && isQuickAdded;
+                    return (
+                      <button
+                        key={s.size}
+                        data-compact-control="true"
+                        disabled={!s.inStock}
+                        onClick={(e) => s.inStock && handleQuickAdd(s.size, e)}
+                        className={`min-h-[28px] min-w-[32px] px-2 py-1 text-[11px] font-mono rounded border transition-all ${
+                          isSelected
+                            ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)] font-semibold shadow-sm'
+                            : !s.inStock
+                            ? 'opacity-40 cursor-not-allowed line-through bg-[var(--bg-page)] text-[var(--text-muted)] border-[var(--border)]'
+                            : 'bg-[var(--bg-page)] hover:bg-[var(--bg-card)] text-[var(--text-primary)] border-[var(--border)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
+                        }`}
+                        title={!s.inStock ? `${s.size} (Hết hàng)` : s.size}
+                      >
+                        {s.size}
+                      </button>
+                    );
+                  })}
+                </div>
+            </>
           </div>
         </div>}
       </div>
 
-      {/* Meta / Info (Compact Typography & Spacing) */}
+      {/* Meta / Info (Readable Editorial Typography & Spacing) */}
       <div className="flex flex-col space-y-1">
-        <div className="flex items-baseline justify-between gap-1.5">
-          <span className="text-[11px] font-sans tracking-wider uppercase text-[var(--accent)] font-medium truncate">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-[11px] font-sans tracking-wider uppercase text-[var(--accent)] font-semibold truncate">
             {product.category}
           </span>
-          <span className="text-[11px] font-sans text-[var(--text-muted)] tracking-wider shrink-0">
+          <span className="text-[11px] font-sans text-[var(--text-secondary)] tracking-wide shrink-0">
             {product.origin}
           </span>
         </div>
 
         <Link
           to={`/products/${product.slug}`}
-          className="font-display text-[14px] sm:text-[15px] leading-snug text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors line-clamp-2"
+          className="font-display text-[15px] sm:text-base leading-snug text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors line-clamp-2 py-0.5"
           title={product.name}
         >
           {product.name}
         </Link>
 
         {product.subtitle && (
-          <p className="text-[11px] text-[var(--text-muted)] font-sans line-clamp-1 font-light hidden sm:block">
+          <p className="text-xs text-[var(--text-secondary)] font-sans line-clamp-1 font-light hidden sm:block">
             {product.subtitle}
           </p>
         )}
 
         <div className="flex items-center justify-between pt-0.5">
           <div className="flex items-baseline gap-1.5">
-            <span className="font-mono text-[13px] sm:text-[14px] text-[var(--text-primary)] font-semibold">
+            <span className="font-mono av-num-tabular text-[13px] sm:text-[14px] text-[var(--text-primary)] font-semibold">
               {formatCurrency(product.price)}
             </span>
             {product.originalPrice && product.originalPrice > product.price && (
-              <span className="font-mono text-[11px] sm:text-[12px] text-[var(--text-muted)] line-through">
+              <span className="font-mono av-num-tabular text-[11px] sm:text-[12px] text-[var(--text-muted)] line-through">
                 {formatCurrency(product.originalPrice)}
               </span>
             )}
@@ -243,6 +247,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             </div>
           )}
         </div>
+
+        {onQuickView && (
+          <button
+            type="button"
+            onClick={() => onQuickView(product)}
+            className="mt-2 w-full min-h-[44px] px-3 py-2 border border-[var(--border)] bg-[var(--bg-page)] hover:bg-[var(--text-primary)] hover:text-[var(--bg-page)] text-[10.5px] font-mono uppercase tracking-[0.16em] text-[var(--text-primary)] transition-colors cursor-pointer"
+          >
+            Xem nhanh
+          </button>
+        )}
       </div>
     </motion.div>
   );

@@ -38,6 +38,7 @@ const messageSchema = new mongoose.Schema(
         "product_list",
         "order_list",
         "poster_preview",
+        "image_error",
         "banner_preview",
         "campaign_plan",
         "confirmation_required",
