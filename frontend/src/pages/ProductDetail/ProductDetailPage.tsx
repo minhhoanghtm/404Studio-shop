@@ -53,6 +53,9 @@ export const ProductDetailPage: React.FC = () => {
 
   useEffect(() => {
     let isCancelled = false;
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
     async function fetchProduct() {
       if (!slug) return;
       setIsLoading(true);
@@ -406,7 +409,7 @@ export const ProductDetailPage: React.FC = () => {
       {/* =========================================================================
           SECTION 3: PINNED PRODUCT FAN RECOMMENDATIONS ("Có thể bạn cũng thích")
           ========================================================================= */}
-      <YouMayAlsoLikeSection currentProduct={product} />
+      <YouMayAlsoLikeSection key={`similar-${product.id}`} currentProduct={product} />
     </div>
   );
 };

@@ -298,6 +298,24 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
     [applyTrackVisuals, getMaxScroll, startAnimationLoop, stopAnimationLoop]
   );
 
+  // Preload the first hero image (LCP) with high fetch priority and clean up on change/unmount
+  useEffect(() => {
+    const firstSrc = validImages[0];
+    if (!firstSrc || typeof document === 'undefined') return;
+    const link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = 'image';
+    link.href = firstSrc;
+    link.setAttribute('fetchpriority', 'high');
+    link.dataset.pdHeroPreload = 'true';
+    document.head.appendChild(link);
+    return () => {
+      if (link.parentNode) {
+        link.parentNode.removeChild(link);
+      }
+    };
+  }, [validImages]);
+
   // Color switch: crossfade 400ms to the new variant's image strip and reset to image 01
   useEffect(() => {
     if (imagesSignature === prevSigRef.current) return;
@@ -486,12 +504,16 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
       const total = displayedImages.length;
       if (total <= 1) return;
       const targetIdx = clampValue(activeIndex + direction, 0, total - 1);
+      const maxScroll = getMaxScroll();
+      if (maxScroll <= 1) {
+        setActiveIndex(targetIdx);
+        return;
+      }
       const lastSlideOffset = slideRefs.current[total - 1]?.offsetLeft || 0;
       const el = slideRefs.current[targetIdx];
       if (lastSlideOffset > 0 && el) {
         scrollToOffset(el.offsetLeft, false);
       } else {
-        const maxScroll = getMaxScroll();
         const step = maxScroll / (total - 1);
         scrollToOffset(targetIdx * step, false);
       }
@@ -575,6 +597,8 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
   };
 
   const handleImageLoad = (src: string, e: React.SyntheticEvent<HTMLImageElement>) => {
+    // Keep mobile slides at fixed 3:4 aspect-ratio to prevent post-load CLS
+    if (typeof window !== 'undefined' && window.innerWidth < DESKTOP_BREAKPOINT_PX) return;
     const img = e.currentTarget;
     if (!img.naturalWidth || !img.naturalHeight) return;
     const rawRatio = clampValue(img.naturalWidth / img.naturalHeight, 0.55, 1.5);
@@ -612,7 +636,7 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         aria-label={`Thư viện ảnh ${product.name}, dùng cuộn chuột hoặc phím mũi tên để xem ảnh`}
-        className={`av-pd-gallery-viewport focus:outline-none ${
+        className={`av-pd-gallery-viewport focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)] ${
           isDragging ? 'is-dragging' : ''
         } ${cursorVisible ? 'is-cursor-active' : ''}`}
       >
@@ -685,8 +709,11 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
                     <img
                       src={src}
                       alt={`${product.name} - góc ${idx + 1}`}
+                      width={900}
+                      height={1200}
                       loading={isFirst ? 'eager' : 'lazy'}
                       decoding={isFirst ? 'sync' : 'async'}
+                      fetchPriority={isFirst ? 'high' : 'auto'}
                       draggable={false}
                       onLoad={(e) => handleImageLoad(src, e)}
                       className={`av-pd-slide-img ${animateEntry && isFirst ? 'av-pd-first-img-enter' : ''}`}
@@ -778,10 +805,10 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
         sizeRowRef={sizeRowRef}
       />
 
-      {/* Mobile Fixed Bottom Sticky Bar (< 768px) */}
+      {/* Mobile Fixed Bottom Sticky Bar (< 768px) — solid background (backdrop-filter reserved for purchase panel) */}
       <div
         data-testid="pd-mobile-sticky-cta"
-        className="av-pd-mobile-sticky-cta items-center justify-between gap-3 px-4 py-3 bg-[var(--bg-page)]/95 backdrop-blur-md border-t border-[var(--border)] shadow-[0_-6px_24px_rgba(0,0,0,0.08)]"
+        className="av-pd-mobile-sticky-cta items-center justify-between gap-3 px-4 py-3 bg-[var(--bg-page)] border-t border-[var(--border)] shadow-[0_-6px_24px_rgba(0,0,0,0.08)]"
       >
         <div className="min-w-0">
           <p className="text-[11px] font-mono text-[var(--text-muted)] truncate">
@@ -812,7 +839,7 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
             setLightboxOpen(false);
             setLightboxZoomed(false);
           }}
-          className="fixed inset-0 z-[9999] bg-black/92 backdrop-blur-md flex items-center justify-center p-4 sm:p-8"
+          className="fixed inset-0 z-[9999] bg-black/95 flex items-center justify-center p-4 sm:p-8"
         >
           <div
             onClick={(e) => e.stopPropagation()}

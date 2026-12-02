@@ -4,7 +4,7 @@ export * from './components/ColorVariantSelector';
 export * from './components/SizeSelector';
 export * from './components/SizeGuideModal';
 export * from './components/AddToCartButton';
-export * from './components/ProductAccordion';
+export * from './components/ProductStoryDeckSection';
 export * from './components/ProductReviewsSection';
 export * from './components/RelatedProducts';
 export * from './components/discovery';

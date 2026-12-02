@@ -124,8 +124,9 @@ export const YouMayAlsoLikeSection: React.FC<YouMayAlsoLikeProps> = ({ currentPr
           0.12
         );
 
-        requestAnimationFrame(() => ScrollTrigger.refresh());
+        const refreshRaf = window.requestAnimationFrame(() => ScrollTrigger.refresh());
         return () => {
+          window.cancelAnimationFrame(refreshRaf);
           setWillChange(false);
         };
       }
@@ -146,32 +147,46 @@ export const YouMayAlsoLikeSection: React.FC<YouMayAlsoLikeProps> = ({ currentPr
     return () => mm.revert();
   }, [currentProduct.id, items.length]);
 
-  useEffect(() => {
-    if (items.length < 3 || typeof window === 'undefined') return;
+  const tiltRafRef = useRef<number | null>(null);
+
+  const scheduleTiltLoop = () => {
+    if (typeof window === 'undefined' || tiltRafRef.current !== null || items.length < 3) return;
     const desktopMotionMq = window.matchMedia(
       '(min-width: 900px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)'
     );
     if (!desktopMotionMq.matches) return;
 
-    let frame = 0;
     const tick = () => {
       const target = tiltTargetRef.current + (items.length > 5 ? dragRotationRef.current : 0);
-      tiltCurrentRef.current += (target - tiltCurrentRef.current) * 0.085;
+      const diff = target - tiltCurrentRef.current;
+      if (Math.abs(diff) < 0.01 && !dragStartRef.current) {
+        tiltCurrentRef.current = target;
+        if (fanPlaneRef.current) {
+          gsap.set(fanPlaneRef.current, { rotation: target, transformOrigin: '50% 112%' });
+        }
+        tiltRafRef.current = null;
+        return;
+      }
+      tiltCurrentRef.current += diff * 0.085;
       if (fanPlaneRef.current) {
         gsap.set(fanPlaneRef.current, { rotation: tiltCurrentRef.current, transformOrigin: '50% 112%' });
       }
-      frame = window.requestAnimationFrame(tick);
+      tiltRafRef.current = window.requestAnimationFrame(tick);
     };
-    frame = window.requestAnimationFrame(tick);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      if (fanPlaneRef.current) gsap.set(fanPlaneRef.current, { clearProps: 'transform' });
-    };
-  }, [items.length]);
+    tiltRafRef.current = window.requestAnimationFrame(tick);
+  };
 
   useEffect(() => () => {
-    if (scrollRafRef.current !== null) window.cancelAnimationFrame(scrollRafRef.current);
-  }, []);
+    if (tiltRafRef.current !== null) {
+      window.cancelAnimationFrame(tiltRafRef.current);
+      tiltRafRef.current = null;
+    }
+    if (fanPlaneRef.current) gsap.set(fanPlaneRef.current, { clearProps: 'transform' });
+    if (scrollRafRef.current !== null) {
+      window.cancelAnimationFrame(scrollRafRef.current);
+      scrollRafRef.current = null;
+    }
+  }, [currentProduct.id]);
 
   const angles = useMemo(() => items.map((_, index) => fanPose(index, items.length).rotation), [items]);
 
@@ -186,12 +201,14 @@ export const YouMayAlsoLikeSection: React.FC<YouMayAlsoLikeProps> = ({ currentPr
       dragStartRef.current.moved = dragStartRef.current.moved || Math.abs(delta) > 7;
       dragRotationRef.current = clamp(delta * 0.035, -10, 10);
     }
+    scheduleTiltLoop();
   };
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (items.length <= 5 || window.matchMedia('(max-width: 899px)').matches) return;
     dragStartRef.current = { x: event.clientX, moved: false };
     event.currentTarget.setPointerCapture(event.pointerId);
+    scheduleTiltLoop();
   };
 
   const finishPointer = () => {
@@ -199,6 +216,7 @@ export const YouMayAlsoLikeSection: React.FC<YouMayAlsoLikeProps> = ({ currentPr
     tiltTargetRef.current = 0;
     window.setTimeout(() => {
       dragStartRef.current = null;
+      scheduleTiltLoop();
     }, 0);
   };
 

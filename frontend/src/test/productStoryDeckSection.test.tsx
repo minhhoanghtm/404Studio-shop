@@ -173,7 +173,7 @@ describe('ProductStoryDeckSection (Section 2)', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders all 4 alternating blocks with size highlighting and cm/inch unit toggle', async () => {
+  it('renders all 5 alternating blocks with size highlighting and cm/inch unit toggle', async () => {
     const product = makeProduct();
     const { container } = render(
       <ProductStoryDeckSection
@@ -183,11 +183,20 @@ describe('ProductStoryDeckSection (Section 2)', () => {
       />
     );
 
-    // Block 01: Size guide
+    // Block 01: Craft & silhouette (Image left, Content right)
+    expect(container.querySelector('#s2-craft-heading')?.textContent).toContain('Chi tiết chế tác');
+    expect(screen.getByText('Cổ bo dệt gân cao cấp')).toBeInTheDocument();
+
+    // Block 02: Material & origin (Content left, Image right)
+    expect(container.querySelector('#s2-material-heading')?.textContent).toContain('Thành phần chất liệu');
+    expect(screen.getByText(product.composition!)).toBeInTheDocument();
+    expect(screen.getByText(product.origin!)).toBeInTheDocument();
+    expect(screen.getByText('Giặt tay nước lạnh dưới 30°C')).toBeInTheDocument();
+
+    // Block 03: Size guide (Image left, Content right)
     const sizeSection = container.querySelector('#product-size-guide-section');
     expect(sizeSection).toBeTruthy();
-    expect(container.querySelector('#s2-size-heading')?.textContent).toContain('Hướng dẫn');
-    expect(container.querySelector('#s2-size-heading')?.textContent).toContain('chọn size');
+    expect(container.querySelector('#s2-size-heading')?.textContent).toContain('Bảng thông số');
 
     // Selected size M row highlighted
     const highlightedRow = container.querySelector('tr[data-size-highlighted="true"]');
@@ -199,19 +208,14 @@ describe('ProductStoryDeckSection (Section 2)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'inch' }));
     expect(highlightedRow?.textContent).toContain('34.6 – 36.2');
 
-    // Block 02: Product details, composition, origin, care instructions
-    expect(container.querySelector('#s2-info-heading')?.textContent).toContain('Thông tin');
-    expect(screen.getByText(product.composition!)).toBeInTheDocument();
-    expect(screen.getByText(product.origin!)).toBeInTheDocument();
-    expect(screen.getByText('Giặt tay nước lạnh dưới 30°C')).toBeInTheDocument();
-
-    // Block 03: Return policy & 4 numbered steps
-    expect(container.querySelector('#s2-shipping-heading')?.textContent).toContain('Đổi trả');
+    // Block 04: Shipping, gift-wrap & 7-day returns (Content left, Image right)
+    expect(container.querySelector('#s2-shipping-heading')?.textContent).toContain('Vận chuyển gói quà');
     expect(screen.getAllByText('01').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('04').length).toBeGreaterThanOrEqual(1);
 
-    // Block 04: Reviews anchor
+    // Block 05: Customer reviews (Image left, Content right)
     expect(container.querySelector('#customer-reviews')).toBeTruthy();
+    expect(container.querySelector('#s2-reviews-heading')?.textContent).toContain('Đánh giá');
     await waitFor(() => {
       expect(screen.getByText('Chất vải đứng dáng, mặc lên sang và nhẹ.')).toBeInTheDocument();
     });
@@ -253,6 +257,29 @@ describe('ProductStoryDeckSection (Section 2)', () => {
     const writeBtn = screen.getByRole('button', { name: /Viết đánh giá/i });
     fireEvent.click(writeBtn);
     expect(screen.getByRole('dialog', { name: 'Viết đánh giá' })).toBeInTheDocument();
+
+    // Sort/Sentiment dropdown: Mặc định, Mới nhất, Cũ nhất, Tích cực, Tiêu cực
+    fireEvent.click(screen.getByRole('button', { name: /Tất cả/i }));
+    const sortSelect = screen.getByLabelText('Lọc và sắp xếp đánh giá') as HTMLSelectElement;
+    expect(sortSelect.value).toBe('default');
+
+    // Oldest puts Võ Gia H. (2026-03-18) first
+    fireEvent.change(sortSelect, { target: { value: 'oldest' } });
+    expect(screen.getByText('Võ Gia H.')).toBeInTheDocument();
+
+    // Negative filters to 1-3 stars only (Võ Gia H. = 3 stars)
+    fireEvent.change(sortSelect, { target: { value: 'negative' } });
+    expect(screen.getByText('Võ Gia H.')).toBeInTheDocument();
+    expect(screen.queryByText('Nguyễn Thảo V.')).not.toBeInTheDocument();
+
+    // Positive filters to 4-5 stars only (hides 3-star Võ Gia H.)
+    fireEvent.change(sortSelect, { target: { value: 'positive' } });
+    expect(screen.getByText('Nguyễn Thảo V.')).toBeInTheDocument();
+    expect(screen.queryByText('Võ Gia H.')).not.toBeInTheDocument();
+
+    // Newest sorts latest date first
+    fireEvent.change(sortSelect, { target: { value: 'newest' } });
+    expect(screen.getByText('Nguyễn Thảo V.')).toBeInTheDocument();
   });
 
   it('cleans up GSAP matchMedia / ScrollTrigger cleanly on unmount', () => {

@@ -3,11 +3,11 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
   CheckCircle2,
+  Gift,
   Image as ImageIcon,
   Maximize2,
   MessageSquare,
   Plus,
-  RefreshCw,
   ShieldCheck,
   Star,
   Truck,
@@ -39,10 +39,26 @@ const SIZE_ROWS: SizeRow[] = [
 ];
 
 const RETURN_STEPS = [
-  { num: '01', title: 'Gửi yêu cầu', desc: 'Liên hệ Concierge hoặc mục Đơn hàng trong vòng 07 ngày từ lúc nhận.' },
-  { num: '02', title: 'Xác nhận nhanh', desc: 'Đội ngũ kiểm tra tình trạng tem mác và giữ size/mẫu đổi cho bạn.' },
-  { num: '03', title: 'Thu hồi tận nơi', desc: 'Shipper đến nhận sản phẩm tận nhà hoàn toàn miễn phí đổi size lần đầu.' },
-  { num: '04', title: 'Giao mới / Hoàn tiền', desc: 'Giao thiết kế mới trong 24–48h hoặc hoàn tiền về tài khoản trong 2–3 ngày.' },
+  {
+    num: '1',
+    title: 'Gửi yêu cầu trong 07 ngày',
+    desc: 'Liên hệ Concierge hoặc mở mục Đơn hàng kể từ lúc nhận kiện hàng.',
+  },
+  {
+    num: '2',
+    title: 'Xác nhận & giữ size đổi',
+    desc: 'Đội ngũ kiểm tra tình trạng tem mác và giữ ngay size hoặc mẫu đổi mới.',
+  },
+  {
+    num: '3',
+    title: 'Thu hồi tận nơi miễn phí',
+    desc: 'Shipper đến nhận sản phẩm tại địa chỉ của bạn cho lần đổi size đầu tiên.',
+  },
+  {
+    num: '4',
+    title: 'Giao mới hoặc hoàn tiền',
+    desc: 'Giao thiết kế mới trong 24–48h hoặc hoàn tiền về tài khoản trong 2–3 ngày.',
+  },
 ];
 
 const REVIEWS_PER_PAGE = 4;
@@ -50,8 +66,8 @@ const REVIEWS_PER_PAGE = 4;
 interface ReviewItem {
   _id?: string;
   id?: string;
-  user?: { id?: string; name?: string; avatar?: string };
-  user_id?: { fullName?: string; avatar_url?: string } | string;
+  user?: { name?: string };
+  userName?: string;
   author?: string;
   rating: number;
   content?: { text?: string; images?: string[] } | string;
@@ -83,7 +99,7 @@ function shortenAuthorName(rawName: string): string {
 function EdgeProgressRail({ activeStep }: { activeStep: number }) {
   return (
     <div className="av-s2-edge-rail" aria-hidden="true">
-      {[0, 1, 2, 3].map((idx) => (
+      {[0, 1, 2, 3, 4].map((idx) => (
         <span
           key={idx}
           className={`av-s2-edge-dot ${idx === activeStep ? 'is-active' : ''}`}
@@ -92,6 +108,44 @@ function EdgeProgressRail({ activeStep }: { activeStep: number }) {
     </div>
   );
 }
+
+/** Thin-stroke inline SVG icon for care instructions */
+function CareIcon({ text }: { text: string }) {
+  const lower = text.toLowerCase();
+  if (lower.includes('ủi') || lower.includes('là') || lower.includes('iron') || lower.includes('hơi')) {
+    return (
+      <svg className="w-4 h-4 shrink-0 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M4 17h16l-1.5-6.5A4 4 0 0 0 14.6 7H9" />
+        <path d="M4 17a3 3 0 0 1 3-3h12.2" />
+        <path d="M8 20h1M12 20h1M16 20h1" />
+      </svg>
+    );
+  }
+  if (lower.includes('nắng') || lower.includes('khô') || lower.includes('phơi') || lower.includes('dry')) {
+    return (
+      <svg className="w-4 h-4 shrink-0 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="4" y="4" width="16" height="16" rx="2" />
+        <path d="M7 17L17 7" />
+      </svg>
+    );
+  }
+  if (lower.includes('tẩy') || lower.includes('bleach')) {
+    return (
+      <svg className="w-4 h-4 shrink-0 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 4L3 19h18L12 4z" />
+        <path d="M6 19L18 7M6 7l12 12" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="w-4 h-4 shrink-0 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 8l2 10a2 2 0 0 0 2 1.6h10a2 2 0 0 0 2-1.6L21 8" />
+      <path d="M4 10c2 1.2 4 1.2 6 0s4-1.2 6 0 3 .8 4 0" />
+    </svg>
+  );
+}
+
+type ReviewSortOption = 'default' | 'newest' | 'oldest' | 'positive' | 'negative';
 
 export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = ({
   product,
@@ -108,6 +162,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
   const [loadingReviews, setLoadingReviews] = useState(true);
   const [filterRating, setFilterRating] = useState<number | null>(null);
   const [filterHasImage, setFilterHasImage] = useState(false);
+  const [reviewSort, setReviewSort] = useState<ReviewSortOption>('default');
   const [visibleReviewsCount, setVisibleReviewsCount] = useState(REVIEWS_PER_PAGE);
   const [canWriteReview, setCanWriteReview] = useState(false);
   const [eligibleOrderId, setEligibleOrderId] = useState('');
@@ -128,6 +183,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
     }
     refreshTimerRef.current = window.setTimeout(() => {
       ScrollTrigger.refresh();
+      refreshTimerRef.current = null;
     }, 120);
   }, []);
 
@@ -188,90 +244,146 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
     };
   }, [isAuthenticated, product.id]);
 
-  // Reset pagination when filters change
   useEffect(() => {
     setVisibleReviewsCount(REVIEWS_PER_PAGE);
-  }, [filterRating, filterHasImage, product.id]);
+  }, [filterRating, filterHasImage, reviewSort, product.id]);
 
-  // Distinct block images & focal crops if fewer than 4 images
+  // Rotate distinct product images across all 5 blocks; when fewer than 5 exist, use distinct close-up crops (objectPosition + scale)
   const blockMedia = useMemo(() => {
-    const pool = galleryImages.length > 0 ? galleryImages : [product.featuredImage || ''];
-    const crops = ['center 18%', 'center 52%', 'center 78%', 'center 32%'];
-    return [0, 1, 2, 3].map((idx) => ({
-      src: pool[idx % pool.length] || '',
-      objectPosition: crops[idx],
-    }));
+    const unique: string[] = [];
+    const seen = new Set<string>();
+    const pool = [...(galleryImages || []), product.featuredImage].filter(Boolean) as string[];
+    for (const src of pool) {
+      const key = src.split('?')[0].toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        unique.push(src);
+      }
+    }
+    const fallback = unique[0] || product.featuredImage || '';
+    const cropPresets = [
+      { objectPosition: '50% 20%', cropScale: 1.0 },
+      { objectPosition: '50% 56%', cropScale: 1.15 },
+      { objectPosition: '30% 34%', cropScale: 1.22 },
+      { objectPosition: '70% 42%', cropScale: 1.16 },
+      { objectPosition: '50% 72%', cropScale: 1.24 },
+    ];
+
+    return [0, 1, 2, 3, 4].map((slot) => {
+      const src = unique[slot % Math.max(1, unique.length)] || fallback;
+      const isReused = slot >= unique.length;
+      return {
+        src,
+        objectPosition: isReused ? cropPresets[slot].objectPosition : '50% 22%',
+        cropScale: isReused ? cropPresets[slot].cropScale : 1.0,
+      };
+    });
   }, [galleryImages, product.featuredImage]);
 
-  const careItems = useMemo(() => {
-    const list = Array.isArray(product.careInstructions)
-      ? product.careInstructions
-      : product.careInstructions
-      ? [product.careInstructions]
-      : [
-          'Giặt tay nước lạnh hoặc giặt khô chuyên nghiệp',
-          'Là hơi nước nhiệt độ thấp, không tẩy clo',
-          'Phơi bóng râm thoáng khí, tránh nắng gắt trực tiếp',
-        ];
-    return list.slice(0, 3);
+  const normalizedSelectedSize = useMemo(
+    () => (selectedSize || '').trim().toUpperCase().split(/\s|\(/)[0],
+    [selectedSize]
+  );
+
+  // Crafting & silhouette details (Block 01)
+  const craftDetails = useMemo(() => {
+    if (product.details && product.details.length > 0) return product.details.slice(0, 5);
+    return [
+      'Phom dáng kiến trúc may đo cân đối, tôn đường vai và độ rủ tự nhiên.',
+      'Đường may giấu chỉ sắc nét, kiểm định thủ công trước khi xuất xưởng.',
+      'Lớp hoàn thiện bề mặt mềm mịn, giữ cấu trúc ổn định suốt cả ngày.',
+      'Phù hợp phối nhiều lớp từ trang phục thường nhật đến dịp trang trọng.',
+    ];
+  }, [product.details]);
+
+  // Care instructions (Block 02)
+  const careItems = useMemo<string[]>(() => {
+    if (Array.isArray(product.careInstructions) && product.careInstructions.length > 0) {
+      return product.careInstructions.slice(0, 4);
+    }
+    if (typeof product.careInstructions === 'string' && product.careInstructions.trim()) {
+      return product.careInstructions
+        .split(/\r?\n|;|•/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 4);
+    }
+    return [
+      'Giặt tay nhẹ nhàng bằng nước lạnh hoặc giặt khô chuyên nghiệp',
+      'Không sử dụng chất tẩy mạnh',
+      'Ủi hơi nước ở nhiệt độ thấp',
+      'Phơi trong bóng râm, tránh ánh nắng trực tiếp',
+    ];
   }, [product.careInstructions]);
 
-  const getAuthorName = (r: ReviewItem): string => {
-    const raw =
-      r.user?.name ||
-      (typeof r.user_id === 'object' && r.user_id?.fullName) ||
-      r.author ||
-      'Hội viên Atelier';
-    return shortenAuthorName(raw);
-  };
-
+  // Review helpers (Block 05)
   const getReviewText = (r: ReviewItem): string => {
-    if (r.comment) return r.comment;
-    if (typeof r.content === 'object' && r.content?.text) return r.content.text;
     if (typeof r.content === 'string') return r.content;
-    return '';
+    return r.content?.text || r.comment || '';
   };
 
   const getReviewImages = (r: ReviewItem): string[] => {
-    if (Array.isArray(r.images) && r.images.length > 0) return r.images;
-    if (typeof r.content === 'object' && Array.isArray(r.content?.images)) return r.content.images;
-    return [];
+    if (r.content && typeof r.content !== 'string' && Array.isArray(r.content.images)) {
+      return r.content.images;
+    }
+    return Array.isArray(r.images) ? r.images : [];
   };
 
-  const totalCount = reviews.length > 0 ? reviews.length : Math.max(0, product.reviewCount || 0);
-  const avgRating = useMemo(() => {
-    if (reviews.length === 0) return Number((product.avgRating ?? product.rating) || 0);
-    const sum = reviews.reduce((acc, r) => acc + (r.rating || 5), 0);
-    return Number((sum / reviews.length).toFixed(1));
-  }, [reviews, product.avgRating, product.rating]);
+  const getAuthorName = (r: ReviewItem): string => {
+    const raw = r.user?.name || r.userName || r.author || 'Khách Atelier';
+    return shortenAuthorName(raw);
+  };
 
-  const distribution = useMemo(() => {
+  const reviewStats = useMemo(() => {
     const counts: Record<number, number> = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
-    if (reviews.length === 0 && totalCount > 0) {
-      counts[5] = totalCount;
-      return counts;
-    }
-    reviews.forEach((r) => {
+    let sum = 0;
+    for (const r of reviews) {
       const star = Math.min(5, Math.max(1, Math.round(r.rating || 5)));
       counts[star] = (counts[star] || 0) + 1;
-    });
-    return counts;
-  }, [reviews, totalCount]);
+      sum += r.rating || 5;
+    }
+    const total = reviews.length || product.reviewCount || 0;
+    const avg = reviews.length > 0 ? sum / reviews.length : product.avgRating || product.rating || 0;
+    return { counts, total, avg };
+  }, [reviews, product.avgRating, product.rating, product.reviewCount]);
 
   const filteredReviews = useMemo(() => {
-    return reviews
-      .filter((r) => (filterRating === null ? true : Math.round(r.rating) === filterRating))
-      .filter((r) => (filterHasImage ? getReviewImages(r).length > 0 : true))
-      .sort(
-        (a, b) =>
-          new Date(b.createdAt || b.date || 0).getTime() -
-          new Date(a.createdAt || a.date || 0).getTime()
-      );
-  }, [reviews, filterRating, filterHasImage]);
+    const base = reviews.filter((r) => {
+      const star = Math.round(r.rating || 5);
+      if (filterRating !== null && star !== filterRating) return false;
+      if (filterHasImage && getReviewImages(r).length === 0) return false;
+      if (reviewSort === 'positive' && star < 4) return false;
+      if (reviewSort === 'negative' && star > 3) return false;
+      return true;
+    });
 
-  const visibleReviews = filteredReviews.slice(0, visibleReviewsCount);
+    const getTime = (r: ReviewItem) => {
+      const raw = r.createdAt || r.date;
+      const ms = raw ? new Date(raw).getTime() : 0;
+      return Number.isFinite(ms) ? ms : 0;
+    };
 
-  // GSAP ScrollTrigger: Sticky paper-pile overlap scrub + in-block reveals + parallax
+    if (reviewSort === 'newest') {
+      return [...base].sort((a, b) => getTime(b) - getTime(a));
+    }
+    if (reviewSort === 'oldest') {
+      return [...base].sort((a, b) => getTime(a) - getTime(b));
+    }
+    if (reviewSort === 'positive') {
+      return [...base].sort((a, b) => (b.rating || 0) - (a.rating || 0) || getTime(b) - getTime(a));
+    }
+    if (reviewSort === 'negative') {
+      return [...base].sort((a, b) => (a.rating || 0) - (b.rating || 0) || getTime(b) - getTime(a));
+    }
+    return base;
+  }, [reviews, filterRating, filterHasImage, reviewSort]);
+
+  const visibleReviews = useMemo(
+    () => filteredReviews.slice(0, visibleReviewsCount),
+    [filteredReviews, visibleReviewsCount]
+  );
+
+  // GSAP ScrollTrigger: Desktop sticky paper-stacking overlap (scale 1 -> 0.95 + dim scrim), entry reveals, parallax
   useEffect(() => {
     const root = rootRef.current;
     if (!root || typeof window === 'undefined') return;
@@ -279,41 +391,73 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
     const mm = gsap.matchMedia();
 
     mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
-      const blocks = gsap.utils.toArray<HTMLElement>('.av-s2-block', root);
-      const deckParent = root.closest('.av-pd-deck-stack');
-      const heroEl = deckParent?.querySelector<HTMLElement>('.av-pd-hero') || null;
-      const stackTargets: HTMLElement[] = heroEl ? [heroEl, ...blocks] : [...blocks];
+      const blocks = Array.from(root.querySelectorAll<HTMLElement>('.av-s2-block'));
+      const deckStack = root.closest('.av-pd-deck-stack');
+      const heroEl = deckStack?.querySelector<HTMLElement>('.av-pd-hero') || null;
 
-      // 1. Paper-pile overlap scrub: when block[i] slides up over stackTargets[i-1]
-      for (let i = 1; i < stackTargets.length; i++) {
-        const prevEl = stackTargets[i - 1];
-        const nextEl = stackTargets[i];
-        const prevShell = prevEl.querySelector<HTMLElement>('.av-s2-card-shell') || prevEl;
-        const prevScrim = prevEl.querySelector<HTMLElement>('.av-s2-dim-scrim');
-        const tiltDeg = i % 2 === 1 ? -0.6 : 0.6;
-
-        const overlapTl = gsap.timeline({
-          defaults: { ease: 'none' },
+      // 1. Section 1 (.av-pd-hero) gets covered/scaled/dimmed when Section 2 Block 01 slides over it
+      if (heroEl && blocks[0]) {
+        const heroScrim = heroEl.querySelector<HTMLElement>('.av-s2-dim-scrim');
+        const tlHero = gsap.timeline({
           scrollTrigger: {
-            id: `s2-overlap-${product.id}-${i}`,
-            trigger: nextEl,
+            trigger: blocks[0],
             start: 'top bottom',
             end: 'top top+=108',
             scrub: true,
             invalidateOnRefresh: true,
           },
         });
-
-        overlapTl.to(prevShell, { scale: 0.94, rotation: tiltDeg }, 0);
-        if (prevScrim) {
-          overlapTl.to(prevScrim, { opacity: 0.3 }, 0);
+        tlHero.to(
+          heroEl,
+          {
+            scale: 0.95,
+            rotation: -0.45,
+            transformOrigin: 'center top',
+            ease: 'none',
+          },
+          0
+        );
+        if (heroScrim) {
+          tlHero.to(heroScrim, { opacity: 0.28, ease: 'none' }, 0);
         }
       }
 
-      // 2. Per-block entrance reveals, media clip-path + parallax, and background numeral drift
+      // 2. Blocks 01..04 get covered by the next block (02..05)
       blocks.forEach((block, idx) => {
-        const titleLines = gsap.utils.toArray<HTMLElement>('.av-s2-title-line', block);
-        const staggers = gsap.utils.toArray<HTMLElement>('.av-s2-stagger', block);
+        const nextBlock = blocks[idx + 1];
+        if (nextBlock) {
+          const shell = block.querySelector<HTMLElement>('.av-s2-card-shell');
+          const scrim = block.querySelector<HTMLElement>('.av-s2-dim-scrim');
+          const tiltDeg = idx % 2 === 0 ? 0.45 : -0.45;
+          const tlCover = gsap.timeline({
+            scrollTrigger: {
+              trigger: nextBlock,
+              start: 'top bottom',
+              end: 'top top+=108',
+              scrub: true,
+              invalidateOnRefresh: true,
+            },
+          });
+          if (shell) {
+            tlCover.to(
+              shell,
+              {
+                scale: 0.95,
+                rotation: tiltDeg,
+                transformOrigin: 'center top',
+                ease: 'none',
+              },
+              0
+            );
+          }
+          if (scrim) {
+            tlCover.to(scrim, { opacity: 0.28, ease: 'none' }, 0);
+          }
+        }
+
+        // 3. In-block entrance animations: title line mask, 80ms stagger, image clip-path + scale 1.12 -> 1
+        const titleLines = block.querySelectorAll<HTMLElement>('.av-s2-title-line');
+        const staggerItems = block.querySelectorAll<HTMLElement>('.av-s2-stagger');
         const mediaReveal = block.querySelector<HTMLElement>('.av-s2-media-reveal');
         const mediaParallax = block.querySelector<HTMLElement>('.av-s2-media-parallax');
         const bgNum = block.querySelector<HTMLElement>('.av-s2-bg-num');
@@ -321,15 +465,14 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
         if (titleLines.length > 0) {
           gsap.fromTo(
             titleLines,
-            { yPercent: 105, opacity: 0 },
+            { yPercent: 108, opacity: 0 },
             {
               yPercent: 0,
               opacity: 1,
-              duration: 0.65,
+              duration: 0.72,
               stagger: 0.08,
               ease: 'power3.out',
               scrollTrigger: {
-                id: `s2-title-${product.id}-${idx}`,
                 trigger: block,
                 start: 'top 78%',
                 once: true,
@@ -338,18 +481,17 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
           );
         }
 
-        if (staggers.length > 0) {
+        if (staggerItems.length > 0) {
           gsap.fromTo(
-            staggers,
+            staggerItems,
             { y: 20, opacity: 0 },
             {
               y: 0,
               opacity: 1,
-              duration: 0.55,
+              duration: 0.62,
               stagger: 0.08,
               ease: 'power2.out',
               scrollTrigger: {
-                id: `s2-stagger-${product.id}-${idx}`,
                 trigger: block,
                 start: 'top 76%',
                 once: true,
@@ -361,13 +503,13 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
         if (mediaReveal) {
           gsap.fromTo(
             mediaReveal,
-            { clipPath: 'inset(100% 0% 0% 0%)' },
+            { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.12 },
             {
               clipPath: 'inset(0% 0% 0% 0%)',
-              duration: 0.85,
+              scale: 1,
+              duration: 0.95,
               ease: 'power3.out',
               scrollTrigger: {
-                id: `s2-clip-${product.id}-${idx}`,
                 trigger: block,
                 start: 'top 80%',
                 once: true,
@@ -376,23 +518,8 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
           );
         }
 
+        // Scrubbed image parallax ±6%
         if (mediaParallax) {
-          gsap.fromTo(
-            mediaParallax,
-            { scale: 1.12 },
-            {
-              scale: 1,
-              duration: 1.0,
-              ease: 'power3.out',
-              scrollTrigger: {
-                id: `s2-scale-${product.id}-${idx}`,
-                trigger: block,
-                start: 'top 80%',
-                once: true,
-              },
-            }
-          );
-
           gsap.fromTo(
             mediaParallax,
             { yPercent: -6 },
@@ -400,7 +527,6 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
               yPercent: 6,
               ease: 'none',
               scrollTrigger: {
-                id: `s2-parallax-${product.id}-${idx}`,
                 trigger: block,
                 start: 'top bottom',
                 end: 'bottom top',
@@ -411,15 +537,15 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
           );
         }
 
+        // Subtle drifting background numeral
         if (bgNum) {
           gsap.fromTo(
             bgNum,
-            { yPercent: -12 },
+            { y: -16 },
             {
-              yPercent: 12,
+              y: 22,
               ease: 'none',
               scrollTrigger: {
-                id: `s2-num-${product.id}-${idx}`,
                 trigger: block,
                 start: 'top bottom',
                 end: 'bottom top',
@@ -430,37 +556,27 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
           );
         }
       });
-
-      const raf = window.requestAnimationFrame(() => ScrollTrigger.refresh());
-      return () => {
-        window.cancelAnimationFrame(raf);
-      };
     });
 
-    // Mobile simple fade-up without sticky overlap
+    // Mobile (< 1024px): clean fade-up only, no sticky stacking
     mm.add('(max-width: 1023px) and (prefers-reduced-motion: no-preference)', () => {
-      const blocks = gsap.utils.toArray<HTMLElement>('.av-s2-block', root);
-      blocks.forEach((block, idx) => {
-        const items = gsap.utils.toArray<HTMLElement>('.av-s2-stagger', block);
-        if (items.length > 0) {
-          gsap.fromTo(
-            items,
-            { y: 16, opacity: 0 },
-            {
-              y: 0,
-              opacity: 1,
-              duration: 0.48,
-              stagger: 0.06,
-              ease: 'power2.out',
-              scrollTrigger: {
-                id: `s2-mob-${product.id}-${idx}`,
-                trigger: block,
-                start: 'top 86%',
-                once: true,
-              },
-            }
-          );
-        }
+      const blocks = Array.from(root.querySelectorAll<HTMLElement>('.av-s2-block'));
+      blocks.forEach((block) => {
+        gsap.fromTo(
+          block,
+          { opacity: 0, y: 18 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.52,
+            ease: 'power2.out',
+            scrollTrigger: {
+              trigger: block,
+              start: 'top 88%',
+              once: true,
+            },
+          }
+        );
       });
     });
 
@@ -469,17 +585,14 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
     };
   }, [product.id]);
 
-  const normalizedSelectedSize = (selectedSize || '').trim().toUpperCase();
-
   return (
     <div ref={rootRef} data-testid="section-2-story-deck">
       {/* =======================================================================
-          KHỐI 01: KÍCH THƯỚC (Trái = nội dung, Phải = ảnh)
+          KHỐI 01: CHI TIẾT CHẾ TÁC & PHOM DÁNG (Ảnh trái · Nội dung phải)
           ======================================================================= */}
       <section
-        id="product-size-guide-section"
-        aria-labelledby="s2-size-heading"
-        style={{ zIndex: 10, scrollMarginTop: 'var(--header-h, 108px)' }}
+        aria-labelledby="s2-craft-heading"
+        style={{ zIndex: 10 }}
         className="av-s2-block av-s2-block--sticky av-s2-block--elevated"
       >
         <div className="av-s2-dim-scrim" aria-hidden="true" />
@@ -487,116 +600,69 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
         <div className="av-s2-card-shell">
           <span className="av-s2-bg-num" aria-hidden="true">01</span>
           <div className="av-s2-grid">
-            {/* Left: Content */}
-            <div className="av-s2-content-col">
-              <div className="max-w-xl space-y-4">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="av-s2-stagger text-[10px] font-mono uppercase tracking-[0.22em] text-[var(--accent)] font-semibold">
-                    01 · KÍCH THƯỚC
-                  </span>
+            {/* Left: Image */}
+            <div className="av-s2-media-col">
+              <div className="av-s2-media-reveal">
+                <div className="av-s2-media-parallax">
                   <div
-                    role="group"
-                    aria-label="Chọn đơn vị đo"
-                    className="av-s2-stagger inline-flex rounded-full border border-[var(--border)] bg-[var(--bg-card)] p-0.5 text-[11px] font-mono"
+                    className="av-s2-media-crop"
+                    style={
+                      blockMedia[0].cropScale > 1
+                        ? { transform: `scale(${blockMedia[0].cropScale})` }
+                        : undefined
+                    }
                   >
-                    {(['cm', 'inch'] as const).map((unit) => (
-                      <button
-                        key={unit}
-                        type="button"
-                        onClick={() => setSizeUnit(unit)}
-                        aria-pressed={sizeUnit === unit}
-                        className={`px-3 py-1 rounded-full uppercase transition-colors cursor-pointer ${
-                          sizeUnit === unit
-                            ? 'bg-[var(--text-primary)] text-[var(--bg-page)] font-semibold'
-                            : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        {unit}
-                      </button>
-                    ))}
+                    <img
+                      src={blockMedia[0].src}
+                      alt={`Chi tiết chế tác & phom dáng ${product.name}`}
+                      width={900}
+                      height={1125}
+                      loading="lazy"
+                      decoding="async"
+                      onLoad={scheduleRefresh}
+                      style={{ objectPosition: blockMedia[0].objectPosition }}
+                      className="av-s2-media-img"
+                    />
                   </div>
                 </div>
-
-                <h2
-                  id="s2-size-heading"
-                  className="font-serif text-[clamp(26px,3.4vh,42px)] leading-[1.12] tracking-[-0.015em] text-[var(--text-primary)]"
-                >
-                  <span className="av-s2-title-mask">
-                    <span className="av-s2-title-line">Hướng dẫn</span>
-                  </span>
-                  <span className="av-s2-title-mask">
-                    <span className="av-s2-title-line">chọn size</span>
-                  </span>
-                </h2>
-
-                <div className="av-s2-stagger overflow-x-auto rounded-[10px] border border-[var(--border)] bg-[var(--bg-card)]">
-                  <table className="w-full text-xs text-left">
-                    <thead className="bg-[var(--bg-alt)] border-b border-[var(--border)] text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-                      <tr>
-                        <th className="py-2.5 px-3">Size</th>
-                        <th className="py-2.5 px-3">Ngực ({sizeUnit})</th>
-                        <th className="py-2.5 px-3">Eo ({sizeUnit})</th>
-                        <th className="py-2.5 px-3">Mông ({sizeUnit})</th>
-                        <th className="py-2.5 px-3">Chiều cao ({sizeUnit})</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[var(--border)]">
-                      {SIZE_ROWS.map((row) => {
-                        const isHighlighted =
-                          normalizedSelectedSize !== '' &&
-                          (normalizedSelectedSize === row.code ||
-                            normalizedSelectedSize.startsWith(`${row.code} `));
-                        return (
-                          <tr
-                            key={row.code}
-                            data-size-highlighted={isHighlighted ? 'true' : 'false'}
-                            className={`transition-colors ${
-                              isHighlighted
-                                ? 'bg-[var(--accent)]/12 font-semibold text-[var(--text-primary)]'
-                                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-alt)]/45'
-                            }`}
-                          >
-                            <td className="py-2.5 px-3 font-mono tabular-nums text-[var(--text-primary)]">
-                              <span className="inline-flex items-center gap-1.5">
-                                {isHighlighted && (
-                                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-                                )}
-                                <span>{row.label}</span>
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-3 tabular-nums">{formatRange(row.bust, sizeUnit)}</td>
-                            <td className="py-2.5 px-3 tabular-nums">{formatRange(row.waist, sizeUnit)}</td>
-                            <td className="py-2.5 px-3 tabular-nums">{formatRange(row.hips, sizeUnit)}</td>
-                            <td className="py-2.5 px-3 tabular-nums">{formatRange(row.height, sizeUnit)}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-
-                <p className="av-s2-stagger text-xs sm:text-[13px] leading-relaxed text-[var(--text-secondary)]">
-                  Mẹo chọn size: Chiều cao 1m65, nặng 55kg nên chọn M. Nếu số đo nằm giữa hai cỡ, hãy chọn cỡ lớn hơn để thoải mái cử động.
-                </p>
               </div>
             </div>
 
-            {/* Right: Editorial Image */}
-            <div className="av-s2-media-col av-cover-frame">
-              <div className="av-s2-media-reveal">
-                <div className="av-s2-media-parallax">
-                  <img
-                    src={blockMedia[0].src}
-                    alt={`Phom dáng & số đo ${product.name}`}
-                    width={900}
-                    height={1125}
-                    loading="lazy"
-                    decoding="async"
-                    onLoad={scheduleRefresh}
-                    style={{ objectPosition: blockMedia[0].objectPosition }}
-                    className="av-cover-media"
-                  />
-                </div>
+            {/* Right: Content */}
+            <div className="av-s2-content-col">
+              <div className="max-w-lg space-y-5">
+                <span className="av-s2-stagger block text-[10px] font-mono uppercase tracking-[0.24em] text-[var(--accent)] font-semibold">
+                  01 · CHI TIẾT CHẾ TÁC &amp; PHOM DÁNG
+                </span>
+
+                <h2
+                  id="s2-craft-heading"
+                  className="font-serif text-[clamp(26px,3.3vh,42px)] leading-[1.12] tracking-[-0.015em] text-[var(--text-primary)]"
+                >
+                  <span className="av-s2-title-mask">
+                    <span className="av-s2-title-line">Chi tiết chế tác</span>
+                  </span>
+                  <span className="av-s2-title-mask">
+                    <span className="av-s2-title-line">&amp; phom dáng</span>
+                  </span>
+                </h2>
+
+                <p className="av-s2-stagger text-sm text-[var(--text-secondary)] leading-relaxed">
+                  {product.description ||
+                    'Thiết kế được dựng rập chuẩn xác, cân bằng giữa đường nét kiến trúc đương đại và cảm giác thoải mái khi chuyển động.'}
+                </p>
+
+                <ul className="av-s2-stagger space-y-2.5 pt-2 border-t border-[var(--border)]/70 text-[13px] text-[var(--text-secondary)]">
+                  {craftDetails.map((detail, idx) => (
+                    <li key={idx} className="flex items-start gap-2.5">
+                      <span
+                        className="mt-2 w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="leading-relaxed">{detail}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
           </div>
@@ -604,10 +670,10 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
       </section>
 
       {/* =======================================================================
-          KHỐI 02: THÔNG TIN SẢN PHẨM (Trái = ảnh chất liệu, Phải = nội dung)
+          KHỐI 02: THÀNH PHẦN CHẤT LIỆU & XUẤT XỨ (Nội dung trái · Ảnh phải)
           ======================================================================= */}
       <section
-        aria-labelledby="s2-info-heading"
+        aria-labelledby="s2-material-heading"
         style={{ zIndex: 20 }}
         className="av-s2-block av-s2-block--alt av-s2-block--sticky av-s2-block--elevated"
       >
@@ -616,109 +682,88 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
         <div className="av-s2-card-shell">
           <span className="av-s2-bg-num" aria-hidden="true">02</span>
           <div className="av-s2-grid">
-            {/* Left: Detail Image */}
-            <div className="av-s2-media-col av-cover-frame">
-              <div className="av-s2-media-reveal">
-                <div className="av-s2-media-parallax">
-                  <img
-                    src={blockMedia[1].src}
-                    alt={`Chi tiết chất liệu ${product.name}`}
-                    width={900}
-                    height={1125}
-                    loading="lazy"
-                    decoding="async"
-                    onLoad={scheduleRefresh}
-                    style={{ objectPosition: blockMedia[1].objectPosition }}
-                    className="av-cover-media"
-                  />
+            {/* Left: Content */}
+            <div className="av-s2-content-col">
+              <div className="max-w-lg space-y-5">
+                <span className="av-s2-stagger block text-[10px] font-mono uppercase tracking-[0.24em] text-[var(--accent)] font-semibold">
+                  02 · CHẤT LIỆU &amp; XUẤT XỨ
+                </span>
+
+                <h2
+                  id="s2-material-heading"
+                  className="font-serif text-[clamp(26px,3.3vh,42px)] leading-[1.12] tracking-[-0.015em] text-[var(--text-primary)]"
+                >
+                  <span className="av-s2-title-mask">
+                    <span className="av-s2-title-line">Thành phần chất liệu</span>
+                  </span>
+                  <span className="av-s2-title-mask">
+                    <span className="av-s2-title-line">&amp; xuất xứ</span>
+                  </span>
+                </h2>
+
+                <div className="av-s2-stagger grid grid-cols-1 sm:grid-cols-2 gap-5 py-4 border-y border-[var(--border)]/70">
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                      Thành phần chất liệu
+                    </p>
+                    <p className="text-sm font-medium text-[var(--text-primary)] leading-snug">
+                      {product.composition || '100% chất liệu tuyển chọn chuẩn Atelier'}
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                      Xuất xứ chế tác
+                    </p>
+                    <p className="text-sm font-medium text-[var(--text-primary)] leading-snug">
+                      {product.origin || 'Chế tác tại xưởng Atelier Vérité'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="av-s2-stagger space-y-2.5">
+                  <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                    Hướng dẫn bảo quản
+                  </p>
+                  <ul className="space-y-2">
+                    {careItems.map((item, idx) => (
+                      <li
+                        key={idx}
+                        className="flex items-start gap-2.5 text-[13px] text-[var(--text-secondary)]"
+                      >
+                        <CareIcon text={item} />
+                        <span className="leading-snug">{item}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </div>
             </div>
 
-            {/* Right: Content */}
-            <div className="av-s2-content-col">
-              <div className="max-w-xl space-y-4">
-                <span className="av-s2-stagger block text-[10px] font-mono uppercase tracking-[0.22em] text-[var(--accent)] font-semibold">
-                  02 · THÔNG TIN SẢN PHẨM
-                </span>
-
-                <h2
-                  id="s2-info-heading"
-                  className="font-serif text-[clamp(26px,3.4vh,42px)] leading-[1.12] tracking-[-0.015em] text-[var(--text-primary)]"
-                >
-                  <span className="av-s2-title-mask">
-                    <span className="av-s2-title-line">Thông tin</span>
-                  </span>
-                  <span className="av-s2-title-mask">
-                    <span className="av-s2-title-line">sản phẩm</span>
-                  </span>
-                </h2>
-
-                <p className="av-s2-stagger text-[13px] sm:text-sm leading-relaxed text-[var(--text-secondary)] line-clamp-3">
-                  {product.description}
-                </p>
-
-                <div className="av-s2-stagger grid grid-cols-2 gap-3 py-3 border-y border-[var(--border)] text-xs">
-                  <div>
-                    <span className="block text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] mb-1">
-                      Chất liệu
-                    </span>
-                    <span className="font-medium text-[var(--text-primary)]">
-                      {product.composition || 'Sợi tự nhiên cao cấp tuyển chọn'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] mb-1">
-                      Xuất xứ
-                    </span>
-                    <span className="font-medium text-[var(--text-primary)]">
-                      {product.origin || 'Atelier Vérité'}
-                    </span>
+            {/* Right: Image */}
+            <div className="av-s2-media-col">
+              <div className="av-s2-media-reveal">
+                <div className="av-s2-media-parallax">
+                  <div
+                    className="av-s2-media-crop"
+                    style={
+                      blockMedia[1].cropScale > 1
+                        ? { transform: `scale(${blockMedia[1].cropScale})` }
+                        : undefined
+                    }
+                  >
+                    <img
+                      src={blockMedia[1].src}
+                      alt={`Bề mặt chất liệu ${product.name}`}
+                      width={900}
+                      height={1125}
+                      loading="lazy"
+                      decoding="async"
+                      onLoad={scheduleRefresh}
+                      style={{ objectPosition: blockMedia[1].objectPosition }}
+                      className="av-s2-media-img"
+                    />
                   </div>
                 </div>
-
-                {/* Care Instructions with thin SVG icons */}
-                <div className="av-s2-stagger space-y-2">
-                  <span className="block text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-                    Hướng dẫn bảo quản
-                  </span>
-                  <ul className="space-y-1.5 text-xs text-[var(--text-secondary)]">
-                    {careItems.map((item, idx) => (
-                      <li key={idx} className="flex items-center gap-2.5">
-                        {idx === 0 ? (
-                          <svg className="w-4 h-4 shrink-0 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                            <path d="M3 8c1.5 1.5 3.5 1.5 5 0 1.5 1.5 3.5 1.5 5 0 1.5 1.5 3.5 1.5 5 0 1.5 1.5 3 1.5 3 1.5" />
-                            <path d="M4 9l1.8 9.2A2 2 0 0 0 7.8 20h8.4a2 2 0 0 0 2-1.8L20 9" />
-                          </svg>
-                        ) : idx === 1 ? (
-                          <svg className="w-4 h-4 shrink-0 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                            <path d="M4 17h16l-1.5-6.5A4.5 4.5 0 0 0 14.1 7H9" />
-                            <path d="M4 17a5 5 0 0 1 5-5h10" />
-                            <circle cx="11" cy="14.5" r="0.8" fill="currentColor" />
-                          </svg>
-                        ) : (
-                          <svg className="w-4 h-4 shrink-0 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                            <rect x="4" y="4" width="16" height="16" rx="2" />
-                            <path d="M4 10l6-6M4 15l11-11" />
-                          </svg>
-                        )}
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* Highlights */}
-                {product.details && product.details.length > 0 && (
-                  <ul className="av-s2-stagger grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 text-xs text-[var(--text-primary)]">
-                    {product.details.slice(0, 4).map((detail, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
-                        <span className="mt-1.5 w-1 h-1 rounded-full bg-[var(--accent)] shrink-0" aria-hidden="true" />
-                        <span className="leading-snug">{detail}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
               </div>
             </div>
           </div>
@@ -726,11 +771,12 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
       </section>
 
       {/* =======================================================================
-          KHỐI 03: ĐỔI TRẢ & GIAO HÀNG (Trái = nội dung, Phải = ảnh)
+          KHỐI 03: BẢNG THÔNG SỐ KÍCH CỠ (Ảnh trái · Nội dung phải)
           ======================================================================= */}
       <section
-        aria-labelledby="s2-shipping-heading"
-        style={{ zIndex: 30 }}
+        id="product-size-guide-section"
+        aria-labelledby="s2-size-heading"
+        style={{ zIndex: 30, scrollMarginTop: 'var(--header-h, 108px)' }}
         className="av-s2-block av-s2-block--sticky av-s2-block--elevated"
       >
         <div className="av-s2-dim-scrim" aria-hidden="true" />
@@ -738,59 +784,215 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
         <div className="av-s2-card-shell">
           <span className="av-s2-bg-num" aria-hidden="true">03</span>
           <div className="av-s2-grid">
+            {/* Left: Image */}
+            <div className="av-s2-media-col">
+              <div className="av-s2-media-reveal">
+                <div className="av-s2-media-parallax">
+                  <div
+                    className="av-s2-media-crop"
+                    style={
+                      blockMedia[2].cropScale > 1
+                        ? { transform: `scale(${blockMedia[2].cropScale})` }
+                        : undefined
+                    }
+                  >
+                    <img
+                      src={blockMedia[2].src}
+                      alt={`Phom dáng kích cỡ ${product.name}`}
+                      width={900}
+                      height={1125}
+                      loading="lazy"
+                      decoding="async"
+                      onLoad={scheduleRefresh}
+                      style={{ objectPosition: blockMedia[2].objectPosition }}
+                      className="av-s2-media-img"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right: Content */}
+            <div className="av-s2-content-col">
+              <div className="max-w-xl w-full space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="av-s2-stagger text-[10px] font-mono uppercase tracking-[0.24em] text-[var(--accent)] font-semibold">
+                    03 · THÔNG SỐ KÍCH CỠ
+                  </span>
+                  <div
+                    role="group"
+                    aria-label="Chọn đơn vị đo"
+                    className="av-s2-stagger inline-flex rounded-full border border-[var(--border)] bg-[var(--bg-card)] p-0.5 text-[11px] font-mono"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSizeUnit('cm')}
+                      aria-pressed={sizeUnit === 'cm'}
+                      className={`px-3 py-1 rounded-full uppercase transition-colors cursor-pointer ${
+                        sizeUnit === 'cm'
+                          ? 'bg-[var(--text-primary)] text-[var(--bg-page)] font-semibold'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      cm
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSizeUnit('inch')}
+                      aria-pressed={sizeUnit === 'inch'}
+                      className={`px-3 py-1 rounded-full uppercase transition-colors cursor-pointer ${
+                        sizeUnit === 'inch'
+                          ? 'bg-[var(--text-primary)] text-[var(--bg-page)] font-semibold'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      inch
+                    </button>
+                  </div>
+                </div>
+
+                <h2
+                  id="s2-size-heading"
+                  className="font-serif text-[clamp(26px,3.3vh,42px)] leading-[1.12] tracking-[-0.015em] text-[var(--text-primary)]"
+                >
+                  <span className="av-s2-title-mask">
+                    <span className="av-s2-title-line">Bảng thông số</span>
+                  </span>
+                  <span className="av-s2-title-mask">
+                    <span className="av-s2-title-line">kích cỡ</span>
+                  </span>
+                </h2>
+
+                <div className="av-s2-stagger overflow-x-auto border-y border-[var(--border)]/80">
+                  <table className="w-full text-xs text-left">
+                    <thead className="border-b border-[var(--border)] text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+                      <tr>
+                        <th className="py-2.5 pr-3">Size</th>
+                        <th className="py-2.5 px-2.5">Ngực ({sizeUnit})</th>
+                        <th className="py-2.5 px-2.5">Eo ({sizeUnit})</th>
+                        <th className="py-2.5 px-2.5">Mông ({sizeUnit})</th>
+                        <th className="py-2.5 pl-2.5">Chiều cao ({sizeUnit})</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border)]/60">
+                      {SIZE_ROWS.map((row) => {
+                        const isSelected =
+                          Boolean(normalizedSelectedSize) &&
+                          row.code === normalizedSelectedSize;
+                        return (
+                          <tr
+                            key={row.code}
+                            data-size-highlighted={isSelected ? 'true' : 'false'}
+                            className={`transition-colors ${
+                              isSelected
+                                ? 'bg-[var(--accent)]/12 text-[var(--text-primary)] font-semibold'
+                                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-alt)]/50'
+                            }`}
+                          >
+                            <td className="py-2.5 pr-3 font-mono tabular-nums whitespace-nowrap">
+                              <span className="inline-flex items-center gap-1.5">
+                                {isSelected && (
+                                  <span
+                                    className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                {row.label}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-2.5 tabular-nums">
+                              {formatRange(row.bust, sizeUnit)}
+                            </td>
+                            <td className="py-2.5 px-2.5 tabular-nums">
+                              {formatRange(row.waist, sizeUnit)}
+                            </td>
+                            <td className="py-2.5 px-2.5 tabular-nums">
+                              {formatRange(row.hips, sizeUnit)}
+                            </td>
+                            <td className="py-2.5 pl-2.5 tabular-nums">
+                              {formatRange(row.height, sizeUnit)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <p className="av-s2-stagger text-xs text-[var(--text-secondary)] leading-relaxed">
+                  <strong className="font-medium text-[var(--text-primary)]">Mẹo chọn size:</strong>{' '}
+                  Chiều cao 1m65, nặng 55kg nên chọn M. Nếu số đo nằm giữa hai cỡ, hãy chọn cỡ lớn hơn để thoải mái cử động.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* =======================================================================
+          KHỐI 04: VẬN CHUYỂN GÓI QUÀ & ĐỔI TRẢ 07 NGÀY (Nội dung trái · Ảnh phải)
+          ======================================================================= */}
+      <section
+        aria-labelledby="s2-shipping-heading"
+        style={{ zIndex: 40 }}
+        className="av-s2-block av-s2-block--alt av-s2-block--sticky av-s2-block--elevated"
+      >
+        <div className="av-s2-dim-scrim" aria-hidden="true" />
+        <EdgeProgressRail activeStep={3} />
+        <div className="av-s2-card-shell">
+          <span className="av-s2-bg-num" aria-hidden="true">04</span>
+          <div className="av-s2-grid">
             {/* Left: Content */}
             <div className="av-s2-content-col">
-              <div className="max-w-xl space-y-4">
-                <span className="av-s2-stagger block text-[10px] font-mono uppercase tracking-[0.22em] text-[var(--accent)] font-semibold">
-                  03 · ĐỔI TRẢ &amp; GIAO HÀNG
+              <div className="max-w-xl space-y-5">
+                <span className="av-s2-stagger block text-[10px] font-mono uppercase tracking-[0.24em] text-[var(--accent)] font-semibold">
+                  04 · VẬN CHUYỂN &amp; ĐỔI TRẢ 07 NGÀY
                 </span>
 
                 <h2
                   id="s2-shipping-heading"
-                  className="font-serif text-[clamp(26px,3.4vh,42px)] leading-[1.12] tracking-[-0.015em] text-[var(--text-primary)]"
+                  className="font-serif text-[clamp(24px,3.2vh,40px)] leading-[1.12] tracking-[-0.015em] text-[var(--text-primary)]"
                 >
                   <span className="av-s2-title-mask">
-                    <span className="av-s2-title-line">Đổi trả &amp;</span>
+                    <span className="av-s2-title-line">Vận chuyển gói quà</span>
                   </span>
                   <span className="av-s2-title-mask">
-                    <span className="av-s2-title-line">giao hàng</span>
+                    <span className="av-s2-title-line">&amp; đổi trả 07 ngày</span>
                   </span>
                 </h2>
 
-                <div className="av-s2-stagger grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="p-3.5 rounded-[10px] border border-[var(--border)] bg-[var(--bg-card)] space-y-1">
-                    <div className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
-                      <RefreshCw className="w-3.5 h-3.5 text-[var(--accent)]" aria-hidden="true" />
-                      <span>Đổi trả 07 ngày</span>
+                <div className="av-s2-stagger grid grid-cols-1 sm:grid-cols-2 gap-4 py-3.5 border-y border-[var(--border)]/70 text-xs">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-1.5 text-[var(--text-primary)] font-semibold">
+                      <Truck className="w-3.5 h-3.5 text-[var(--accent)]" aria-hidden="true" />
+                      <span>Giao nhanh &amp; hộp quà Atelier</span>
+                    </div>
+                    <p className="text-[var(--text-secondary)] leading-relaxed">
+                      Miễn phí vận chuyển đơn từ 500.000đ. Nội thành 24–48h, toàn quốc 2–4 ngày kèm hộp giấy lụa chống ẩm.
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-1.5 text-[var(--text-primary)] font-semibold">
+                      <Gift className="w-3.5 h-3.5 text-[var(--accent)]" aria-hidden="true" />
+                      <span>Đổi trả linh hoạt 07 ngày</span>
                     </div>
                     <p className="text-[var(--text-secondary)] leading-relaxed">
                       Hỗ trợ đổi size hoặc hoàn tiền trong 07 ngày với sản phẩm còn nguyên tem mác, chưa qua sử dụng.
                     </p>
                   </div>
-                  <div className="p-3.5 rounded-[10px] border border-[var(--border)] bg-[var(--bg-card)] space-y-1">
-                    <div className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
-                      <Truck className="w-3.5 h-3.5 text-[var(--accent)]" aria-hidden="true" />
-                      <span>Giao nhanh bảo đảm</span>
-                    </div>
-                    <p className="text-[var(--text-secondary)] leading-relaxed">
-                      Miễn phí vận chuyển đơn từ 500.000₫. Nội thành 24–48h, toàn quốc 2–4 ngày làm việc.
-                    </p>
-                  </div>
                 </div>
 
-                {/* 4 Numbered Return Steps */}
-                <div className="av-s2-stagger grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <div className="av-s2-stagger grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3">
                   {RETURN_STEPS.map((step) => (
-                    <div
-                      key={step.num}
-                      className="flex items-start gap-2.5 p-2.5 rounded-[8px] bg-[var(--bg-alt)]/70 border border-[var(--border)]/70"
-                    >
-                      <span className="font-mono text-[11px] font-semibold text-[var(--accent)] shrink-0 mt-0.5">
-                        {step.num}
+                    <div key={step.num} className="flex items-start gap-2.5">
+                      <span className="font-mono text-xs font-semibold text-[var(--accent)] shrink-0 mt-0.5 tabular-nums">
+                        0{step.num}
                       </span>
                       <div className="space-y-0.5 text-xs">
                         <h3 className="font-semibold text-[var(--text-primary)]">{step.title}</h3>
-                        <p className="text-[11px] text-[var(--text-secondary)] leading-snug">{step.desc}</p>
+                        <p className="text-[11px] text-[var(--text-secondary)] leading-snug">
+                          {step.desc}
+                        </p>
                       </div>
                     </div>
                   ))}
@@ -799,20 +1001,29 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
             </div>
 
             {/* Right: Image */}
-            <div className="av-s2-media-col av-cover-frame">
+            <div className="av-s2-media-col">
               <div className="av-s2-media-reveal">
                 <div className="av-s2-media-parallax">
-                  <img
-                    src={blockMedia[2].src}
-                    alt={`Đóng gói & giao hàng ${product.name}`}
-                    width={900}
-                    height={1125}
-                    loading="lazy"
-                    decoding="async"
-                    onLoad={scheduleRefresh}
-                    style={{ objectPosition: blockMedia[2].objectPosition }}
-                    className="av-cover-media"
-                  />
+                  <div
+                    className="av-s2-media-crop"
+                    style={
+                      blockMedia[3].cropScale > 1
+                        ? { transform: `scale(${blockMedia[3].cropScale})` }
+                        : undefined
+                    }
+                  >
+                    <img
+                      src={blockMedia[3].src}
+                      alt={`Vận chuyển & đóng gói ${product.name}`}
+                      width={900}
+                      height={1125}
+                      loading="lazy"
+                      decoding="async"
+                      onLoad={scheduleRefresh}
+                      style={{ objectPosition: blockMedia[3].objectPosition }}
+                      className="av-s2-media-img"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -821,87 +1032,91 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
       </section>
 
       {/* =======================================================================
-          KHỐI 04: BÌNH LUẬN / ĐÁNH GIÁ (Không sticky, chiều cao tự động để đọc hết)
+          KHỐI 05: ĐÁNH GIÁ CỦA KHÁCH (Toàn chiều ngang, không ảnh, có dropdown lọc)
           ======================================================================= */}
       <section
         id="customer-reviews"
         aria-labelledby="s2-reviews-heading"
-        style={{ zIndex: 40, scrollMarginTop: 'var(--header-h, 108px)' }}
-        className="av-s2-block av-s2-block--alt av-s2-block--flow av-s2-block--elevated"
+        style={{ zIndex: 50, scrollMarginTop: 'var(--header-h, 108px)' }}
+        className="av-s2-block av-s2-block--flow av-s2-block--elevated"
       >
-        <EdgeProgressRail activeStep={3} />
+        <EdgeProgressRail activeStep={4} />
         <div className="av-s2-card-shell py-12 lg:py-16 px-5 sm:px-8 lg:px-14">
-          <span className="av-s2-bg-num" aria-hidden="true">04</span>
-
+          <span className="av-s2-bg-num" aria-hidden="true">05</span>
           <div className="relative z-10 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-            {/* Left: Rating Summary & Distribution + Write Review CTA */}
-            <div className="lg:col-span-5 space-y-6">
+            {/* Left Summary Column (4/12) */}
+            <div className="lg:col-span-4 space-y-5">
               <div className="space-y-2">
-                <span className="av-s2-stagger block text-[10px] font-mono uppercase tracking-[0.22em] text-[var(--accent)] font-semibold">
-                  04 · BÌNH LUẬN &amp; ĐÁNH GIÁ
+                <span className="av-s2-stagger block text-[10px] font-mono uppercase tracking-[0.24em] text-[var(--accent)] font-semibold">
+                  05 · ĐÁNH GIÁ CỦA KHÁCH
                 </span>
                 <h2
                   id="s2-reviews-heading"
-                  className="font-serif text-[clamp(28px,3.6vh,42px)] leading-[1.12] tracking-[-0.015em] text-[var(--text-primary)]"
+                  className="font-serif text-[clamp(26px,3.3vh,42px)] leading-[1.12] tracking-[-0.015em] text-[var(--text-primary)]"
                 >
                   <span className="av-s2-title-mask">
-                    <span className="av-s2-title-line">Đánh giá từ</span>
+                    <span className="av-s2-title-line">Đánh giá</span>
                   </span>
                   <span className="av-s2-title-mask">
-                    <span className="av-s2-title-line">khách hàng</span>
+                    <span className="av-s2-title-line">của khách</span>
                   </span>
                 </h2>
               </div>
 
-              <div className="av-s2-stagger p-5 sm:p-6 rounded-[14px] border border-[var(--border)] bg-[var(--bg-card)] space-y-5">
-                <div className="flex items-end justify-between gap-4 border-b border-[var(--border)] pb-4">
-                  <div>
-                    <span className="font-serif text-5xl font-medium text-[var(--text-primary)] tabular-nums">
-                      {totalCount > 0 ? avgRating.toFixed(1) : '—'}
+              {/* Rating Summary + 5->1 Distribution */}
+              <div className="av-s2-stagger py-5 border-y border-[var(--border)]/80 space-y-4">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-serif text-4xl font-semibold text-[var(--text-primary)] tabular-nums">
+                      {reviewStats.total > 0 ? reviewStats.avg.toFixed(1) : '—'}
                     </span>
-                    <span className="text-xs font-mono text-[var(--text-muted)] ml-1">/ 5.0</span>
+                    <span className="text-xs font-mono text-[var(--text-muted)]">/ 5.0</span>
                   </div>
-                  <div className="text-right space-y-1">
-                    <div className="flex items-center justify-end gap-0.5 text-[var(--accent)]">
-                      {[1, 2, 3, 4, 5].map((i) => (
+                  <div className="text-right">
+                    <div className="flex items-center justify-end gap-1 text-[var(--accent)]">
+                      {[1, 2, 3, 4, 5].map((star) => (
                         <Star
-                          key={i}
+                          key={star}
                           className={`w-4 h-4 ${
-                            totalCount > 0 && i <= Math.round(avgRating)
+                            reviewStats.total > 0 && star <= Math.round(reviewStats.avg)
                               ? 'fill-current'
                               : 'opacity-25'
                           }`}
                         />
                       ))}
                     </div>
-                    <p className="text-xs text-[var(--text-muted)] font-mono">
-                      {totalCount > 0 ? `${totalCount} đánh giá đã duyệt` : 'Chưa có đánh giá'}
+                    <p className="text-[11px] font-mono text-[var(--text-muted)] mt-1">
+                      {reviewStats.total > 0
+                        ? `${reviewStats.total} đánh giá đã duyệt`
+                        : 'Chưa có đánh giá'}
                     </p>
                   </div>
                 </div>
 
-                {/* 5 -> 1 Star Distribution Chart */}
+                {/* 5 -> 1 Bar Chart */}
                 <div className="space-y-2">
                   {[5, 4, 3, 2, 1].map((star) => {
-                    const count = distribution[star] || 0;
-                    const pct = totalCount > 0 ? Math.round((count / totalCount) * 100) : 0;
+                    const count = reviewStats.counts[star] || 0;
+                    const pct = reviews.length > 0 ? Math.round((count / reviews.length) * 100) : 0;
                     return (
                       <button
                         key={star}
                         type="button"
-                        onClick={() => setFilterRating(filterRating === star ? null : star)}
+                        onClick={() =>
+                          setFilterRating((prev) => (prev === star ? null : star))
+                        }
                         className="w-full flex items-center gap-3 text-xs group cursor-pointer"
                       >
-                        <span className="w-10 font-mono text-left text-[var(--text-secondary)] group-hover:text-[var(--accent)]">
+                        <span className="w-10 text-left font-mono text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
                           {star} sao
                         </span>
-                        <span className="flex-1 h-1.5 rounded-full bg-[var(--bg-alt)] overflow-hidden">
+                        <span className="flex-1 h-1.5 rounded-full bg-[var(--border)] overflow-hidden">
                           <span
-                            className="block h-full bg-[var(--accent)] origin-left transition-transform duration-300"
-                            style={{ transform: `scaleX(${pct / 100})` }}
+                            className="block h-full bg-[var(--accent)] rounded-full transition-[width] duration-300"
+                            style={{ width: `${pct}%` }}
                           />
                         </span>
-                        <span className="w-8 text-right font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                        <span className="w-7 text-right font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
                           {count}
                         </span>
                       </button>
@@ -909,102 +1124,125 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                   })}
                 </div>
 
-                {/* Write Review CTA (Verified Buyers Only) */}
                 {canWriteReview ? (
-                  <div className="pt-2 space-y-2.5">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
-                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Đã mua &amp; nhận sản phẩm</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setIsWriteModalOpen(true)}
-                      className="w-full h-[42px] rounded-[8px] bg-[var(--text-primary)] text-[var(--bg-page)] text-xs font-mono uppercase tracking-[0.14em] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4" aria-hidden="true" />
-                      <span>Viết đánh giá</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsWriteModalOpen(true)}
+                    className="w-full h-[42px] rounded-[8px] bg-[var(--text-primary)] text-[var(--bg-page)] text-xs font-mono uppercase tracking-[0.14em] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Viết đánh giá
+                  </button>
                 ) : (
-                  <div className="pt-1 flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
-                    <ShieldCheck className="w-4 h-4 text-[var(--accent)] shrink-0" aria-hidden="true" />
-                    <span>Nút viết đánh giá chỉ mở cho khách hàng đã mua &amp; nhận sản phẩm.</span>
+                  <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                    <span>Nút viết đánh giá mở cho khách hàng đã mua &amp; nhận sản phẩm.</span>
                   </div>
                 )}
               </div>
             </div>
 
-            {/* Right: Filters + Approved Reviews List + Load More */}
-            <div className="lg:col-span-7 space-y-5">
-              {/* Filter Bar */}
-              <div className="av-s2-stagger flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFilterRating(null);
-                    setFilterHasImage(false);
-                  }}
-                  aria-pressed={filterRating === null && !filterHasImage}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-mono border transition-colors cursor-pointer ${
-                    filterRating === null && !filterHasImage
-                      ? 'bg-[var(--text-primary)] text-[var(--bg-page)] border-[var(--text-primary)]'
-                      : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border)] hover:border-[var(--text-primary)]'
-                  }`}
-                >
-                  Tất cả ({reviews.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFilterHasImage((prev) => !prev)}
-                  aria-pressed={filterHasImage}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-mono border transition-colors cursor-pointer ${
-                    filterHasImage
-                      ? 'bg-[var(--text-primary)] text-[var(--bg-page)] border-[var(--text-primary)]'
-                      : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border)] hover:border-[var(--text-primary)]'
-                  }`}
-                >
-                  <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Có ảnh</span>
-                </button>
-                {[5, 4, 3].map((star) => (
+            {/* Right Full-Width Reviews Feed Column (8/12) */}
+            <div className="lg:col-span-8 space-y-5">
+              {/* Filter Pills + Sort/Sentiment Dropdown */}
+              <div className="av-s2-stagger flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]/70">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
-                    key={star}
                     type="button"
-                    onClick={() => setFilterRating(filterRating === star ? null : star)}
-                    aria-pressed={filterRating === star}
+                    onClick={() => {
+                      setFilterRating(null);
+                      setFilterHasImage(false);
+                      setReviewSort('default');
+                    }}
+                    aria-pressed={filterRating === null && !filterHasImage && reviewSort === 'default'}
                     className={`px-3.5 py-1.5 rounded-full text-xs font-mono border transition-colors cursor-pointer ${
-                      filterRating === star
+                      filterRating === null && !filterHasImage && reviewSort === 'default'
                         ? 'bg-[var(--text-primary)] text-[var(--bg-page)] border-[var(--text-primary)]'
-                        : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border)] hover:border-[var(--text-primary)]'
+                        : 'bg-transparent text-[var(--text-secondary)] border-[var(--border)] hover:border-[var(--text-primary)]'
                     }`}
                   >
-                    {star} sao
+                    Tất cả ({reviews.length})
                   </button>
-                ))}
+
+                  <button
+                    type="button"
+                    onClick={() => setFilterHasImage((v) => !v)}
+                    aria-pressed={filterHasImage}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-mono border transition-colors cursor-pointer ${
+                      filterHasImage
+                        ? 'bg-[var(--text-primary)] text-[var(--bg-page)] border-[var(--text-primary)]'
+                        : 'bg-transparent text-[var(--text-secondary)] border-[var(--border)] hover:border-[var(--text-primary)]'
+                    }`}
+                  >
+                    <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                    Có ảnh
+                  </button>
+
+                  {[5, 4, 3].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() =>
+                        setFilterRating((prev) => (prev === star ? null : star))
+                      }
+                      aria-pressed={filterRating === star}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-mono border transition-colors cursor-pointer ${
+                        filterRating === star
+                          ? 'bg-[var(--text-primary)] text-[var(--bg-page)] border-[var(--text-primary)]'
+                          : 'bg-transparent text-[var(--text-secondary)] border-[var(--border)] hover:border-[var(--text-primary)]'
+                      }`}
+                    >
+                      {star} sao
+                    </button>
+                  ))}
+                </div>
+
+                {/* Sort & Sentiment Dropdown */}
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="s2-review-sort"
+                    className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)] whitespace-nowrap"
+                  >
+                    Sắp xếp:
+                  </label>
+                  <select
+                    id="s2-review-sort"
+                    aria-label="Lọc và sắp xếp đánh giá"
+                    value={reviewSort}
+                    onChange={(e) => setReviewSort(e.target.value as ReviewSortOption)}
+                    className="h-9 pl-3 pr-8 rounded-full border border-[var(--border)] bg-[var(--bg-card)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--text-primary)] cursor-pointer"
+                  >
+                    <option value="default">Mặc định</option>
+                    <option value="newest">Mới nhất</option>
+                    <option value="oldest">Cũ nhất</option>
+                    <option value="positive">Tích cực (4–5 sao)</option>
+                    <option value="negative">Tiêu cực (1–3 sao)</option>
+                  </select>
+                </div>
               </div>
 
               {/* Reviews List */}
               {loadingReviews ? (
                 <div className="space-y-3">
-                  {[0, 1].map((n) => (
+                  {[1, 2, 3].map((i) => (
                     <div
-                      key={n}
-                      className="h-28 rounded-[12px] bg-[var(--bg-card)] border border-[var(--border)] animate-pulse"
+                      key={i}
+                      className="h-24 rounded-[10px] bg-[var(--bg-alt)] animate-pulse"
                     />
                   ))}
                 </div>
               ) : visibleReviews.length === 0 ? (
-                <div className="p-8 rounded-[14px] border border-dashed border-[var(--border)] bg-[var(--bg-card)] text-center space-y-2">
-                  <MessageSquare className="w-6 h-6 mx-auto text-[var(--text-muted)] opacity-60" aria-hidden="true" />
+                <div className="py-12 border-b border-dashed border-[var(--border)] text-center space-y-2">
+                  <MessageSquare className="w-5 h-5 mx-auto text-[var(--text-muted)] opacity-60" aria-hidden="true" />
                   <p className="text-sm font-medium text-[var(--text-primary)]">
                     Chưa có đánh giá phù hợp
                   </p>
                   <p className="text-xs text-[var(--text-muted)]">
-                    Các đánh giá đã được duyệt từ khách hàng thực tế sẽ hiển thị tại đây.
+                    Các đánh giá đã duyệt từ khách hàng thực tế sẽ hiển thị tại đây.
                   </p>
                 </div>
               ) : (
-                <div className="space-y-3.5">
+                <div className="divide-y divide-[var(--border)]/70">
                   {visibleReviews.map((review, idx) => {
                     const author = getAuthorName(review);
                     const text = getReviewText(review);
@@ -1014,17 +1252,21 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                     return (
                       <article
                         key={review._id || review.id || idx}
-                        className="p-5 rounded-[12px] border border-[var(--border)] bg-[var(--bg-card)] space-y-3"
+                        className="py-5 first:pt-1 space-y-2.5"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <p className="text-sm font-semibold text-[var(--text-primary)]">{author}</p>
+                            <p className="text-sm font-semibold text-[var(--text-primary)]">
+                              {author}
+                            </p>
                             <div className="flex items-center gap-1 mt-0.5 text-[var(--accent)]">
                               {[1, 2, 3, 4, 5].map((s) => (
                                 <Star
                                   key={s}
                                   className={`w-3.5 h-3.5 ${
-                                    s <= Math.round(review.rating || 5) ? 'fill-current' : 'opacity-25'
+                                    s <= Math.round(review.rating || 5)
+                                      ? 'fill-current'
+                                      : 'opacity-25'
                                   }`}
                                 />
                               ))}
@@ -1061,26 +1303,30 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                               >
                                 <img
                                   src={imgUrl}
-                                  alt={`Ảnh đánh giá từ ${author}`}
-                                  width={128}
-                                  height={160}
+                                  alt={`Ảnh đánh giá ${imgIdx + 1}`}
                                   loading="lazy"
-                                  decoding="async"
-                                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                 />
-                                <span className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
-                                  <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
+                                  <Maximize2 className="w-3.5 h-3.5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
                                 </span>
                               </button>
                             ))}
                           </div>
+                        )}
+
+                        {review.verified && (
+                          <p className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                            <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                            Đã mua hàng
+                          </p>
                         )}
                       </article>
                     );
                   })}
 
                   {filteredReviews.length > visibleReviewsCount && (
-                    <div className="pt-2 text-center">
+                    <div className="pt-5">
                       <button
                         type="button"
                         onClick={() => setVisibleReviewsCount((c) => c + REVIEWS_PER_PAGE)}
