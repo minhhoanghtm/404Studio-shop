@@ -3,38 +3,54 @@
    Easing: cubic-bezier(0.22, 1, 0.36, 1) / GSAP power3.out. */
 
 /* =========================================================================
-   HERO HORIZONTAL SLIDER (SECTION 1) — 900ms horizontal glide + 0ms LCP entry
+   HERO KEN BURNS AUTO-CROSSFADE (SECTION 1)
+   - Strictly transform & opacity animations (GPU compositor only)
+   - 7000ms display + 1400ms crossfade overlap (old image keeps zooming until hidden)
+   - Pause/resume via animation-play-state: paused (preserves exact progress)
    ========================================================================= */
 
-.av-hero-slide-pane {
+.av-hero-layer {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  display: flex;
-  align-items: flex-end;
   overflow: hidden;
-  will-change: transform, opacity;
-  transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.av-hero-slide-pane.reduced-motion {
-  transition: none !important;
-  transform: none !important;
-}
-
-.av-hero-media-wrapper {
-  position: absolute;
-  top: 1px;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  width: 100%;
-  height: calc(100% - 1px);
   pointer-events: none;
-  overflow: hidden;
-  will-change: transform;
-  transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.av-hero-layer.is-hidden {
+  opacity: 0;
+  z-index: 1;
+  visibility: hidden;
+}
+
+.av-hero-layer.is-exiting {
+  opacity: 1;
+  z-index: 5;
+  visibility: visible;
+}
+
+.av-hero-layer.is-active {
+  z-index: 10;
+  visibility: visible;
+}
+
+.av-hero-layer.is-active.is-initial {
+  opacity: 1;
+}
+
+@keyframes avHeroCrossfadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.av-hero-layer.is-active.is-crossfading-in {
+  animation: avHeroCrossfadeIn 1400ms ease-in-out both;
+  will-change: opacity;
 }
 
 .av-hero-slide-img {
@@ -44,20 +60,111 @@
   height: 100%;
   object-fit: cover;
   object-position: center 25%;
+  transform: scale(1) translate3d(0, 0, 0);
+  will-change: auto;
+}
+
+.av-hero-layer.is-active .av-hero-slide-img,
+.av-hero-layer.is-exiting .av-hero-slide-img {
   will-change: transform;
 }
 
-/* Instant zero-JS-wait initial entrance on Slide 1 (preserves fast LCP) */
-@keyframes avHeroInitImgScale {
+/* Initial load settle (1.12 -> 1.0) followed seamlessly by Ken Burns 1.0 -> 1.14 */
+@keyframes avHeroInitSettle {
   from {
-    transform: scale(1.1);
+    transform: scale(1.12) translate3d(0, 0, 0);
   }
   to {
-    transform: scale(1);
+    transform: scale(1) translate3d(0, 0, 0);
   }
 }
 
-@keyframes avHeroInitLineMask {
+/* Ken Burns directional drift (8400ms linear = 7000ms active + 1400ms crossfade out) */
+@keyframes avHeroKbLeft {
+  from {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.14) translate3d(-2%, 0, 0);
+  }
+}
+
+@keyframes avHeroKbUp {
+  from {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.14) translate3d(0, -2%, 0);
+  }
+}
+
+@keyframes avHeroKbRight {
+  from {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.14) translate3d(2%, 0, 0);
+  }
+}
+
+/* Slow network / saveData: gentle zoom only, no directional drift */
+@keyframes avHeroKbSlow {
+  from {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.06) translate3d(0, 0, 0);
+  }
+}
+
+.av-hero-kb-left {
+  animation: avHeroKbLeft 8400ms linear forwards;
+}
+
+.av-hero-kb-up {
+  animation: avHeroKbUp 8400ms linear forwards;
+}
+
+.av-hero-kb-right {
+  animation: avHeroKbRight 8400ms linear forwards;
+}
+
+.av-hero-kb-slow {
+  animation: avHeroKbSlow 8400ms linear forwards;
+}
+
+/* First page load: 1.12 -> 1.0 settle (1100ms), then Ken Burns left from 1.0 -> 1.14 */
+.av-hero-init-settle.av-hero-kb-left {
+  animation:
+    avHeroInitSettle 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards,
+    avHeroKbLeft 7300ms linear 1100ms forwards;
+}
+
+.av-hero-init-settle.av-hero-kb-slow {
+  animation:
+    avHeroInitSettle 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards,
+    avHeroKbSlow 7300ms linear 1100ms forwards;
+}
+
+/* Pause both Ken Burns & crossfade cleanly preserving exact frame */
+.av-hero-root.is-paused .av-hero-slide-img,
+.av-hero-root.is-paused .av-hero-layer.is-crossfading-in {
+  animation-play-state: paused !important;
+}
+
+/* Text choreography: exit 300ms fade+slide-down; enter line-by-line mask (80ms stagger) + fade-up */
+@keyframes avHeroTextExit {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+}
+
+@keyframes avHeroLineMask {
   from {
     transform: translate3d(0, 108%, 0);
   }
@@ -66,7 +173,7 @@
   }
 }
 
-@keyframes avHeroInitFadeUp {
+@keyframes avHeroFadeUp {
   from {
     opacity: 0;
     transform: translate3d(0, 14px, 0);
@@ -77,24 +184,42 @@
   }
 }
 
-.av-hero-init-scale {
-  animation: avHeroInitImgScale 1350ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.av-hero-copy.is-exiting {
+  animation: avHeroTextExit 300ms ease-in forwards;
 }
 
-.av-hero-init-line-1 {
-  animation: avHeroInitLineMask 850ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+.av-hero-copy.is-entering .av-hero-eyebrow {
+  animation: avHeroFadeUp 580ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
 }
 
-.av-hero-init-line-2 {
-  animation: avHeroInitLineMask 850ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both;
+.av-hero-copy.is-entering .av-hero-line-1 {
+  animation: avHeroLineMask 760ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
 }
 
-.av-hero-init-sub {
-  animation: avHeroInitFadeUp 750ms cubic-bezier(0.22, 1, 0.36, 1) 220ms both;
+.av-hero-copy.is-entering .av-hero-line-2 {
+  animation: avHeroLineMask 760ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
 }
 
-.av-hero-init-cta {
-  animation: avHeroInitFadeUp 750ms cubic-bezier(0.22, 1, 0.36, 1) 300ms both;
+.av-hero-copy.is-entering .av-hero-desc {
+  animation: avHeroFadeUp 680ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+}
+
+.av-hero-copy.is-entering .av-hero-cta {
+  animation: avHeroFadeUp 680ms cubic-bezier(0.22, 1, 0.36, 1) 320ms both;
+}
+
+.av-hero-root.is-reduced-motion .av-hero-slide-img,
+.av-hero-root.is-reduced-motion .av-hero-layer,
+.av-hero-root.is-reduced-motion .av-hero-copy,
+.av-hero-root.is-reduced-motion .av-hero-line-inner,
+.av-hero-root.is-reduced-motion .av-hero-eyebrow,
+.av-hero-root.is-reduced-motion .av-hero-desc,
+.av-hero-root.is-reduced-motion .av-hero-cta {
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+  opacity: 1 !important;
+  will-change: auto !important;
 }
 
 /* =========================================================================
@@ -324,14 +449,13 @@
    ========================================================================= */
 
 @media (prefers-reduced-motion: reduce) {
-  .av-hero-slide-pane,
-  .av-hero-media-wrapper,
+  .av-hero-layer,
   .av-hero-slide-img,
-  .av-hero-init-scale,
-  .av-hero-init-line-1,
-  .av-hero-init-line-2,
-  .av-hero-init-sub,
-  .av-hero-init-cta,
+  .av-hero-copy,
+  .av-hero-line-inner,
+  .av-hero-eyebrow,
+  .av-hero-desc,
+  .av-hero-cta,
   .av-hcat-zoom-layer,
   .av-hcat-parallax-layer,
   .av-hcat-title,

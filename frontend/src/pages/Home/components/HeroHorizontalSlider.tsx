@@ -1,476 +1,416 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowUpRight } from 'lucide-react';
 import { MagneticLink } from '../../../shared/motion';
 
 export interface HeroSlideData {
   id: string;
+  eyebrow: string;
   titleLines: [string, string];
   subtitle: string;
   cta: { label: string; href: string };
   desktopImage: string;
   mobileImage: string;
   alt: string;
+  kenBurnsVariant: 'left' | 'up' | 'right';
+  transformOrigin: string;
 }
 
 export const HERO_SLIDES: HeroSlideData[] = [
   {
     id: 'hero-01',
+    eyebrow: 'BỘ SƯU TẬP THU ĐÔNG 2026',
     titleLines: ['Phom dáng', 'đương đại'],
     subtitle: 'Len nguyên bản và lụa tơ tằm hoàn thiện thủ công.',
     cta: { label: 'Xem bộ sưu tập', href: '/collections' },
     desktopImage:
-      'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&fm=webp&w=1600&h=960&q=80',
+      'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&fm=webp&w=1920&h=1152&q=80',
     mobileImage:
-      'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&fm=webp&w=640&h=960&q=70',
+      'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&fm=webp&w=900&h=1350&q=75',
     alt: 'Bộ sưu tập trang phục may đo đương đại Atelier Vérité',
+    kenBurnsVariant: 'left',
+    transformOrigin: '62% 38%',
   },
   {
     id: 'hero-02',
+    eyebrow: 'MAY ĐO KIẾN TRÚC',
     titleLines: ['Đường cắt', 'vai chuẩn mực'],
     subtitle: 'Tỷ lệ cân bằng tạo độ rủ tự nhiên theo chuyển động.',
     cta: { label: 'Khám phá thời trang nam', href: '/products?category=men' },
     desktopImage:
-      'https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&fm=webp&w=1600&h=960&q=80',
+      'https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&fm=webp&w=1920&h=1152&q=80',
     mobileImage:
-      'https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&fm=webp&w=720&h=1080&q=75',
+      'https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&fm=webp&w=900&h=1350&q=75',
     alt: 'Không gian trưng bày trang phục may đo Atelier Vérité',
+    kenBurnsVariant: 'up',
+    transformOrigin: '48% 64%',
   },
   {
     id: 'hero-03',
+    eyebrow: 'KỸ NGHỆ CHẤT LIỆU',
     titleLines: ['Chất liệu', 'thuần tự nhiên'],
     subtitle: 'Sợi dệt tuyển chọn, bền phom mềm mại qua nhiều mùa.',
     cta: { label: 'Xem phụ kiện da', href: '/products?category=accessories' },
     desktopImage:
-      'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&fm=webp&w=1600&h=960&q=80',
+      'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&fm=webp&w=1920&h=1152&q=80',
     mobileImage:
-      'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&fm=webp&w=720&h=1080&q=75',
+      'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&fm=webp&w=900&h=1350&q=75',
     alt: 'Chất liệu tự nhiên và kỹ nghệ thủ công Atelier Vérité',
+    kenBurnsVariant: 'right',
+    transformOrigin: '36% 44%',
   },
 ];
 
-const AUTOPLAY_MS = 6500;
+export const HERO_DISPLAY_MS = 7000;
+export const HERO_CROSSFADE_MS = 1400;
+const TEXT_REVEAL_DELAY_MS = 500;
+
+function detectSlowConnection(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const conn = (navigator as any).connection;
+  if (!conn) return false;
+  if (conn.saveData) return true;
+  return conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g';
+}
 
 export const HeroHorizontalSlider: React.FC = () => {
-  const [currentSlide, setCurrentSlide] = useState(0);
-  const [hasSwitchedSlide, setHasSwitchedSlide] = useState(false);
-  const [autoplayBooted, setAutoplayBooted] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [exitingIndex, setExitingIndex] = useState<number | null>(null);
+  const [slideRuns, setSlideRuns] = useState<number[]>([1, 0, 0]);
+  const [hasAdvancedOnce, setHasAdvancedOnce] = useState(false);
+
+  // Text choreography state (fade-out 300ms -> new slide text reveal at 500ms)
+  const [textIndex, setTextIndex] = useState(0);
+  const [textPhase, setTextPhase] = useState<'entering' | 'exiting'>('entering');
+
+  // Idle loading & load-gate for slides 2-3 (never crossfade into an unloaded image)
+  const [idleReady, setIdleReady] = useState(false);
+  const [loadedSlides, setLoadedSlides] = useState<Record<number, boolean>>({ 0: true });
+  const [pendingNext, setPendingNext] = useState(false);
+
+  // Pause triggers: tab hidden, out of viewport, desktop hover, reduced-motion
   const [isHovered, setIsHovered] = useState(false);
-  const [isTabHidden, setIsTabHidden] = useState(false);
+  const [isTabHidden, setIsTabHidden] = useState(
+    () => typeof document !== 'undefined' && document.hidden
+  );
+  const [isInView, setIsInView] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined'
       ? window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false
       : false
   );
+  const [isSlowNetwork, setIsSlowNetwork] = useState(detectSlowConnection);
 
   const sectionRef = useRef<HTMLElement>(null);
-  const slideRefs = useRef<Array<HTMLElement | null>>([]);
-  const remainingMsRef = useRef<number>(AUTOPLAY_MS);
-  const cycleStartRef = useRef<number>(0);
+  const remainingDisplayRef = useRef<number>(HERO_DISPLAY_MS);
+  const displayStartRef = useRef<number>(0);
+  const crossfadeTimerRef = useRef<number | null>(null);
+  const textTimerRef = useRef<number | null>(null);
 
-  const touchStartX = useRef<number>(0);
-  const touchDeltaX = useRef<number>(0);
+  const totalSlides = HERO_SLIDES.length;
+  const isPaused = reducedMotion || isTabHidden || !isInView || isHovered;
 
+  // Listen for prefers-reduced-motion changes
   useEffect(() => {
     const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     if (!mq) return;
-    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    const onChange = (e: MediaQueryListEvent) => {
+      setReducedMotion(e.matches);
+      if (e.matches) {
+        setActiveIndex(0);
+        setExitingIndex(null);
+        setTextIndex(0);
+        setTextPhase('entering');
+      }
+    };
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
+  // Listen for network saveData / effectiveType changes
+  useEffect(() => {
+    const conn = (navigator as any)?.connection;
+    if (!conn || typeof conn.addEventListener !== 'function') return;
+    const onConnChange = () => setIsSlowNetwork(detectSlowConnection());
+    conn.addEventListener('change', onConnChange);
+    return () => conn.removeEventListener('change', onConnChange);
+  }, []);
+
+  // Pause when browser tab is hidden
   useEffect(() => {
     const onVisibilityChange = () => {
-      setIsTabHidden(document.visibilityState === 'hidden');
+      setIsTabHidden(document.hidden || document.visibilityState === 'hidden');
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, []);
 
-  // Boot autoplay smoothly after initial page settle so LCP stays locked on Slide 1 and main-thread TBT is 0ms
+  // Pause when hero scrolls out of viewport
+  useEffect(() => {
+    const node = sectionRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsInView(entry.isIntersecting);
+      },
+      { threshold: 0.15 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  // Load slides 2 & 3 only after main page is idle (keeps Slide 1 LCP pristine)
   useEffect(() => {
     if (reducedMotion || typeof window === 'undefined') return;
-    const timer = window.setTimeout(() => {
-      setAutoplayBooted(true);
-    }, 3200);
-    return () => window.clearTimeout(timer);
+    const ric = (window as any).requestIdleCallback as
+      | ((cb: () => void, opts?: { timeout: number }) => number)
+      | undefined;
+    const cic = (window as any).cancelIdleCallback as ((id: number) => void) | undefined;
+
+    if (typeof ric === 'function') {
+      const id = ric(() => setIdleReady(true), { timeout: 1800 });
+      return () => {
+        if (typeof cic === 'function') cic(id);
+      };
+    }
+
+    const fallbackId = window.setTimeout(() => setIdleReady(true), 1200);
+    return () => window.clearTimeout(fallbackId);
   }, [reducedMotion]);
 
-  const totalSlides = HERO_SLIDES.length;
-
-  const goToSlide = useCallback(
-    (targetIndex: number) => {
-      const validIndex = (targetIndex + totalSlides) % totalSlides;
-      remainingMsRef.current = AUTOPLAY_MS;
-      setHasSwitchedSlide(true);
-      setAutoplayBooted(true);
-      setCurrentSlide(validIndex);
-    },
-    [totalSlides]
-  );
-
-  const handleNext = useCallback(() => {
-    remainingMsRef.current = AUTOPLAY_MS;
-    setHasSwitchedSlide(true);
-    setAutoplayBooted(true);
-    setCurrentSlide((prev) => (prev + 1) % totalSlides);
-  }, [totalSlides]);
-
-  const handlePrev = useCallback(() => {
-    remainingMsRef.current = AUTOPLAY_MS;
-    setHasSwitchedSlide(true);
-    setAutoplayBooted(true);
-    setCurrentSlide((prev) => (prev - 1 + totalSlides) % totalSlides);
-  }, [totalSlides]);
-
+  // Clear crossfade & text timers cleanly on unmount
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return;
-      if (e.key === 'ArrowLeft') {
-        handlePrev();
-      } else if (e.key === 'ArrowRight') {
-        handleNext();
-      }
+    return () => {
+      if (crossfadeTimerRef.current !== null) window.clearTimeout(crossfadeTimerRef.current);
+      if (textTimerRef.current !== null) window.clearTimeout(textTimerRef.current);
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handlePrev, handleNext]);
+  }, []);
 
-  // Reset remaining duration whenever currentSlide changes
+  const markSlideLoaded = useCallback((idx: number) => {
+    setLoadedSlides((prev) => (prev[idx] ? prev : { ...prev, [idx]: true }));
+  }, []);
+
+  const triggerAdvance = useCallback(() => {
+    const nextIdx = (activeIndex + 1) % totalSlides;
+    if (!loadedSlides[nextIdx]) {
+      // Hold current slide until next image finishes loading
+      setPendingNext(true);
+      return;
+    }
+
+    setPendingNext(false);
+    remainingDisplayRef.current = HERO_DISPLAY_MS;
+    setHasAdvancedOnce(true);
+    setExitingIndex(activeIndex);
+    setActiveIndex(nextIdx);
+    setSlideRuns((prev) => prev.map((count, i) => (i === nextIdx ? count + 1 : count)));
+
+    // Text choreography: fade-out + slight slide-down (300ms), then reveal new text at 500ms
+    setTextPhase('exiting');
+    if (textTimerRef.current !== null) window.clearTimeout(textTimerRef.current);
+    textTimerRef.current = window.setTimeout(() => {
+      setTextIndex(nextIdx);
+      setTextPhase('entering');
+      textTimerRef.current = null;
+    }, TEXT_REVEAL_DELAY_MS);
+
+    // Keep exiting image zooming during 1400ms crossfade, then clean up once fully covered
+    if (crossfadeTimerRef.current !== null) window.clearTimeout(crossfadeTimerRef.current);
+    crossfadeTimerRef.current = window.setTimeout(() => {
+      setExitingIndex(null);
+      crossfadeTimerRef.current = null;
+    }, HERO_CROSSFADE_MS + 60);
+  }, [activeIndex, loadedSlides, totalSlides]);
+
+  // If a slide transition was waiting for the next image to load, advance immediately once loaded
   useEffect(() => {
-    remainingMsRef.current = AUTOPLAY_MS;
-  }, [currentSlide]);
+    if (!pendingNext || isPaused) return;
+    const nextIdx = (activeIndex + 1) % totalSlides;
+    if (loadedSlides[nextIdx]) {
+      triggerAdvance();
+    }
+  }, [pendingNext, isPaused, activeIndex, totalSlides, loadedSlides, triggerAdvance]);
 
-  // Zero-main-thread-ticker timer for autoplay (progress bar runs on compositor via CSS scaleX transition)
+  // Pause-aware 7-second display timer (preserves exact remaining time on hover / tab hide / scroll away)
   useEffect(() => {
-    if (!autoplayBooted || reducedMotion || isHovered || isTabHidden) return;
+    if (isPaused || pendingNext) return;
 
-    cycleStartRef.current = performance.now();
-    const waitMs = Math.max(200, remainingMsRef.current);
+    let fired = false;
+    displayStartRef.current = performance.now();
+    const waitMs = Math.max(120, remainingDisplayRef.current);
 
     const timer = window.setTimeout(() => {
-      remainingMsRef.current = AUTOPLAY_MS;
-      handleNext();
+      fired = true;
+      remainingDisplayRef.current = HERO_DISPLAY_MS;
+      triggerAdvance();
     }, waitMs);
 
     return () => {
       window.clearTimeout(timer);
-      const elapsed = performance.now() - cycleStartRef.current;
-      remainingMsRef.current = Math.max(200, waitMs - elapsed);
-    };
-  }, [autoplayBooted, currentSlide, isHovered, isTabHidden, reducedMotion, handleNext]);
-
-  // GSAP Slide Entrance on Slide Switches (Scale 1.1 -> 1 + Masked line reveal)
-  useEffect(() => {
-    if (!hasSwitchedSlide || reducedMotion || typeof window === 'undefined') return;
-
-    let disposed = false;
-    let revertCtx: (() => void) | null = null;
-
-    void import('gsap').then((gsapMod) => {
-      if (disposed || !sectionRef.current) return;
-      const gsap = gsapMod.gsap || gsapMod.default;
-
-      const ctx = gsap.context(() => {
-        const activeArticle = slideRefs.current[currentSlide];
-        if (!activeArticle) return;
-
-        const img = activeArticle.querySelector('.av-hero-slide-img');
-        const lines = activeArticle.querySelectorAll('.av-hero-line-inner');
-        const desc = activeArticle.querySelector('.av-hero-desc');
-        const cta = activeArticle.querySelector('.av-hero-cta');
-
-        if (img) {
-          gsap.fromTo(
-            img,
-            { scale: 1.1 },
-            { scale: 1, duration: 1.35, ease: 'power3.out', overwrite: true }
-          );
-        }
-
-        if (lines.length > 0) {
-          gsap.fromTo(
-            lines,
-            { yPercent: 108 },
-            {
-              yPercent: 0,
-              duration: 0.85,
-              stagger: 0.1,
-              delay: 0.1,
-              ease: 'power3.out',
-              overwrite: true,
-            }
-          );
-        }
-
-        if (desc) {
-          gsap.fromTo(
-            desc,
-            { autoAlpha: 0, y: 14 },
-            {
-              autoAlpha: 1,
-              y: 0,
-              duration: 0.75,
-              delay: 0.24,
-              ease: 'power3.out',
-              overwrite: true,
-            }
-          );
-        }
-
-        if (cta) {
-          gsap.fromTo(
-            cta,
-            { autoAlpha: 0, y: 14 },
-            {
-              autoAlpha: 1,
-              y: 0,
-              duration: 0.75,
-              delay: 0.32,
-              ease: 'power3.out',
-              overwrite: true,
-            }
-          );
-        }
-      }, sectionRef);
-
-      revertCtx = () => ctx.revert();
-    });
-
-    return () => {
-      disposed = true;
-      revertCtx?.();
-    };
-  }, [currentSlide, hasSwitchedSlide, reducedMotion]);
-
-  const onTouchStart = (e: React.TouchEvent) => {
-    setAutoplayBooted(true);
-    touchStartX.current = e.touches[0].clientX;
-    touchDeltaX.current = 0;
-  };
-
-  const onTouchMove = (e: React.TouchEvent) => {
-    touchDeltaX.current = e.touches[0].clientX - touchStartX.current;
-  };
-
-  const onTouchEnd = () => {
-    if (Math.abs(touchDeltaX.current) > 45) {
-      if (touchDeltaX.current < 0) {
-        handleNext();
-      } else {
-        handlePrev();
+      if (!fired) {
+        const elapsed = performance.now() - displayStartRef.current;
+        remainingDisplayRef.current = Math.max(120, waitMs - elapsed);
       }
+    };
+  }, [isPaused, pendingNext, activeIndex, triggerAdvance]);
+
+  const handleMouseEnter = () => {
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      !window.matchMedia('(hover: hover) and (pointer: fine)').matches
+    ) {
+      return;
     }
-    touchDeltaX.current = 0;
+    setIsHovered(true);
   };
 
-  const isProgressRunning = autoplayBooted && !reducedMotion && !isHovered && !isTabHidden;
+  const handleMouseLeave = () => {
+    setIsHovered(false);
+  };
+
+  const currentTextSlide = HERO_SLIDES[textIndex] || HERO_SLIDES[0];
 
   return (
     <section
       ref={sectionRef}
-      data-testid="hero-horizontal-slider"
+      data-testid="hero-ken-burns"
+      data-active-slide={activeIndex}
+      data-paused={isPaused ? 'true' : 'false'}
       aria-label="Bộ sưu tập chính Atelier Vérité"
-      aria-roledescription="carousel"
-      className="editorial-dark-section relative w-full h-[100svh] min-h-[640px] overflow-hidden bg-[#181715] select-none"
-      onMouseEnter={() => {
-        setAutoplayBooted(true);
-        setIsHovered(true);
-      }}
-      onMouseLeave={() => setIsHovered(false)}
-      onTouchStart={onTouchStart}
-      onTouchMove={onTouchMove}
-      onTouchEnd={onTouchEnd}
+      className={`av-hero-root editorial-dark-section relative w-full h-[100svh] min-h-[640px] overflow-hidden bg-[#181715] select-none flex items-end ${
+        isPaused ? 'is-paused' : ''
+      } ${reducedMotion ? 'is-reduced-motion' : ''}`}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
     >
-      <div className="relative w-full h-full overflow-hidden">
+      {/* Background Ken Burns Crossfade Layers (no manual controls, infinite 1-way loop) */}
+      <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none">
         {HERO_SLIDES.map((slide, idx) => {
-          if (idx > 0 && !autoplayBooted && !hasSwitchedSlide) {
-            return null;
-          }
-          const isActive = currentSlide === idx;
-          const offset = idx - currentSlide;
-          const HeadingTag = idx === 0 ? 'h1' : 'h2';
-          const fullTitle = slide.titleLines.join(' ');
-          const useCssInitAnim = idx === 0 && !hasSwitchedSlide && !reducedMotion;
+          const shouldMountMedia = idx === 0 || (!reducedMotion && idleReady);
+          if (!shouldMountMedia) return null;
+
+          const isActive = activeIndex === idx;
+          const isExiting = exitingIndex === idx;
+          const isVisible = isActive || isExiting;
+          const isInitialFirstLoad = idx === 0 && !hasAdvancedOnce && isActive;
+          const runKey = slideRuns[idx] || 0;
+
+          const kbClass = reducedMotion
+            ? ''
+            : isSlowNetwork
+            ? 'av-hero-kb-slow'
+            : `av-hero-kb-${slide.kenBurnsVariant}`;
 
           return (
-            <article
-              key={slide.id}
-              ref={(el) => {
-                slideRefs.current[idx] = el;
-              }}
-              role="group"
-              aria-roledescription="slide"
-              aria-label={fullTitle}
-              aria-hidden={!isActive}
-              className={`av-hero-slide-pane ${isActive ? 'is-active' : 'is-inactive'} ${
-                reducedMotion ? 'reduced-motion' : ''
+            <div
+              key={`${slide.id}-run-${isVisible ? runKey : 'idle'}`}
+              data-hero-slide={idx}
+              data-slide-state={isActive ? 'active' : isExiting ? 'exiting' : 'hidden'}
+              aria-hidden="true"
+              className={`av-hero-layer ${
+                isActive
+                  ? isInitialFirstLoad
+                    ? 'is-active is-initial'
+                    : 'is-active is-crossfading-in'
+                  : isExiting
+                  ? 'is-exiting'
+                  : 'is-hidden'
               }`}
-              style={{
-                transform: reducedMotion ? 'none' : `translate3d(${offset * 100}%, 0, 0)`,
-                opacity: reducedMotion ? (isActive ? 1 : 0) : 1,
-                zIndex: isActive ? 10 : 5,
-                pointerEvents: isActive ? 'auto' : 'none',
-              }}
             >
-              <div
-                className="av-hero-media-wrapper"
-                style={{
-                  transform: reducedMotion ? 'none' : `translate3d(${-offset * 12}%, 0, 0)`,
-                }}
-              >
-                {(idx === 0 || autoplayBooted || hasSwitchedSlide) && (
-                  <picture className="contents">
-                    <source
-                      media="(max-width: 767px)"
-                      srcSet={slide.mobileImage}
-                      width={720}
-                      height={1080}
-                    />
-                    <img
-                      src={slide.desktopImage}
-                      alt={slide.alt}
-                      width={1600}
-                      height={960}
-                      decoding={idx === 0 ? 'sync' : 'async'}
-                      fetchPriority={idx === 0 ? 'high' : 'low'}
-                      loading={idx === 0 ? 'eager' : 'lazy'}
-                      className={`av-hero-slide-img ${useCssInitAnim ? 'av-hero-init-scale' : ''}`}
-                    />
-                  </picture>
-                )}
-              </div>
-
-              {/* Top Navbar Scrim */}
-              <div
-                aria-hidden="true"
-                className="absolute top-0 inset-x-0 h-32 bg-gradient-to-b from-black/45 via-black/15 to-transparent pointer-events-none z-[1]"
-              />
-
-              {/* Localized Bottom Scrim */}
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 pointer-events-none z-[1]"
-                style={{
-                  background:
-                    'linear-gradient(to top, rgba(16, 15, 13, 0.76) 0%, rgba(16, 15, 13, 0.36) 34%, transparent 64%), radial-gradient(ellipse 68% 58% at 0% 100%, rgba(16, 15, 13, 0.8) 0%, transparent 72%)',
-                }}
-              />
-
-              {/* Bottom-Left Editorial Content Block */}
-              <div className="relative z-10 w-full max-w-[1360px] mx-auto px-6 sm:px-8 lg:px-12 pb-24 sm:pb-20 lg:pb-24">
-                <div className="max-w-xl space-y-4 sm:space-y-5">
-                  <HeadingTag className="font-serif font-light text-[clamp(2.5rem,5.8vw,4.75rem)] leading-[1.04] tracking-[-0.02em] text-[#FAF8F3]">
-                    {slide.titleLines.map((line, lineIdx) => (
-                      <span
-                        key={`${slide.id}-line-${lineIdx}`}
-                        className="block overflow-hidden py-[0.09em] -my-[0.09em]"
-                      >
-                        <span
-                          className={`av-hero-line-inner block will-change-transform ${
-                            useCssInitAnim
-                              ? lineIdx === 0
-                                ? 'av-hero-init-line-1'
-                                : 'av-hero-init-line-2'
-                              : ''
-                          }`}
-                        >
-                          {lineIdx > 0 ? ` ${line}` : line}
-                        </span>
-                      </span>
-                    ))}
-                  </HeadingTag>
-
-                  <p
-                    className={`av-hero-desc font-sans text-[15px] lg:text-base text-[#E6E1D6] leading-[1.6] font-normal will-change-transform ${
-                      useCssInitAnim ? 'av-hero-init-sub' : ''
-                    }`}
-                  >
-                    {slide.subtitle}
-                  </p>
-
-                  <div
-                    className={`av-hero-cta pt-1 sm:pt-2 will-change-transform ${
-                      useCssInitAnim ? 'av-hero-init-cta' : ''
-                    }`}
-                  >
-                    <MagneticLink to={slide.cta.href} variant="solid-light">
-                      <span>{slide.cta.label}</span>
-                      <ArrowUpRight className="w-4 h-4 stroke-[1.5]" />
-                    </MagneticLink>
-                  </div>
-                </div>
-              </div>
-            </article>
+              <picture className="contents">
+                <source
+                  media="(max-width: 767px)"
+                  srcSet={slide.mobileImage}
+                  width={900}
+                  height={1350}
+                  type="image/webp"
+                />
+                <img
+                  src={slide.desktopImage}
+                  alt={slide.alt}
+                  width={1920}
+                  height={1152}
+                  decoding={idx === 0 ? 'sync' : 'async'}
+                  fetchPriority={idx === 0 ? 'high' : 'low'}
+                  loading={idx === 0 ? 'eager' : 'lazy'}
+                  onLoad={() => markSlideLoaded(idx)}
+                  ref={(imgEl) => {
+                    if (imgEl && imgEl.complete && imgEl.naturalWidth > 0) {
+                      markSlideLoaded(idx);
+                    }
+                  }}
+                  style={{ transformOrigin: slide.transformOrigin }}
+                  className={`av-hero-slide-img ${
+                    isVisible
+                      ? isInitialFirstLoad && !reducedMotion
+                        ? `av-hero-init-settle ${kbClass}`
+                        : kbClass
+                      : ''
+                  }`}
+                />
+              </picture>
+            </div>
           );
         })}
       </div>
 
-      {/* Slider Controls: Bottom-Left on Mobile (clear of Stylist AI!), Bottom-Right on Tablet/Desktop */}
+      {/* Top Navbar Contrast Scrim */}
       <div
-        className="absolute bottom-5 left-6 sm:left-auto sm:bottom-12 sm:right-8 lg:bottom-24 lg:right-12 z-30 flex items-center gap-4 sm:gap-5 pointer-events-auto"
-        role="region"
-        aria-label="Điều khiển chuyển slide"
-      >
-        <div className="flex items-center gap-1" role="tablist" aria-label="Danh sách slide">
-          {HERO_SLIDES.map((s, barIdx) => {
-            const isBarActive = currentSlide === barIdx;
-            const scaleVal = reducedMotion
-              ? isBarActive
-                ? 1
-                : 0
-              : barIdx < currentSlide
-              ? 1
-              : barIdx > currentSlide
-              ? 0
-              : isProgressRunning
-              ? 1
-              : 0.15;
+        aria-hidden="true"
+        className="absolute top-0 inset-x-0 h-32 bg-gradient-to-b from-black/45 via-black/15 to-transparent pointer-events-none z-[15]"
+      />
 
-            return (
-              <button
-                key={`progress-${s.id}`}
-                type="button"
-                role="tab"
-                aria-selected={isBarActive}
-                aria-label={`Slide ${barIdx + 1}: ${s.titleLines.join(' ')}`}
-                onClick={() => goToSlide(barIdx)}
-                className="min-h-[44px] px-1.5 flex items-center focus-visible:outline-none cursor-pointer"
+      {/* Bottom-Left Localized Contrast Scrim (>= 4.5:1 over light hangers & all 3 slides) */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none z-[15]"
+        style={{
+          background:
+            'linear-gradient(to top, rgba(0, 0, 0, 0.58) 0%, rgba(0, 0, 0, 0.34) 36%, rgba(0, 0, 0, 0) 68%), radial-gradient(ellipse 72% 62% at 0% 100%, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.28) 46%, rgba(0, 0, 0, 0) 76%)',
+        }}
+      />
+
+      {/* Bottom-Left Editorial Copy Block (clear of Stylist AI button at bottom-right) */}
+      <div className="relative z-20 w-full max-w-[1360px] mx-auto px-6 sm:px-8 lg:px-12 pb-24 sm:pb-20 lg:pb-24 pr-20 sm:pr-24">
+        <div
+          key={`hero-copy-${currentTextSlide.id}-${textIndex}`}
+          data-testid="hero-copy-block"
+          data-text-phase={textPhase}
+          className={`max-w-xl space-y-4 sm:space-y-5 av-hero-copy ${
+            textPhase === 'exiting' ? 'is-exiting' : 'is-entering'
+          }`}
+        >
+          <span className="av-hero-eyebrow block text-[11px] font-mono uppercase tracking-[0.24em] text-[#E8DFC8] font-medium">
+            {currentTextSlide.eyebrow}
+          </span>
+
+          <h1 className="font-serif font-light text-[clamp(2.5rem,5.8vw,4.75rem)] leading-[1.04] tracking-[-0.02em] text-[#FAF8F3]">
+            {currentTextSlide.titleLines.map((line, lineIdx) => (
+              <span
+                key={`${currentTextSlide.id}-line-${lineIdx}`}
+                className="block overflow-hidden py-[0.09em] -my-[0.09em]"
               >
-                <div className="w-8 sm:w-12 h-[2px] bg-white/35 overflow-hidden pointer-events-none">
-                  <div
-                    key={`fill-${s.id}-${isBarActive ? 'active' : 'idle'}-${currentSlide}`}
-                    className="h-full w-full bg-[#FAF8F3] origin-left will-change-transform"
-                    style={{
-                      transform: `scaleX(${scaleVal})`,
-                      transition:
-                        isBarActive && isProgressRunning
-                          ? `transform ${remainingMsRef.current}ms linear`
-                          : 'transform 250ms cubic-bezier(0.22, 1, 0.36, 1)',
-                    }}
-                  />
-                </div>
-              </button>
-            );
-          })}
-        </div>
+                <span
+                  className={`av-hero-line-inner block ${
+                    lineIdx === 0 ? 'av-hero-line-1' : 'av-hero-line-2'
+                  }`}
+                >
+                  {lineIdx > 0 ? ` ${line}` : line}
+                </span>
+              </span>
+            ))}
+          </h1>
 
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={handlePrev}
-            aria-label="Slide trước"
-            className="w-11 h-11 rounded-full border border-white/35 text-[#FAF8F3] hover:opacity-80 flex items-center justify-center transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4 stroke-[1.5]" />
-          </button>
-          <button
-            type="button"
-            onClick={handleNext}
-            aria-label="Slide tiếp theo"
-            className="w-11 h-11 rounded-full border border-white/35 text-[#FAF8F3] hover:opacity-80 flex items-center justify-center transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
-          >
-            <ArrowRight className="w-4 h-4 stroke-[1.5]" />
-          </button>
+          <p className="av-hero-desc font-sans text-[15px] lg:text-base text-[#EAE5DA] leading-[1.6] font-normal">
+            {currentTextSlide.subtitle}
+          </p>
+
+          <div className="av-hero-cta pt-1 sm:pt-2">
+            <MagneticLink to={currentTextSlide.cta.href} variant="solid-light">
+              <span>{currentTextSlide.cta.label}</span>
+              <ArrowUpRight className="w-4 h-4 stroke-[1.5]" />
+            </MagneticLink>
+          </div>
         </div>
       </div>
     </section>
