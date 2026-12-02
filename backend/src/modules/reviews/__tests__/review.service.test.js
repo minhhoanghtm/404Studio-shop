@@ -380,6 +380,7 @@ describe("Review Service & Security Suite", () => {
         status: "pending",
         featured: false,
         featuredOrder: 0,
+        consentToDisplay: true,
         staffNote: null,
         product: productId,
         save: jest.fn().mockResolvedValue(true),
