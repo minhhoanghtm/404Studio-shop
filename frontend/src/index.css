@@ -2365,3 +2365,257 @@ html.dark .av-pd-glass-sheen::before,
     display: none !important;
   }
 }
+
+/* =========================================================================
+   PRODUCT DETAIL SECTION 2: STICKY STACKING PAPER-PILE DECK (4 BLOCKS)
+   ========================================================================= */
+.av-pd-deck-stack {
+  position: relative;
+  width: 100%;
+  overflow-x: clip;
+  background: var(--bg-page);
+}
+
+.av-s2-dim-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  background: #0b0b0e;
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.av-s2-block {
+  position: relative;
+  width: 100%;
+  background: var(--bg-page);
+  color: var(--text-primary);
+}
+
+.av-s2-block--alt {
+  background: var(--bg-alt);
+}
+
+.av-s2-card-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: inherit;
+  transform-origin: center top;
+  will-change: transform;
+}
+
+.av-s2-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr;
+  width: 100%;
+  height: 100%;
+}
+
+.av-s2-media-col {
+  position: relative;
+  overflow: hidden;
+  min-height: 300px;
+  aspect-ratio: 4 / 5;
+  background: var(--bg-alt);
+}
+
+.av-s2-media-reveal {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  will-change: clip-path;
+}
+
+.av-s2-media-parallax {
+  position: relative;
+  width: 100%;
+  height: 112%;
+  top: -6%;
+  will-change: transform;
+}
+
+.av-s2-content-col {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 28px 20px 36px;
+}
+
+.av-s2-bg-num {
+  position: absolute;
+  right: 16px;
+  top: 12px;
+  z-index: 0;
+  font-family: 'Cormorant Garamond', 'Playfair Display', Georgia, serif;
+  font-size: clamp(96px, 16vw, 220px);
+  font-weight: 500;
+  line-height: 0.85;
+  letter-spacing: -0.04em;
+  color: var(--text-primary);
+  opacity: 0.055;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform;
+}
+
+.av-s2-title-mask {
+  display: block;
+  overflow: hidden;
+}
+
+.av-s2-title-line {
+  display: block;
+  will-change: transform, opacity;
+}
+
+.av-s2-stagger {
+  will-change: transform, opacity;
+}
+
+.av-s2-edge-rail {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  /* Section 1 participates as base sticky layer under Section 2 Block 1 */
+  .av-pd-deck-stack .av-pd-hero {
+    position: sticky;
+    top: var(--header-h, 108px);
+    z-index: 5;
+  }
+
+  .av-s2-block--sticky {
+    position: sticky;
+    top: var(--header-h, 108px);
+    height: calc(100svh - var(--header-h, 108px));
+    min-height: 540px;
+    max-height: calc(100svh - var(--header-h, 108px));
+  }
+
+  .av-s2-block--flow {
+    position: relative;
+    min-height: calc(100svh - var(--header-h, 108px));
+    height: auto;
+  }
+
+  .av-s2-block--elevated {
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -20px 56px rgba(26, 26, 23, 0.14);
+  }
+
+  html.dark .av-s2-block--elevated,
+  [data-theme="dark"] .av-s2-block--elevated {
+    box-shadow: 0 -22px 58px rgba(0, 0, 0, 0.55);
+  }
+
+  .av-s2-block--elevated .av-s2-card-shell {
+    border-radius: 20px 20px 0 0;
+  }
+
+  .av-s2-grid {
+    grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+  }
+
+  .av-s2-media-col {
+    min-height: 0;
+    height: 100%;
+    aspect-ratio: auto;
+  }
+
+  .av-s2-content-col {
+    padding: clamp(20px, 3vh, 44px) clamp(28px, 4.2vw, 68px);
+  }
+
+  .av-s2-bg-num {
+    right: clamp(28px, 4vw, 56px);
+    top: clamp(16px, 2.5vh, 36px);
+  }
+
+  .av-s2-edge-rail {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translate3d(0, -50%, 0);
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .av-s2-edge-dot {
+    width: 3px;
+    height: 18px;
+    border-radius: 9999px;
+    background: var(--border);
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease;
+    opacity: 0.55;
+  }
+
+  .av-s2-edge-dot.is-active {
+    background: var(--accent);
+    transform: scaleY(1.65);
+    opacity: 1;
+  }
+}
+
+@media (max-width: 1023px) {
+  .av-s2-block--sticky,
+  .av-s2-block--flow {
+    position: relative;
+    top: auto;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .av-s2-dim-scrim {
+    display: none;
+  }
+
+  .av-s2-media-col {
+    order: 1;
+  }
+
+  .av-s2-content-col {
+    order: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .av-pd-deck-stack .av-pd-hero,
+  .av-s2-block--sticky {
+    position: relative !important;
+    top: auto !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  .av-s2-card-shell,
+  .av-s2-media-reveal,
+  .av-s2-media-parallax,
+  .av-s2-bg-num,
+  .av-s2-title-line,
+  .av-s2-stagger {
+    transform: none !important;
+    clip-path: none !important;
+    opacity: 1 !important;
+    will-change: auto !important;
+  }
+
+  .av-s2-dim-scrim {
+    display: none !important;
+  }
+}

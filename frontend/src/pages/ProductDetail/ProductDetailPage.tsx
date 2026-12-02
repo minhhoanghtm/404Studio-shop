@@ -9,22 +9,12 @@ import { useWishlistStore } from '@/shared/stores/useWishlistStore';
 import { useToastStore } from '@/shared/stores/useToastStore';
 import { vi } from '@/shared/locales/vi/common';
 import { ProductHeroSection } from './components/ProductHeroSection';
-import { ProductAccordion } from './components/ProductAccordion';
-import { HorizontalCraftGallery } from './components/HorizontalCraftGallery';
-import { ProductReviewsSection } from './components/ProductReviewsSection';
+import { ProductStoryDeckSection } from './components/ProductStoryDeckSection';
 import {
   YouMayAlsoLikeSection,
 } from './components/discovery';
-import { AlertCircle, Ruler, ShoppingBag, Sparkles } from 'lucide-react';
+import { AlertCircle, ShoppingBag } from 'lucide-react';
 import { useBehaviorTracking } from '@/shared/tracking/useBehaviorTracking';
-
-const SIZE_TABLE = [
-  { size: 'XS (34)', bust: '80 - 84', waist: '60 - 64', hips: '86 - 90', height: '155 - 162' },
-  { size: 'S (36)', bust: '84 - 88', waist: '64 - 68', hips: '90 - 94', height: '158 - 165' },
-  { size: 'M (38)', bust: '88 - 92', waist: '68 - 72', hips: '94 - 98', height: '162 - 170' },
-  { size: 'L (40)', bust: '92 - 96', waist: '72 - 76', hips: '98 - 102', height: '165 - 175' },
-  { size: 'XL (42)', bust: '96 - 100', waist: '76 - 80', hips: '102 - 106', height: '168 - 178' },
-];
 
 function getInitialSelectedSize(variant?: ProductVariant): string {
   if (!variant || !Array.isArray(variant.sizes) || variant.sizes.length === 0) return '';
@@ -370,129 +360,51 @@ export const ProductDetailPage: React.FC = () => {
   return (
     <div className="w-full min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)] transition-colors duration-300">
       {/* =========================================================================
-          SECTION 1: HORIZONTAL LERP EDITORIAL GALLERY + FLOATING GLASS PANEL
+          SECTION 1 + SECTION 2: STICKY OVERLAPPING EDITORIAL DECK
+          Section 1 (full-bleed gallery + floating glass panel) is the base sticky
+          layer that gets covered/scaled/dimmed by Section 2 Blocks 01 -> 04.
           ========================================================================= */}
-      <ProductHeroSection
-        key={product.id}
-        product={product}
-        activeVariant={activeVariant}
-        selectedVariantIndex={selectedVariantIndex}
-        onSelectVariant={handleSelectVariant}
-        images={currentGalleryImages}
-        selectedSize={selectedSize}
-        onSelectSize={handleSelectSize}
-        quantity={quantity}
-        onQuantityChange={setQuantity}
-        isAvailable={isAvailable}
-        effectiveStockCount={effectiveStockCount}
-        sizeError={sizeError}
-        shakeKey={shakeKey}
-        heartPopKey={heartPopKey}
-        isAdding={isAdding}
-        justAdded={justAdded}
-        isBuyingNow={isBuyingNow}
-        onAddToCart={handleAddToCart}
-        onBuyNow={handleBuyNow}
-        isWishlisted={isWishlisted}
-        wishlistPending={wishlistPending}
-        onToggleWishlist={handleToggleWishlist}
-        onShare={handleShare}
-        onScrollToSizeGuide={scrollToSizeGuide}
-        onScrollToReviews={scrollToReviews}
-        sizeRowRef={sizeRowRef}
-      />
-
-      {/* =========================================================================
-          DETAILS & SIZE GUIDE SECTION (Scroll target for "Bảng size")
-          ========================================================================= */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 space-y-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-          {/* Product Accordion Specs */}
-          <div className="lg:col-span-6">
-            <ProductAccordion product={product} />
-          </div>
-
-          {/* Inline Size Guide Table Section */}
-          <section
-            id="product-size-guide-section"
-            style={{ scrollMarginTop: 'calc(var(--header-h, 108px) + 16px)' }}
-            className="lg:col-span-6 border border-[var(--border)] bg-[var(--bg-card)] rounded-[12px] p-5 sm:p-6 space-y-4"
-            aria-labelledby="pd-size-guide-heading"
-          >
-            <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
-              <div className="flex items-center gap-2">
-                <Ruler className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" />
-                <h2
-                  id="pd-size-guide-heading"
-                  className="font-serif text-lg text-[var(--text-primary)] font-medium"
-                >
-                  Bảng thông số kích cỡ
-                </h2>
-              </div>
-              <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-                Đơn vị: cm
-              </span>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-[var(--bg-alt)] border-b border-[var(--border)] text-[var(--text-muted)] uppercase tracking-wider font-mono">
-                  <tr>
-                    <th className="py-2.5 px-3">Kích Cỡ</th>
-                    <th className="py-2.5 px-3">Ngực</th>
-                    <th className="py-2.5 px-3">Eo</th>
-                    <th className="py-2.5 px-3">Mông</th>
-                    <th className="py-2.5 px-3">Chiều Cao</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border)]">
-                  {SIZE_TABLE.map((row) => (
-                    <tr key={row.size} className="hover:bg-[var(--bg-alt)]/50 transition-colors">
-                      <td className="py-2.5 px-3 font-mono font-semibold text-[var(--text-primary)] tabular-nums">
-                        {row.size}
-                      </td>
-                      <td className="py-2.5 px-3 text-[var(--text-secondary)] tabular-nums">{row.bust}</td>
-                      <td className="py-2.5 px-3 text-[var(--text-secondary)] tabular-nums">{row.waist}</td>
-                      <td className="py-2.5 px-3 text-[var(--text-secondary)] tabular-nums">{row.hips}</td>
-                      <td className="py-2.5 px-3 text-[var(--text-secondary)] tabular-nums">{row.height}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="p-3.5 rounded-[8px] bg-[var(--bg-alt)] border border-[var(--border)] flex items-start gap-2 text-xs text-[var(--text-secondary)]">
-              <Sparkles className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" aria-hidden="true" />
-              <p className="leading-relaxed">
-                Nếu số đo của bạn nằm giữa hai cỡ, hãy chọn cỡ lớn hơn để thoải mái cử động hoặc liên hệ nghệ nhân Atelier để chỉnh phom.
-              </p>
-            </div>
-          </section>
-        </div>
-      </div>
-
-      {/* =========================================================================
-          STAGE 1B: 5-CHAPTER HORIZONTAL CRAFTSMANSHIP SCROLLTELLING GALLERY
-          ========================================================================= */}
-      <div className="mt-14 sm:mt-16">
-        <HorizontalCraftGallery product={product} galleryImages={currentGalleryImages} />
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12">
-        {/* =========================================================================
-            STAGE 2: FULL-WIDTH CUSTOMER REVIEWS
-            ========================================================================= */}
-        <ProductReviewsSection
-          productId={product.id}
-          productName={product.name}
-          initialRating={product.rating}
-          initialReviewCount={product.reviewCount}
+      <div className="av-pd-deck-stack">
+        <ProductHeroSection
+          key={product.id}
+          product={product}
+          activeVariant={activeVariant}
+          selectedVariantIndex={selectedVariantIndex}
+          onSelectVariant={handleSelectVariant}
+          images={currentGalleryImages}
+          selectedSize={selectedSize}
+          onSelectSize={handleSelectSize}
+          quantity={quantity}
+          onQuantityChange={setQuantity}
+          isAvailable={isAvailable}
+          effectiveStockCount={effectiveStockCount}
+          sizeError={sizeError}
+          shakeKey={shakeKey}
+          heartPopKey={heartPopKey}
+          isAdding={isAdding}
+          justAdded={justAdded}
+          isBuyingNow={isBuyingNow}
+          onAddToCart={handleAddToCart}
+          onBuyNow={handleBuyNow}
+          isWishlisted={isWishlisted}
+          wishlistPending={wishlistPending}
+          onToggleWishlist={handleToggleWishlist}
+          onShare={handleShare}
+          onScrollToSizeGuide={scrollToSizeGuide}
+          onScrollToReviews={scrollToReviews}
+          sizeRowRef={sizeRowRef}
         />
 
+        <ProductStoryDeckSection
+          key={`story-${product.id}`}
+          product={product}
+          galleryImages={currentGalleryImages}
+          selectedSize={selectedSize}
+        />
       </div>
 
       {/* =========================================================================
-          STAGE 3: PINNED PRODUCT FAN RECOMMENDATIONS
+          SECTION 3: PINNED PRODUCT FAN RECOMMENDATIONS ("Có thể bạn cũng thích")
           ========================================================================= */}
       <YouMayAlsoLikeSection currentProduct={product} />
     </div>

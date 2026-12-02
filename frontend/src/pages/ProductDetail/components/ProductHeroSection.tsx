@@ -590,6 +590,9 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
 
   return (
     <section ref={heroRef} className="av-pd-hero" aria-label="Thông tin mua sắm sản phẩm">
+      {/* Darkening scrim scrubbed by Section 2 Block 1 overlap (opacity 0 -> 0.30) */}
+      <div className="av-s2-dim-scrim" aria-hidden="true" />
+
       {/* Left Gallery Viewport (Desktop: horizontal lerp strip, Mobile: scroll-snap 85vw) */}
       <div
         ref={viewportRef}

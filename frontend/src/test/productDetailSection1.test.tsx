@@ -10,11 +10,13 @@ import { useCartStore } from '@/shared/stores/useCartStore';
 import { useToastStore } from '@/shared/stores/useToastStore';
 
 // Mock lower non-Section-1 widgets in ProductDetailPage unit tests so tests focus strictly on Section 1 + page flow
-vi.mock('@/pages/ProductDetail/components/HorizontalCraftGallery', () => ({
-  HorizontalCraftGallery: () => <div data-testid="mock-craft-gallery" />,
-}));
-vi.mock('@/pages/ProductDetail/components/ProductReviewsSection', () => ({
-  ProductReviewsSection: () => <section id="customer-reviews" data-testid="mock-reviews-section" />,
+vi.mock('@/pages/ProductDetail/components/ProductStoryDeckSection', () => ({
+  ProductStoryDeckSection: () => (
+    <div data-testid="mock-story-deck">
+      <section id="product-size-guide-section" />
+      <section id="customer-reviews" data-testid="mock-reviews-section" />
+    </div>
+  ),
 }));
 vi.mock('@/pages/ProductDetail/components/discovery', () => ({
   CompleteTheLookSection: () => <div />,
