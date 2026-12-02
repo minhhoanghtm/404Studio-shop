@@ -99,6 +99,10 @@ describe('ProductDetailPage edge cases, LCP preload, and leak-free route switchi
       success: true,
       data: { products: [] },
     } as any);
+    vi.spyOn(productsApi, 'getProductOutfit').mockResolvedValue({
+      success: true,
+      data: { items: [], stylistNote: '' },
+    } as any);
   });
 
   afterEach(() => {

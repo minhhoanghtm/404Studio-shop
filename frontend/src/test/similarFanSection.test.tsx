@@ -78,7 +78,7 @@ describe('Product detail similar fan section', () => {
         <YouMayAlsoLikeSection currentProduct={product(1)} />
       </MemoryRouter>
     );
-    expect(await screen.findByRole('heading', { name: 'Gợi ý phối cùng' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Các sản phẩm liên quan' })).toBeInTheDocument();
     expect(screen.getAllByTestId('compact-product-card')).toHaveLength(4);
     expect(screen.getByRole('link', { name: /xem tất cả/i })).toHaveAttribute('href', '/products?category=women');
   });

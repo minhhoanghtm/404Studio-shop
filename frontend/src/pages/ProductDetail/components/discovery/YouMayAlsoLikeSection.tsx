@@ -260,11 +260,11 @@ export const YouMayAlsoLikeSection: React.FC<YouMayAlsoLikeProps> = ({ currentPr
     <section ref={sectionRef} className="av-similar-fan-section" aria-labelledby="similar-fan-heading">
       <div className="av-similar-fan-shell">
         <div className="av-fan-heading-wrap">
-          <h2 id="similar-fan-heading" className="av-fan-heading" aria-label="Gợi ý phối cùng">
-            <span className="av-fan-title-mask"><span className="av-fan-title-line">Gợi ý</span></span>
-            <span className="av-fan-title-mask"><span className="av-fan-title-line">phối cùng</span></span>
+          <h2 id="similar-fan-heading" className="av-fan-heading" aria-label="Các sản phẩm liên quan">
+            <span className="av-fan-title-mask"><span className="av-fan-title-line">Các sản phẩm</span></span>
+            <span className="av-fan-title-mask"><span className="av-fan-title-line">liên quan</span></span>
           </h2>
-          <p>Những phom dáng đồng điệu, tuyển chọn theo phong cách và khoảng giá của thiết kế bạn đang xem.</p>
+          <p>Những thiết kế liên quan cùng phong cách và khoảng giá với sản phẩm bạn đang xem.</p>
         </div>
 
         <div

@@ -107,6 +107,15 @@ export const getSimilarProducts = async (req, res, next) => {
   }
 };
 
+export const getProductOutfit = async (req, res, next) => {
+  try {
+    const outfit = await productFacade.getProductOutfit(req.params.id);
+    return successResponse(res, outfit);
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const suggestProducts = async (req, res, next) => {
   try {
     const { keyword } = req.query;

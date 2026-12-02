@@ -4,6 +4,7 @@ import { updateProduct } from "./commands/updateProduct.command.js";
 import { deleteProduct } from "./commands/deleteProduct.command.js";
 import { deductStock, restoreStock } from "./commands/stock.command.js";
 import { getSimilarProducts } from "./productSimilar.service.js";
+import { getProductOutfit } from "./productOutfit.service.js";
 
 class ProductFacade {
   // Commands
@@ -46,6 +47,10 @@ class ProductFacade {
 
   async getSimilarProducts(id) {
     return await getSimilarProducts(id);
+  }
+
+  async getProductOutfit(id) {
+    return await getProductOutfit(id);
   }
 
   async searchProducts(filterQuery) {

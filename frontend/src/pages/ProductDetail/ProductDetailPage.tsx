@@ -11,6 +11,7 @@ import { vi } from '@/shared/locales/vi/common';
 import { ProductHeroSection } from './components/ProductHeroSection';
 import { ProductStoryDeckSection } from './components/ProductStoryDeckSection';
 import {
+  CompleteTheLookSection,
   YouMayAlsoLikeSection,
 } from './components/discovery';
 import { AlertCircle, ShoppingBag } from 'lucide-react';
@@ -407,7 +408,12 @@ export const ProductDetailPage: React.FC = () => {
       </div>
 
       {/* =========================================================================
-          SECTION 3: PINNED PRODUCT FAN RECOMMENDATIONS ("Có thể bạn cũng thích")
+          SECTION 3: AI OUTFIT SUGGESTIONS ("Các sản phẩm phối đồ gợi ý")
+          ========================================================================= */}
+      <CompleteTheLookSection key={`outfit-${product.id}`} currentProduct={product} />
+
+      {/* =========================================================================
+          SECTION 4: RELATED PRODUCTS FAN ("Các sản phẩm liên quan")
           ========================================================================= */}
       <YouMayAlsoLikeSection key={`similar-${product.id}`} currentProduct={product} />
     </div>
