@@ -367,10 +367,10 @@ export const PinnedCategoryHorizontalSection: React.FC = () => {
                 cardRefs.current[idx] = el;
               }}
               data-testid={`category-card-${cat.id}`}
-              className="av-hcat-card group focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1A1A17]"
+              className="av-hcat-card av-cover-frame group focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1A1A17]"
             >
-              {/* Hover Zoom 1.04 Layer */}
-              <div className="av-hcat-zoom-layer">
+              {/* Unified Cover Hover Zoom 1.08 Layer */}
+              <div className="av-hcat-zoom-layer av-cover-media">
                 {/* Horizontal Counter-Parallax (±6%) Layer */}
                 <div
                   ref={(el) => {
@@ -402,7 +402,7 @@ export const PinnedCategoryHorizontalSection: React.FC = () => {
               {/* Subtle Top & Bottom Editorial Scrim */}
               <div
                 aria-hidden="true"
-                className="absolute inset-0 pointer-events-none z-[1]"
+                className="av-cover-scrim absolute inset-0 pointer-events-none z-[1]"
                 style={{
                   background:
                     'linear-gradient(180deg, rgba(20, 19, 17, 0.44) 0%, rgba(20, 19, 17, 0) 26%, rgba(20, 19, 17, 0) 54%, rgba(20, 19, 17, 0.74) 100%)',
@@ -414,9 +414,9 @@ export const PinnedCategoryHorizontalSection: React.FC = () => {
                 {cat.num}
               </span>
 
-              {/* Bottom Overlay: Large Serif Category Name (Left) + Small Rotating Arrow (Right) */}
+              {/* Bottom Overlay: Large Serif Category Name (Left) + Small Arrow (Right) */}
               <div className="absolute inset-x-0 bottom-0 z-10 p-6 flex items-end justify-between gap-4">
-                <span className="av-hcat-title font-serif font-light text-[clamp(1.9rem,2.5vw,2.55rem)] leading-[1.08] tracking-[-0.015em] text-[#FAF8F3] block">
+                <span className="av-cover-caption font-serif font-light text-[clamp(1.9rem,2.5vw,2.55rem)] leading-[1.08] tracking-[-0.015em] text-[#FAF8F3] block">
                   {cat.label}
                 </span>
 
@@ -424,7 +424,7 @@ export const PinnedCategoryHorizontalSection: React.FC = () => {
                   aria-hidden="true"
                   className="w-9 h-9 rounded-full border border-white/35 bg-black/15 flex items-center justify-center text-[#FAF8F3] shrink-0"
                 >
-                  <ArrowUpRight className="av-hcat-arrow w-4 h-4 stroke-[1.5]" />
+                  <ArrowUpRight className="av-cover-arrow w-4 h-4 stroke-[1.5]" />
                 </span>
               </div>
             </Link>
@@ -435,7 +435,7 @@ export const PinnedCategoryHorizontalSection: React.FC = () => {
             ref={endCardRef}
             to="/products"
             data-testid="category-card-view-all"
-            className="av-hcat-end-card group focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1A1A17]"
+            className="av-hcat-end-card av-cover-frame group focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1A1A17]"
           >
             <div className="p-7 sm:p-8 h-full flex flex-col justify-between bg-[#181715] text-[#FAF8F3] rounded-[6px] relative overflow-hidden">
               <div className="flex items-center justify-between">
@@ -443,12 +443,12 @@ export const PinnedCategoryHorizontalSection: React.FC = () => {
                   Atelier Vérité
                 </span>
                 <span className="w-10 h-10 rounded-full border border-white/25 flex items-center justify-center text-[#FAF8F3]">
-                  <ArrowUpRight className="av-hcat-arrow w-4 h-4 stroke-[1.5]" />
+                  <ArrowUpRight className="av-cover-arrow w-4 h-4 stroke-[1.5]" />
                 </span>
               </div>
 
               <div className="space-y-3">
-                <span className="av-hcat-title font-serif font-light text-[clamp(1.85rem,2.4vw,2.45rem)] leading-[1.12] tracking-[-0.015em] text-[#FAF8F3] block">
+                <span className="av-cover-caption font-serif font-light text-[clamp(1.85rem,2.4vw,2.45rem)] leading-[1.12] tracking-[-0.015em] text-[#FAF8F3] block">
                   Xem tất cả sản phẩm
                 </span>
                 <p className="font-sans text-sm text-[#B8B1A6] leading-[1.6]">

@@ -97,7 +97,7 @@ export const EditorialFinalSection: React.FC = () => {
               height={1250}
               parallax
               hoverZoom
-              wrapperClassName="aspect-[4/5] max-h-[580px] bg-[#EAE4D8]"
+              wrapperClassName="aspect-[4/5] max-h-[580px] bg-[#EAE4D8] rounded-[6px]"
             />
           </div>
 

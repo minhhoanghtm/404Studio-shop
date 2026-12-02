@@ -153,7 +153,7 @@ export const RevealImage: React.FC<RevealImageProps> = ({
     <div
       ref={frameRef}
       data-reveal-frame
-      className={`relative overflow-hidden ${hoverZoom ? 'av-hover-zoom-card' : ''} ${wrapperClassName}`}
+      className={`relative overflow-hidden ${hoverZoom ? 'av-cover-frame' : ''} ${wrapperClassName}`}
     >
       <div
         ref={clipRef}
@@ -165,7 +165,7 @@ export const RevealImage: React.FC<RevealImageProps> = ({
           data-reveal-scale
           className="relative w-full h-full will-change-transform"
         >
-          <div className="relative w-full h-full av-hover-zoom-target">
+          <div className="relative w-full h-full av-cover-media">
             <div
               ref={parallaxRef}
               className={`w-full will-change-transform ${

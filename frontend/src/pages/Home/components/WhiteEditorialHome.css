@@ -157,7 +157,6 @@
   height: 100%;
   overflow: hidden;
   border-radius: 6px;
-  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .av-hcat-parallax-layer {
@@ -167,14 +166,6 @@
   left: -8%;
   width: 116%;
   height: 100%;
-}
-
-.av-hcat-title {
-  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.av-hcat-arrow {
-  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .av-hcat-hud {
@@ -246,42 +237,6 @@
     padding: 0;
     margin-top: 0;
     pointer-events: none;
-  }
-}
-
-/* Desktop Hover Micro-Interactions (Zoom 1.04, Arrow +45deg, Title -6px) */
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .av-hcat-zoom-layer,
-  .av-hcat-title,
-  .av-hcat-arrow {
-    will-change: transform;
-  }
-  .av-hcat-card:hover .av-hcat-zoom-layer,
-  .av-hcat-card:focus-visible .av-hcat-zoom-layer {
-    transform: scale3d(1.04, 1.04, 1);
-  }
-
-  .av-hcat-card:hover .av-hcat-title,
-  .av-hcat-card:focus-visible .av-hcat-title,
-  .av-hcat-end-card:hover .av-hcat-title,
-  .av-hcat-end-card:focus-visible .av-hcat-title {
-    transform: translate3d(0, -6px, 0);
-  }
-
-  .av-hcat-card:hover .av-hcat-arrow,
-  .av-hcat-card:focus-visible .av-hcat-arrow,
-  .av-hcat-end-card:hover .av-hcat-arrow,
-  .av-hcat-end-card:focus-visible .av-hcat-arrow {
-    transform: rotate(45deg);
-  }
-
-  .av-cat-row .av-cat-arrow {
-    transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .av-cat-row:hover .av-cat-arrow,
-  .av-cat-row:focus-visible .av-cat-arrow {
-    transform: translate3d(4px, -2px, 0) rotate(45deg);
   }
 }
 

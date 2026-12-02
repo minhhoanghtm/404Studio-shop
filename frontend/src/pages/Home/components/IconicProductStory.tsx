@@ -202,34 +202,36 @@ export const IconicProductStory: React.FC = () => {
 
           {/* Right Column: Layered Scrubbed Image Frame (Bottom-up clip-path transition) */}
           <div className="lg:col-span-6 lg:col-start-7">
-            <div className="relative w-full aspect-[4/5] max-h-[600px] overflow-hidden bg-[#22201D]">
-              {STORY_CHAPTERS.map((chapter, idx) => (
-                <div
-                  key={chapter.id}
-                  ref={(el) => {
-                    photoClipRefs.current[idx] = el;
-                  }}
-                  style={
-                    idx > 0
-                      ? { clipPath: 'inset(100% 0% 0% 0%)', zIndex: idx + 1 }
-                      : { zIndex: 1 }
-                  }
-                  className="absolute inset-0 w-full h-full overflow-hidden will-change-[clip-path]"
-                >
-                  <img
+            <div className="av-cover-frame relative w-full aspect-[4/5] max-h-[600px] overflow-hidden rounded-[6px] bg-[#22201D]">
+              <div className="av-cover-media relative w-full h-full">
+                {STORY_CHAPTERS.map((chapter, idx) => (
+                  <div
+                    key={chapter.id}
                     ref={(el) => {
-                      photoImgRefs.current[idx] = el;
+                      photoClipRefs.current[idx] = el;
                     }}
-                    src={chapter.image}
-                    alt={chapter.alt}
-                    width={1200}
-                    height={1500}
-                    loading="eager"
-                    decoding="async"
-                    className="w-full h-full object-cover object-center will-change-transform"
-                  />
-                </div>
-              ))}
+                    style={
+                      idx > 0
+                        ? { clipPath: 'inset(100% 0% 0% 0%)', zIndex: idx + 1 }
+                        : { zIndex: 1 }
+                    }
+                    className="absolute inset-0 w-full h-full overflow-hidden will-change-[clip-path]"
+                  >
+                    <img
+                      ref={(el) => {
+                        photoImgRefs.current[idx] = el;
+                      }}
+                      src={chapter.image}
+                      alt={chapter.alt}
+                      width={1200}
+                      height={1500}
+                      loading="eager"
+                      decoding="async"
+                      className="w-full h-full object-cover object-center will-change-transform"
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>

@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Clock } from 'lucide-react';
 import { JournalArticle } from '../../../shared/types';
+import { CoverImageFrame } from '../../../shared/components/CoverImageFrame';
 
 interface JournalCardProps {
   article: JournalArticle;
@@ -10,20 +11,22 @@ interface JournalCardProps {
 export const JournalCard: React.FC<JournalCardProps> = ({ article }) => {
   return (
     <article className="group flex flex-col space-y-4">
-      <Link
-        to={`/journal/${article.slug}`}
-        className="relative aspect-[16/10] overflow-hidden rounded-xl bg-[var(--bg-alt)] border border-[var(--border)] block shadow-sm"
-      >
-        <img
+      <Link to={`/journal/${article.slug}`} className="block">
+        <CoverImageFrame
           src={article.coverImage}
           alt={article.title}
-          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-        />
-        <div className="absolute top-3 left-3">
-          <span className="px-2.5 py-1 rounded bg-[var(--surface)]/90 backdrop-blur-md text-[10px] font-mono uppercase tracking-widest text-[var(--accent)] border border-[var(--border)] shadow-sm">
-            {article.category}
-          </span>
-        </div>
+          className="aspect-[16/10] rounded-xl bg-[var(--bg-alt)] border border-[var(--border)] shadow-sm"
+        >
+          <div
+            aria-hidden="true"
+            className="av-cover-scrim absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none"
+          />
+          <div className="absolute top-3 left-3 z-10">
+            <span className="px-2.5 py-1 rounded bg-[var(--surface)]/90 backdrop-blur-md text-[10px] font-mono uppercase tracking-widest text-[var(--accent)] border border-[var(--border)] shadow-sm">
+              {article.category}
+            </span>
+          </div>
+        </CoverImageFrame>
       </Link>
 
       <div className="flex items-center gap-3 text-[11px] font-mono text-[var(--text-muted)]">

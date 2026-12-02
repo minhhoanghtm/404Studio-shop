@@ -5,6 +5,7 @@ import { productsApi } from '@/shared/api';
 import { adaptBackendProduct } from '@/shared/utils/productAdapter';
 import { Product } from '@/shared/types';
 import { ProductCard } from '@/shared/components/ProductCard';
+import { CoverImageFrame } from '@/shared/components/CoverImageFrame';
 import { ArrowLeft, Sparkles } from 'lucide-react';
 
 export const CollectionDetailPage: React.FC = () => {
@@ -93,16 +94,12 @@ export const CollectionDetailPage: React.FC = () => {
           {/* Lookbook Preview Mosaic */}
           <div className="lg:col-span-6 grid grid-cols-2 gap-3 sm:gap-4">
             {collection.lookbookImages.slice(0, 4).map((img, i) => (
-              <div
+              <CoverImageFrame
                 key={i}
-                className="aspect-[3/4] rounded-xl overflow-hidden bg-[var(--bg-alt)] border border-[var(--border)] shadow-md"
-              >
-                <img
-                  src={img}
-                  alt={`Lookbook số ${i + 1}`}
-                  className="w-full h-full object-cover"
-                />
-              </div>
+                src={img}
+                alt={`Lookbook số ${i + 1}`}
+                className="aspect-[3/4] rounded-xl bg-[var(--bg-alt)] border border-[var(--border)] shadow-md"
+              />
             ))}
           </div>
         </div>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { JOURNAL_ARTICLES } from '@/shared/data/journal';
+import { CoverImageFrame } from '@/shared/components/CoverImageFrame';
 import { ArrowLeft, Clock, Calendar, User } from 'lucide-react';
 
 export const JournalDetailPage: React.FC = () => {
@@ -44,13 +45,11 @@ export const JournalDetailPage: React.FC = () => {
         </div>
 
         {/* Cover Photo */}
-        <div className="aspect-[16/9] rounded-2xl overflow-hidden bg-[var(--bg-alt)] border border-[var(--border)] shadow-xl">
-          <img
-            src={article.coverImage}
-            alt={article.title}
-            className="w-full h-full object-cover"
-          />
-        </div>
+        <CoverImageFrame
+          src={article.coverImage}
+          alt={article.title}
+          className="aspect-[16/9] rounded-2xl bg-[var(--bg-alt)] border border-[var(--border)] shadow-xl"
+        />
 
         {/* Article Body */}
         <div className="space-y-10 text-[var(--text-muted)] text-sm sm:base leading-relaxed font-sans font-light">

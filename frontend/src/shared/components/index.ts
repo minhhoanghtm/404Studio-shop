@@ -18,3 +18,4 @@ export * from './AtelierPrimitives';
 export * from './profile';
 export * from './ReviewModal';
 export * from './ReviewLightbox';
+export * from './CoverImageFrame';

@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { JOURNAL_ARTICLES } from '@/shared/data/journal';
 import { JournalCard } from './components/JournalCard';
+import { CoverImageFrame } from '@/shared/components/CoverImageFrame';
 import { ArrowRight, Sparkles } from 'lucide-react';
 
 export const JournalPage: React.FC = () => {
@@ -28,12 +29,17 @@ export const JournalPage: React.FC = () => {
         {featured && (
           <div className="border border-[var(--border)] rounded-2xl overflow-hidden bg-[var(--surface)] grid grid-cols-1 lg:grid-cols-12 gap-8 items-center shadow-xl">
             <div className="lg:col-span-7 aspect-[16/10] overflow-hidden bg-[var(--bg-alt)]">
-              <Link to={`/journal/${featured.slug}`} className="block w-full h-full group">
-                <img
+              <Link to={`/journal/${featured.slug}`} className="block w-full h-full">
+                <CoverImageFrame
                   src={featured.coverImage}
                   alt={featured.title}
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                />
+                  className="w-full h-full rounded-none"
+                >
+                  <div
+                    aria-hidden="true"
+                    className="av-cover-scrim absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent pointer-events-none"
+                  />
+                </CoverImageFrame>
               </Link>
             </div>
             <div className="lg:col-span-5 p-8 sm:p-12 space-y-6">

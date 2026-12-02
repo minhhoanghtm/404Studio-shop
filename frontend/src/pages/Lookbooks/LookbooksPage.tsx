@@ -4,6 +4,7 @@ import { Sparkles, ArrowRight, Eye, ShoppingBag, X } from 'lucide-react';
 import { lookbooksApi } from '@/shared/api';
 import { formatCurrency } from '@/shared/utils/formatters';
 import { useModal, ModalPortal } from '@/shared/context/ModalContext';
+import { CoverImageFrame } from '@/shared/components/CoverImageFrame';
 
 interface LookbookItem {
   id: string;
@@ -151,16 +152,15 @@ export const LookbooksPage: React.FC = () => {
               } gap-8 lg:gap-16 items-center`}
             >
               {/* Image with overlay action */}
-              <div className="w-full lg:w-3/5 relative group overflow-hidden border border-[var(--border)] rounded-2xl shadow-xl bg-[var(--bg-alt)]">
-                <img
-                  src={lb.coverImage}
-                  alt={lb.title}
-                  className="w-full aspect-[16/10] sm:aspect-[16/9] object-cover transition-transform duration-700 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent opacity-80 group-hover:opacity-60 transition-opacity" />
+              <CoverImageFrame
+                src={lb.coverImage}
+                alt={lb.title}
+                className="w-full lg:w-3/5 aspect-[16/10] sm:aspect-[16/9] border border-[var(--border)] rounded-2xl shadow-xl bg-[var(--bg-alt)]"
+              >
+                <div className="av-cover-scrim absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent opacity-80 pointer-events-none" />
 
-                <div className="absolute bottom-6 left-6 right-6 flex items-end justify-between">
-                  <div className="text-white">
+                <div className="absolute bottom-6 left-6 right-6 flex items-end justify-between z-10">
+                  <div className="av-cover-caption text-white">
                     <span className="text-[11px] font-mono uppercase tracking-widest text-[#d4af37] block mb-1">
                       {lb.season} • {lb.year}
                     </span>
@@ -178,7 +178,7 @@ export const LookbooksPage: React.FC = () => {
                     <span>Xem Sản Phẩm</span>
                   </button>
                 </div>
-              </div>
+              </CoverImageFrame>
 
               {/* Text Description */}
               <div className="w-full lg:w-2/5 space-y-4">

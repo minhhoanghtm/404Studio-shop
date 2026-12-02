@@ -394,23 +394,21 @@ const FramelessProductCard: React.FC<FramelessProductCardProps> = ({
   }, [imageUrl]);
 
   return (
-    <article className="av-product-stagger-card av-hover-zoom-card w-[74vw] sm:w-[calc(50%-12px)] lg:w-[calc(25%-24px)] min-w-[240px] shrink-0 snap-start will-change-transform">
+    <article className="av-product-stagger-card w-[74vw] sm:w-[calc(50%-12px)] lg:w-[calc(25%-24px)] min-w-[240px] shrink-0 snap-start will-change-transform">
       <Link to={`/products/${product.slug}`} className="block space-y-4">
-        <div className="relative aspect-[3/4] overflow-hidden bg-[#EFECE4]">
-          <div className="w-full h-full av-hover-zoom-target">
-            <img
-              src={imgSrc}
-              alt={product.name}
-              width={600}
-              height={800}
-              loading="lazy"
-              decoding="async"
-              onError={() => {
-                if (imgSrc !== fallbackUrl) setImgSrc(fallbackUrl);
-              }}
-              className="w-full h-full object-cover"
-            />
-          </div>
+        <div className="av-cover-frame relative aspect-[3/4] overflow-hidden rounded-[6px] bg-[#EFECE4]">
+          <img
+            src={imgSrc}
+            alt={product.name}
+            width={600}
+            height={800}
+            loading="lazy"
+            decoding="async"
+            onError={() => {
+              if (imgSrc !== fallbackUrl) setImgSrc(fallbackUrl);
+            }}
+            className="av-cover-media block w-full h-full object-cover"
+          />
         </div>
 
         <div className="space-y-1">

@@ -494,7 +494,7 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
             imgEl.dataset.fallbackApplied = 'true';
             imgEl.src = REVIEW_PORTRAIT_FALLBACKS[0];
           }}
-          className="w-full h-full object-cover select-none pointer-events-none block"
+          className="av-cover-media w-full h-full object-cover select-none pointer-events-none block"
         />
 
         {/* Side card scrim inside overflow-hidden card so neighbor cards never overlap or bleed */}
@@ -646,7 +646,7 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
                         opacity: 1,
                         willChange: 'auto',
                       }}
-                      className={`editorial-dark-card absolute bottom-0 left-1/2 overflow-hidden bg-[#EAE4D8] ${
+                      className={`av-cover-frame editorial-dark-card absolute bottom-0 left-1/2 overflow-hidden rounded-[6px] bg-[#EAE4D8] ${
                         isCenter ? 'cursor-default' : 'cursor-pointer'
                       }`}
                     >
@@ -692,7 +692,7 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
                         willChange: isTransitioning ? 'transform' : 'auto',
                         transition: `transform ${TRANSITION_MS}ms ${CARD_EASING}, opacity ${TRANSITION_MS}ms ${CARD_EASING}`,
                       }}
-                      className={`editorial-dark-card absolute bottom-0 left-1/2 overflow-hidden bg-[#EAE4D8] ${
+                      className={`av-cover-frame editorial-dark-card absolute bottom-0 left-1/2 overflow-hidden rounded-[6px] bg-[#EAE4D8] ${
                         isCenter ? 'cursor-default' : 'cursor-pointer'
                       }`}
                     >

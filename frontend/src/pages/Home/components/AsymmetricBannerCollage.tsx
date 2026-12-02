@@ -138,7 +138,7 @@ export const AsymmetricBannerCollage: React.FC = () => {
           {/* Frame 1: Left Tall Portrait (7 Cols) */}
           <Link
             to="/products?category=women"
-            className="av-collage-card av-cat-row av-hover-zoom-card editorial-dark-card lg:col-span-7 relative min-h-[440px] sm:min-h-[540px] lg:min-h-[640px] flex flex-col bg-[#EAE4D8] will-change-transform"
+            className="av-collage-card av-cover-frame editorial-dark-card lg:col-span-7 relative min-h-[440px] sm:min-h-[540px] lg:min-h-[640px] flex flex-col overflow-hidden rounded-[6px] bg-[#EAE4D8] will-change-transform"
           >
             <RevealImage
               src="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&fm=webp&w=1400&h=1200&q=85"
@@ -151,17 +151,17 @@ export const AsymmetricBannerCollage: React.FC = () => {
             >
               <div
                 aria-hidden="true"
-                className="absolute inset-0 pointer-events-none z-[1]"
+                className="av-cover-scrim absolute inset-0 pointer-events-none z-[1]"
                 style={{
                   background:
                     'linear-gradient(to top, rgba(18, 17, 15, 0.72) 0%, rgba(18, 17, 15, 0.18) 38%, transparent 65%)',
                 }}
               />
               <div className="relative z-10 flex items-end justify-between gap-4">
-                <h3 className="font-serif font-light text-[clamp(1.75rem,2.6vw,2.5rem)] text-[#FAF8F3] leading-[1.1] tracking-[-0.01em]">
+                <h3 className="av-cover-caption font-serif font-light text-[clamp(1.75rem,2.6vw,2.5rem)] text-[#FAF8F3] leading-[1.1] tracking-[-0.01em]">
                   Trang phục Nữ
                 </h3>
-                <ArrowUpRight className="av-cat-arrow w-6 h-6 text-[#FAF8F3] stroke-[1.4] shrink-0" />
+                <ArrowUpRight className="av-cover-arrow w-6 h-6 text-[#FAF8F3] stroke-[1.4] shrink-0" />
               </div>
             </RevealImage>
           </Link>
@@ -171,7 +171,7 @@ export const AsymmetricBannerCollage: React.FC = () => {
             {/* Frame 2: Menswear Tailoring */}
             <Link
               to="/products?category=men"
-              className="av-collage-card av-cat-row av-hover-zoom-card editorial-dark-card relative min-h-[280px] lg:flex-[1.15] flex flex-col bg-[#EAE4D8] will-change-transform"
+              className="av-collage-card av-cover-frame editorial-dark-card relative min-h-[280px] lg:flex-[1.15] flex flex-col overflow-hidden rounded-[6px] bg-[#EAE4D8] will-change-transform"
             >
               <RevealImage
                 src="https://images.unsplash.com/photo-1593030761757-71fae45fa0e7?auto=format&fit=crop&fm=webp&w=1000&h=800&q=85"
@@ -184,17 +184,17 @@ export const AsymmetricBannerCollage: React.FC = () => {
               >
                 <div
                   aria-hidden="true"
-                  className="absolute inset-0 pointer-events-none z-[1]"
+                  className="av-cover-scrim absolute inset-0 pointer-events-none z-[1]"
                   style={{
                     background:
                       'linear-gradient(to top, rgba(18, 17, 15, 0.72) 0%, rgba(18, 17, 15, 0.16) 42%, transparent 70%)',
                   }}
                 />
                 <div className="relative z-10 flex items-end justify-between gap-4">
-                  <h3 className="font-serif font-light text-[clamp(1.5rem,2.1vw,2rem)] text-[#FAF8F3] leading-[1.12]">
+                  <h3 className="av-cover-caption font-serif font-light text-[clamp(1.5rem,2.1vw,2rem)] text-[#FAF8F3] leading-[1.12]">
                     Âu phục Nam
                   </h3>
-                  <ArrowUpRight className="av-cat-arrow w-5 h-5 text-[#FAF8F3] stroke-[1.4] shrink-0" />
+                  <ArrowUpRight className="av-cover-arrow w-5 h-5 text-[#FAF8F3] stroke-[1.4] shrink-0" />
                 </div>
               </RevealImage>
             </Link>
@@ -202,7 +202,7 @@ export const AsymmetricBannerCollage: React.FC = () => {
             {/* Frame 3: Handcrafted Leather */}
             <Link
               to="/products?category=accessories"
-              className="av-collage-card av-cat-row av-hover-zoom-card editorial-dark-card relative min-h-[240px] lg:flex-[0.85] flex flex-col bg-[#EAE4D8] will-change-transform"
+              className="av-collage-card av-cover-frame editorial-dark-card relative min-h-[240px] lg:flex-[0.85] flex flex-col overflow-hidden rounded-[6px] bg-[#EAE4D8] will-change-transform"
             >
               <RevealImage
                 src="https://images.unsplash.com/photo-1594223274512-ad4803739b7c?auto=format&fit=crop&fm=webp&w=1000&h=750&q=85"
@@ -215,17 +215,17 @@ export const AsymmetricBannerCollage: React.FC = () => {
               >
                 <div
                   aria-hidden="true"
-                  className="absolute inset-0 pointer-events-none z-[1]"
+                  className="av-cover-scrim absolute inset-0 pointer-events-none z-[1]"
                   style={{
                     background:
                       'linear-gradient(to top, rgba(18, 17, 15, 0.72) 0%, rgba(18, 17, 15, 0.16) 42%, transparent 70%)',
                   }}
                 />
                 <div className="relative z-10 flex items-end justify-between gap-4">
-                  <h3 className="font-serif font-light text-[clamp(1.5rem,2.1vw,2rem)] text-[#FAF8F3] leading-[1.12]">
+                  <h3 className="av-cover-caption font-serif font-light text-[clamp(1.5rem,2.1vw,2rem)] text-[#FAF8F3] leading-[1.12]">
                     Đồ da thủ công
                   </h3>
-                  <ArrowUpRight className="av-cat-arrow w-5 h-5 text-[#FAF8F3] stroke-[1.4] shrink-0" />
+                  <ArrowUpRight className="av-cover-arrow w-5 h-5 text-[#FAF8F3] stroke-[1.4] shrink-0" />
                 </div>
               </RevealImage>
             </Link>
