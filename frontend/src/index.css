@@ -12,6 +12,7 @@
 [data-theme="light"],
 html.light {
   /* 1. Atelier Vérité Unified Design Tokens (WCAG AA Compliant >= 4.5:1) */
+  --header-h: 108px;
   --bg-page: #FAF8F3;
   --bg-card: #FFFFFF;
   --bg-overlay: rgba(18, 18, 23, 0.65);
@@ -1023,6 +1024,12 @@ html.dark .atelier-skeleton {
 }
 
 @media (max-width: 600px) {
+  :root,
+  [data-theme="light"],
+  html.light {
+    --header-h: 100px;
+  }
+
   .atelier-nav {
     height: 64px;
   }

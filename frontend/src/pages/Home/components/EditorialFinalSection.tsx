@@ -84,7 +84,7 @@ export const EditorialFinalSection: React.FC = () => {
       id="editorial-final"
       data-testid="section-editorial-final"
       aria-labelledby="editorial-final-heading"
-      className="w-full bg-[#F4F0E8] text-[#1A1A17] py-24 lg:py-[140px]"
+      className="w-full bg-[#F4F0E8] text-[#1A1A17] pt-[clamp(24px,4vh,40px)] pb-24 lg:pb-[120px]"
     >
       <div className="max-w-[1360px] mx-auto px-6 sm:px-8 lg:px-12">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-12 items-center">

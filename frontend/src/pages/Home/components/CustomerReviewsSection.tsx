@@ -80,13 +80,13 @@ export const toWebpUrl = (url: string): string => {
 export const getSlotScale = (absSlot: number, isMobile: boolean): number => {
   if (isMobile) {
     if (absSlot === 0) return 1.0;
-    if (absSlot === 1) return 0.86;
-    return 0.74;
+    if (absSlot === 1) return 0.84;
+    return 0.72;
   }
   if (absSlot === 0) return 1.0;
   if (absSlot === 1) return 0.84;
-  if (absSlot === 2) return 0.7;
-  return 0.58;
+  if (absSlot === 2) return 0.68;
+  return 0.56;
 };
 
 export const computeSlotTranslateX = (
@@ -108,7 +108,7 @@ export const computeSlotTranslateX = (
 };
 
 const getInitialStageWidth = (winWidth: number): number => {
-  if (winWidth >= 1024) return Math.max(320, Math.min(winWidth, 1360) - 96);
+  if (winWidth >= 1024) return Math.max(320, Math.min(winWidth, 1680) - 96);
   if (winWidth >= 768) return Math.max(320, winWidth - 64);
   return Math.max(320, winWidth);
 };
@@ -141,11 +141,16 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
   const [windowWidth, setWindowWidth] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1440
   );
-  const [stageWidth, setStageWidth] = useState(() =>
-    typeof window !== 'undefined' ? getInitialStageWidth(window.innerWidth) : 1264
+  const [viewportHeight, setViewportHeight] = useState(() =>
+    typeof window !== 'undefined' ? window.innerHeight : 900
   );
+  const [stageWidth, setStageWidth] = useState(() =>
+    typeof window !== 'undefined' ? getInitialStageWidth(window.innerWidth) : 1344
+  );
+  const [slotHeight, setSlotHeight] = useState(0);
 
   const sectionRef = useRef<HTMLElement>(null);
+  const stageSlotRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const remainingMsRef = useRef<number>(AUTOPLAY_MS);
   const timerStartedAtRef = useRef<number | null>(null);
@@ -160,10 +165,14 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
     const handleResize = () => {
       const nextWin = window.innerWidth;
       setWindowWidth(nextWin);
+      setViewportHeight(window.innerHeight);
       if (stageRef.current && stageRef.current.clientWidth > 0) {
         setStageWidth(stageRef.current.clientWidth);
       } else {
         setStageWidth(getInitialStageWidth(nextWin));
+      }
+      if (stageSlotRef.current && stageSlotRef.current.clientHeight > 0) {
+        setSlotHeight(stageSlotRef.current.clientHeight);
       }
     };
     window.addEventListener('resize', handleResize);
@@ -298,22 +307,27 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
   const hasEnoughReviews = total >= 3;
   const activeIndex = total > 0 ? ((virtualIndex % total) + total) % total : 0;
 
-  // Measure actual carousel stage width so gaps remain exact 8px on all viewports
+  // Measure actual carousel stage width and available slot height so cards stay 3:4 within 1 viewport
   useEffect(() => {
     if (loading || !hasEnoughReviews) return;
-    const node = stageRef.current;
-    if (!node) return;
+    const stageNode = stageRef.current;
+    const slotNode = stageSlotRef.current;
+    if (!stageNode && !slotNode) return;
 
     const measure = () => {
-      if (node.clientWidth > 0) {
-        setStageWidth(node.clientWidth);
+      if (stageNode && stageNode.clientWidth > 0) {
+        setStageWidth(stageNode.clientWidth);
+      }
+      if (slotNode && slotNode.clientHeight > 0) {
+        setSlotHeight(slotNode.clientHeight);
       }
     };
     measure();
 
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
-    observer.observe(node);
+    if (stageNode) observer.observe(stageNode);
+    if (slotNode) observer.observe(slotNode);
     return () => observer.disconnect();
   }, [loading, hasEnoughReviews]);
 
@@ -450,12 +464,19 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
 
   const isMobile = windowWidth < 768;
   const isTablet = windowWidth >= 768 && windowWidth < 1024;
-  const cardWidth = isMobile
-    ? Math.max(220, Math.min(276, Math.round(stageWidth * 0.72)))
+  const targetHeightVh = Math.round(viewportHeight * (isMobile ? 0.46 : 0.5));
+  const maxHeightFromWidth = isMobile
+    ? Math.round(Math.min(276, stageWidth * 0.72) * (4 / 3))
     : isTablet
-      ? Math.max(220, Math.min(276, Math.floor(stageWidth * 0.36)))
-      : Math.max(200, Math.min(300, Math.floor((stageWidth - CARD_GAP * 4) / 4.08)));
-  const cardHeight = Math.round((cardWidth * 4) / 3);
+      ? Math.round(Math.min(290, stageWidth * 0.36) * (4 / 3))
+      : Math.round(((stageWidth - CARD_GAP * 4) / 4.04) * (4 / 3));
+  const estChromeAndHeader = isMobile ? 280 : Math.max(185, Math.round(viewportHeight * 0.25));
+  const maxHeightFromViewport = Math.max(240, viewportHeight - (isMobile ? 100 : 108) - estChromeAndHeader);
+  const cardHeight = Math.max(
+    240,
+    Math.min(targetHeightVh, maxHeightFromWidth, maxHeightFromViewport)
+  );
+  const cardWidth = Math.round((cardHeight * 3) / 4);
 
   const renderCardContent = (
     rev: FeaturedReviewItem & { resolvedPhoto: string },
@@ -515,24 +536,24 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
             pointerEvents: isCenter ? 'auto' : 'none',
             transition: overlayTransition,
           }}
-          className="absolute inset-x-0 bottom-0 p-5 sm:p-6 flex flex-col justify-end bg-gradient-to-t from-black/90 via-black/60 to-transparent z-20"
+          className="absolute inset-x-0 bottom-0 p-4 sm:p-5 flex flex-col justify-end bg-gradient-to-t from-black/90 via-black/60 to-transparent z-20"
         >
-          <div className="flex items-center gap-1 text-[#C2A878] mb-2">
+          <div className="flex items-center gap-1 text-[#C2A878] mb-1.5">
             {[...Array(5)].map((_, s) => (
               <Star
                 key={s}
-                className={`w-3.5 h-3.5 ${
+                className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${
                   s < (rev.rating || 5) ? 'fill-current text-[#C2A878]' : 'text-white/25'
                 }`}
               />
             ))}
           </div>
 
-          <p className="font-serif italic font-light text-[15px] sm:text-[16px] text-[#FAF8F3] leading-[1.45] line-clamp-2">
+          <p className="font-serif italic font-light text-[13.5px] sm:text-[15px] text-[#FAF8F3] leading-[1.4] line-clamp-2">
             &ldquo;{rev.comment}&rdquo;
           </p>
 
-          <p className="font-sans text-[13px] sm:text-[14px] text-[#D8D2C5] mt-2">
+          <p className="font-sans text-[12.5px] sm:text-[13.5px] text-[#D8D2C5] mt-1.5">
             {shortName}
           </p>
 
@@ -540,10 +561,10 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
             to={productUrl}
             tabIndex={isCenter ? 0 : -1}
             onClick={(e) => e.stopPropagation()}
-            className="mt-3 pt-3 border-t border-white/20 flex items-center justify-between gap-2 text-[#FAF8F3] hover:opacity-80 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className="mt-2.5 pt-2.5 border-t border-white/20 flex items-center justify-between gap-2 text-[#FAF8F3] hover:opacity-80 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
           >
-            <span className="font-sans text-[13px] sm:text-[14px] truncate">{product.name}</span>
-            <span className="font-sans text-[13px] sm:text-[14px] text-[#D8D2C5] av-num-tabular shrink-0 inline-flex items-center gap-1">
+            <span className="font-sans text-[12.5px] sm:text-[13.5px] truncate">{product.name}</span>
+            <span className="font-sans text-[12.5px] sm:text-[13.5px] text-[#D8D2C5] av-num-tabular shrink-0 inline-flex items-center gap-1">
               {productPrice > 0 ? formatCurrency(productPrice) : ''}
               <ArrowUpRight className="w-3.5 h-3.5 stroke-[1.5]" />
             </span>
@@ -568,55 +589,60 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
       aria-labelledby="customer-reviews-heading"
       tabIndex={0}
       onKeyDown={handleKeyDown}
-      className="w-full py-24 lg:py-[140px] bg-[#FAF8F3] text-[#1A1A17] relative overflow-hidden focus:outline-none"
+      className="av-reviews-viewport-section w-full bg-[#FAF8F3] text-[#1A1A17] relative overflow-hidden focus:outline-none flex flex-col justify-center"
     >
-      <div className="max-w-[1360px] mx-auto px-6 sm:px-8 lg:px-12">
-        {/* Centered Header */}
-        <div className="text-center max-w-xl mx-auto mb-10 lg:mb-12 space-y-3.5">
+      <div className="w-full max-w-[1600px] mx-auto px-6 sm:px-8 lg:px-12 shrink-0">
+        {/* Compact Centered Header (<= ~20vh) */}
+        <div className="text-center max-w-2xl mx-auto">
           <MaskHeading
             as="h2"
             id="customer-reviews-heading"
-            lines={['Khách hàng', 'mặc Atelier']}
-            className="font-serif font-light text-[clamp(2.25rem,3.8vw,3.5rem)] leading-[1.06] tracking-[-0.02em] text-[#1A1A17]"
+            lines={['Khách hàng mặc Atelier']}
+            className="font-serif font-light text-[clamp(30px,4.8vh,52px)] leading-[1.06] tracking-[-0.02em] text-[#1A1A17]"
           />
-          <p className="font-sans text-[15px] lg:text-base text-[#6E685F] leading-[1.6] font-normal">
+          <p className="font-sans text-[14px] lg:text-[15px] text-[#6E685F] leading-[1.45] font-normal mt-2">
             Khoảnh khắc đời thường của khách hàng cùng trang phục Atelier.
           </p>
-          <div className="pt-1">
-            <MagneticLink to="/lookbooks" variant="outline-dark">
+          <div className="mt-3 sm:mt-4">
+            <MagneticLink
+              to="/lookbooks"
+              variant="outline-dark"
+              className="!min-h-[38px] h-[40px] !py-2 !px-6 !text-[11px]"
+            >
               <span>Xem Lookbook</span>
-              <ArrowUpRight className="w-4 h-4 stroke-[1.5]" />
+              <ArrowUpRight className="w-3.5 h-3.5 stroke-[1.5]" />
             </MagneticLink>
           </div>
         </div>
-
-        {loading && (
-          <div className="w-full h-[420px] flex items-end justify-center gap-2 animate-pulse">
-            <div className="hidden lg:block w-[210px] aspect-[3/4] bg-[#EFECE4]" />
-            <div className="hidden sm:block w-[252px] aspect-[3/4] bg-[#EFECE4]" />
-            <div className="w-[270px] sm:w-[300px] aspect-[3/4] bg-[#EFECE4]" />
-            <div className="hidden sm:block w-[252px] aspect-[3/4] bg-[#EFECE4]" />
-            <div className="hidden lg:block w-[210px] aspect-[3/4] bg-[#EFECE4]" />
-          </div>
-        )}
       </div>
 
+      {loading && (
+        <div className="mt-[clamp(16px,3vh,32px)] flex-1 min-h-0 w-full max-w-[1600px] mx-auto px-6 sm:px-8 lg:px-12 flex items-end justify-center gap-2 animate-pulse">
+          <div className="hidden lg:block h-[34vh] aspect-[3/4] bg-[#EFECE4]" />
+          <div className="hidden sm:block h-[42vh] aspect-[3/4] bg-[#EFECE4]" />
+          <div className="h-[50vh] aspect-[3/4] bg-[#EFECE4]" />
+          <div className="hidden sm:block h-[42vh] aspect-[3/4] bg-[#EFECE4]" />
+          <div className="hidden lg:block h-[34vh] aspect-[3/4] bg-[#EFECE4]" />
+        </div>
+      )}
+
       {!loading && total >= 3 && (
-        <div className="w-full max-w-[1360px] mx-auto px-0 md:px-8 lg:px-12">
-          <div
-            ref={stageRef}
-            data-testid="reviews-carousel-stage"
-            data-active-index={activeIndex}
-            data-autoplay-active={isAutoplayActive ? 'true' : 'false'}
-            onMouseEnter={handleStageMouseEnter}
-            onMouseLeave={handleStageMouseLeave}
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
-            onTouchCancel={handleTouchEnd}
-            style={{ height: cardHeight }}
-            className="relative w-full overflow-hidden select-none touch-pan-y"
-          >
+        <div className="mt-[clamp(16px,3vh,32px)] w-full max-w-[1680px] mx-auto px-0 md:px-8 lg:px-12 shrink-0 flex flex-col justify-center">
+          <div ref={stageSlotRef} className="w-full flex items-end justify-center">
+            <div
+              ref={stageRef}
+              data-testid="reviews-carousel-stage"
+              data-active-index={activeIndex}
+              data-autoplay-active={isAutoplayActive ? 'true' : 'false'}
+              onMouseEnter={handleStageMouseEnter}
+              onMouseLeave={handleStageMouseLeave}
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+              onTouchCancel={handleTouchEnd}
+              style={{ height: cardHeight }}
+              className="relative w-full overflow-hidden select-none touch-pan-y"
+            >
             {reducedMotion
               ? reducedMotionSlots.map((slot) => {
                   const vIdx = virtualIndex + slot;
@@ -700,6 +726,7 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
                     </div>
                   );
                 })}
+            </div>
           </div>
 
           {/* Non-interactive progress indicator bar */}
@@ -708,7 +735,7 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
             role="status"
             aria-live="polite"
             aria-label={`Đánh giá ${activeIndex + 1} trên ${total}`}
-            className="flex items-center justify-center gap-2 mt-7 pointer-events-none select-none"
+            className="flex items-center justify-center gap-2 mt-4 shrink-0 pointer-events-none select-none"
           >
             {reviews.map((rev, i) => {
               const isCurrent = i === activeIndex;

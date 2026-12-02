@@ -273,6 +273,15 @@
   }
 }
 
+.av-reviews-viewport-section {
+  height: calc(100svh - var(--header-h, 108px));
+  min-height: calc(100svh - var(--header-h, 108px));
+  max-height: calc(100svh - var(--header-h, 108px));
+  padding-top: clamp(20px, 4vh, 48px);
+  padding-bottom: clamp(14px, 2.2vh, 24px);
+  scroll-margin-top: var(--header-h, 108px);
+}
+
 .av-review-progress-fill {
   transform-origin: left center;
   animation-name: avReviewProgressFill;
