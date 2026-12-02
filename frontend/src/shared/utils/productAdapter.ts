@@ -96,11 +96,13 @@ export function adaptBackendProduct(raw: any): Product {
   if (Array.isArray(raw.variants) && raw.variants.length > 0) {
     for (const v of raw.variants) {
       const color = String(v.color || v.colorName || 'Mặc định');
-      const sizeName = String(v.size || 'F');
-      const stock = typeof v.available_stock === 'number' ? v.available_stock : (typeof v.stock === 'number' ? v.stock : 10);
-      const inStock = stock > 0;
       const variantId = String(v._id || v.id || '');
       const imageUrl = v.image_url || v.imageUrl;
+      const variantExtraImages = Array.isArray(v.images)
+        ? v.images
+            .map((entry: any) => (typeof entry === 'string' ? entry : entry?.url))
+            .filter(Boolean)
+        : [];
       const explicitHex =
         typeof v.color_code === 'string' && /^#[0-9A-Fa-f]{3,8}$/.test(v.color_code.trim())
           ? v.color_code.trim()
@@ -111,9 +113,64 @@ export function adaptBackendProduct(raw: any): Product {
       const variantPrice =
         typeof v.price === 'number' && v.price > 0 ? Number(v.price) : undefined;
 
+      // Support already-grouped variant entries that provide `v.sizes` directly
+      if (Array.isArray(v.sizes) && v.size === undefined) {
+        if (!variantsByColor.has(color)) {
+          const mergedImages = Array.from(
+            new Set(
+              [
+                ...(imageUrl ? [imageUrl] : []),
+                ...variantExtraImages,
+                ...displayImages,
+              ].filter(Boolean)
+            )
+          );
+          variantsByColor.set(color, {
+            id: variantId || `var_${id}_${variantsByColor.size}`,
+            colorName: color,
+            colorHex: explicitHex || getColorHex(color),
+            images: mergedImages,
+            sku: variantSku,
+            price: variantPrice,
+            sizes: [],
+          });
+        }
+        const group = variantsByColor.get(color)!;
+        for (const s of v.sizes) {
+          const sizeName = String(s.size || 'F');
+          const stock =
+            typeof s.stockCount === 'number'
+              ? s.stockCount
+              : typeof s.stock === 'number'
+              ? s.stock
+              : s.inStock === false
+              ? 0
+              : 10;
+          group.sizes.push({
+            size: sizeName,
+            inStock: s.inStock !== undefined ? Boolean(s.inStock) : stock > 0,
+            stockCount: stock,
+            variantId: s.variantId ? String(s.variantId) : variantId || undefined,
+            sku: s.sku || variantSku,
+            price: typeof s.price === 'number' ? s.price : variantPrice,
+          });
+        }
+        continue;
+      }
+
+      const sizeName = String(v.size || 'F');
+      const stock = typeof v.available_stock === 'number' ? v.available_stock : (typeof v.stock === 'number' ? v.stock : 10);
+      const inStock = stock > 0;
+
       if (!variantsByColor.has(color)) {
         const mergedImages = Array.from(
-          new Set((imageUrl ? [imageUrl, ...displayImages] : [...displayImages]).filter(Boolean))
+          new Set(
+            [
+              ...(imageUrl ? [imageUrl] : []),
+              ...variantExtraImages,
+              ...displayImages,
+            ].filter(Boolean)
+          )
         );
         variantsByColor.set(color, {
           id: variantId || `var_${id}_${variantsByColor.size}`,
@@ -124,6 +181,13 @@ export function adaptBackendProduct(raw: any): Product {
           price: variantPrice,
           sizes: [],
         });
+      } else {
+        const existingGroup = variantsByColor.get(color)!;
+        for (const extraImg of variantExtraImages) {
+          if (extraImg && !existingGroup.images.includes(extraImg)) {
+            existingGroup.images.push(extraImg);
+          }
+        }
       }
 
       const group = variantsByColor.get(color)!;

@@ -1398,3 +1398,504 @@ html.dark .metric-card-interactive:hover {
     transform: none !important;
   }
 }
+
+/* =========================================================================
+   PRODUCT DETAIL SECTION 1: EDITORIAL HORIZONTAL GALLERY & FLOATING GLASS PANEL
+   ========================================================================= */
+.av-pd-hero {
+  position: relative;
+  width: 100%;
+  background: var(--bg-page);
+  color: var(--text-primary);
+}
+
+.av-pd-gallery-viewport {
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  background: var(--bg-page);
+}
+
+.av-pd-gallery-layer {
+  transition: opacity 400ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity;
+}
+
+.av-pd-gallery-track {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  height: 100%;
+  will-change: transform;
+}
+
+.av-pd-slide {
+  position: relative;
+  flex: 0 0 auto;
+  height: 100%;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  background: var(--bg-alt);
+}
+
+.av-pd-slide-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  display: block;
+}
+
+.av-pd-progress-pill {
+  background: rgba(250, 248, 243, 0.92);
+  border: 1px solid rgba(26, 26, 23, 0.14);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+html.dark .av-pd-progress-pill,
+[data-theme="dark"] .av-pd-progress-pill {
+  background: rgba(20, 20, 25, 0.88);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* Floating Glass Purchase Panel (ONLY applied to Section 1 right panel) */
+.av-pd-glass-panel {
+  background: rgba(250, 248, 243, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 18px 48px rgba(26, 26, 23, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+html.dark .av-pd-glass-panel,
+[data-theme="dark"] .av-pd-glass-panel {
+  background: rgba(20, 20, 25, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+@supports ((backdrop-filter: blur(18px)) or (-webkit-backdrop-filter: blur(18px))) {
+  .av-pd-glass-panel {
+    background: rgba(250, 248, 243, 0.64);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+
+  html.dark .av-pd-glass-panel,
+  [data-theme="dark"] .av-pd-glass-panel {
+    background: rgba(20, 20, 25, 0.64);
+  }
+}
+
+.av-pd-glass-scroll {
+  position: relative;
+  z-index: 2;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(123, 95, 19, 0.22) transparent;
+}
+
+/* Slow border light sweep (purely transform + opacity) */
+@keyframes av-pd-sheen-sweep {
+  0% {
+    transform: translate3d(-120%, -35%, 0) rotate(22deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.42;
+  }
+  80% {
+    opacity: 0.42;
+  }
+  100% {
+    transform: translate3d(160%, 35%, 0) rotate(22deg);
+    opacity: 0;
+  }
+}
+
+.av-pd-glass-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 12px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.av-pd-glass-sheen::before {
+  content: "";
+  position: absolute;
+  top: -30%;
+  left: -40%;
+  width: 52%;
+  height: 170%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: av-pd-sheen-sweep 12s linear infinite;
+  will-change: transform, opacity;
+}
+
+html.dark .av-pd-glass-sheen::before,
+[data-theme="dark"] .av-pd-glass-sheen::before {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.12) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* Entry & micro-interaction animations (transform & opacity only) */
+@keyframes av-pd-first-scale {
+  from {
+    transform: scale(1.1);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.av-pd-first-img-enter {
+  transform-origin: center center;
+  will-change: transform;
+  animation: av-pd-first-scale 1200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes av-pd-slide-in {
+  from {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.av-pd-slide-enter {
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: av-pd-slide-in 650ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--slide-idx, 1) * 80ms) both;
+}
+
+@keyframes av-pd-panel-in {
+  from {
+    opacity: 0;
+    transform: translate3d(36px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.av-pd-panel-enter {
+  will-change: transform, opacity;
+  animation: av-pd-panel-in 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes av-pd-line-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.av-pd-title-line-mask {
+  display: block;
+  overflow: hidden;
+}
+
+.av-pd-title-line {
+  display: block;
+  will-change: transform, opacity;
+  animation: av-pd-line-up 600ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--line-idx, 0) * 90ms) both;
+}
+
+@keyframes av-pd-shake {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-6px, 0, 0);
+  }
+  40% {
+    transform: translate3d(6px, 0, 0);
+  }
+  60% {
+    transform: translate3d(-6px, 0, 0);
+  }
+  80% {
+    transform: translate3d(6px, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.av-pd-shake {
+  animation: av-pd-shake 300ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes av-pd-heart-pop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.28);
+  }
+  70% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.av-pd-heart-pop {
+  animation: av-pd-heart-pop 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Size out-of-stock diagonal strike */
+.av-pd-size-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.av-pd-size-btn--oob::after {
+  content: "";
+  position: absolute;
+  left: -15%;
+  right: -15%;
+  top: 50%;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.65;
+  transform: rotate(-32deg);
+  pointer-events: none;
+}
+
+/* Floating custom drag cursor */
+.av-pd-drag-cursor {
+  display: none;
+}
+
+.av-pd-mobile-sticky-cta {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .av-pd-hero {
+    height: calc(100svh - var(--header-h, 108px));
+    min-height: 540px;
+    max-height: calc(100svh - var(--header-h, 108px));
+    overflow: hidden;
+  }
+
+  .av-pd-gallery-viewport {
+    height: 100%;
+    width: calc(100% - clamp(360px, 40vw, 440px));
+    cursor: grab;
+  }
+
+  .av-pd-gallery-viewport.is-dragging {
+    cursor: grabbing;
+  }
+
+  .av-pd-glass-panel {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    bottom: 20px;
+    width: clamp(340px, 38vw, 400px);
+    z-index: 20;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .av-pd-glass-scroll {
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: auto;
+  }
+}
+
+@media (min-width: 1100px) {
+  .av-pd-gallery-viewport {
+    width: calc(100% - 440px);
+  }
+
+  .av-pd-glass-panel {
+    width: 400px;
+  }
+}
+
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .av-pd-gallery-viewport.is-cursor-active {
+    cursor: none;
+  }
+
+  .av-pd-gallery-viewport.is-cursor-active.is-dragging {
+    cursor: grabbing;
+  }
+
+  .av-pd-drag-cursor {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 56px;
+    height: 56px;
+    margin-left: -28px;
+    margin-top: -28px;
+    border-radius: 9999px;
+    background: rgba(26, 26, 23, 0.84);
+    color: #FAF8F3;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    pointer-events: none;
+    z-index: 40;
+    opacity: 0;
+    transition: opacity 180ms ease;
+    will-change: transform, opacity;
+  }
+
+  html.dark .av-pd-drag-cursor,
+  [data-theme="dark"] .av-pd-drag-cursor {
+    background: rgba(250, 248, 243, 0.9);
+    color: #1A1A17;
+    border-color: rgba(26, 26, 23, 0.2);
+  }
+
+  .av-pd-drag-cursor.is-visible {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 767px) {
+  .av-pd-hero {
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .av-pd-gallery-viewport {
+    width: 100%;
+    height: auto;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 16px;
+    cursor: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .av-pd-gallery-viewport::-webkit-scrollbar {
+    display: none;
+  }
+
+  .av-pd-gallery-track {
+    display: flex;
+    gap: 8px;
+    height: auto;
+    transform: none !important;
+  }
+
+  .av-pd-slide {
+    flex: 0 0 85vw;
+    width: 85vw;
+    height: auto;
+    aspect-ratio: 3 / 4;
+    scroll-snap-align: start;
+    border-radius: 6px;
+  }
+
+  .av-pd-glass-panel {
+    position: static;
+    width: 100%;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    max-height: none;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--bg-page);
+  }
+
+  html.dark .av-pd-glass-panel,
+  [data-theme="dark"] .av-pd-glass-panel {
+    background: var(--bg-page);
+    border: none;
+    box-shadow: none;
+  }
+
+  .av-pd-glass-sheen {
+    display: none;
+  }
+
+  .av-pd-glass-scroll {
+    height: auto;
+    overflow: visible;
+  }
+
+  .av-pd-mobile-sticky-cta {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+  }
+
+  body:has(.av-pd-mobile-sticky-cta) button[aria-label="Mở Trợ lý Stylist AI"] {
+    bottom: 84px !important;
+  }
+
+  .av-pd-drag-cursor {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .av-pd-first-img-enter,
+  .av-pd-slide-enter,
+  .av-pd-panel-enter,
+  .av-pd-title-line,
+  .av-pd-shake,
+  .av-pd-heart-pop,
+  .av-pd-glass-sheen::before {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    will-change: auto !important;
+  }
+
+  .av-pd-gallery-layer,
+  .av-pd-drag-cursor {
+    transition: none !important;
+  }
+
+  .av-pd-drag-cursor {
+    display: none !important;
+  }
+}

@@ -1,18 +1,14 @@
-import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { productsApi } from '@/shared/api';
 import { adaptBackendProduct } from '@/shared/utils/productAdapter';
-import { Product } from '@/shared/types';
+import { Product, ProductVariant } from '@/shared/types';
 import { PRODUCTS } from '@/shared/data/products';
 import { useCartStore } from '@/shared/stores/useCartStore';
 import { useWishlistStore } from '@/shared/stores/useWishlistStore';
 import { useToastStore } from '@/shared/stores/useToastStore';
-import { formatCurrency } from '@/shared/utils/formatters';
 import { vi } from '@/shared/locales/vi/common';
-import { ProductGallery } from './components/ProductGallery';
-import { ColorVariantSelector } from './components/ColorVariantSelector';
-import { SizeSelector } from './components/SizeSelector';
-import { AddToCartButton } from './components/AddToCartButton';
+import { ProductHeroSection } from './components/ProductHeroSection';
 import { ProductAccordion } from './components/ProductAccordion';
 import { HorizontalCraftGallery } from './components/HorizontalCraftGallery';
 import { ProductReviewsSection } from './components/ProductReviewsSection';
@@ -22,11 +18,28 @@ import {
   SimilarProductsSection,
   ProductRecentlyViewedSection,
 } from './components/discovery';
-import { Sparkles, Star, AlertCircle, ShoppingBag, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Ruler, ShoppingBag, Sparkles } from 'lucide-react';
 import { useBehaviorTracking } from '@/shared/tracking/useBehaviorTracking';
+
+const SIZE_TABLE = [
+  { size: 'XS (34)', bust: '80 - 84', waist: '60 - 64', hips: '86 - 90', height: '155 - 162' },
+  { size: 'S (36)', bust: '84 - 88', waist: '64 - 68', hips: '90 - 94', height: '158 - 165' },
+  { size: 'M (38)', bust: '88 - 92', waist: '68 - 72', hips: '94 - 98', height: '162 - 170' },
+  { size: 'L (40)', bust: '92 - 96', waist: '72 - 76', hips: '98 - 102', height: '165 - 175' },
+  { size: 'XL (42)', bust: '96 - 100', waist: '76 - 80', hips: '102 - 106', height: '168 - 178' },
+];
+
+function getInitialSelectedSize(variant?: ProductVariant): string {
+  if (!variant || !Array.isArray(variant.sizes) || variant.sizes.length === 0) return '';
+  if (variant.sizes.length === 1 && variant.sizes[0].inStock) {
+    return variant.sizes[0].size;
+  }
+  return '';
+}
 
 export const ProductDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
 
   const [product, setProduct] = useState<Product | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -36,7 +49,17 @@ export const ProductDetailPage: React.FC = () => {
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [quantity, setQuantity] = useState(1);
 
-  const { addItem } = useCartStore();
+  const [sizeError, setSizeError] = useState(false);
+  const [shakeKey, setShakeKey] = useState(0);
+  const [heartPopKey, setHeartPopKey] = useState(0);
+  const [isAdding, setIsAdding] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
+  const [isBuyingNow, setIsBuyingNow] = useState(false);
+
+  const sizeRowRef = useRef<HTMLDivElement | null>(null);
+  const justAddedTimerRef = useRef<number | null>(null);
+
+  const { addItem, closeDrawer } = useCartStore();
   const { isInWishlist, toggleWishlist, isSyncing: wishlistPending } = useWishlistStore();
   const { addToast } = useToastStore();
   const { trackProductView, trackAddToCart: trackAddCartEvent } = useBehaviorTracking();
@@ -47,6 +70,10 @@ export const ProductDetailPage: React.FC = () => {
       if (!slug) return;
       setIsLoading(true);
       setNotFound(false);
+      setSelectedVariantIndex(0);
+      setQuantity(1);
+      setSizeError(false);
+      setJustAdded(false);
 
       try {
         const response = await productsApi.getProductBySlug(slug);
@@ -56,16 +83,12 @@ export const ProductDetailPage: React.FC = () => {
         if (response.success !== false && raw && (raw._id || raw.id)) {
           const adapted = adaptBackendProduct(raw);
           setProduct(adapted);
-          const firstVar = adapted.variants[0];
-          const defaultSize = firstVar?.sizes.find((s) => s.inStock)?.size || firstVar?.sizes[0]?.size || '';
-          setSelectedSize(defaultSize);
+          setSelectedSize(getInitialSelectedSize(adapted.variants[0]));
         } else {
           const fallback = PRODUCTS.find((p) => p.slug === slug || p.id === slug);
           if (fallback) {
             setProduct(fallback);
-            const firstVar = fallback.variants[0];
-            const defaultSize = firstVar?.sizes.find((s) => s.inStock)?.size || firstVar?.sizes[0]?.size || '';
-            setSelectedSize(defaultSize);
+            setSelectedSize(getInitialSelectedSize(fallback.variants[0]));
           } else {
             setNotFound(true);
           }
@@ -75,9 +98,7 @@ export const ProductDetailPage: React.FC = () => {
           const fallback = PRODUCTS.find((p) => p.slug === slug || p.id === slug);
           if (fallback) {
             setProduct(fallback);
-            const firstVar = fallback.variants[0];
-            const defaultSize = firstVar?.sizes.find((s) => s.inStock)?.size || firstVar?.sizes[0]?.size || '';
-            setSelectedSize(defaultSize);
+            setSelectedSize(getInitialSelectedSize(fallback.variants[0]));
           } else {
             setNotFound(true);
           }
@@ -99,29 +120,90 @@ export const ProductDetailPage: React.FC = () => {
     }
   }, [product?.id]);
 
-  const activeVariant = product?.variants?.[selectedVariantIndex] || product?.variants?.[0];
+  useEffect(() => {
+    return () => {
+      if (justAddedTimerRef.current !== null) {
+        window.clearTimeout(justAddedTimerRef.current);
+      }
+    };
+  }, []);
+
+  const fallbackVariant: ProductVariant = {
+    id: product?.id || 'default',
+    colorName: 'Mặc định',
+    colorHex: '#1A1A17',
+    images: product?.galleryImages || (product?.featuredImage ? [product.featuredImage] : []),
+    sizes: [],
+  };
+
+  const activeVariant: ProductVariant =
+    product?.variants?.[selectedVariantIndex] || product?.variants?.[0] || fallbackVariant;
+
   const isWishlisted = product ? isInWishlist(product.id) : false;
 
-  // Sync size whenever variant changes
-  useEffect(() => {
-    if (!activeVariant) return;
-    const firstInStockSize =
-      activeVariant.sizes.find((s) => s.inStock)?.size || activeVariant.sizes[0]?.size || '';
-    setSelectedSize(firstInStockSize);
-  }, [activeVariant]);
+  const handleSelectVariant = (idx: number) => {
+    setSelectedVariantIndex(idx);
+    setSizeError(false);
+    setJustAdded(false);
+    const nextVariant = product?.variants?.[idx] || product?.variants?.[0];
+    if (!nextVariant || nextVariant.sizes.length === 0) {
+      setSelectedSize('');
+      return;
+    }
+    const stillInStock = nextVariant.sizes.find((s) => s.size === selectedSize && s.inStock);
+    if (stillInStock) {
+      return;
+    }
+    setSelectedSize(getInitialSelectedSize(nextVariant));
+  };
 
-  const activeSizeObj = activeVariant?.sizes.find((s) => s.size === selectedSize);
-  const isAvailable = activeSizeObj?.inStock ?? (product?.inStock !== false);
+  const handleSelectSize = (size: string) => {
+    setSelectedSize(size);
+    setSizeError(false);
+    setJustAdded(false);
+    const matched = activeVariant.sizes.find((s) => s.size === size);
+    if (matched?.stockCount && quantity > matched.stockCount) {
+      setQuantity(Math.max(1, matched.stockCount));
+    }
+  };
+
+  const activeSizeObj = activeVariant.sizes.find((s) => s.size === selectedSize);
+  const variantHasInStockSize =
+    activeVariant.sizes.length > 0
+      ? activeVariant.sizes.some((s) => s.inStock)
+      : product?.inStock !== false;
+  const isAvailable = selectedSize
+    ? Boolean(activeSizeObj?.inStock)
+    : variantHasInStockSize && product?.inStock !== false;
+
+  const effectiveStockCount = selectedSize
+    ? activeSizeObj?.stockCount
+    : typeof product?.stockCount === 'number'
+    ? product.stockCount
+    : undefined;
 
   const currentGalleryImages =
-    activeVariant?.images && activeVariant.images.length > 0
+    activeVariant.images && activeVariant.images.length > 0
       ? activeVariant.images
-      : product?.galleryImages || [];
+      : product?.galleryImages || (product?.featuredImage ? [product.featuredImage] : []);
 
-  const handleAddToCart = async () => {
-    if (!product || !activeVariant) return false;
-    const sizeToUse = selectedSize || activeVariant.sizes.find((s) => s.inStock)?.size || activeVariant.sizes[0]?.size || 'M';
+  const safeScrollIntoView = (el: Element | null | undefined, options: ScrollIntoViewOptions) => {
+    if (el && typeof (el as any).scrollIntoView === 'function') {
+      el.scrollIntoView(options);
+    }
+  };
 
+  const performAddToCart = async (): Promise<boolean> => {
+    if (!product) return false;
+    if (activeVariant.sizes.length > 0 && !selectedSize) {
+      setSizeError(true);
+      setShakeKey((k) => k + 1);
+      safeScrollIntoView(sizeRowRef.current, { behavior: 'smooth', block: 'nearest' });
+      return false;
+    }
+    if (!isAvailable) return false;
+
+    const sizeToUse = selectedSize || 'F';
     const matchedSizeObj = activeVariant.sizes.find((s) => s.size === sizeToUse);
 
     const added = await addItem({
@@ -139,54 +221,117 @@ export const ProductDetailPage: React.FC = () => {
 
     if (!added) return false;
     trackAddCartEvent(product.id, quantity);
-    addToast({
-      type: 'success',
-      title: 'Đã thêm vào giỏ hàng',
-      message: `${quantity}x ${product.name} (${activeVariant.colorName} / Size ${sizeToUse}) đã được lưu vào túi mua sắm.`,
-    });
     return true;
   };
 
-  const handleShare = () => {
+  const handleAddToCart = async () => {
+    if (isAdding || isBuyingNow) return;
+    if (activeVariant.sizes.length > 0 && !selectedSize) {
+      setSizeError(true);
+      setShakeKey((k) => k + 1);
+      safeScrollIntoView(sizeRowRef.current, { behavior: 'smooth', block: 'nearest' });
+      return;
+    }
+
+    setIsAdding(true);
+    try {
+      const ok = await performAddToCart();
+      if (ok) {
+        setJustAdded(true);
+        if (justAddedTimerRef.current !== null) {
+          window.clearTimeout(justAddedTimerRef.current);
+        }
+        justAddedTimerRef.current = window.setTimeout(() => {
+          setJustAdded(false);
+        }, 2000);
+      }
+    } finally {
+      setIsAdding(false);
+    }
+  };
+
+  const handleBuyNow = async () => {
+    if (isBuyingNow || isAdding) return;
+    if (activeVariant.sizes.length > 0 && !selectedSize) {
+      setSizeError(true);
+      setShakeKey((k) => k + 1);
+      safeScrollIntoView(sizeRowRef.current, { behavior: 'smooth', block: 'nearest' });
+      return;
+    }
+
+    setIsBuyingNow(true);
+    try {
+      const ok = await performAddToCart();
+      if (ok) {
+        closeDrawer();
+        navigate('/checkout');
+      }
+    } finally {
+      setIsBuyingNow(false);
+    }
+  };
+
+  const handleToggleWishlist = () => {
     if (!product) return;
-    if (navigator.share) {
-      navigator.share({
-        title: `${product.name} | ${vi.brand.name}`,
-        url: window.location.href,
-      });
-    } else {
-      navigator.clipboard.writeText(window.location.href);
-      addToast({
-        type: 'info',
-        title: 'Đã sao chép liên kết',
-        message: 'Đường dẫn tác phẩm đã được lưu vào bộ nhớ tạm của quý khách.',
-      });
-    }
+    setHeartPopKey((k) => k + 1);
+    toggleWishlist(product);
   };
 
-  const scrollToReviews = (e: React.MouseEvent) => {
-    e.preventDefault();
-    const el = document.getElementById('customer-reviews');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+  const handleShare = async () => {
+    if (!product) return;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: `${product.name} | ${vi.brand.name}`,
+          url: window.location.href,
+        });
+        return;
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
+      }
     }
+
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(window.location.href);
+      }
+    } catch {
+      // Clipboard may be unavailable in restricted contexts; still notify user cleanly
+    }
+
+    addToast({
+      type: 'info',
+      title: 'Đã sao chép liên kết',
+      message: 'Đường dẫn sản phẩm đã được sao chép.',
+    });
   };
 
-  // 1. Loading Skeleton State
+  const scrollToReviews = () => {
+    safeScrollIntoView(document.getElementById('customer-reviews'), { behavior: 'smooth' });
+  };
+
+  const scrollToSizeGuide = () => {
+    safeScrollIntoView(document.getElementById('product-size-guide-section'), { behavior: 'smooth' });
+  };
+
+  // 1. Loading Skeleton State matching Section 1 split geometry
   if (isLoading) {
     return (
-      <div className="w-full bg-[var(--bg-page)] text-[var(--text-primary)] min-h-screen py-10 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto space-y-12">
-          <div className="h-4 bg-neutral-200 dark:bg-neutral-800 w-1/4 rounded" />
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-start">
-            <div className="lg:col-span-7 aspect-[4/5] bg-neutral-200 dark:bg-neutral-800 rounded-none" />
-            <div className="lg:col-span-5 space-y-6">
-              <div className="h-8 bg-neutral-200 dark:bg-neutral-800 rounded w-3/4" />
-              <div className="h-5 bg-neutral-200 dark:bg-neutral-800 rounded w-1/2" />
-              <div className="h-10 bg-neutral-200 dark:bg-neutral-800 rounded w-1/3" />
-              <div className="h-24 bg-neutral-200 dark:bg-neutral-800 rounded" />
-              <div className="h-12 bg-neutral-200 dark:bg-neutral-800 rounded" />
+      <div className="w-full bg-[var(--bg-page)] text-[var(--text-primary)]">
+        <div className="av-pd-hero relative">
+          <div className="av-pd-gallery-viewport p-2">
+            <div className="av-pd-gallery-track">
+              <div className="av-pd-slide animate-pulse bg-[var(--skeleton-bg)]" />
+              <div className="av-pd-slide animate-pulse bg-[var(--skeleton-bg)]" />
+              <div className="av-pd-slide animate-pulse bg-[var(--skeleton-bg)]" />
             </div>
+          </div>
+          <div className="av-pd-glass-panel p-6 space-y-4">
+            <div className="h-8 bg-[var(--skeleton-bg)] rounded w-4/5 animate-pulse" />
+            <div className="h-4 bg-[var(--skeleton-bg)] rounded w-2/5 animate-pulse" />
+            <div className="h-7 bg-[var(--skeleton-bg)] rounded w-1/2 animate-pulse" />
+            <div className="h-16 bg-[var(--skeleton-bg)] rounded animate-pulse" />
+            <div className="h-11 bg-[var(--skeleton-bg)] rounded animate-pulse" />
           </div>
         </div>
       </div>
@@ -197,7 +342,7 @@ export const ProductDetailPage: React.FC = () => {
   if (notFound || !product) {
     return (
       <div className="w-full bg-[var(--bg-page)] text-[var(--text-primary)] min-h-[75vh] flex items-center justify-center py-20 px-4">
-        <div className="max-w-md w-full text-center space-y-6 border border-[var(--border)] bg-[var(--bg-card)] p-8 shadow-sm">
+        <div className="max-w-md w-full text-center space-y-6 border border-[var(--border)] bg-[var(--bg-card)] p-8 shadow-sm rounded-[12px]">
           <div className="w-14 h-14 mx-auto rounded-full border border-dashed border-[var(--accent)]/40 flex items-center justify-center text-[var(--accent)]">
             <AlertCircle className="w-6 h-6" />
           </div>
@@ -209,13 +354,13 @@ export const ProductDetailPage: React.FC = () => {
               Thiết Kế Không Khả Dụng
             </h1>
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed font-light">
-              Thiết kế này hiện không tồn tại trên hệ thống hoặc đã kết thúc đợt phát hành độc bản. Kính mời quý khách khám phá các tác phẩm mới nhất trong danh mục chính thức.
+              Thiết kế này hiện không tồn tại trên hệ thống hoặc đã kết thúc đợt phát hành. Mời quý khách khám phá các sản phẩm mới nhất trong danh mục chính thức.
             </p>
           </div>
           <div className="pt-2">
             <Link
               to="/products"
-              className="inline-flex items-center gap-2 px-6 py-3.5 bg-[var(--text-primary)] text-[var(--bg-page)] text-xs font-medium uppercase tracking-[0.2em] hover:opacity-90 transition-opacity"
+              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-[6px] bg-[var(--text-primary)] text-[var(--bg-page)] text-xs font-medium uppercase tracking-[0.2em] hover:opacity-90 transition-opacity"
             >
               <ShoppingBag className="w-4 h-4" /> Khám Phá Danh Mục Sản Phẩm
             </Link>
@@ -226,192 +371,111 @@ export const ProductDetailPage: React.FC = () => {
   }
 
   return (
-    <div
-      className="w-full min-h-screen pt-4 pb-16 sm:pt-6 sm:pb-20 transition-colors duration-300 bg-[#0D0D12] text-[#F5EEEB]"
-      style={
-        {
-          '--bg': '#0D0D12',
-          '--bg-page': '#0D0D12',
-          '--bg-card': '#181820',
-          '--bg-alt': '#14141A',
-          '--surface': '#181820',
-          '--text': '#F5EEEB',
-          '--text-primary': '#F5EEEB',
-          '--text-secondary': '#C5BEBA',
-          '--text-muted': '#A39B95',
-          '--border': 'rgba(245, 238, 235, 0.14)',
-          '--accent': '#D4AF37',
-          '--accent-contrast': '#121217',
-          '--input-background': '#14141A',
-          '--input-foreground': '#F5EEEB',
-          '--input-border': 'rgba(245, 238, 235, 0.16)',
-        } as React.CSSProperties
-      }
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-10">
-        {/* Breadcrumb Navigation */}
-        <nav
-          aria-label="Breadcrumb"
-          className="flex items-center flex-wrap gap-2 text-[11px] font-mono tracking-widest uppercase text-[var(--text-muted)]"
-        >
-          <Link to="/" className="hover:text-[var(--text-primary)] transition-colors">
-            {vi.nav.home}
-          </Link>
-          <span>/</span>
-          <Link to="/products" className="hover:text-[var(--text-primary)] transition-colors">
-            {vi.nav.products}
-          </Link>
-          <span>/</span>
-          <Link
-            to={`/products?category=${product.category}`}
-            className="hover:text-[var(--text-primary)] transition-colors"
-          >
-            {product.category}
-          </Link>
-          <span>/</span>
-          <span className="text-[var(--text-primary)] font-semibold truncate max-w-[240px]">
-            {product.name}
-          </span>
-        </nav>
+    <div className="w-full min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)] pb-24 md:pb-16 transition-colors duration-300">
+      {/* =========================================================================
+          SECTION 1: HORIZONTAL LERP EDITORIAL GALLERY + FLOATING GLASS PANEL
+          ========================================================================= */}
+      <ProductHeroSection
+        key={product.id}
+        product={product}
+        activeVariant={activeVariant}
+        selectedVariantIndex={selectedVariantIndex}
+        onSelectVariant={handleSelectVariant}
+        images={currentGalleryImages}
+        selectedSize={selectedSize}
+        onSelectSize={handleSelectSize}
+        quantity={quantity}
+        onQuantityChange={setQuantity}
+        isAvailable={isAvailable}
+        effectiveStockCount={effectiveStockCount}
+        sizeError={sizeError}
+        shakeKey={shakeKey}
+        heartPopKey={heartPopKey}
+        isAdding={isAdding}
+        justAdded={justAdded}
+        isBuyingNow={isBuyingNow}
+        onAddToCart={handleAddToCart}
+        onBuyNow={handleBuyNow}
+        isWishlisted={isWishlisted}
+        wishlistPending={wishlistPending}
+        onToggleWishlist={handleToggleWishlist}
+        onShare={handleShare}
+        onScrollToSizeGuide={scrollToSizeGuide}
+        onScrollToReviews={scrollToReviews}
+        sizeRowRef={sizeRowRef}
+      />
 
-        {/* =========================================================================
-            STAGE 1: 65/35 ASYMMETRIC NOIR ATELIER PURCHASE STAGE
-            Left (~65% / 8 cols): Editorial Photography Gallery
-            Right (~35% / 4 cols): Sticky Purchase Panel
-            ========================================================================= */}
-        <div className="product-details-stage grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start relative">
-          {/* Cột Trái (~65%): Product Gallery */}
-          <div className="lg:col-span-7 xl:col-span-8 w-full">
-            <ProductGallery
-              images={currentGalleryImages}
-              productName={product.name}
-              badge={product.badge}
-            />
+      {/* =========================================================================
+          DETAILS & SIZE GUIDE SECTION (Scroll target for "Bảng size")
+          ========================================================================= */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 space-y-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+          {/* Product Accordion Specs */}
+          <div className="lg:col-span-6">
+            <ProductAccordion product={product} />
           </div>
 
-          {/* Cột Phải (~35%): Sticky Purchase Panel & Spec Accordion */}
-          <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-24 self-start space-y-6 bg-[#14141A] border border-white/15 p-6 sm:p-7">
-            {/* Header info */}
-            <div className="space-y-3 pb-6 border-b border-[var(--border)]">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[10px] uppercase font-mono tracking-[0.25em] text-[var(--accent)] font-semibold flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>ATELIER VÉRITÉ · HAUTE COUTURE</span>
-                </span>
-                <span className="text-[11px] font-mono text-[var(--text-muted)] uppercase tracking-wider">
-                  Mã #{product.id.slice(0, 8).toUpperCase()}
-                </span>
-              </div>
-
-              <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl text-[var(--text-primary)] tracking-tight leading-tight">
-                {product.name}
-              </h1>
-
-              {product.subtitle && (
-                <p className="font-serif italic text-base text-[var(--text-secondary)] font-light">
-                  {product.subtitle}
-                </p>
-              )}
-
-              {/* Rating Summary with smooth scroll anchor to full-width review section */}
-              <div className="flex items-center gap-3 pt-1">
-                <div className="flex items-center gap-1 text-[var(--accent)]">
-                  {[...Array(5)].map((_, i) => (
-                    <Star
-                      key={i}
-                      className={`w-3.5 h-3.5 ${
-                        i < Math.round(product.rating || 5)
-                          ? 'fill-[var(--accent)] text-[var(--accent)]'
-                          : 'text-neutral-300 dark:text-neutral-700'
-                      }`}
-                    />
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={scrollToReviews}
-                  className="text-xs font-mono text-[var(--text-muted)] hover:text-[var(--accent)] underline transition-colors cursor-pointer"
+          {/* Inline Size Guide Table Section */}
+          <section
+            id="product-size-guide-section"
+            style={{ scrollMarginTop: 'calc(var(--header-h, 108px) + 16px)' }}
+            className="lg:col-span-6 border border-[var(--border)] bg-[var(--bg-card)] rounded-[12px] p-5 sm:p-6 space-y-4"
+            aria-labelledby="pd-size-guide-heading"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
+              <div className="flex items-center gap-2">
+                <Ruler className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" />
+                <h2
+                  id="pd-size-guide-heading"
+                  className="font-serif text-lg text-[var(--text-primary)] font-medium"
                 >
-                  {(product.rating || 5.0).toFixed(1)} / 5.0 ({product.reviewCount || 12} đánh giá)
-                </button>
+                  Bảng thông số kích cỡ
+                </h2>
               </div>
-
-              {/* Price Row */}
-              <div className="flex items-baseline gap-3 pt-3">
-                <span className="font-mono text-2xl sm:text-3xl text-[var(--text-primary)] font-semibold">
-                  {formatCurrency(product.price)}
-                </span>
-                {product.originalPrice && product.originalPrice > product.price && (
-                  <span className="font-mono text-base text-[var(--text-muted)] line-through">
-                    {formatCurrency(product.originalPrice)}
-                  </span>
-                )}
-                {product.originalPrice && product.originalPrice > product.price && (
-                  <span className="px-2 py-0.5 bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 text-[10px] font-mono uppercase font-bold tracking-wider">
-                    Ưu đãi -{Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}%
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Short Description */}
-            {product.description && (
-              <p className="text-xs sm:text-sm text-[var(--text-secondary)] font-light leading-relaxed">
-                {product.description}
-              </p>
-            )}
-
-            {/* Color Variant Selector */}
-            {product.variants.length > 0 && (
-              <ColorVariantSelector
-                variants={product.variants}
-                selectedVariantIndex={selectedVariantIndex}
-                onSelectVariant={setSelectedVariantIndex}
-              />
-            )}
-
-            {/* Size Selector with Size Guide Modal */}
-            {activeVariant && activeVariant.sizes.length > 0 && (
-              <SizeSelector
-                sizes={activeVariant.sizes}
-                selectedSize={selectedSize}
-                onSelectSize={setSelectedSize}
-                category={product.category}
-              />
-            )}
-
-            {/* Stock & Delivery Status */}
-            <div className="flex items-center gap-2 text-xs py-1">
-              <span className={`w-2 h-2 rounded-full ${isAvailable ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-              <span className="text-[var(--text-secondary)] font-light">
-                {isAvailable
-                  ? 'Sẵn sàng chế tác & giao hàng bảo đảm tận nơi trong 24-48h'
-                  : 'Đang chuẩn bị đợt dệt thủ công tiếp theo'}
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+                Đơn vị: cm
               </span>
             </div>
 
-            {/* Add to Cart Actions */}
-            <AddToCartButton
-              quantity={quantity}
-              onQuantityChange={setQuantity}
-              isAvailable={isAvailable}
-              onAddToCart={handleAddToCart}
-              isWishlisted={isWishlisted}
-              wishlistPending={wishlistPending}
-              onToggleWishlist={() => toggleWishlist(product)}
-              onShare={handleShare}
-            />
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-[var(--bg-alt)] border-b border-[var(--border)] text-[var(--text-muted)] uppercase tracking-wider font-mono">
+                  <tr>
+                    <th className="py-2.5 px-3">Kích Cỡ</th>
+                    <th className="py-2.5 px-3">Ngực</th>
+                    <th className="py-2.5 px-3">Eo</th>
+                    <th className="py-2.5 px-3">Mông</th>
+                    <th className="py-2.5 px-3">Chiều Cao</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)]">
+                  {SIZE_TABLE.map((row) => (
+                    <tr key={row.size} className="hover:bg-[var(--bg-alt)]/50 transition-colors">
+                      <td className="py-2.5 px-3 font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+                        {row.size}
+                      </td>
+                      <td className="py-2.5 px-3 text-[var(--text-secondary)] tabular-nums">{row.bust}</td>
+                      <td className="py-2.5 px-3 text-[var(--text-secondary)] tabular-nums">{row.waist}</td>
+                      <td className="py-2.5 px-3 text-[var(--text-secondary)] tabular-nums">{row.hips}</td>
+                      <td className="py-2.5 px-3 text-[var(--text-secondary)] tabular-nums">{row.height}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-            {/* Accordion Specifications */}
-            <ProductAccordion product={product} />
-          </div>
+            <div className="p-3.5 rounded-[8px] bg-[var(--bg-alt)] border border-[var(--border)] flex items-start gap-2 text-xs text-[var(--text-secondary)]">
+              <Sparkles className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" aria-hidden="true" />
+              <p className="leading-relaxed">
+                Nếu số đo của bạn nằm giữa hai cỡ, hãy chọn cỡ lớn hơn để thoải mái cử động hoặc liên hệ nghệ nhân Atelier để chỉnh phom.
+              </p>
+            </div>
+          </section>
         </div>
       </div>
 
       {/* =========================================================================
           STAGE 1B: 5-CHAPTER HORIZONTAL CRAFTSMANSHIP SCROLLTELLING GALLERY
-          Desktop: GSAP ScrollTrigger Pinned Scrubbed Track
-          Mobile & Reduced Motion: Native CSS Scroll-Snap Swipe
           ========================================================================= */}
       <div className="mt-14 sm:mt-16">
         <HorizontalCraftGallery product={product} galleryImages={currentGalleryImages} />
@@ -429,23 +493,12 @@ export const ProductDetailPage: React.FC = () => {
         />
 
         {/* =========================================================================
-            STAGE 3: SMART PRODUCT DISCOVERY (BEFORE FOOTER)
-            01. Complete the Look (Outfit coordination)
-            02. You May Also Like (Personalized recommendations)
-            03. Similar Products (Same silhouette category)
-            04. Recently Viewed (Behavior tracking memory)
+            STAGE 3: SMART PRODUCT DISCOVERY
             ========================================================================= */}
         <div className="space-y-4">
-          {/* 01. Complete The Look */}
           <CompleteTheLookSection currentProduct={product} />
-
-          {/* 02. You May Also Like */}
           <YouMayAlsoLikeSection currentProduct={product} />
-
-          {/* 03. Similar Products */}
           <SimilarProductsSection currentProduct={product} />
-
-          {/* 04. Recently Viewed (Auto-hides if empty) */}
           <ProductRecentlyViewedSection currentProductId={product.id} />
         </div>
       </div>
