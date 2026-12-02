@@ -3,6 +3,7 @@ import Campaign from "./campaign.model.js";
 import CampaignProduct from "./campaignProduct.model.js";
 import getRedisConnection from "../../configs/redis.js";
 import { CAMPAIGN_CACHE_KEY, CAMPAIGN_CACHE_TTL } from "./campaign.constants.js";
+import { SALES_ACTIVE_CACHE_KEY } from "../sales/sale.constants.js";
 
 class PricingService {
   /**
@@ -12,7 +13,7 @@ class PricingService {
     try {
       const redis = getRedisConnection();
       if (redis) {
-        await redis.del(CAMPAIGN_CACHE_KEY);
+        await redis.del(CAMPAIGN_CACHE_KEY, SALES_ACTIVE_CACHE_KEY);
       }
     } catch (err) {
       console.warn("[PricingService] Lỗi khi xóa cache chiến dịch:", err.message);
@@ -92,8 +93,16 @@ class PricingService {
    * @param {Date} now - Thời điểm tính giá
    * @param {string|null} userId - ID người mua (nếu có để xét per_user_limit)
    * @param {Object|null} bundle - Pre-fetched active campaigns bundle (tránh N+1)
+   * @param {number} quantity - Số lượng mua để kiểm tra saleStock khả dụng
    */
-  async resolvePrice(product, variant = null, now = new Date(), userId = null, bundle = null) {
+  async resolvePrice(
+    product,
+    variant = null,
+    now = new Date(),
+    userId = null,
+    bundle = null,
+    quantity = 1
+  ) {
     if (!product) {
       return {
         finalPrice: 0,
@@ -102,12 +111,19 @@ class PricingService {
         campaignName: null,
         type: null,
         remainingQuota: null,
+        saleStock: null,
+        salePrice: null,
+        saleStartAt: null,
+        saleEndAt: null,
+        saleSource: null,
         discountPercentage: 0,
+        isSale: false,
+        saleExpired: false,
       };
     }
 
     const originalPrice = Number(product.new_price ?? product.price ?? 0);
-    if (originalPrice <= 0) {
+    if (!Number.isFinite(originalPrice) || originalPrice <= 0) {
       return {
         finalPrice: 0,
         originalPrice: 0,
@@ -115,24 +131,19 @@ class PricingService {
         campaignName: null,
         type: null,
         remainingQuota: null,
+        saleStock: null,
+        salePrice: null,
+        saleStartAt: null,
+        saleEndAt: null,
+        saleSource: null,
         discountPercentage: 0,
+        isSale: false,
+        saleExpired: false,
       };
     }
 
     const activeBundle = bundle || (await this.getActiveCampaignsBundle(now));
-    const { campaigns = [], campaignProducts = [] } = activeBundle;
-
-    if (!campaigns.length) {
-      return {
-        finalPrice: originalPrice,
-        originalPrice,
-        campaignId: null,
-        campaignName: null,
-        type: null,
-        remainingQuota: null,
-        discountPercentage: 0,
-      };
-    }
+    const { campaigns = [], campaignProducts = [] } = activeBundle || {};
 
     const checkTime = now instanceof Date ? now.getTime() : new Date(now).getTime();
     const productIdStr = String(product._id || product.id);
@@ -140,14 +151,17 @@ class PricingService {
     const categoryIdStr = product.category_id
       ? String(product.category_id._id || product.category_id)
       : null;
+    const requiredQty = Math.max(1, Number(quantity) || 1);
 
     const candidates = [];
     let exhaustedFlashCandidate = null;
+    let exhaustedProductSale = null;
+    let hasExpiredSale = false;
 
     for (const campaign of campaigns) {
       const startMs = new Date(campaign.startAt).getTime();
       const endMs = new Date(campaign.endAt).getTime();
-      if (checkTime < startMs || checkTime > endMs) {
+      if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
         continue;
       }
 
@@ -171,35 +185,53 @@ class PricingService {
           cpConfig = matchedProducts.find((cp) => !cp.variant_id);
         }
 
-        if (cpConfig) {
-          const quota = Number(cpConfig.quota || 0);
-          const sold = Number(cpConfig.sold || 0);
-          const remainingQuota = Math.max(0, quota - sold);
+        if (checkTime >= endMs) {
+          if (cpConfig) hasExpiredSale = true;
+          continue;
+        }
+        if (checkTime < startMs) {
+          continue;
+        }
 
-          if (remainingQuota <= 0) {
-            // Hết suất: Ghi nhận candidate hết suất để hiển thị UI
+        if (cpConfig) {
+          const salePrice = Number(cpConfig.sale_price);
+          if (!Number.isFinite(salePrice) || salePrice <= 0 || salePrice >= originalPrice) {
+            continue;
+          }
+
+          const hasQuotaLimit = cpConfig.quota !== null && cpConfig.quota !== undefined;
+          const remainingQuota = hasQuotaLimit
+            ? Math.max(0, Number(cpConfig.quota) - Number(cpConfig.sold || 0))
+            : null;
+
+          if (hasQuotaLimit && (remainingQuota <= 0 || remainingQuota < requiredQty)) {
             if (!exhaustedFlashCandidate) {
               exhaustedFlashCandidate = {
                 campaign,
                 cpConfig,
-                remainingQuota: 0,
+                remainingQuota,
               };
             }
           } else {
-            const salePrice = Number(cpConfig.sale_price);
-            const finalPrice = Math.min(originalPrice, Math.max(0, salePrice));
             candidates.push({
               campaign,
               type: "flash_sale",
-              finalPrice,
+              saleSource: "campaign",
+              finalPrice: salePrice,
               originalPrice,
               priority: campaign.priority || 0,
               remainingQuota,
+              saleStartAt: campaign.startAt,
+              saleEndAt: campaign.endAt,
               cpConfig,
             });
           }
         }
       } else if (campaign.type === "seasonal") {
+        if (checkTime < startMs || checkTime >= endMs) {
+          continue;
+        }
+
         // Kiểm tra phạm vi áp dụng (scope: all | categories | products)
         const rule = campaign.discountRule;
         if (!rule) continue;
@@ -215,7 +247,6 @@ class PricingService {
             isApplicable = true;
           }
         } else if (rule.scope === "products") {
-          // Khi scope = products: xem có cấu hình trong campaignProducts không
           const matchedCp = campaignProducts.find(
             (cp) =>
               String(cp.campaign_id) === String(campaign._id) &&
@@ -248,10 +279,60 @@ class PricingService {
           candidates.push({
             campaign,
             type: "seasonal",
+            saleSource: "campaign",
             finalPrice,
             originalPrice,
             priority: campaign.priority || 0,
             remainingQuota: null,
+            saleStartAt: campaign.startAt,
+            saleEndAt: campaign.endAt,
+            cpConfig: null,
+          });
+        }
+      }
+    }
+
+    // Kiểm tra thêm sale trực tiếp trên product (salePrice, saleStartAt, saleEndAt, saleStock)
+    const rawProductSalePrice = product.salePrice;
+    const pSalePrice = Number(rawProductSalePrice);
+    const pStartMs = product.saleStartAt ? new Date(product.saleStartAt).getTime() : NaN;
+    const pEndMs = product.saleEndAt ? new Date(product.saleEndAt).getTime() : NaN;
+
+    if (
+      rawProductSalePrice !== null &&
+      rawProductSalePrice !== undefined &&
+      Number.isFinite(pSalePrice) &&
+      pSalePrice > 0 &&
+      pSalePrice < originalPrice &&
+      Number.isFinite(pStartMs) &&
+      Number.isFinite(pEndMs) &&
+      pEndMs > pStartMs
+    ) {
+      if (checkTime >= pEndMs) {
+        hasExpiredSale = true;
+      } else if (checkTime >= pStartMs && checkTime < pEndMs) {
+        const hasStockLimit = product.saleStock !== null && product.saleStock !== undefined;
+        const remainingStock = hasStockLimit ? Math.max(0, Number(product.saleStock)) : null;
+
+        if (hasStockLimit && (remainingStock <= 0 || remainingStock < requiredQty)) {
+          if (!exhaustedProductSale) {
+            exhaustedProductSale = {
+              remainingQuota: remainingStock,
+              saleStartAt: product.saleStartAt,
+              saleEndAt: product.saleEndAt,
+            };
+          }
+        } else {
+          candidates.push({
+            campaign: null,
+            type: "flash_sale",
+            saleSource: "product",
+            finalPrice: pSalePrice,
+            originalPrice,
+            priority: 0,
+            remainingQuota: remainingStock,
+            saleStartAt: product.saleStartAt,
+            saleEndAt: product.saleEndAt,
             cpConfig: null,
           });
         }
@@ -282,29 +363,47 @@ class PricingService {
       return {
         finalPrice: best.finalPrice,
         originalPrice: best.originalPrice,
-        campaignId: best.campaign._id,
-        campaignName: best.campaign.name,
+        campaignId: best.campaign?._id || null,
+        campaignName:
+          best.campaign?.name || (best.saleSource === "product" ? "Sale có hạn" : null),
         type: best.type,
         remainingQuota: best.remainingQuota,
+        saleStock: best.remainingQuota,
+        salePrice: best.finalPrice < best.originalPrice ? best.finalPrice : null,
+        saleStartAt: best.saleStartAt ? new Date(best.saleStartAt).toISOString() : null,
+        saleEndAt: best.saleEndAt ? new Date(best.saleEndAt).toISOString() : null,
+        saleSource: best.saleSource || "campaign",
         discountPercentage,
         isSale: best.finalPrice < best.originalPrice,
-        cpConfig: best.cpConfig,
+        saleExpired: false,
+        cpConfig: best.cpConfig || null,
       };
     }
 
-    // Nếu không có chiến dịch nào còn quota nhưng có flash sale hết suất
-    if (exhaustedFlashCandidate) {
+    // Nếu không có chiến dịch nào còn quota nhưng có sale hết suất (saleStock)
+    if (exhaustedFlashCandidate || exhaustedProductSale) {
+      const exhausted = exhaustedFlashCandidate || exhaustedProductSale;
+      const startSource = exhaustedFlashCandidate?.campaign?.startAt || exhaustedProductSale?.saleStartAt;
+      const endSource = exhaustedFlashCandidate?.campaign?.endAt || exhaustedProductSale?.saleEndAt;
       return {
         finalPrice: originalPrice,
         originalPrice,
-        campaignId: exhaustedFlashCandidate.campaign._id,
-        campaignName: exhaustedFlashCandidate.campaign.name,
+        campaignId: exhaustedFlashCandidate?.campaign?._id || null,
+        campaignName:
+          exhaustedFlashCandidate?.campaign?.name ||
+          (exhaustedProductSale ? "Sale có hạn" : null),
         type: "flash_sale",
-        remainingQuota: 0,
+        remainingQuota: exhausted.remainingQuota,
+        saleStock: exhausted.remainingQuota,
+        salePrice: null,
+        saleStartAt: startSource ? new Date(startSource).toISOString() : null,
+        saleEndAt: endSource ? new Date(endSource).toISOString() : null,
+        saleSource: exhaustedFlashCandidate ? "campaign" : "product",
         discountPercentage: 0,
         isSale: false,
         isQuotaExhausted: true,
-        cpConfig: exhaustedFlashCandidate.cpConfig,
+        saleExpired: false,
+        cpConfig: exhaustedFlashCandidate?.cpConfig || null,
       };
     }
 
@@ -315,8 +414,14 @@ class PricingService {
       campaignName: null,
       type: null,
       remainingQuota: null,
+      saleStock: null,
+      salePrice: null,
+      saleStartAt: null,
+      saleEndAt: null,
+      saleSource: null,
       discountPercentage: 0,
       isSale: false,
+      saleExpired: hasExpiredSale,
     };
   }
 

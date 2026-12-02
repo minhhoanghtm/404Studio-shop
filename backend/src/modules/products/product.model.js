@@ -138,6 +138,24 @@ const productSchema = new mongoose.Schema(
       default: false,
       index: true,
     },
+    salePrice: {
+      type: Number,
+      default: null,
+      min: [0, "Giá sale không được âm"],
+    },
+    saleStartAt: {
+      type: Date,
+      default: null,
+    },
+    saleEndAt: {
+      type: Date,
+      default: null,
+    },
+    saleStock: {
+      type: Number,
+      default: null,
+      min: [0, "Số lượng sale không được âm"],
+    },
   },
   {
     timestamps: true,
@@ -149,6 +167,22 @@ const productSchema = new mongoose.Schema(
 productSchema.index({ category_id: 1 });
 productSchema.index({ is_active: 1, category_id: 1 });
 productSchema.index({ weight: 1, category_id: 1 });
+productSchema.index({ saleEndAt: 1, saleStartAt: 1 });
+
+productSchema.pre("validate", function () {
+  if (this.salePrice !== null && this.salePrice !== undefined) {
+    const basePrice = Number(this.new_price ?? 0);
+    if (!Number.isFinite(this.salePrice) || this.salePrice <= 0 || this.salePrice >= basePrice) {
+      throw new Error("Giá sale (salePrice) phải lớn hơn 0 và nhỏ hơn giá gốc");
+    }
+  }
+
+  if (this.saleStartAt && this.saleEndAt) {
+    if (new Date(this.saleEndAt) <= new Date(this.saleStartAt)) {
+      throw new Error("Thời gian kết thúc sale (saleEndAt) phải lớn hơn thời gian bắt đầu (saleStartAt)");
+    }
+  }
+});
 
 productSchema.virtual("variants", {
   ref: "product_variants",

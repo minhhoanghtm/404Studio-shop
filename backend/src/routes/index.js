@@ -12,6 +12,7 @@ import voucherRouter from "../modules/vouchers/voucher.route.js";
 import websiteSettingsRouter from "../modules/websiteSettings/websiteSettings.route.js";
 import bannerRouter from "../modules/banners/banner.route.js";
 import { campaignRouter, adminCampaignRouter } from "../modules/campaigns/campaign.route.js";
+import { saleRouter, adminSaleRouter } from "../modules/sales/sale.route.js";
 import favoriteRouter from "../modules/favorites/favorite.route.js";
 import { pageRouter, adminPageRouter, lookbookRouter } from "../modules/pages/page.route.js";
 import { pageSectionRouter, adminPageSectionRouter } from "../modules/pageSections/pageSection.routes.js";
@@ -110,6 +111,7 @@ rootRouter.use("/upload", uploadRouter);
 rootRouter.use("/settings", websiteSettingsRouter);
 rootRouter.use("/banners", bannerRouter);
 rootRouter.use("/campaigns", campaignRouter);
+rootRouter.use("/sales", saleRouter);
 rootRouter.use("/pages", pageRouter);
 rootRouter.use("/lookbooks", lookbookRouter);
 rootRouter.use("/page-sections", pageSectionRouter);
@@ -117,6 +119,7 @@ rootRouter.use("/admin", roleRouter);
 rootRouter.use("/admin/pages", authenticate, authorize("content:manage"), adminPageRouter);
 rootRouter.use("/admin/page-sections", authenticate, authorize("content:manage"), adminPageSectionRouter);
 rootRouter.use("/admin/campaigns", authenticate, authorize("coupon:manage"), adminCampaignRouter);
+rootRouter.use("/admin/sales", adminSaleRouter);
 rootRouter.use("/admin/reviews", adminReviewRouter);
 
 // Tracking, Recommendations & Vector AI routes

@@ -1,6 +1,8 @@
 import mongoose from "mongoose";
 import { Product, ProductVariant } from "../products/product.model.js";
 import User from "../users/user.model.js";
+import Campaign from "../campaigns/campaign.model.js";
+import CampaignProduct from "../campaigns/campaignProduct.model.js";
 import pricingService from "../campaigns/pricing.service.js";
 import voucherService from "../vouchers/voucher.service.js";
 import inventoryReservationService from "../inventory/inventoryReservation.service.js";
@@ -8,6 +10,107 @@ import { isFeatureEnabled } from "../../common/utils/featureFlags.js";
 import { AppError } from "../../common/exceptions/AppError.js";
 
 export const checkoutShippingFee = (subtotal) => subtotal >= 1000000 || subtotal === 0 ? 0 : 30000;
+
+export async function hasExpiredCampaignSaleForProduct(
+  productId,
+  variantId = null,
+  now = new Date(),
+  session = null
+) {
+  try {
+    const cpFilter = { product_id: productId };
+    if (variantId) {
+      cpFilter.$or = [{ variant_id: variantId }, { variant_id: null }];
+    }
+    const cpQuery = CampaignProduct.find(cpFilter).select("campaign_id").lean();
+    if (session && typeof cpQuery.session === "function") {
+      cpQuery.session(session);
+    }
+    const cpDocs = await cpQuery;
+    if (!Array.isArray(cpDocs) || cpDocs.length === 0) {
+      return false;
+    }
+
+    const campaignIds = [...new Set(cpDocs.map((cp) => cp.campaign_id).filter(Boolean))];
+    if (!campaignIds.length) {
+      return false;
+    }
+
+    const expiredQuery = Campaign.exists({
+      _id: { $in: campaignIds },
+      isDeleted: false,
+      endAt: { $lte: now },
+    });
+    if (session && typeof expiredQuery.session === "function") {
+      expiredQuery.session(session);
+    }
+    return Boolean(await expiredQuery);
+  } catch (_) {
+    return false;
+  }
+}
+
+export async function resolveItemSaleNotice({
+  product,
+  variantId = null,
+  clientPrice = undefined,
+  priceInfo,
+  priceToUse,
+  now = new Date(),
+  session = null,
+}) {
+  const regularPrice = Number(priceInfo?.originalPrice ?? priceToUse ?? 0);
+
+  if (priceInfo?.isQuotaExhausted) {
+    return {
+      code: "SALE_STOCK_EXHAUSTED",
+      productId: String(product._id),
+      productName: product.name,
+      appliedPrice: priceToUse,
+      originalPrice: regularPrice,
+      clientPrice: clientPrice !== undefined && clientPrice !== null ? Number(clientPrice) : null,
+      message: `Sản phẩm "${product.name}" đã hết số lượng giá sale (saleStock). Hệ thống đã áp dụng giá gốc ${regularPrice.toLocaleString("vi-VN")}đ.`,
+    };
+  }
+
+  if (!priceInfo?.isSale) {
+    const clientSentLowerSalePrice =
+      clientPrice !== undefined && clientPrice !== null && Number(clientPrice) < priceToUse;
+    const expiredCampaign =
+      priceInfo?.saleExpired ||
+      (await hasExpiredCampaignSaleForProduct(product._id, variantId, now, session));
+
+    if (expiredCampaign || clientSentLowerSalePrice) {
+      return {
+        code: "SALE_EXPIRED",
+        productId: String(product._id),
+        productName: product.name,
+        appliedPrice: priceToUse,
+        originalPrice: regularPrice,
+        clientPrice: clientPrice !== undefined && clientPrice !== null ? Number(clientPrice) : null,
+        message: `Chương trình sale của sản phẩm "${product.name}" đã hết hạn. Hệ thống đã tính theo giá gốc ${regularPrice.toLocaleString("vi-VN")}đ.`,
+      };
+    }
+  }
+
+  if (
+    clientPrice !== undefined &&
+    clientPrice !== null &&
+    Math.abs(Number(clientPrice) - Number(priceToUse)) > 0.01
+  ) {
+    return {
+      code: "PRICE_RECALCULATED",
+      productId: String(product._id),
+      productName: product.name,
+      appliedPrice: priceToUse,
+      originalPrice: regularPrice,
+      clientPrice: Number(clientPrice),
+      message: `Giá sản phẩm "${product.name}" được tính lại theo giá hệ thống tại thời điểm hiện tại (${Number(priceToUse).toLocaleString("vi-VN")}đ).`,
+    };
+  }
+
+  return null;
+}
 
 export async function validateCheckoutReservation(userId, reservationId, items) {
   if (!reservationId) return null;
@@ -33,16 +136,49 @@ export async function quoteCheckout(userId, { items, voucher_code: voucherCode, 
   await validateCheckoutReservation(userId, reservationId, items);
   const products = await Product.find({ _id: { $in: items.map((item) => item.product_id) }, is_active: { $ne: false } }).lean();
   const variants = await ProductVariant.find({ product_id: { $in: items.map((item) => item.product_id) }, is_active: { $ne: false } }).lean();
-  const bundle = await pricingService.getActiveCampaignsBundle(new Date());
+  const now = new Date();
+  const bundle = await pricingService.getActiveCampaignsBundle(now);
   const lines = [];
+  const priceNotices = [];
   for (const item of items) {
     const product = products.find((entry) => String(entry._id) === String(item.product_id));
     if (!product) throw new AppError("Sản phẩm không còn khả dụng", 400);
     const productVariants = variants.filter((entry) => String(entry.product_id) === String(product._id));
     if ((item.variant_id && !productVariants.some((entry) => String(entry._id) === String(item.variant_id))) || (!item.variant_id && productVariants.length)) throw new AppError("Phiên bản sản phẩm không hợp lệ", 400);
-    const pricing = await pricingService.resolvePrice(product, item.variant_id || null, new Date(), userId, bundle);
-    if (pricing.isQuotaExhausted || !Number.isFinite(Number(pricing.finalPrice)) || Number(pricing.finalPrice) <= 0) throw new AppError("Giá sản phẩm không còn khả dụng", 409);
-    lines.push({ product_id: String(product._id), variant_id: item.variant_id || null, quantity: Number(item.quantity), unitPrice: Number(pricing.finalPrice) });
+    const pricing = await pricingService.resolvePrice(
+      product,
+      item.variant_id || null,
+      now,
+      userId,
+      bundle,
+      Number(item.quantity)
+    );
+    const unitPrice = Number(pricing.finalPrice);
+    if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+      throw new AppError("Giá sản phẩm không còn khả dụng", 409);
+    }
+
+    const notice = await resolveItemSaleNotice({
+      product,
+      variantId: item.variant_id || null,
+      clientPrice: item.price,
+      priceInfo: pricing,
+      priceToUse: unitPrice,
+      now,
+    });
+    if (notice) {
+      priceNotices.push(notice);
+    }
+
+    lines.push({
+      product_id: String(product._id),
+      variant_id: item.variant_id || null,
+      quantity: Number(item.quantity),
+      unitPrice,
+      originalPrice: Number(pricing.originalPrice ?? unitPrice),
+      isSale: Boolean(pricing.isSale),
+      saleStock: pricing.saleStock ?? pricing.remainingQuota ?? null,
+    });
   }
   const subtotal = lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
   const shipping = checkoutShippingFee(subtotal);
@@ -56,5 +192,15 @@ export async function quoteCheckout(userId, { items, voucher_code: voucherCode, 
       discount += amount;
     }
   }
-  return { items: lines, subtotal, shipping, discount, tax: 0, total: Math.max(0, subtotal + shipping - discount) };
+  return {
+    items: lines,
+    subtotal,
+    shipping,
+    discount,
+    tax: 0,
+    total: Math.max(0, subtotal + shipping - discount),
+    serverTime: now.toISOString(),
+    priceNotices,
+    hasPriceAdjusted: priceNotices.length > 0,
+  };
 }

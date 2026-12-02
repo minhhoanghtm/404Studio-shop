@@ -4,6 +4,8 @@ import { Order, OrderItem } from "../order.model.js";
 import { AppError } from "../../../common/exceptions/AppError.js";
 import CampaignProduct from "../../campaigns/campaignProduct.model.js";
 import CampaignPurchase from "../../campaigns/campaignPurchase.model.js";
+import pricingService from "../../campaigns/pricing.service.js";
+import { Product } from "../../products/product.model.js";
 
 export const restoreOrderStock = async (order, session = null) => {
   // Atomic guard to prevent double restore
@@ -36,9 +38,16 @@ export const restoreOrderStock = async (order, session = null) => {
           { $inc: { sold: -Math.abs(item.quantity) } },
           { session }
         );
+      } else if (item.original_price && Number(item.price) < Number(item.original_price)) {
+        await Product.updateOne(
+          { _id: item.product_id, saleStock: { $ne: null } },
+          { $inc: { saleStock: Math.abs(item.quantity) } },
+          { session }
+        );
       }
     }
     await CampaignPurchase.deleteMany({ order_id: order._id }).session(session);
+    await pricingService.invalidateActiveCampaignsCache().catch(() => {});
   }
 };
 

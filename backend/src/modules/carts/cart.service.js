@@ -14,7 +14,12 @@ class CartService {
   }
 
   async getCart(userId) {
-    return await cartRepository.findByUserId(userId);
+    const cart = await cartRepository.findByUserId(userId);
+    if (!cart) {
+      return null;
+    }
+    const { cart: recalculatedCart } = await this._recalculateCart(cart._id, false);
+    return recalculatedCart || cart;
   }
 
   async updateCart(id, _updateData, userId) {
@@ -70,7 +75,14 @@ class CartService {
       );
     }
 
-    const priceInfo = await pricingService.resolvePrice(product, variant_id, new Date(), userId);
+    const priceInfo = await pricingService.resolvePrice(
+      product,
+      variant_id,
+      new Date(),
+      userId,
+      null,
+      Number(quantity)
+    );
     const verifiedPrice = priceInfo?.finalPrice ?? product.new_price ?? 0;
 
     // 1. Get or create cart in 1 query
@@ -134,16 +146,75 @@ class CartService {
     return await this._recalculateCart(cartItem.cart_id);
   }
 
-  // Private helper to recalculate cart totals
-  // populate=true: trả full item detail (dùng cho GET cart)
-  // populate=false: chỉ trả totals (dùng cho add/update/delete → nhanh hơn)
+  // Private helper to recalculate cart totals directly from server pricing at current time
   async _recalculateCart(cartId, populate = true) {
-    const items = await CartItem.find({ cart_id: cartId }).select("quantity price");
+    const now = new Date();
+    const rawItems = await cartRepository.findItemsWithDetails({ cart_id: cartId });
+    const bundle = rawItems.length ? await pricingService.getActiveCampaignsBundle(now) : null;
 
-    const totalItemsCount = items.reduce((sum, item) => sum + (item.quantity || 0), 0);
-    const totalPrice = items.reduce(
-      (sum, item) => sum + (item.price || 0) * (item.quantity || 0),
-      0
+    let totalItemsCount = 0;
+    let totalPrice = 0;
+
+    const populatedItems = await Promise.all(
+      rawItems.map(async (rawItem) => {
+        const itemObj = rawItem.toObject ? rawItem.toObject() : { ...rawItem };
+        const qty = Number(itemObj.quantity || 0);
+        const previousPrice = Number(itemObj.price || 0);
+        let currentPrice = previousPrice;
+
+        if (itemObj.product_id) {
+          const priceInfo = await pricingService.resolvePrice(
+            itemObj.product_id,
+            itemObj.variant_id,
+            now,
+            null,
+            bundle,
+            qty || 1
+          );
+          currentPrice = Number(priceInfo.finalPrice ?? previousPrice);
+          const priceChanged = Math.abs(currentPrice - previousPrice) > 0.01;
+
+          if (priceChanged && itemObj._id) {
+            await CartItem.updateOne(
+              { _id: itemObj._id },
+              { $set: { price: currentPrice } }
+            ).catch(() => {});
+          }
+
+          let priceNotice = null;
+          if (priceChanged && currentPrice > previousPrice && !priceInfo.isSale) {
+            priceNotice = priceInfo.isQuotaExhausted
+              ? `Sản phẩm "${itemObj.product_id.name || ""}" đã hết số lượng sale, áp dụng lại giá gốc ${priceInfo.originalPrice.toLocaleString("vi-VN")}đ.`
+              : `Chương trình sale của sản phẩm "${itemObj.product_id.name || ""}" đã hết hạn, áp dụng lại giá gốc ${priceInfo.originalPrice.toLocaleString("vi-VN")}đ.`;
+          }
+
+          itemObj.previous_price = priceChanged ? previousPrice : undefined;
+          itemObj.price = currentPrice;
+          itemObj.current_price = currentPrice;
+          itemObj.original_price = priceInfo.originalPrice;
+          itemObj.price_changed = priceChanged;
+          itemObj.price_notice = priceNotice;
+          itemObj.sale_expired = Boolean(priceInfo.saleExpired);
+          itemObj.sale_stock = priceInfo.saleStock ?? priceInfo.remainingQuota ?? null;
+          itemObj.campaign =
+            priceInfo.campaignId || priceInfo.isSale || priceInfo.isQuotaExhausted
+              ? {
+                  id: priceInfo.campaignId || null,
+                  name: priceInfo.campaignName || null,
+                  type: priceInfo.type || null,
+                  remainingQuota: priceInfo.remainingQuota,
+                  saleStock: priceInfo.saleStock ?? priceInfo.remainingQuota ?? null,
+                  discountPercentage: priceInfo.discountPercentage,
+                  isQuotaExhausted: priceInfo.isQuotaExhausted || false,
+                  isSale: priceInfo.isSale,
+                }
+              : null;
+        }
+
+        totalItemsCount += qty;
+        totalPrice += currentPrice * qty;
+        return itemObj;
+      })
     );
 
     const updatedCart = await Cart.findByIdAndUpdate(
@@ -152,44 +223,8 @@ class CartService {
       { new: true }
     );
 
-    // Chỉ populate khi caller thực sự cần (GET cart)
-    let populatedItems = null;
-    if (populate) {
-      const rawItems = await cartRepository.findItemsWithDetails({ cart_id: cartId });
-      const bundle = await pricingService.getActiveCampaignsBundle();
-      populatedItems = await Promise.all(
-        rawItems.map(async (rawItem) => {
-          const itemObj = rawItem.toObject ? rawItem.toObject() : { ...rawItem };
-          if (itemObj.product_id) {
-            const priceInfo = await pricingService.resolvePrice(
-              itemObj.product_id,
-              itemObj.variant_id,
-              new Date(),
-              null,
-              bundle
-            );
-            itemObj.current_price = priceInfo.finalPrice;
-            itemObj.original_price = priceInfo.originalPrice;
-            itemObj.price_changed = itemObj.current_price !== itemObj.price;
-            itemObj.campaign = priceInfo.campaignId
-              ? {
-                  id: priceInfo.campaignId,
-                  name: priceInfo.campaignName,
-                  type: priceInfo.type,
-                  remainingQuota: priceInfo.remainingQuota,
-                  discountPercentage: priceInfo.discountPercentage,
-                  isQuotaExhausted: priceInfo.isQuotaExhausted || false,
-                  isSale: priceInfo.isSale,
-                }
-              : null;
-          }
-          return itemObj;
-        })
-      );
-    }
-
     return {
-      items: populatedItems,
+      items: populate ? populatedItems : null,
       cart: updatedCart,
       total: totalPrice,
     };

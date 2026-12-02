@@ -26,8 +26,8 @@ const campaignProductSchema = new mongoose.Schema(
     },
     quota: {
       type: Number,
-      required: [true, "Tổng suất khuyến mãi (quota) là bắt buộc"],
-      min: [1, "Tổng suất phải tối thiểu là 1"],
+      default: null,
+      min: [0, "Tổng suất khuyến mãi không được âm"],
     },
     sold: {
       type: Number,
@@ -43,11 +43,25 @@ const campaignProductSchema = new mongoose.Schema(
   {
     timestamps: true,
     versionKey: false,
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true },
   }
 );
 
+campaignProductSchema.virtual("saleStock").get(function () {
+  if (this.quota === null || this.quota === undefined) {
+    return null;
+  }
+  return Math.max(0, Number(this.quota) - Number(this.sold || 0));
+});
+
 campaignProductSchema.pre("validate", function () {
-  if (this.sold !== undefined && this.quota !== undefined && this.sold > this.quota) {
+  if (
+    this.sold !== undefined &&
+    this.quota !== null &&
+    this.quota !== undefined &&
+    this.sold > this.quota
+  ) {
     throw new Error("Số lượng đã bán (sold) không thể vượt quá tổng suất khuyến mãi (quota)");
   }
 });

@@ -51,10 +51,16 @@ export const createOrder = async (req, res, next) => {
         ? { ...(req.body || {}), idempotency_key: headerIdempKey }
         : req.body;
     const order = await orderFacade.createOrder(userId, payload);
+    const priceNotices = Array.isArray(order?.priceNotices) ? order.priceNotices : [];
+    const baseMessage = "Đặt hàng thành công";
+    const noticeMessage = priceNotices.length
+      ? `${baseMessage}. Lưu ý: ${priceNotices.map((n) => n.message).join(" ")}`
+      : baseMessage;
     return res.status(200).json({
       success: true,
-      message: "Đặt hàng thành công",
+      message: noticeMessage,
       order,
+      ...(priceNotices.length ? { priceNotices, saleExpiredWarning: true } : {}),
       ...(order.guestAccessToken ? { guest_access_token: order.guestAccessToken } : {}),
     });
   } catch (error) {

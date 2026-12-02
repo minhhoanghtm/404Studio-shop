@@ -11,12 +11,194 @@ import dotenv from "dotenv";
 import pricingService from "../../campaigns/pricing.service.js";
 import CampaignProduct from "../../campaigns/campaignProduct.model.js";
 import CampaignPurchase from "../../campaigns/campaignPurchase.model.js";
+import { Product } from "../../products/product.model.js";
 import inventoryReservationService from "../../inventory/inventoryReservation.service.js";
 import InventoryReservation from "../../inventory/inventoryReservation.model.js";
 import crypto from "crypto";
-import { checkoutShippingFee, quoteCheckout, validateCheckoutReservation } from "../checkoutQuote.service.js";
+import {
+  checkoutShippingFee,
+  quoteCheckout,
+  validateCheckoutReservation,
+  resolveItemSaleNotice,
+} from "../checkoutQuote.service.js";
 import { Order } from "../order.model.js";
 dotenv.config();
+
+/**
+ * Resolves authoritative server-side item pricing and atomically reserves
+ * limited-time sale stock when applicable; falls back to regular price with a
+ * customer notice if the sale has expired or its saleStock is exhausted.
+ */
+async function resolveAndReserveOrderItemPrice({
+  product,
+  productObjectId,
+  variantId,
+  qty,
+  clientPrice,
+  userId,
+  now,
+  activeCampaignsBundle,
+  session = null,
+}) {
+  const priceInfo = await pricingService.resolvePrice(
+    product,
+    variantId,
+    now,
+    userId,
+    activeCampaignsBundle,
+    qty
+  );
+
+  let priceToUse = Number(priceInfo.finalPrice);
+  let appliedCampaignId = priceInfo.campaignId || null;
+  let appliedCampaignName = priceInfo.campaignName || null;
+  let appliedCampaignQuota = null;
+  let appliedProductSale = null;
+  let saleStockChanged = false;
+  let notice = null;
+
+  if (
+    priceInfo.isSale &&
+    priceInfo.saleSource === "campaign" &&
+    priceInfo.type === "flash_sale" &&
+    priceInfo.cpConfig
+  ) {
+    if (priceInfo.cpConfig.per_user_limit && userId) {
+      const aggQuery = CampaignPurchase.aggregate([
+        {
+          $match: {
+            campaign_id: priceInfo.campaignId,
+            product_id: productObjectId,
+            user_id: new mongoose.Types.ObjectId(userId),
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            totalBought: { $sum: "$quantity" },
+          },
+        },
+      ]);
+      if (session && typeof aggQuery.session === "function") {
+        aggQuery.session(session);
+      }
+      const userPurchases = await aggQuery;
+      const alreadyBought = userPurchases[0]?.totalBought || 0;
+      if (alreadyBought + qty > priceInfo.cpConfig.per_user_limit) {
+        throw new AppError(
+          `Bạn chỉ được mua tối đa ${priceInfo.cpConfig.per_user_limit} sản phẩm "${product.name}" với giá ưu đãi trong đợt khuyến mãi này.`,
+          400
+        );
+      }
+    }
+
+    const updateOpts = session ? { session, new: true } : { new: true };
+    const hasQuotaLimit =
+      priceInfo.cpConfig.quota !== null && priceInfo.cpConfig.quota !== undefined;
+
+    if (hasQuotaLimit) {
+      const cpDeducted = await CampaignProduct.findOneAndUpdate(
+        {
+          _id: priceInfo.cpConfig._id,
+          $expr: {
+            $lte: [{ $add: ["$sold", qty] }, "$quota"],
+          },
+        },
+        { $inc: { sold: qty } },
+        updateOpts
+      );
+
+      if (!cpDeducted) {
+        // Race condition: saleStock ran out right at checkout -> charge regular price and notify customer
+        priceToUse = Number(priceInfo.originalPrice);
+        appliedCampaignId = null;
+        appliedCampaignName = null;
+        notice = {
+          code: "SALE_STOCK_EXHAUSTED",
+          productId: String(product._id),
+          productName: product.name,
+          appliedPrice: priceToUse,
+          originalPrice: Number(priceInfo.originalPrice),
+          clientPrice:
+            clientPrice !== undefined && clientPrice !== null
+              ? Number(clientPrice)
+              : null,
+          message: `Sản phẩm "${product.name}" đã hết số lượng giá sale (saleStock). Hệ thống đã áp dụng giá gốc ${Number(priceInfo.originalPrice).toLocaleString("vi-VN")}đ.`,
+        };
+      } else {
+        saleStockChanged = true;
+        appliedCampaignQuota = { cpId: priceInfo.cpConfig._id, qty };
+      }
+    } else {
+      await CampaignProduct.findOneAndUpdate(
+        { _id: priceInfo.cpConfig._id },
+        { $inc: { sold: qty } },
+        updateOpts
+      );
+      appliedCampaignQuota = { cpId: priceInfo.cpConfig._id, qty };
+    }
+  } else if (priceInfo.isSale && priceInfo.saleSource === "product") {
+    if (product.saleStock !== null && product.saleStock !== undefined) {
+      const updateOpts = session ? { session, new: true } : { new: true };
+      const deductedProductSale = await Product.findOneAndUpdate(
+        { _id: productObjectId, saleStock: { $gte: qty } },
+        { $inc: { saleStock: -qty } },
+        updateOpts
+      );
+
+      if (!deductedProductSale) {
+        priceToUse = Number(priceInfo.originalPrice);
+        appliedCampaignId = null;
+        appliedCampaignName = null;
+        notice = {
+          code: "SALE_STOCK_EXHAUSTED",
+          productId: String(product._id),
+          productName: product.name,
+          appliedPrice: priceToUse,
+          originalPrice: Number(priceInfo.originalPrice),
+          clientPrice:
+            clientPrice !== undefined && clientPrice !== null
+              ? Number(clientPrice)
+              : null,
+          message: `Sản phẩm "${product.name}" đã hết số lượng giá sale (saleStock). Hệ thống đã áp dụng giá gốc ${Number(priceInfo.originalPrice).toLocaleString("vi-VN")}đ.`,
+        };
+      } else {
+        saleStockChanged = true;
+        appliedProductSale = { productId: productObjectId, qty };
+      }
+    }
+  }
+
+  if (!notice) {
+    notice = await resolveItemSaleNotice({
+      product,
+      variantId,
+      clientPrice,
+      priceInfo,
+      priceToUse,
+      now,
+      session,
+    });
+  }
+
+  if (!Number.isFinite(priceToUse) || priceToUse <= 0) {
+    throw new AppError(
+      `Sản phẩm "${product.name}" chưa xác định được giá hợp lệ từ hệ thống hoặc có giá 0đ`,
+      400
+    );
+  }
+
+  return {
+    priceToUse,
+    originalPrice: Number(priceInfo.originalPrice),
+    appliedCampaignId,
+    appliedCampaignName,
+    appliedCampaignQuota,
+    appliedProductSale,
+    saleStockChanged,
+    notice,
+  };
+}
 
 const isNonTransactionalFallbackAllowed = () =>
   process.env.NODE_ENV !== "production" &&
@@ -174,7 +356,12 @@ const createOrderUnlocked = async (userId, orderData, idempotencyMeta = {}) => {
   try {
     let createdOrder;
     let orderItems = [];
+    const priceNotices = [];
+    let saleStockChanged = false;
     await session.withTransaction(async () => {
+      priceNotices.length = 0;
+      saleStockChanged = false;
+      const orderNow = new Date();
       const items = orderData.items || [];
       const paymentMethod =
         orderData.payment_method || orderData.paymentMethod || "cod";
@@ -192,13 +379,9 @@ const createOrderUnlocked = async (userId, orderData, idempotencyMeta = {}) => {
 
       let subtotal = 0;
       orderItems = [];
-      const activeCampaignsBundle = await pricingService.getActiveCampaignsBundle(new Date());
+      const activeCampaignsBundle = await pricingService.getActiveCampaignsBundle(orderNow);
 
-
-
-
-
-  if (Array.isArray(items) && items.length > 0) {
+      if (Array.isArray(items) && items.length > 0) {
         for (const item of items) {
           if (!item.product_id || !mongoose.Types.ObjectId.isValid(item.product_id)) {
             throw new AppError(`product_id không hợp lệ: ${item.product_id}`, 400);
@@ -216,84 +399,22 @@ const createOrderUnlocked = async (userId, orderData, idempotencyMeta = {}) => {
           }
 
           const variantId = item.variant_id || item.product_variant_id || null;
-          const priceInfo = await pricingService.resolvePrice(
+          const resolved = await resolveAndReserveOrderItemPrice({
             product,
+            productObjectId,
             variantId,
-            new Date(),
+            qty: Number(item.quantity),
+            clientPrice: item.price,
             userId,
-            activeCampaignsBundle
-          );
+            now: orderNow,
+            activeCampaignsBundle,
+            session,
+          });
 
-          if (item.price !== undefined && item.price !== null && Math.abs(Number(item.price) - priceInfo.finalPrice) > 0.01) {
-            throw new AppError(
-              `Giá sản phẩm "${product.name}" đã thay đổi từ ${Number(item.price).toLocaleString("vi-VN")}đ thành ${priceInfo.finalPrice.toLocaleString("vi-VN")}đ do chương trình khuyến mãi thay đổi. Vui lòng cập nhật giỏ hàng.`,
-              409
-            );
-          }
+          if (resolved.saleStockChanged) saleStockChanged = true;
+          if (resolved.notice) priceNotices.push(resolved.notice);
 
-          if (priceInfo.isQuotaExhausted) {
-            throw new AppError(
-              `Sản phẩm "${product.name}" trong Flash Sale đã hết suất ưu đãi. Vui lòng cập nhật lại giỏ hàng.`,
-              409
-            );
-          }
-
-          if (priceInfo.type === "flash_sale" && priceInfo.cpConfig) {
-            const qty = Number(item.quantity);
-            if (priceInfo.cpConfig.per_user_limit && userId) {
-              const userPurchases = await CampaignPurchase.aggregate([
-                {
-                  $match: {
-                    campaign_id: priceInfo.campaignId,
-                    product_id: productObjectId,
-                    user_id: new mongoose.Types.ObjectId(userId),
-                  },
-                },
-                {
-                  $group: {
-                    _id: null,
-                    totalBought: { $sum: "$quantity" },
-                  },
-                },
-              ]).session(session);
-
-              const alreadyBought = userPurchases[0]?.totalBought || 0;
-              if (alreadyBought + qty > priceInfo.cpConfig.per_user_limit) {
-                throw new AppError(
-                  `Bạn chỉ được mua tối đa ${priceInfo.cpConfig.per_user_limit} sản phẩm "${product.name}" với giá ưu đãi trong đợt khuyến mãi này.`,
-                  400
-                );
-              }
-            }
-
-            const cpDeducted = await CampaignProduct.findOneAndUpdate(
-              {
-                _id: priceInfo.cpConfig._id,
-                $expr: {
-                  $lte: [{ $add: ["$sold", qty] }, "$quota"],
-                },
-              },
-              {
-                $inc: { sold: qty },
-              },
-              { session, new: true }
-            );
-
-            if (!cpDeducted) {
-              throw new AppError(
-                `Sản phẩm "${product.name}" trong Flash Sale vừa hết suất khuyến mãi`,
-                409
-              );
-            }
-          }
-
-          const priceToUse = priceInfo.finalPrice;
-          if (priceToUse <= 0) {
-            throw new AppError(
-              `Sản phẩm "${product.name}" chưa xác định được giá hợp lệ từ hệ thống hoặc có giá 0đ`,
-              400
-            );
-          }
+          const priceToUse = resolved.priceToUse;
           const totalCalculated = priceToUse * item.quantity;
           subtotal += totalCalculated;
 
@@ -307,9 +428,9 @@ const createOrderUnlocked = async (userId, orderData, idempotencyMeta = {}) => {
             quantity: item.quantity,
             price: priceToUse,
             variant_id: variantId,
-            campaign_id: priceInfo.campaignId || null,
-            campaign_name: priceInfo.campaignName || null,
-            original_price: priceInfo.originalPrice,
+            campaign_id: resolved.appliedCampaignId,
+            campaign_name: resolved.appliedCampaignName,
+            original_price: resolved.originalPrice,
           });
         }
       } else {
@@ -463,6 +584,9 @@ const createOrderUnlocked = async (userId, orderData, idempotencyMeta = {}) => {
     });
 
     transactionCompleted = true;
+    if (saleStockChanged) {
+      await pricingService.invalidateActiveCampaignsCache().catch(() => {});
+    }
     if (reservationId && createdOrder) {
       await inventoryReservationService.finalizeCommittedReservationRedis(reservationId, createdOrder._id);
     }
@@ -519,6 +643,12 @@ const createOrderUnlocked = async (userId, orderData, idempotencyMeta = {}) => {
       // returns it exactly once in the create-order response.
       Object.defineProperty(createdOrder, "guestAccessToken", {
         value: guestAccessToken,
+        enumerable: false,
+      });
+    }
+    if (priceNotices.length > 0 && createdOrder) {
+      Object.defineProperty(createdOrder, "priceNotices", {
+        value: priceNotices,
         enumerable: false,
       });
     }
@@ -600,12 +730,16 @@ export const createOrderWithoutTransaction = async (userId, orderData, guest = {
   let subtotal = 0;
   const orderItems = [];
   const appliedCampaigns = [];
+  const appliedProductSales = [];
   const appliedVouchers = [];
+  const priceNotices = [];
+  let saleStockChanged = false;
   let stockDeducted = false;
   let order = null;
 
   try {
-    const activeCampaignsBundle = await pricingService.getActiveCampaignsBundle(new Date());
+    const orderNow = new Date();
+    const activeCampaignsBundle = await pricingService.getActiveCampaignsBundle(orderNow);
 
     if (Array.isArray(items) && items.length > 0) {
       for (const item of items) {
@@ -625,85 +759,32 @@ export const createOrderWithoutTransaction = async (userId, orderData, guest = {
         }
 
         const variantId = item.variant_id || item.product_variant_id || null;
-        const priceInfo = await pricingService.resolvePrice(
+        const resolved = await resolveAndReserveOrderItemPrice({
           product,
+          productObjectId,
           variantId,
-          new Date(),
+          qty: Number(item.quantity),
+          clientPrice: item.price,
           userId,
-          activeCampaignsBundle
-        );
+          now: orderNow,
+          activeCampaignsBundle,
+          session: null,
+        });
 
-        if (item.price !== undefined && item.price !== null && Math.abs(Number(item.price) - priceInfo.finalPrice) > 0.01) {
-          throw new AppError(
-            `Giá sản phẩm "${product.name}" đã thay đổi từ ${Number(item.price).toLocaleString("vi-VN")}đ thành ${priceInfo.finalPrice.toLocaleString("vi-VN")}đ do chương trình khuyến mãi thay đổi. Vui lòng cập nhật giỏ hàng.`,
-            409
-          );
+        if (resolved.appliedCampaignQuota) {
+          appliedCampaigns.push(resolved.appliedCampaignQuota);
+        }
+        if (resolved.appliedProductSale) {
+          appliedProductSales.push(resolved.appliedProductSale);
+        }
+        if (resolved.saleStockChanged) {
+          saleStockChanged = true;
+        }
+        if (resolved.notice) {
+          priceNotices.push(resolved.notice);
         }
 
-        if (priceInfo.isQuotaExhausted) {
-          throw new AppError(
-            `Sản phẩm "${product.name}" trong Flash Sale đã hết suất ưu đãi. Vui lòng cập nhật lại giỏ hàng.`,
-            409
-          );
-        }
-
-        if (priceInfo.type === "flash_sale" && priceInfo.cpConfig) {
-          const qty = Number(item.quantity);
-          if (priceInfo.cpConfig.per_user_limit && userId) {
-            const userPurchases = await CampaignPurchase.aggregate([
-              {
-                $match: {
-                  campaign_id: priceInfo.campaignId,
-                  product_id: productObjectId,
-                  user_id: new mongoose.Types.ObjectId(userId),
-                },
-              },
-              {
-                $group: {
-                  _id: null,
-                  totalBought: { $sum: "$quantity" },
-                },
-              },
-            ]);
-
-            const alreadyBought = userPurchases[0]?.totalBought || 0;
-            if (alreadyBought + qty > priceInfo.cpConfig.per_user_limit) {
-              throw new AppError(
-                `Bạn chỉ được mua tối đa ${priceInfo.cpConfig.per_user_limit} sản phẩm "${product.name}" với giá ưu đãi trong đợt khuyến mãi này.`,
-                400
-              );
-            }
-          }
-
-          const cpDeducted = await CampaignProduct.findOneAndUpdate(
-            {
-              _id: priceInfo.cpConfig._id,
-              $expr: {
-                $lte: [{ $add: ["$sold", qty] }, "$quota"],
-              },
-            },
-            {
-              $inc: { sold: qty },
-            },
-            { new: true }
-          );
-
-          if (!cpDeducted) {
-            throw new AppError(
-              `Sản phẩm "${product.name}" trong Flash Sale vừa hết suất khuyến mãi`,
-              409
-            );
-          }
-          appliedCampaigns.push({ cpId: priceInfo.cpConfig._id, qty });
-        }
-
-        const priceToUse = priceInfo.finalPrice;
-        if (priceToUse <= 0) {
-          throw new AppError(
-            `Sản phẩm "${product.name}" chưa xác định được giá hợp lệ từ hệ thống hoặc có giá 0đ`,
-            400
-          );
-        }
+        const priceToUse = resolved.priceToUse;
         const totalCalculated = priceToUse * item.quantity;
         subtotal += totalCalculated;
 
@@ -717,9 +798,9 @@ export const createOrderWithoutTransaction = async (userId, orderData, guest = {
           quantity: item.quantity,
           price: priceToUse,
           variant_id: variantId,
-          campaign_id: priceInfo.campaignId || null,
-          campaign_name: priceInfo.campaignName || null,
-          original_price: priceInfo.originalPrice,
+          campaign_id: resolved.appliedCampaignId,
+          campaign_name: resolved.appliedCampaignName,
+          original_price: resolved.originalPrice,
         });
       }
     } else {
@@ -835,6 +916,9 @@ export const createOrderWithoutTransaction = async (userId, orderData, guest = {
     }
 
     if (reservationId) await inventoryReservationService.commitReservation(reservationId, order._id);
+    if (saleStockChanged) {
+      await pricingService.invalidateActiveCampaignsCache().catch(() => {});
+    }
   } catch (error) {
     if (order?._id) {
       await CampaignPurchase.deleteMany({ order_id: order._id }).catch(() => {});
@@ -852,6 +936,9 @@ export const createOrderWithoutTransaction = async (userId, orderData, guest = {
     }
     for (const cp of appliedCampaigns.reverse()) {
       await CampaignProduct.updateOne({ _id: cp.cpId }, { $inc: { sold: -cp.qty } }).catch(() => {});
+    }
+    for (const ps of appliedProductSales.reverse()) {
+      await Product.updateOne({ _id: ps.productId }, { $inc: { saleStock: ps.qty } }).catch(() => {});
     }
     if (error.code === 11000) {
       if (error.keyPattern?.reservation_id) {
@@ -896,6 +983,12 @@ export const createOrderWithoutTransaction = async (userId, orderData, guest = {
   if (guestAccessToken) {
     Object.defineProperty(order, "guestAccessToken", {
       value: guestAccessToken,
+      enumerable: false,
+    });
+  }
+  if (priceNotices.length > 0 && order) {
+    Object.defineProperty(order, "priceNotices", {
+      value: priceNotices,
       enumerable: false,
     });
   }
