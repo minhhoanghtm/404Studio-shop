@@ -101,6 +101,18 @@ const productSchema = new mongoose.Schema(
     description: {
       type: String,
     },
+    tags: {
+      type: [String],
+      default: [],
+    },
+    style: {
+      type: String,
+      default: "",
+    },
+    style_tags: {
+      type: [String],
+      default: [],
+    },
     old_price: {
       type: Number,
       required: true,
@@ -184,6 +196,7 @@ const productSchema = new mongoose.Schema(
 
 productSchema.index({ category_id: 1 });
 productSchema.index({ is_active: 1, category_id: 1 });
+productSchema.index({ category_id: 1, is_active: 1, stock: 1, new_price: 1 });
 productSchema.index({ weight: 1, category_id: 1 });
 productSchema.index({ saleEndAt: 1, saleStartAt: 1 });
 

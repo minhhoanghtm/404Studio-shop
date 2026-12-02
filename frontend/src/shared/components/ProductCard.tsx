@@ -657,6 +657,115 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
 
 ProductCard.displayName = 'ProductCard';
 
+export const CompactProductCard: React.FC<{
+  product: Product;
+  priority?: boolean;
+  className?: string;
+}> = React.memo(({ product, priority = false, className = '' }) => {
+  const { addItem } = useCartStore();
+  const { trackProductClick, trackAddToCart } = useBehaviorTracking();
+  const [isAdding, setIsAdding] = useState(false);
+  const [isAdded, setIsAdded] = useState(false);
+  const feedbackTimerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current);
+  }, []);
+
+  const image = toWebpImageUrl(product.featuredImage || product.galleryImages?.[0]) || DEFAULT_FALLBACK_IMAGE;
+  const rating = Number(product.avgRating ?? product.rating ?? 0);
+  const firstAvailable = useMemo(() => {
+    for (const variant of product.variants || []) {
+      const size = variant.sizes?.find((entry) => entry.inStock);
+      if (size) return { variant, size };
+    }
+    return null;
+  }, [product.variants]);
+
+  const handleQuickAdd = async (event: React.MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (isAdding || product.inStock === false) return;
+    setIsAdding(true);
+    try {
+      const selected = firstAvailable;
+      const added = await addItem({
+        productId: product.id,
+        variantId: selected?.size.variantId || selected?.variant.id,
+        productSlug: product.slug,
+        name: product.name,
+        price: product.price,
+        quantity: 1,
+        selectedColor: selected?.variant.colorName || 'Tiêu chuẩn',
+        selectedColorHex: selected?.variant.colorHex || '#141416',
+        selectedSize: selected?.size.size || 'F',
+        image,
+      });
+      if (!added) return;
+      trackAddToCart(product.id, 1);
+      setIsAdded(true);
+      if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current);
+      feedbackTimerRef.current = window.setTimeout(() => setIsAdded(false), 1800);
+    } finally {
+      setIsAdding(false);
+    }
+  };
+
+  const swatches = (product.variants || []).slice(0, 5);
+
+  return (
+    <article className={`av-compact-product-card ${className}`} data-testid="compact-product-card">
+      <Link
+        to={`/products/${product.slug}`}
+        onClick={() => trackProductClick(product.id, product.category, 'similar_fan')}
+        className="av-compact-card-link"
+        aria-label={`Xem ${product.name}`}
+      >
+        <div className="av-compact-card-media">
+          <img
+            src={image}
+            alt={product.name}
+            width={600}
+            height={800}
+            loading={priority ? 'eager' : 'lazy'}
+            decoding="async"
+          />
+          <div className="av-compact-card-actions">
+            {swatches.length > 0 && (
+              <div className="av-compact-card-swatches" aria-label="Các màu có sẵn">
+                {swatches.map((variant) => (
+                  <span
+                    key={variant.id || variant.colorName}
+                    title={variant.colorName}
+                    style={{ backgroundColor: variant.colorHex || '#141416' }}
+                  />
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={handleQuickAdd}
+              disabled={isAdding || product.inStock === false}
+              className="av-compact-card-quick-add"
+            >
+              {isAdded ? 'Đã thêm' : isAdding ? 'Đang thêm…' : 'Thêm nhanh'}
+            </button>
+          </div>
+        </div>
+        <div className="av-compact-card-copy">
+          <h3 title={product.name}>{product.name}</h3>
+          <div className="av-compact-card-meta">
+            <span>{formatCurrency(product.price)}</span>
+            <span aria-label={`${rating.toFixed(1)} trên 5 sao`}>★ {rating > 0 ? rating.toFixed(1) : '—'}</span>
+          </div>
+        </div>
+      </Link>
+    </article>
+  );
+});
+
+CompactProductCard.displayName = 'CompactProductCard';
+
 export const ProductCardSkeleton: React.FC<{
   aspectRatio?: 'editorial' | 'square' | 'tall';
   className?: string;

@@ -1,98 +1,288 @@
-import React, { useEffect, useState } from 'react';
-import { Compass } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { ArrowUpRight } from 'lucide-react';
 import { Product } from '@/shared/types';
-import { recommendationsApi, productsApi } from '@/shared/api';
+import { productsApi } from '@/shared/api';
 import { adaptBackendProduct } from '@/shared/utils/productAdapter';
-import { ProductCard } from '@/shared/components/ProductCard';
-import { useConsentStore } from '@/shared/consent';
+import { CompactProductCard } from '@/shared/components/ProductCard';
+
+gsap.registerPlugin(ScrollTrigger);
 
 interface YouMayAlsoLikeProps {
   currentProduct: Product;
-  excludeIds?: string[];
 }
 
-export const YouMayAlsoLikeSection: React.FC<YouMayAlsoLikeProps> = ({
-  currentProduct,
-  excludeIds = [],
-}) => {
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+function fanPose(index: number, count: number) {
+  const center = (count - 1) / 2;
+  const normalized = center === 0 ? 0 : (index - center) / center;
+  const spread = typeof window === 'undefined' ? 430 : Math.min(window.innerWidth * 0.36, (count - 1) * 88);
+  return {
+    x: normalized * spread,
+    y: -34 - (1 - normalized * normalized) * 116,
+    rotation: normalized * 30,
+  };
+}
+
+export const YouMayAlsoLikeSection: React.FC<YouMayAlsoLikeProps> = ({ currentProduct }) => {
   const [items, setItems] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const hasPersonalization = useConsentStore((s) =>
-    Boolean(s.consentRecord?.categories?.personalization)
-  );
+  const [isReady, setIsReady] = useState(false);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [mobileActiveIndex, setMobileActiveIndex] = useState(0);
+  const sectionRef = useRef<HTMLElement>(null);
+  const fanPlaneRef = useRef<HTMLDivElement>(null);
+  const mobileTrackRef = useRef<HTMLDivElement>(null);
+  const tiltTargetRef = useRef(0);
+  const tiltCurrentRef = useRef(0);
+  const dragRotationRef = useRef(0);
+  const dragStartRef = useRef<{ x: number; moved: boolean } | null>(null);
+  const scrollRafRef = useRef<number | null>(null);
 
   useEffect(() => {
     let active = true;
-
-    // Request recommendations or curated catalog
-    const fetchRecs = async () => {
-      try {
-        const allExcluded = new Set([currentProduct.id, ...excludeIds]);
-        let rawList: any[] = [];
-
-        try {
-          const recRes: any = await recommendationsApi.getRecommendations({ limit: 8 });
-          const data = recRes?.data?.recommendations || recRes?.data?.products || recRes?.data || [];
-          if (Array.isArray(data) && data.length > 0) {
-            rawList = data;
-          }
-        } catch {
-          // Fallback to catalog
-        }
-
-        if (rawList.length === 0) {
-          const catRes: any = await productsApi.getProducts({ limit: 8, sort: 'newest' });
-          rawList = catRes?.data?.products || catRes?.data || [];
-        }
-
+    setIsReady(false);
+    productsApi
+      .getSimilarProducts(currentProduct.id)
+      .then((response: any) => {
         if (!active) return;
-        const valid = rawList
-          .map(adaptBackendProduct)
-          .filter((p: Product) => p && p.id && !allExcluded.has(p.id))
-          .slice(0, 4);
-
-        setItems(valid);
-        setLoading(false);
-      } catch {
-        if (active) setLoading(false);
-      }
-    };
-
-    void fetchRecs();
-
+        const raw = response?.data?.products || response?.data || [];
+        const adapted = Array.isArray(raw)
+          ? raw.map(adaptBackendProduct).filter((product) => product.id && product.id !== currentProduct.id).slice(0, 7)
+          : [];
+        setItems(adapted);
+      })
+      .catch(() => {
+        if (active) setItems([]);
+      })
+      .finally(() => {
+        if (active) setIsReady(true);
+      });
     return () => {
       active = false;
     };
-  }, [currentProduct.id, excludeIds]);
+  }, [currentProduct.id]);
 
-  if (!loading && items.length === 0) return null;
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || items.length < 3) return;
+    const cards = gsap.utils.toArray<HTMLElement>('.av-fan-slot', section);
+    const titleLines = gsap.utils.toArray<HTMLElement>('.av-fan-title-line', section);
+    const mm = gsap.matchMedia();
+
+    mm.add(
+      '(min-width: 900px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)',
+      () => {
+        gsap.set(titleLines, { yPercent: 112 });
+        gsap.set(cards, {
+          xPercent: -50,
+          x: 0,
+          y: 64,
+          rotation: 0,
+          scale: 0.94,
+          transformOrigin: '50% 120%',
+        });
+
+        const setWillChange = (enabled: boolean) => {
+          cards.forEach((card) => {
+            card.style.willChange = enabled ? 'transform' : 'auto';
+          });
+        };
+
+        const timeline = gsap.timeline({
+          defaults: { ease: 'none' },
+          scrollTrigger: {
+            id: `similar-fan-${currentProduct.id}`,
+            trigger: section,
+            start: 'top top',
+            end: () => `+=${Math.max(980, items.length * 190)}`,
+            pin: true,
+            pinSpacing: true,
+            scrub: 0.55,
+            anticipatePin: 1,
+            invalidateOnRefresh: true,
+            onEnter: () => setWillChange(true),
+            onEnterBack: () => setWillChange(true),
+            onLeave: () => setWillChange(false),
+            onLeaveBack: () => setWillChange(false),
+          },
+        });
+
+        timeline.to(titleLines, { yPercent: 0, duration: 0.2, stagger: 0.07 }, 0);
+        timeline.to(
+          cards,
+          {
+            x: (index) => fanPose(index, cards.length).x,
+            y: (index) => fanPose(index, cards.length).y,
+            rotation: (index) => fanPose(index, cards.length).rotation,
+            scale: 1,
+            duration: 0.78,
+            stagger: { each: 0.055, from: 'center' },
+          },
+          0.12
+        );
+
+        requestAnimationFrame(() => ScrollTrigger.refresh());
+        return () => {
+          setWillChange(false);
+        };
+      }
+    );
+
+    mm.add('(min-width: 900px) and (prefers-reduced-motion: reduce)', () => {
+      gsap.set(titleLines, { yPercent: 0 });
+      gsap.set(cards, {
+        xPercent: -50,
+        x: (index) => fanPose(index, cards.length).x,
+        y: (index) => fanPose(index, cards.length).y,
+        rotation: (index) => fanPose(index, cards.length).rotation,
+        scale: 1,
+        transformOrigin: '50% 120%',
+      });
+    });
+
+    return () => mm.revert();
+  }, [currentProduct.id, items.length]);
+
+  useEffect(() => {
+    if (items.length < 3 || typeof window === 'undefined') return;
+    const desktopMotionMq = window.matchMedia(
+      '(min-width: 900px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)'
+    );
+    if (!desktopMotionMq.matches) return;
+
+    let frame = 0;
+    const tick = () => {
+      const target = tiltTargetRef.current + (items.length > 5 ? dragRotationRef.current : 0);
+      tiltCurrentRef.current += (target - tiltCurrentRef.current) * 0.085;
+      if (fanPlaneRef.current) {
+        gsap.set(fanPlaneRef.current, { rotation: tiltCurrentRef.current, transformOrigin: '50% 112%' });
+      }
+      frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      if (fanPlaneRef.current) gsap.set(fanPlaneRef.current, { clearProps: 'transform' });
+    };
+  }, [items.length]);
+
+  useEffect(() => () => {
+    if (scrollRafRef.current !== null) window.cancelAnimationFrame(scrollRafRef.current);
+  }, []);
+
+  const angles = useMemo(() => items.map((_, index) => fanPose(index, items.length).rotation), [items]);
+
+  if (!isReady || items.length < 3) return null;
+
+  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (window.matchMedia('(max-width: 899px)').matches) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    tiltTargetRef.current = clamp(((event.clientX - rect.left) / rect.width - 0.5) * 6, -3, 3);
+    if (dragStartRef.current) {
+      const delta = event.clientX - dragStartRef.current.x;
+      dragStartRef.current.moved = dragStartRef.current.moved || Math.abs(delta) > 7;
+      dragRotationRef.current = clamp(delta * 0.035, -10, 10);
+    }
+  };
+
+  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (items.length <= 5 || window.matchMedia('(max-width: 899px)').matches) return;
+    dragStartRef.current = { x: event.clientX, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const finishPointer = () => {
+    dragRotationRef.current = 0;
+    tiltTargetRef.current = 0;
+    window.setTimeout(() => {
+      dragStartRef.current = null;
+    }, 0);
+  };
+
+  const onMobileScroll = () => {
+    if (scrollRafRef.current !== null) return;
+    scrollRafRef.current = window.requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const track = mobileTrackRef.current;
+      if (!track) return;
+      const center = track.getBoundingClientRect().left + track.clientWidth / 2;
+      let closest = 0;
+      let distance = Number.POSITIVE_INFINITY;
+      Array.from(fanPlaneRef.current?.children || []).forEach((child, index) => {
+        const rect = (child as HTMLElement).getBoundingClientRect();
+        const nextDistance = Math.abs(rect.left + rect.width / 2 - center);
+        if (nextDistance < distance) {
+          closest = index;
+          distance = nextDistance;
+        }
+      });
+      setMobileActiveIndex(closest);
+    });
+  };
 
   return (
-    <section
-      aria-label="Có thể quý khách sẽ thích"
-      className="w-full pt-16 pb-12 border-t border-[var(--border)] transition-colors duration-300"
-    >
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 pb-4 border-b border-[var(--border)]">
-        <div>
-          <div className="flex items-center gap-2 text-xs uppercase tracking-[0.25em] text-[var(--accent)] font-mono font-medium mb-2">
-            <Compass className="w-3.5 h-3.5" />
-            <span>PERSONALIZED SELECTION · TUYỂN CHỌN DÀNH CHO BẠN</span>
-          </div>
-          <h3 className="font-serif text-2xl sm:text-3xl text-[var(--text-primary)]">
-            Có Thể Quý Khách Sẽ Thích
-          </h3>
+    <section ref={sectionRef} className="av-similar-fan-section" aria-labelledby="similar-fan-heading">
+      <div className="av-similar-fan-shell">
+        <div className="av-fan-heading-wrap">
+          <h2 id="similar-fan-heading" className="av-fan-heading" aria-label="Gợi ý phối cùng">
+            <span className="av-fan-title-mask"><span className="av-fan-title-line">Gợi ý</span></span>
+            <span className="av-fan-title-mask"><span className="av-fan-title-line">phối cùng</span></span>
+          </h2>
+          <p>Những phom dáng đồng điệu, tuyển chọn theo phong cách và khoảng giá của thiết kế bạn đang xem.</p>
         </div>
-        <p className="text-xs text-[var(--text-secondary)] font-light max-w-sm sm:text-right leading-relaxed">
-          {hasPersonalization
-            ? 'Đề xuất may đo được cá nhân hóa dựa trên gu thẩm mỹ và phong cách quý khách yêu thích.'
-            : 'Những kiệt tác mùa mới nhận được sự quan tâm nhiều nhất từ giới mộ điệu.'}
-        </p>
-      </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
-        {items.map((prod) => (
-          <ProductCard key={prod.id} product={prod} />
-        ))}
+        <div
+          ref={mobileTrackRef}
+          className={`av-fan-stage ${items.length > 5 ? 'is-draggable' : ''}`}
+          onPointerMove={onPointerMove}
+          onPointerDown={onPointerDown}
+          onPointerUp={finishPointer}
+          onPointerCancel={finishPointer}
+          onPointerLeave={() => {
+            if (!dragStartRef.current) tiltTargetRef.current = 0;
+          }}
+          onClickCapture={(event) => {
+            if (dragStartRef.current?.moved) event.preventDefault();
+          }}
+          onScroll={onMobileScroll}
+        >
+          <div ref={fanPlaneRef} className={`av-fan-plane ${hoveredIndex !== null ? 'has-hover' : ''}`}>
+            {items.map((product, index) => {
+              const neighborShift = hoveredIndex === null ? 0 : index < hoveredIndex ? -26 : index > hoveredIndex ? 26 : 0;
+              return (
+                <div
+                  key={product.id}
+                  className={`av-fan-slot ${mobileActiveIndex === index ? 'is-mobile-active' : ''} ${hoveredIndex === index ? 'is-hovered' : ''}`}
+                  style={{
+                    zIndex: hoveredIndex === index ? items.length + 2 : index + 1,
+                    '--fan-counter-rotation': `${-angles[index]}deg`,
+                    '--fan-neighbor-shift': `${neighborShift}px`,
+                  } as React.CSSProperties}
+                  onMouseEnter={() => setHoveredIndex(index)}
+                  onMouseLeave={() => setHoveredIndex(null)}
+                  onFocusCapture={() => setHoveredIndex(index)}
+                  onBlurCapture={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHoveredIndex(null);
+                  }}
+                >
+                  <div className="av-fan-card-surface">
+                    <CompactProductCard product={product} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="av-fan-footer">
+          <span>{items.length > 5 ? 'Kéo ngang để nghiêng quạt' : `${items.length} lựa chọn đồng điệu`}</span>
+          <Link to={`/products?category=${encodeURIComponent(currentProduct.category)}`}>
+            Xem tất cả <ArrowUpRight aria-hidden="true" />
+          </Link>
+        </div>
       </div>
     </section>
   );

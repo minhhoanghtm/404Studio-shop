@@ -13,10 +13,7 @@ import { ProductAccordion } from './components/ProductAccordion';
 import { HorizontalCraftGallery } from './components/HorizontalCraftGallery';
 import { ProductReviewsSection } from './components/ProductReviewsSection';
 import {
-  CompleteTheLookSection,
   YouMayAlsoLikeSection,
-  SimilarProductsSection,
-  ProductRecentlyViewedSection,
 } from './components/discovery';
 import { AlertCircle, Ruler, ShoppingBag, Sparkles } from 'lucide-react';
 import { useBehaviorTracking } from '@/shared/tracking/useBehaviorTracking';
@@ -371,7 +368,7 @@ export const ProductDetailPage: React.FC = () => {
   }
 
   return (
-    <div className="w-full min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)] pb-24 md:pb-16 transition-colors duration-300">
+    <div className="w-full min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)] transition-colors duration-300">
       {/* =========================================================================
           SECTION 1: HORIZONTAL LERP EDITORIAL GALLERY + FLOATING GLASS PANEL
           ========================================================================= */}
@@ -481,7 +478,7 @@ export const ProductDetailPage: React.FC = () => {
         <HorizontalCraftGallery product={product} galleryImages={currentGalleryImages} />
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 pt-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12">
         {/* =========================================================================
             STAGE 2: FULL-WIDTH CUSTOMER REVIEWS
             ========================================================================= */}
@@ -492,16 +489,12 @@ export const ProductDetailPage: React.FC = () => {
           initialReviewCount={product.reviewCount}
         />
 
-        {/* =========================================================================
-            STAGE 3: SMART PRODUCT DISCOVERY
-            ========================================================================= */}
-        <div className="space-y-4">
-          <CompleteTheLookSection currentProduct={product} />
-          <YouMayAlsoLikeSection currentProduct={product} />
-          <SimilarProductsSection currentProduct={product} />
-          <ProductRecentlyViewedSection currentProductId={product.id} />
-        </div>
       </div>
+
+      {/* =========================================================================
+          STAGE 3: PINNED PRODUCT FAN RECOMMENDATIONS
+          ========================================================================= */}
+      <YouMayAlsoLikeSection currentProduct={product} />
     </div>
   );
 };

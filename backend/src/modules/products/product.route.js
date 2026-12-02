@@ -19,6 +19,7 @@ import {
   getProductByCategory,
   getProductBySlug,
   getProductDetail,
+  getSimilarProducts,
   getSlugByProductId,
   searchProducts,
   suggestProducts,
@@ -73,6 +74,7 @@ productRouter.get("/suggestions", suggestProducts);
 productRouter.get("/search", validate(searchProductSchema), searchProducts);
 productRouter.get("/category/:categoryid", getProductByCategory);
 productRouter.get("/detail/:id", getProductDetail);
+productRouter.get("/:id/similar", getSimilarProducts);
 productRouter.get("/:id/availability", checkAvailability);
 productRouter.get("/:id/reviews", getProductReviewsController);
 productRouter.get("/catalog", validate(searchProductSchema), getCatalogProducts);

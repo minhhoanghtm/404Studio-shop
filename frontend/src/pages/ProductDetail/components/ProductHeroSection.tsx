@@ -47,6 +47,22 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia(REDUCED_MOTION_QUERY).matches;
 }
 
+function dedupeGalleryImages(list: string[], fallback?: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of list) {
+    const trimmed = (raw || '').trim();
+    if (!trimmed) continue;
+    const canonical = trimmed.split('?')[0].toLowerCase();
+    if (seen.has(trimmed) || seen.has(canonical)) continue;
+    seen.add(trimmed);
+    seen.add(canonical);
+    out.push(trimmed);
+  }
+  if (out.length === 0 && fallback) out.push(fallback);
+  return out.length > 0 ? out : [''];
+}
+
 export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
   product,
   activeVariant,
@@ -75,7 +91,10 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
   onScrollToReviews,
   sizeRowRef,
 }) => {
-  const validImages = useMemo(() => (images.length > 0 ? images : [product.featuredImage || '']), [images, product.featuredImage]);
+  const validImages = useMemo(
+    () => dedupeGalleryImages(images, product.featuredImage),
+    [images, product.featuredImage]
+  );
   const imagesSignature = useMemo(() => validImages.join('|'), [validImages]);
 
   const [displayedImages, setDisplayedImages] = useState<string[]>(validImages);
@@ -93,6 +112,7 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [lightboxZoomed, setLightboxZoomed] = useState(false);
 
+  const heroRef = useRef<HTMLElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
@@ -118,6 +138,34 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
     startTargetX: 0,
     moved: false,
   });
+
+  // Hide floating Stylist AI FAB on desktop while Section 1 is visible so it never overlaps the glass panel
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.body.setAttribute('data-pd-hero-visible', 'true');
+    const heroEl = heroRef.current;
+    if (!heroEl || typeof IntersectionObserver === 'undefined') {
+      return () => {
+        document.body.removeAttribute('data-pd-hero-visible');
+      };
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        document.body.setAttribute(
+          'data-pd-hero-visible',
+          entry.isIntersecting ? 'true' : 'false'
+        );
+      },
+      { threshold: 0.15 }
+    );
+    observer.observe(heroEl);
+
+    return () => {
+      observer.disconnect();
+      document.body.removeAttribute('data-pd-hero-visible');
+    };
+  }, []);
 
   // Clear initial entry animation flag only when images switch by variant
   const clearAnimationAfterMountRef = useRef(true);
@@ -541,7 +589,7 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
   ).padStart(2, '0')}`;
 
   return (
-    <section className="av-pd-hero" aria-label="Thông tin mua sắm sản phẩm">
+    <section ref={heroRef} className="av-pd-hero" aria-label="Thông tin mua sắm sản phẩm">
       {/* Left Gallery Viewport (Desktop: horizontal lerp strip, Mobile: scroll-snap 85vw) */}
       <div
         ref={viewportRef}
@@ -597,9 +645,15 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
           className="av-pd-gallery-layer relative h-full"
           style={{ opacity: enteringOpacity }}
         >
-          <div ref={trackRef} className="av-pd-gallery-track">
+          <div
+            ref={trackRef}
+            className={`av-pd-gallery-track ${
+              displayedImages.length > 1 ? 'av-pd-gallery-track--multi' : ''
+            }`}
+          >
             {displayedImages.map((src, idx) => {
               const isFirst = idx === 0;
+              const isSingle = displayedImages.length === 1;
 
               return (
                 <div
@@ -607,11 +661,15 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
                   ref={(el) => {
                     slideRefs.current[idx] = el;
                   }}
-                  className={`av-pd-slide ${animateEntry && !isFirst ? 'av-pd-slide-enter' : ''}`}
+                  className={`av-pd-slide ${isSingle ? 'av-pd-slide--single' : ''} ${
+                    animateEntry && !isFirst ? 'av-pd-slide-enter' : ''
+                  }`}
                   style={
                     {
                       '--slide-idx': Math.min(idx, 6),
-                      ...(slideRatios[src] ? { aspectRatio: String(slideRatios[src]) } : {}),
+                      ...(!isSingle && slideRatios[src]
+                        ? { aspectRatio: String(slideRatios[src]) }
+                        : {}),
                     } as React.CSSProperties
                   }
                 >

@@ -72,6 +72,7 @@ export async function invalidateProductCache({ productId, categoryId }) {
     if (!redis) return;
     const patterns = [
       `product:detail:${productId}`,
+      `product:similar:*`,
       `product:category:${categoryId}:*`,
       `product:list:*`,
       `products:*`,

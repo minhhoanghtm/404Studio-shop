@@ -3,6 +3,7 @@ import { addProduct } from "./commands/createProduct.command.js";
 import { updateProduct } from "./commands/updateProduct.command.js";
 import { deleteProduct } from "./commands/deleteProduct.command.js";
 import { deductStock, restoreStock } from "./commands/stock.command.js";
+import { getSimilarProducts } from "./productSimilar.service.js";
 
 class ProductFacade {
   // Commands
@@ -41,6 +42,10 @@ class ProductFacade {
 
   async getProductBySlug(slug) {
     return await productQueries.getProductBySlug(slug);
+  }
+
+  async getSimilarProducts(id) {
+    return await getSimilarProducts(id);
   }
 
   async searchProducts(filterQuery) {

@@ -408,4 +408,72 @@ describe('ProductDetail Section 1', () => {
     expect(closeDrawerSpy).toHaveBeenCalled();
     expect(await screen.findByTestId('checkout-route')).toBeInTheDocument();
   });
+
+  it('deduplicates repeated image URLs, differentiates duplicate colorHex with labeled pills, and marks body data-pd-hero-visible', () => {
+    const dupColorProduct = makeProduct({
+      variants: [
+        {
+          id: 'var-a',
+          colorName: 'Xanh Wash',
+          colorHex: '#1E3A8A',
+          images: [
+            'https://images.unsplash.com/photo-1576566588028-4147f3842f27?w=600&q=80',
+            'https://images.unsplash.com/photo-1576566588028-4147f3842f27?w=600&q=80&fm=webp',
+            'https://images.unsplash.com/photo-1598033129183-c4f50c736f10?w=600&q=80',
+          ],
+          sizes: [{ size: 'M', inStock: true, stockCount: 10 }],
+        },
+        {
+          id: 'var-b',
+          colorName: 'Xanh Đậm',
+          colorHex: '#1E3A8A',
+          images: ['https://images.unsplash.com/photo-1598033129183-c4f50c736f10?w=600&q=80'],
+          sizes: [{ size: 'M', inStock: true, stockCount: 10 }],
+        },
+      ],
+    });
+
+    const { container, unmount } = render(
+      <ProductHeroSection
+        product={dupColorProduct}
+        activeVariant={dupColorProduct.variants[0]}
+        selectedVariantIndex={0}
+        onSelectVariant={vi.fn()}
+        images={dupColorProduct.variants[0].images}
+        selectedSize="M"
+        onSelectSize={vi.fn()}
+        quantity={1}
+        onQuantityChange={vi.fn()}
+        isAvailable={true}
+        sizeError={false}
+        shakeKey={0}
+        heartPopKey={0}
+        isAdding={false}
+        justAdded={false}
+        isBuyingNow={false}
+        onAddToCart={vi.fn()}
+        onBuyNow={vi.fn()}
+        isWishlisted={false}
+        wishlistPending={false}
+        onToggleWishlist={vi.fn()}
+        onShare={vi.fn()}
+        onScrollToSizeGuide={vi.fn()}
+        onScrollToReviews={vi.fn()}
+      />
+    );
+
+    // Duplicate ?w=600&q=80 and ?w=600&q=80&fm=webp collapsed into 2 unique slides
+    const imgs = container.querySelectorAll('[data-gallery-layer="active"] .av-pd-slide-img');
+    expect(imgs).toHaveLength(2);
+    expect(screen.getByTestId('pd-gallery-counter')).toHaveTextContent('01 / 02');
+
+    // Duplicate colorHex renders labeled pills with visible color names
+    expect(screen.getByRole('button', { name: 'Chọn màu Xanh Wash' })).toHaveTextContent('Xanh Wash');
+    expect(screen.getByRole('button', { name: 'Chọn màu Xanh Đậm' })).toHaveTextContent('Xanh Đậm');
+
+    // Marks body attribute so Stylist AI hides over Section 1, then cleans up on unmount
+    expect(document.body.getAttribute('data-pd-hero-visible')).toBe('true');
+    unmount();
+    expect(document.body.hasAttribute('data-pd-hero-visible')).toBe(false);
+  });
 });

@@ -1,24 +1,43 @@
 import { Product, ProductVariant, Category } from '../types';
 
 const COLOR_HEX_MAP: Record<string, string> = {
-  'đen': '#141416',
+  'hoa nhí vàng': '#D4A843',
+  'hoa nhí xanh': '#4E7EA8',
+  'kẻ caro xanh': '#2B4C7E',
+  'kẻ caro đỏ': '#8F2430',
+  'xanh vintage': '#5B7692',
+  'xanh indigo': '#243B6B',
+  'xanh navy': '#0A192F',
+  'xanh wash': '#6B8CAE',
+  'xanh nhạt': '#8FAFD1',
+  'xanh đậm': '#15294B',
+  'xanh rêu': '#4A5D3F',
+  'xanh-đen': '#1B2A4A',
+  'đỏ-đen': '#5A1822',
+  'trắng kem': '#F3EFE6',
+  'trắng ngà': '#F0EFE9',
+  'nâu lạc đà': '#A2703F',
   'đen tuyền': '#101012',
   'đen noir': '#121215',
   'trắng': '#F5F5F7',
-  'trắng ngà': '#F0EFE9',
+  'kem': '#EAE3D2',
+  'hồng': '#D89BA7',
+  'vàng': '#C9A23F',
+  'xanh': '#274C77',
   'nâu': '#795548',
-  'nâu lạc đà': '#A2703F',
-  'xanh': '#1E3A8A',
-  'xanh navy': '#0A192F',
-  'xanh indigo': '#1E293B',
   'xám': '#64748B',
+  'đen': '#141416',
   'be': '#D2B48C',
   'đỏ': '#881337',
 };
 
+const SORTED_COLOR_ENTRIES = Object.entries(COLOR_HEX_MAP).sort(
+  (a, b) => b[0].length - a[0].length
+);
+
 const getColorHex = (name: string): string => {
   const lower = name.toLowerCase().trim();
-  for (const [key, hex] of Object.entries(COLOR_HEX_MAP)) {
+  for (const [key, hex] of SORTED_COLOR_ENTRIES) {
     if (lower.includes(key)) return hex;
   }
   return '#1e1e24';
@@ -32,6 +51,21 @@ const normalizeWebpUrl = (url?: string): string => {
     target += target.includes('?') ? '&fm=webp' : '?fm=webp';
   }
   return target;
+};
+
+const dedupeNormalizedImages = (urls: Array<string | undefined | null>): string[] => {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const rawUrl of urls) {
+    const normalized = normalizeWebpUrl(rawUrl || '');
+    if (!normalized) continue;
+    const canonical = normalized.split('?')[0].toLowerCase();
+    if (seen.has(normalized) || seen.has(canonical)) continue;
+    seen.add(normalized);
+    seen.add(canonical);
+    result.push(normalized);
+  }
+  return result;
 };
 
 export function adaptBackendProduct(raw: any): Product {
@@ -66,7 +100,7 @@ export function adaptBackendProduct(raw: any): Product {
     )
     .filter(Boolean);
 
-  const uniqueCandidateImages = Array.from(new Set(candidateImages));
+  const uniqueCandidateImages = dedupeNormalizedImages(candidateImages);
   const displayImages: string[] =
     uniqueCandidateImages.length > 0
       ? uniqueCandidateImages
@@ -97,11 +131,11 @@ export function adaptBackendProduct(raw: any): Product {
     for (const v of raw.variants) {
       const color = String(v.color || v.colorName || 'Mặc định');
       const variantId = String(v._id || v.id || '');
-      const imageUrl = v.image_url || v.imageUrl;
+      const imageUrl = normalizeWebpUrl(v.image_url || v.imageUrl);
       const variantExtraImages = Array.isArray(v.images)
-        ? v.images
-            .map((entry: any) => (typeof entry === 'string' ? entry : entry?.url))
-            .filter(Boolean)
+        ? dedupeNormalizedImages(
+            v.images.map((entry: any) => (typeof entry === 'string' ? entry : entry?.url))
+          )
         : [];
       const explicitHex =
         typeof v.color_code === 'string' && /^#[0-9A-Fa-f]{3,8}$/.test(v.color_code.trim())
@@ -116,15 +150,11 @@ export function adaptBackendProduct(raw: any): Product {
       // Support already-grouped variant entries that provide `v.sizes` directly
       if (Array.isArray(v.sizes) && v.size === undefined) {
         if (!variantsByColor.has(color)) {
-          const mergedImages = Array.from(
-            new Set(
-              [
-                ...(imageUrl ? [imageUrl] : []),
-                ...variantExtraImages,
-                ...displayImages,
-              ].filter(Boolean)
-            )
-          );
+          const mergedImages = dedupeNormalizedImages([
+            imageUrl,
+            ...variantExtraImages,
+            ...displayImages,
+          ]);
           variantsByColor.set(color, {
             id: variantId || `var_${id}_${variantsByColor.size}`,
             colorName: color,
@@ -163,15 +193,11 @@ export function adaptBackendProduct(raw: any): Product {
       const inStock = stock > 0;
 
       if (!variantsByColor.has(color)) {
-        const mergedImages = Array.from(
-          new Set(
-            [
-              ...(imageUrl ? [imageUrl] : []),
-              ...variantExtraImages,
-              ...displayImages,
-            ].filter(Boolean)
-          )
-        );
+        const mergedImages = dedupeNormalizedImages([
+          imageUrl,
+          ...variantExtraImages,
+          ...displayImages,
+        ]);
         variantsByColor.set(color, {
           id: variantId || `var_${id}_${variantsByColor.size}`,
           colorName: color,
@@ -183,11 +209,10 @@ export function adaptBackendProduct(raw: any): Product {
         });
       } else {
         const existingGroup = variantsByColor.get(color)!;
-        for (const extraImg of variantExtraImages) {
-          if (extraImg && !existingGroup.images.includes(extraImg)) {
-            existingGroup.images.push(extraImg);
-          }
-        }
+        existingGroup.images = dedupeNormalizedImages([
+          ...existingGroup.images,
+          ...variantExtraImages,
+        ]);
       }
 
       const group = variantsByColor.get(color)!;
@@ -201,8 +226,8 @@ export function adaptBackendProduct(raw: any): Product {
         sku: variantSku,
         price: variantPrice,
       });
-      if (imageUrl && !group.images.includes(imageUrl)) {
-        group.images.unshift(imageUrl);
+      if (imageUrl) {
+        group.images = dedupeNormalizedImages([imageUrl, ...group.images]);
       }
     }
   }
@@ -213,7 +238,7 @@ export function adaptBackendProduct(raw: any): Product {
       id: g.id,
       colorName: g.colorName,
       colorHex: g.colorHex,
-      images: g.images.map((img) => normalizeWebpUrl(img)).filter(Boolean),
+      images: dedupeNormalizedImages(g.images),
       sku: g.sku,
       price: g.price,
       sizes: g.sizes,
