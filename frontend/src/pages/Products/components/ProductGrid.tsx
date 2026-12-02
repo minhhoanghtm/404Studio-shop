@@ -58,6 +58,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
             key={product.id}
             product={product}
             priority={idx === 0}
+            scrollIndex={idx}
             onQuickView={(p) => setQuickViewProduct(p)}
           />
         ))}

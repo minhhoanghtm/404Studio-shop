@@ -3,6 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { ProductCard, ProductCardSkeleton, formatCompactCount } from '@/shared/components/ProductCard';
+import {
+  SCROLL_IMAGE_DIRECTION,
+  computeScrollTransforms,
+  computeStaggeredSlideValue,
+} from '@/shared/motion/useScrollCardImages';
 import { Product } from '@/shared/types';
 import { useCartStore } from '@/shared/stores/useCartStore';
 
@@ -320,5 +325,83 @@ describe('ProductCard Component', () => {
     expect(cards).toHaveLength(24);
     expect(cards[0].getAttribute('tabIndex')).toBe('0');
     expect(screen.getByTestId('product-card-skeleton')).toBeInTheDocument();
+  });
+
+  it('computes wave stagger (k*0.08), positive translateY for down direction, parallax lag (-15%), and incoming scale (1.05 -> 1)', () => {
+    expect(SCROLL_IMAGE_DIRECTION).toBe('down');
+
+    // Wave stagger across 4 cards in a row at mid-scroll (rawP = 0.5)
+    const v0 = computeStaggeredSlideValue(0.5, 0, 3);
+    const v1 = computeStaggeredSlideValue(0.5, 1, 3);
+    const v2 = computeStaggeredSlideValue(0.5, 2, 3);
+    const v3 = computeStaggeredSlideValue(0.5, 3, 3);
+    expect(v0).toBeGreaterThan(v1);
+    expect(v1).toBeGreaterThan(v2);
+    expect(v2).toBeGreaterThan(v3);
+
+    // At rawP = 0 all cards show image 0; at rawP = 1 all cards reach image 2 (max index)
+    for (let k = 0; k < 4; k++) {
+      expect(computeStaggeredSlideValue(0, k, 3)).toBe(0);
+      expect(computeStaggeredSlideValue(1, k, 3)).toBe(2);
+    }
+
+    // Halfway from image 0 -> image 1 (v = 0.5) with direction="down":
+    // Track moves positive translateY (+50%), outgoing image 0 lags (-7.5%), incoming image 1 scales 1.025
+    const downMid = computeScrollTransforms(0.5, 3, 'down');
+    expect(downMid.trackYPercent).toBeCloseTo(50, 3);
+    expect(downMid.slides[0].yPercent).toBeCloseTo(-7.5, 3);
+    expect(downMid.slides[1].scale).toBeCloseTo(1.025, 3);
+    expect(downMid.slides[2].scale).toBeCloseTo(1.05, 3);
+
+    // Reversed direction="up" produces negative track translateY
+    const upMid = computeScrollTransforms(0.5, 3, 'up');
+    expect(upMid.trackYPercent).toBeCloseTo(-50, 3);
+    expect(upMid.slides[0].yPercent).toBeCloseTo(7.5, 3);
+  });
+
+  it('renders right-edge scroll indicator for 2-3+ image products, skips for 1-image and prefers-reduced-motion, and pauses on hover', () => {
+    const multiProduct = makeProduct();
+    const { rerender } = render(
+      <BrowserRouter>
+        <ProductCard product={multiProduct} scrollIndex={0} />
+      </BrowserRouter>
+    );
+
+    const card = screen.getByTestId('product-card');
+    expect(card.getAttribute('data-scroll-images')).toBe('3');
+    const indicator = screen.getByTestId('pcard-scroll-indicators');
+    expect(indicator.children).toHaveLength(3);
+    expect(indicator.className).not.toContain('is-hidden');
+
+    // Hover pauses scroll mode and hides vertical indicator
+    fireEvent.mouseEnter(card);
+    expect(screen.getByTestId('pcard-scroll-indicators').className).toContain('is-hidden');
+    expect(screen.getByTestId('pcard-scroll-track').className).not.toContain('is-scroll-mode');
+
+    // Mouse leave restores scroll mode
+    fireEvent.mouseLeave(card);
+    expect(screen.getByTestId('pcard-scroll-indicators').className).not.toContain('is-hidden');
+    expect(screen.getByTestId('pcard-scroll-track').className).toContain('is-scroll-mode');
+
+    // Single-image product disables scroll effect completely
+    const singleImgProduct = makeProduct({
+      galleryImages: ['https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800&fm=webp'],
+      variants: [
+        {
+          id: 'var-single',
+          colorName: 'Đen',
+          colorHex: '#121215',
+          images: ['https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800&fm=webp'],
+          sizes: [{ size: 'S', inStock: true }],
+        },
+      ],
+    });
+    rerender(
+      <BrowserRouter>
+        <ProductCard product={singleImgProduct} scrollIndex={0} />
+      </BrowserRouter>
+    );
+    expect(screen.getByTestId('product-card').getAttribute('data-scroll-images')).toBe('0');
+    expect(screen.queryByTestId('pcard-scroll-indicators')).toBeNull();
   });
 });

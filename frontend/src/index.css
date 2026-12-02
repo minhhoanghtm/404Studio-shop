@@ -1286,6 +1286,34 @@ html.dark .metric-card-interactive:hover {
   transition: transform 1000ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.av-pcard-scroll-track {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.av-pcard-scroll-track.is-scroll-active {
+  will-change: transform;
+}
+
+.av-pcard-scroll-track.is-scroll-active .av-pcard-slide-slot img {
+  will-change: transform;
+}
+
+.av-pcard-slide-slot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.av-pcard-slide-slot.is-hover-only {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .av-pcard-slide {
   position: absolute;
   inset: 0;
@@ -1297,6 +1325,70 @@ html.dark .metric-card-interactive:hover {
 }
 
 .av-pcard-slide.is-active {
+  opacity: 1;
+}
+
+/* In vertical scroll-driven mode, all 3 stacked slides are opaque inside the clipped stage */
+.av-pcard-scroll-track.is-scroll-mode .av-pcard-slide-slot:not(.is-hover-only) .av-pcard-slide {
+  opacity: 1;
+  transition: none;
+}
+
+/* Smooth crossfade overlay when leaving desktop hover back to scroll-driven image */
+.av-pcard-leave-crossfade {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background-size: cover;
+  background-position: center;
+  pointer-events: none;
+  animation: av-pcard-fade-out 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes av-pcard-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Thin vertical scroll-image indicator on right edge of image stage */
+.av-pcard-scroll-indicators {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.av-pcard-scroll-indicators.is-hidden {
+  opacity: 0;
+}
+
+.av-pcard-scroll-bar {
+  display: block;
+  width: 2px;
+  height: 10px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.45);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition:
+    height 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.av-pcard-scroll-bar.is-active {
+  height: 18px;
+  background-color: rgba(255, 255, 255, 0.98);
   opacity: 1;
 }
 
@@ -1385,10 +1477,17 @@ html.dark .metric-card-interactive:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .av-pcard-media-zoom {
+  .av-pcard-media-zoom,
+  .av-pcard-scroll-track,
+  .av-pcard-scroll-track.is-scroll-active .av-pcard-slide-slot img {
     transform: none !important;
     transition: none !important;
     will-change: auto !important;
+  }
+
+  .av-pcard-scroll-indicators,
+  .av-pcard-leave-crossfade {
+    display: none !important;
   }
 
   .av-pcard-slide,

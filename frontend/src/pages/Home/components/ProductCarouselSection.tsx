@@ -368,6 +368,7 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
                     }}
                     priority={idx === 0}
                     fallbackImage={product.fallbackImage}
+                    scrollIndex={idx}
                   />
                 </div>
               ))}

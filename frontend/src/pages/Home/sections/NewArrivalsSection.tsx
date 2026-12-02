@@ -167,8 +167,8 @@ export const NewArrivalsSection: React.FC = () => {
 
             {/* Right: 4 Side Products Grid using shared ProductCard */}
             <div className="lg:col-span-5 grid grid-cols-2 gap-4 sm:gap-6">
-              {sideProducts.map((p) => (
-                <ProductCard key={p.id} product={p} />
+              {sideProducts.map((p, idx) => (
+                <ProductCard key={p.id} product={p} scrollIndex={idx} />
               ))}
             </div>
           </div>

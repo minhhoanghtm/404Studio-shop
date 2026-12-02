@@ -9,6 +9,12 @@ import { getAccessToken } from '../api/client';
 import { formatCurrency } from '../utils/formatters';
 import { useBehaviorTracking } from '../tracking/useBehaviorTracking';
 import { Skeleton } from './Skeleton';
+import {
+  MAX_SCROLL_IMAGES,
+  SCROLL_IMAGE_DIRECTION,
+  scheduleScrollTriggerRefresh,
+  useScrollCardImages,
+} from '../motion/useScrollCardImages';
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const TOUCH_COARSE_QUERY = '(hover: none), (pointer: coarse)';
@@ -67,6 +73,8 @@ export interface ProductCardProps {
   fallbackImage?: string;
   className?: string;
   onQuickView?: (product: Product) => void;
+  scrollIndex?: number;
+  enableScrollImages?: boolean;
 }
 
 export const ProductCard: React.FC<ProductCardProps> = React.memo(({
@@ -76,11 +84,16 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   priority = false,
   fallbackImage = DEFAULT_FALLBACK_IMAGE,
   className = '',
+  scrollIndex,
+  enableScrollImages = true,
 }) => {
   const instanceId = useId();
   const cardRef = useRef<HTMLElement>(null);
+  const scrollTrackRef = useRef<HTMLDivElement>(null);
+  const slideImgRefs = useRef<Array<HTMLImageElement | null>>([]);
   const timerRef = useRef<number | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
+  const leaveCrossfadeTimerRef = useRef<number | null>(null);
   const lastPointerTypeRef = useRef<string>('mouse');
 
   const { isInWishlist, toggleWishlist, isSyncing: wishlistPending } = useWishlistStore();
@@ -89,12 +102,14 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   const isWishlisted = isInWishlist(product.id);
 
   const [isHovered, setIsHovered] = useState(false);
+  const [hasEverHovered, setHasEverHovered] = useState(false);
   const [isKeyboardActive, setIsKeyboardActive] = useState(false);
   const [shouldLoadExtra, setShouldLoadExtra] = useState(false);
   const [selectedColorIndex, setSelectedColorIndex] = useState(0);
   const [colorPreviewImage, setColorPreviewImage] = useState<string | null>(null);
   const [isColorPaused, setIsColorPaused] = useState(false);
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
+  const [leaveCrossfadeSrc, setLeaveCrossfadeSrc] = useState<string | null>(null);
   const [selectedQuickSize, setSelectedQuickSize] = useState<string | null>(null);
   const [isQuickAdded, setIsQuickAdded] = useState(false);
   const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
@@ -114,7 +129,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
     return () => mq.removeEventListener?.('change', onChange);
   }, []);
 
-  // Only load extra gallery images (2-4) once near viewport or on first hover/focus
+  // Only load extra gallery images (2-3) once ~1 viewport away or on first hover/focus
   useEffect(() => {
     if (shouldLoadExtra || typeof window === 'undefined') return;
     const el = cardRef.current;
@@ -130,7 +145,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
           observer.disconnect();
         }
       },
-      { rootMargin: '200px 0px', threshold: 0.01 }
+      { rootMargin: '100% 0px', threshold: 0.01 }
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -187,6 +202,28 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
     }
     return cardImages;
   }, [cardImages, colorPreviewImage, failedUrls]);
+
+  // Up to 3 deduplicated WebP images for vertical scroll-driven transition (disabled if <= 1 image)
+  const scrollImages = useMemo(
+    () => cardImages.slice(0, MAX_SCROLL_IMAGES),
+    [cardImages]
+  );
+
+  const isScrollEffectEnabled =
+    enableScrollImages && !prefersReducedMotion && scrollImages.length > 1;
+  const isHoverPaused = isHovered || isKeyboardActive || Boolean(colorPreviewImage);
+  const isScrollVisualMode = isScrollEffectEnabled && !isHoverPaused;
+
+  const { activeScrollIndex, activeScrollIndexRef } = useScrollCardImages({
+    cardRef,
+    trackRef: scrollTrackRef,
+    slideImgRefs,
+    imageCount: scrollImages.length,
+    scrollIndex,
+    enabled: isScrollEffectEnabled,
+    isPaused: isHoverPaused,
+    direction: SCROLL_IMAGE_DIRECTION,
+  });
 
   // Sizes available for currently selected color variant
   const cardSizes = useMemo(() => {
@@ -264,6 +301,9 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
       if (feedbackTimerRef.current !== null) {
         window.clearTimeout(feedbackTimerRef.current);
       }
+      if (leaveCrossfadeTimerRef.current !== null) {
+        window.clearTimeout(leaveCrossfadeTimerRef.current);
+      }
       releaseActiveCard(instanceId);
     };
   }, [clearHoverTimer, instanceId]);
@@ -276,15 +316,40 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
       window.matchMedia(TOUCH_COARSE_QUERY).matches;
     if (isTouchDevice) return;
 
+    if (leaveCrossfadeTimerRef.current !== null) {
+      window.clearTimeout(leaveCrossfadeTimerRef.current);
+      leaveCrossfadeTimerRef.current = null;
+    }
+    setLeaveCrossfadeSrc(null);
     setShouldLoadExtra(true);
+    setHasEverHovered(true);
     claimActiveCard(instanceId);
     setIsHovered(true);
-    setActiveSlideIndex(0);
+    // Start hover crossfade from the currently visible scroll image so there is zero jump
+    const startIdx = isScrollEffectEnabled ? activeScrollIndexRef.current : 0;
+    setActiveSlideIndex(startIdx);
   };
 
   const handleMouseLeave = () => {
     clearHoverTimer();
     releaseActiveCard(instanceId);
+
+    // Smoothly crossfade back from the last hovered image to the scroll-driven image
+    if (isScrollEffectEnabled && displayImages.length > 0) {
+      const currentHoverImg = displayImages[activeSlideIndex % displayImages.length];
+      const targetScrollImg = scrollImages[activeScrollIndexRef.current] || scrollImages[0];
+      if (currentHoverImg && targetScrollImg && currentHoverImg !== targetScrollImg) {
+        setLeaveCrossfadeSrc(currentHoverImg);
+        if (leaveCrossfadeTimerRef.current !== null) {
+          window.clearTimeout(leaveCrossfadeTimerRef.current);
+        }
+        leaveCrossfadeTimerRef.current = window.setTimeout(() => {
+          setLeaveCrossfadeSrc(null);
+          leaveCrossfadeTimerRef.current = null;
+        }, 380);
+      }
+    }
+
     setIsHovered(false);
     setIsColorPaused(false);
     setColorPreviewImage(null);
@@ -384,7 +449,11 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   const soldCount = Math.max(0, Number(product.soldCount || 0));
 
   const aspectClass = aspectRatio === 'square' ? 'aspect-square' : 'aspect-[3/4]';
-  const renderedSlides = shouldLoadExtra ? displayImages : displayImages.slice(0, 1);
+  const renderedSlides = !shouldLoadExtra
+    ? displayImages.slice(0, 1)
+    : hasEverHovered || isKeyboardActive
+    ? displayImages
+    : displayImages.slice(0, MAX_SCROLL_IMAGES);
   const touchSwatches = variants.slice(0, 4);
   const extraSwatches = Math.max(0, variants.length - 4);
 
@@ -394,6 +463,8 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
       tabIndex={0}
       aria-label={product.name}
       data-testid="product-card"
+      data-scroll-images={isScrollEffectEnabled ? String(scrollImages.length) : '0'}
+      data-scroll-active-index={isScrollEffectEnabled ? String(activeScrollIndex) : '0'}
       onPointerDown={(e) => {
         lastPointerTypeRef.current = e.pointerType || 'mouse';
       }}
@@ -405,6 +476,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
       onFocus={(e) => {
         if (e.currentTarget.matches(':focus-visible') || e.target !== e.currentTarget) {
           setShouldLoadExtra(true);
+          setHasEverHovered(true);
           setIsKeyboardActive(true);
         }
       }}
@@ -426,29 +498,83 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
           className="block w-full h-full"
         >
           <div className="av-pcard-media-zoom">
-            {renderedSlides.map((src, idx) => {
-              const isActive = idx === activeSlideIndex % renderedSlides.length;
-              return (
-                <img
-                  key={`${src}-${idx}`}
-                  src={src}
-                  alt={idx === 0 ? product.name : ''}
-                  width={600}
-                  height={800}
-                  loading={priority && idx === 0 ? 'eager' : 'lazy'}
-                  decoding="async"
-                  onError={() =>
-                    setFailedUrls((prev) => ({
-                      ...prev,
-                      [src]: true,
-                    }))
-                  }
-                  className={`av-pcard-slide ${isActive ? 'is-active' : ''}`}
-                />
-              );
-            })}
+            <div
+              ref={scrollTrackRef}
+              data-testid="pcard-scroll-track"
+              className={`av-pcard-scroll-track ${isScrollVisualMode ? 'is-scroll-mode' : ''}`}
+            >
+              {renderedSlides.map((src, idx) => {
+                const isActive = idx === activeSlideIndex % renderedSlides.length;
+                const isScrollSlot = isScrollVisualMode && idx < MAX_SCROLL_IMAGES;
+                const slotStyle = isScrollSlot
+                  ? {
+                      top:
+                        SCROLL_IMAGE_DIRECTION === 'down'
+                          ? `${-idx * 100}%`
+                          : `${idx * 100}%`,
+                    }
+                  : undefined;
+
+                return (
+                  <div
+                    key={`${src}-${idx}`}
+                    className={`av-pcard-slide-slot ${
+                      isScrollVisualMode && idx >= MAX_SCROLL_IMAGES ? 'is-hover-only' : ''
+                    }`}
+                    style={slotStyle}
+                  >
+                    <img
+                      ref={(node) => {
+                        slideImgRefs.current[idx] = node;
+                      }}
+                      src={src}
+                      alt={idx === 0 ? product.name : ''}
+                      width={600}
+                      height={800}
+                      loading={priority && idx === 0 ? 'eager' : 'lazy'}
+                      decoding="async"
+                      onLoad={() => {
+                        if (isScrollEffectEnabled) {
+                          scheduleScrollTriggerRefresh(150);
+                        }
+                      }}
+                      onError={() =>
+                        setFailedUrls((prev) => ({
+                          ...prev,
+                          [src]: true,
+                        }))
+                      }
+                      className={`av-pcard-slide ${isActive ? 'is-active' : ''}`}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            {leaveCrossfadeSrc && (
+              <div
+                aria-hidden="true"
+                className="av-pcard-leave-crossfade"
+                style={{ backgroundImage: `url("${leaveCrossfadeSrc}")` }}
+              />
+            )}
           </div>
         </Link>
+
+        {/* Right-edge thin vertical scroll-image indicator (2-3 bars) */}
+        {isScrollEffectEnabled && (
+          <div
+            aria-hidden="true"
+            data-testid="pcard-scroll-indicators"
+            className={`av-pcard-scroll-indicators ${isHoverPaused ? 'is-hidden' : ''}`}
+          >
+            {scrollImages.map((_, idx) => (
+              <span
+                key={idx}
+                className={`av-pcard-scroll-bar ${idx === activeScrollIndex ? 'is-active' : ''}`}
+              />
+            ))}
+          </div>
+        )}
 
         {/* Top-left Discount / New Badge */}
         {cornerBadge && (

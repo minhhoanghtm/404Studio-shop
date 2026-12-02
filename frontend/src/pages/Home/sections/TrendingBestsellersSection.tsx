@@ -77,6 +77,7 @@ export const TrendingBestsellersSection: React.FC = () => {
                     badge: `NO. 0${idx + 1}`,
                   }}
                   priority={idx === 0}
+                  scrollIndex={idx}
                 />
               ))}
         </div>
