@@ -92,7 +92,7 @@ describe('CompleteTheLookSection ("Các sản phẩm phối đồ gợi ý")', (
     );
 
     expect(
-      await screen.findByRole('heading', { name: 'Các sản phẩm phối đồ gợi ý' })
+      await screen.findByRole('heading', { name: 'Sản phẩm phối đồ gợi ý' })
     ).toBeInTheDocument();
     expect(screen.getByText('Áo phối trong')).toBeInTheDocument();
     expect(screen.getByText('Quần / Chân váy')).toBeInTheDocument();

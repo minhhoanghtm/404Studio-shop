@@ -319,14 +319,14 @@ export const PinnedCategoryHorizontalSection: React.FC = () => {
     >
       {/* Mobile / Reduced-Motion Header Block (Hidden in Pinned Desktop Mode where Intro lives inside Track) */}
       <div className="av-hcat-mobile-header px-6 sm:px-8 mb-8">
-        <div className="max-w-xl space-y-3">
+        <div className="section-header-copy space-y-2.5">
           <MaskHeading
             as="h2"
             id="home-category-index-title-mobile"
-            lines={['Mua theo', 'danh mục']}
-            className="font-serif font-light text-[clamp(2.25rem,6.5vw,3.25rem)] leading-[1.06] tracking-[-0.02em] text-[#1A1A17]"
+            lines={['Mua theo danh mục']}
+            className="section-title font-serif font-light text-[#1A1A17]"
           />
-          <p className="font-sans text-[15px] text-[#6E685F] leading-[1.6] font-normal">
+          <p className="section-subtitle font-sans text-[15px] text-[#6E685F] leading-[1.6] font-normal">
             Sáu phom dáng nền tảng cho tủ đồ thường nhật.
           </p>
         </div>
@@ -343,16 +343,16 @@ export const PinnedCategoryHorizontalSection: React.FC = () => {
           data-testid="categories-horizontal-track"
           className="av-hcat-track"
         >
-          {/* Lead Intro Block (~30vw, <= 4 words heading) — Shown inside Track on Pinned Desktop */}
+          {/* Lead Intro Block — Shown inside Track on Pinned Desktop */}
           <div className="av-hcat-intro">
             <div className="space-y-4 pr-4">
               <MaskHeading
                 as="h2"
                 id="home-category-index-title"
-                lines={['Mua theo', 'danh mục']}
-                className="font-serif font-light text-[clamp(2.5rem,4vw,3.75rem)] leading-[1.06] tracking-[-0.02em] text-[#1A1A17]"
+                lines={['Mua theo danh mục']}
+                className="section-title font-serif font-light text-[#1A1A17]"
               />
-              <p className="font-sans text-[15px] lg:text-base text-[#6E685F] leading-[1.65] font-normal max-w-[24ch]">
+              <p className="section-subtitle font-sans text-[15px] lg:text-base text-[#6E685F] leading-[1.65] font-normal">
                 Sáu phom dáng nền tảng cho tủ đồ thường nhật.
               </p>
             </div>

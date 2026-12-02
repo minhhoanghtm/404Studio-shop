@@ -103,14 +103,14 @@ export const EditorialFinalSection: React.FC = () => {
 
           {/* Right 6 Cols: Styling Concierge (1 Masked Title + 1 Desc + 1 Magnetic Button) + Patron Testimonial */}
           <div className="lg:col-span-6 lg:col-start-7 flex flex-col justify-between space-y-12 lg:space-y-16">
-            <div className="space-y-5 max-w-lg">
+            <div className="space-y-4">
               <MaskHeading
                 as="h2"
                 id="editorial-final-heading"
-                lines={['Dịch vụ', 'tư vấn riêng']}
-                className="font-serif font-light text-[clamp(2.25rem,3.8vw,3.5rem)] leading-[1.06] tracking-[-0.02em] text-[#1A1A17]"
+                lines={['Dịch vụ tư vấn riêng']}
+                className="section-title--compact font-serif font-light text-[#1A1A17]"
               />
-              <p className="font-sans text-[15px] lg:text-base text-[#6E685F] leading-[1.6] font-normal">
+              <p className="section-subtitle font-sans text-[15px] lg:text-base text-[#6E685F] leading-[1.6] font-normal">
                 Trải nghiệm thử đồ riêng tư tại salon hoặc tư gia.
               </p>
               <div className="pt-2">

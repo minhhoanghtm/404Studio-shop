@@ -113,21 +113,21 @@ export const AsymmetricBannerCollage: React.FC = () => {
       className="w-full bg-[#F4F0E8] text-[#1A1A17] py-24 lg:py-[140px]"
     >
       <div className="max-w-[1360px] mx-auto px-6 sm:px-8 lg:px-12">
-        {/* Section Header: 1 Masked Title (<=6 words) + 1 Description (<=12 words) + 1 Magnetic Button */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 lg:mb-16">
-          <div className="space-y-3 max-w-xl">
+        {/* Section Header: 1-line Masked Title + 1-line Description + Button aligned to baseline */}
+        <div className="section-header mb-12 lg:mb-16">
+          <div className="section-header-copy space-y-2.5">
             <MaskHeading
               as="h2"
               id="collage-section-heading"
-              lines={['Tuyển tập', 'mùa mới']}
-              className="font-serif font-light text-[clamp(2.25rem,3.8vw,3.5rem)] leading-[1.06] tracking-[-0.02em] text-[#1A1A17]"
+              lines={['Tuyển tập mùa mới']}
+              className="section-title font-serif font-light text-[#1A1A17]"
             />
-            <p className="font-sans text-[15px] lg:text-base text-[#6E685F] leading-[1.6] font-normal">
+            <p className="section-subtitle font-sans text-[15px] lg:text-base text-[#6E685F] leading-[1.6] font-normal">
               Ba góc nhìn định hình thẩm mỹ đương đại Atelier Vérité.
             </p>
           </div>
 
-          <MagneticLink to="/collections" variant="solid-dark" className="self-start md:self-end shrink-0">
+          <MagneticLink to="/collections" variant="solid-dark" className="section-header-actions">
             <span>Khám phá bộ sưu tập</span>
             <ArrowUpRight className="w-4 h-4 stroke-[1.5]" />
           </MagneticLink>

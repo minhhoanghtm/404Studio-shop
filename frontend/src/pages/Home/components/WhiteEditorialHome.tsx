@@ -172,7 +172,7 @@ export const WhiteEditorialHome: React.FC = () => {
           {/* SECTION 4: SẢN PHẨM MỚI VỀ — 1 CAROUSEL DUY NHẤT (WARM IVORY) */}
           <ProductCarouselSection
             id="new-arrivals"
-            titleLines={['Sản phẩm', 'mới về']}
+            titleLines={['Sản phẩm mới về']}
             subtitle="Những thiết kế vừa hoàn thiện tại xưởng may."
             sortMode="newest"
             viewAllLink="/products?sort=newest"

@@ -2637,3 +2637,57 @@ html.dark .av-pd-glass-sheen::before,
     opacity: 1 !important;
   }
 }
+
+/* ============================================================================
+   SHARED 1-LINE SECTION HEADER & SECTION TITLE (HOME + PRODUCT DETAIL)
+   ============================================================================ */
+.section-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.section-header-copy {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.section-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+  .section-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 24px;
+  }
+}
+
+.section-title {
+  white-space: nowrap;
+  font-size: clamp(24px, 3.6vw, 56px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  max-width: none;
+}
+
+.section-title--compact {
+  white-space: nowrap;
+  font-size: clamp(24px, 2.8vw, 44px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  max-width: none;
+}
+
+.section-subtitle {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}

@@ -822,19 +822,21 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
       onKeyDown={handleKeyDown}
       className="av-reviews-viewport-section w-full bg-[#FAF8F3] text-[#1A1A17] relative overflow-hidden focus:outline-none flex flex-col justify-center"
     >
-      <div className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 shrink-0">
-        {/* Compact Centered Header (<= ~20vh) */}
-        <div className="text-center max-w-2xl mx-auto">
-          <MaskHeading
-            as="h2"
-            id="customer-reviews-heading"
-            lines={['Khách hàng mặc Atelier']}
-            className="font-serif font-light text-[clamp(30px,4.8vh,52px)] leading-[1.06] tracking-[-0.02em] text-[#1A1A17]"
-          />
-          <p className="font-sans text-[14px] lg:text-[15px] text-[#6E685F] leading-[1.45] font-normal mt-2">
-            Khoảnh khắc đời thường của khách hàng cùng trang phục Atelier.
-          </p>
-          <div className="mt-3 sm:mt-4">
+      <div className="w-full max-w-[1360px] mx-auto px-6 sm:px-8 lg:px-12 shrink-0">
+        {/* 1-Line Header Row: Title + Subtitle Left, Lookbook CTA Right */}
+        <div className="section-header">
+          <div className="section-header-copy space-y-2">
+            <MaskHeading
+              as="h2"
+              id="customer-reviews-heading"
+              lines={['Khách hàng mặc Atelier']}
+              className="section-title font-serif font-light text-[#1A1A17]"
+            />
+            <p className="section-subtitle font-sans text-[14px] lg:text-[15px] text-[#6E685F] leading-[1.45] font-normal">
+              Khoảnh khắc đời thường của khách hàng cùng trang phục Atelier.
+            </p>
+          </div>
+          <div className="section-header-actions">
             <MagneticLink
               to="/lookbooks"
               variant="outline-dark"

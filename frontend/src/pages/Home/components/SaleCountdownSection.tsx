@@ -396,9 +396,7 @@ export const SaleCountdownSection: React.FC = () => {
   const titleLines = useMemo(() => {
     const raw = (campaign?.name || 'Ưu đãi giới hạn').trim();
     const words = raw.split(/\s+/);
-    if (words.length <= 2) return [raw];
-    const mid = Math.ceil(words.length / 2);
-    return [words.slice(0, mid).join(' '), words.slice(mid).join(' ')];
+    return [words.length > 5 ? words.slice(0, 5).join(' ') : raw];
   }, [campaign?.name]);
 
   const handleQuickAdd = async (item: SaleProductItem) => {
@@ -486,10 +484,10 @@ export const SaleCountdownSection: React.FC = () => {
                 as="h2"
                 id="sale-countdown-heading"
                 lines={titleLines}
-                className="font-serif font-light text-[clamp(1.85rem,3.6vh,3rem)] leading-[1.06] tracking-[-0.02em] text-[#FAF8F3]"
+                className="section-title--compact font-serif font-light text-[#FAF8F3]"
               />
 
-              <p className="text-[13px] sm:text-[14px] text-[#B8B1A6] leading-relaxed line-clamp-1">
+              <p className="section-subtitle text-[13px] sm:text-[14px] text-[#B8B1A6] leading-relaxed">
                 {campaign.description ||
                   'Ưu đãi đặc quyền dành riêng cho những thiết kế tuyển chọn.'}
               </p>

@@ -335,7 +335,9 @@
   .av-hcat-intro {
     display: flex;
     align-items: center;
-    width: 30vw;
+    width: auto;
+    min-width: max-content;
+    padding-right: 2vw;
     flex-shrink: 0;
   }
 

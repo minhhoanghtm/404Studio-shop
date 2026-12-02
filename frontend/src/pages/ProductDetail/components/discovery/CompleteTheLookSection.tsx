@@ -127,20 +127,20 @@ export const CompleteTheLookSection: React.FC<CompleteTheLookProps> = ({ current
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16 space-y-8">
         {/* Header */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-6 border-b border-[var(--border)]/80">
-          <div className="space-y-2 max-w-2xl">
+        <div className="section-header pb-6 border-b border-[var(--border)]/80">
+          <div className="section-header-copy space-y-2">
             <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.22em] text-[var(--accent)] font-semibold">
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
               <span>AI STYLIST · PHỐI TRỌN BỘ</span>
             </div>
             <h2
               id="outfit-suggestions-heading"
-              className="font-serif text-[clamp(26px,3.2vw,38px)] leading-[1.12] tracking-[-0.015em] text-[var(--text-primary)]"
+              className="section-title font-serif text-[var(--text-primary)]"
             >
-              Các sản phẩm phối đồ gợi ý
+              Sản phẩm phối đồ gợi ý
             </h2>
             {stylistNote && (
-              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+              <p className="section-subtitle text-sm text-[var(--text-secondary)] leading-relaxed">
                 {stylistNote}
               </p>
             )}
@@ -148,7 +148,7 @@ export const CompleteTheLookSection: React.FC<CompleteTheLookProps> = ({ current
 
           {/* Complete Outfit CTA */}
           {!loading && items.length > 0 && (
-            <div className="flex flex-wrap items-center gap-4 shrink-0">
+            <div className="section-header-actions flex-wrap">
               <div className="text-left lg:text-right">
                 <p className="text-[10px] font-mono uppercase tracking-[0.16em] text-[var(--text-muted)]">
                   Trọn bộ ({items.length + 1} món)
