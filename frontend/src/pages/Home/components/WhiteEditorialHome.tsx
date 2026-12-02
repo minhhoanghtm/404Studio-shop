@@ -9,8 +9,8 @@ const AsymmetricBannerCollage = lazy(() =>
 const ProductCarouselSection = lazy(() =>
   import('./ProductCarouselSection').then((m) => ({ default: m.ProductCarouselSection }))
 );
-const IconicProductStory = lazy(() =>
-  import('./IconicProductStory').then((m) => ({ default: m.IconicProductStory }))
+const SaleCountdownSection = lazy(() =>
+  import('./SaleCountdownSection').then((m) => ({ default: m.SaleCountdownSection }))
 );
 const CustomerReviewsSection = lazy(() =>
   import('./CustomerReviewsSection').then((m) => ({ default: m.CustomerReviewsSection }))
@@ -181,8 +181,8 @@ export const WhiteEditorialHome: React.FC = () => {
             excludeImageKeys={[...STATIC_EDITORIAL_IMAGE_TOKENS, ...reviewUsedImageKeys]}
           />
 
-          {/* SECTION 5: CÂU CHUYỆN BỘ SƯU TẬP (DARK BLOCK #1 · PINNED + SCRUBBED) */}
-          <IconicProductStory />
+          {/* SECTION 5: SALE CÓ ĐẾM NGƯỢC (DARK WARM LUXURY · GET /sales/active) */}
+          <SaleCountdownSection />
 
           {/* SECTION 6: KHÁCH HÀNG MẶC ATELIER (WARM IVORY) */}
           <CustomerReviewsSection

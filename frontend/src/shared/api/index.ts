@@ -446,6 +446,43 @@ export const bannersApi = {
   trackClick: (id: string) => api.post<ApiResponse<any>>(`/banners/${encodeURIComponent(id)}/click`, {}),
 };
 
+export const salesApi = {
+  getActiveSale: () =>
+    api.get<
+      ApiResponse<{
+        campaign: {
+          _id: string | null;
+          id: string | null;
+          name: string;
+          slug: string;
+          description?: string;
+          type?: string;
+          status?: string;
+          saleStartAt: string;
+          saleEndAt: string;
+          startAt?: string;
+          endAt?: string;
+          remainingSeconds?: number;
+        } | null;
+        products: Array<{
+          productId: string;
+          _id: string;
+          variantId?: string | null;
+          name: string;
+          slug: string;
+          image?: string | null;
+          price: number;
+          salePrice: number;
+          discountPercent: number;
+          saleStock?: number | null;
+          saleStartAt: string;
+          saleEndAt: string;
+        }>;
+        serverTime: string;
+      }>
+    >('/sales/active'),
+};
+
 export const campaignsApi = {
   getActiveCampaigns: () =>
     api.get<ApiResponse<{ serverTime: string; campaigns: any[] }>>('/campaigns/active'),

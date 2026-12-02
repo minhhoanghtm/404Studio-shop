@@ -782,3 +782,26 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
 });
 
 ProductCard.displayName = 'ProductCard';
+
+export const ProductCardSkeleton: React.FC<{
+  className?: string;
+  aspectRatio?: 'editorial' | 'square' | 'tall';
+}> = ({ className = '', aspectRatio = 'editorial' }) => {
+  const aspectClass =
+    aspectRatio === 'square'
+      ? 'aspect-square'
+      : aspectRatio === 'tall'
+      ? 'aspect-[2/3]'
+      : 'aspect-[3/4]';
+
+  return (
+    <div data-testid="product-card-skeleton" className={`space-y-3 ${className}`} aria-hidden="true">
+      <Skeleton className={`w-full ${aspectClass} rounded-[6px]`} />
+      <div className="space-y-2">
+        <Skeleton className="h-4 w-4/5 rounded" />
+        <Skeleton className="h-3 w-1/2 rounded" />
+        <Skeleton className="h-4 w-1/3 rounded" />
+      </div>
+    </div>
+  );
+};
