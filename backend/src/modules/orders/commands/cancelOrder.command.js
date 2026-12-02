@@ -6,6 +6,10 @@ import CampaignProduct from "../../campaigns/campaignProduct.model.js";
 import CampaignPurchase from "../../campaigns/campaignPurchase.model.js";
 import pricingService from "../../campaigns/pricing.service.js";
 import { Product } from "../../products/product.model.js";
+import {
+  isCountedAsDeliveredSold,
+  adjustProductSoldCountForOrder,
+} from "../../products/productStats.service.js";
 
 export const restoreOrderStock = async (order, session = null) => {
   // Atomic guard to prevent double restore
@@ -92,6 +96,10 @@ export const deleteOrder = async (id) => {
   const order = await orderRepository.findById(id);
   if (!order) {
     throw new AppError("Đơn hàng không tồn tại", 404);
+  }
+
+  if (isCountedAsDeliveredSold(order.status, order.payment_status)) {
+    await adjustProductSoldCountForOrder(order._id, -1);
   }
 
   await restoreOrderStock(order);

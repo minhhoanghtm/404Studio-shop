@@ -123,11 +123,29 @@ const productSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    soldCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+      index: true,
+    },
     rating: {
       type: Number,
       default: 0,
       min: 0,
       max: 5,
+    },
+    avgRating: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 5,
+      index: true,
+    },
+    reviewCount: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
     is_active: {
       type: Boolean,

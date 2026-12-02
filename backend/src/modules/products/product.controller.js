@@ -6,6 +6,7 @@ import logger from "../../common/logger.js";
 import { getRedisConnection } from "../../configs/redis.js";
 import { invalidatePopularRecommendationsCache } from "../recommendations/recommendation.service.js";
 import { createAdminFormProduct, updateAdminFormProduct as updateAdminFormProductService } from "./productAdminForm.service.js";
+import { invalidateProductStatsCache } from "./productStats.service.js";
 
 export const addAdminFormProduct = async (req, res, next) => {
   try {
@@ -26,13 +27,7 @@ export const updateAdminFormProduct = async (req, res, next) => {
 // Helper to invalidate product cache keys
 const clearProductCache = async () => {
   try {
-    const redis = getRedisConnection();
-    const stream = redis.scanStream({ match: "products:*" });
-    for await (const keys of stream) {
-      if (keys.length) {
-        await redis.del(...keys);
-      }
-    }
+    await invalidateProductStatsCache();
     logger.info("Cleared product cache keys in Redis");
     await invalidatePopularRecommendationsCache();
   } catch (err) {

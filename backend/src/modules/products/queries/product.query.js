@@ -8,13 +8,18 @@ import semanticSearchService, {
 } from "../../ai/services/semanticSearch.service.js";
 import { triggerProductVectorSync } from "../../ai/queues/vectorSync.queue.js";
 import inventoryReservationService from "../../inventory/inventoryReservation.service.js";
+import {
+  formatProductStatsAndVariants,
+  enrichProductsForResponse,
+} from "../productStats.service.js";
 
 export const getAllProducts = async (limit = 20) => {
   const products = await productRepository.findRandomProducts({}, limit);
   if (!products || products.length === 0) {
     throw new AppError("Không tìm thấy sản phẩm nào", 404);
   }
-  return await pricingService.resolvePricesForProducts(products);
+  const priced = await pricingService.resolvePricesForProducts(products);
+  return await enrichProductsForResponse(priced);
 };
 
 const enrichProductWithPricing = async (product) => {
@@ -51,7 +56,7 @@ const enrichProductWithPricing = async (product) => {
     prodObj.reserved_stock = reserved;
   }
 
-  return {
+  return formatProductStatsAndVariants({
     ...prodObj,
     price: resolved.finalPrice,
     new_price: resolved.finalPrice,
@@ -72,7 +77,7 @@ const enrichProductWithPricing = async (product) => {
           isSale: resolved.isSale,
         }
       : null,
-  };
+  });
 };
 
 export const getProductDetail = async (id) => {
@@ -242,7 +247,9 @@ export const searchProducts = async (filterQuery) => {
   }
 
   return {
-    products: await pricingService.resolvePricesForProducts(products),
+    products: await enrichProductsForResponse(
+      await pricingService.resolvePricesForProducts(products)
+    ),
     searchMode,
     appliedFilters: {
       minPrice: effectiveMinPrice,
@@ -311,7 +318,9 @@ export const suggestProducts = async (keyword) => {
     }
   }
 
-  return await pricingService.resolvePricesForProducts(foundProducts);
+  return await enrichProductsForResponse(
+    await pricingService.resolvePricesForProducts(foundProducts)
+  );
 };
 
 export const getProductByCategory = async (categoryId, limitOption = 6) => {
@@ -322,7 +331,9 @@ export const getProductByCategory = async (categoryId, limitOption = 6) => {
     0,
     limit
   );
-  return await pricingService.resolvePricesForProducts(foundProducts);
+  return await enrichProductsForResponse(
+    await pricingService.resolvePricesForProducts(foundProducts)
+  );
 };
 
 export const getSlugByProductId = async (productId) => {

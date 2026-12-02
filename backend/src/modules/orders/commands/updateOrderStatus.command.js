@@ -3,6 +3,7 @@ import orderRepository from "../order.repository.js";
 import { restoreOrderStock } from "./cancelOrder.command.js";
 import { AppError } from "../../../common/exceptions/AppError.js";
 import { emitOrderStatusChanged, emitPaymentUpdated } from "../../../sockets/events.js";
+import { syncOrderSoldCountOnTransition } from "../../products/productStats.service.js";
 
 export const updateOrder = async (id, orderBody) => {
   const order = await orderRepository.findById(id);
@@ -33,12 +34,20 @@ export const updateOrder = async (id, orderBody) => {
 
   await order.save();
 
+  await syncOrderSoldCountOnTransition({
+    orderId: order._id,
+    oldStatus,
+    newStatus: order.status,
+    oldPaymentStatus: order.payment_status,
+    newPaymentStatus: order.payment_status,
+  });
+
   if (order.status !== oldStatus) emitOrderStatusChanged(order);
 
   return order;
 };
 
-export const updateOrderStatus = async (id, status) => {
+export const updateOrderStatus = async (id, status, paymentStatus = undefined) => {
   const order = await orderRepository.findById(id);
   if(!order) {
     throw new AppError("Đơn hàng không tồn tại", 404);
@@ -46,7 +55,15 @@ export const updateOrderStatus = async (id, status) => {
   
   const oldStatus = order.status;
   const oldPaymentStatus = order.payment_status;
-  order.status = status === "shipped" ? "shipping" : status;
+  if (status === "refunded") {
+    order.payment_status = "refunded";
+  } else {
+    order.status = status === "shipped" ? "shipping" : status;
+  }
+
+  if (paymentStatus !== undefined) {
+    order.payment_status = paymentStatus;
+  }
   
   if (order.status === "cancelled" && oldStatus !== "cancelled") {
     await restoreOrderStock(order);
@@ -66,6 +83,15 @@ export const updateOrderStatus = async (id, status) => {
   }
   
   await order.save();
+
+  await syncOrderSoldCountOnTransition({
+    orderId: order._id,
+    oldStatus,
+    newStatus: order.status,
+    oldPaymentStatus,
+    newPaymentStatus: order.payment_status,
+  });
+
   if (order.status !== oldStatus) emitOrderStatusChanged(order);
   if (order.payment_status !== oldPaymentStatus) emitPaymentUpdated(order);
   return order;

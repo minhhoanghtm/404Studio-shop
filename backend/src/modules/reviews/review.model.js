@@ -39,7 +39,7 @@ const ReviewSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["pending", "approved", "rejected"],
+      enum: ["pending", "approved", "rejected", "hidden"],
       default: "pending",
       index: true,
     },
@@ -114,57 +114,13 @@ ReviewSchema.index({ status: 1, featured: 1, featuredOrder: 1, createdAt: -1 });
 ReviewSchema.index({ status: 1, createdAt: -1 });
 ReviewSchema.index({ user: 1, createdAt: -1 });
 
-// Static method to update product average rating from approved reviews only
+// Static method to update product average rating & reviewCount from approved reviews only
 ReviewSchema.statics.updateProductRating = async function (productId) {
   if (!productId) return;
-
-  const validProductId = mongoose.Types.ObjectId.isValid(productId)
-    ? new mongoose.Types.ObjectId(productId)
-    : productId;
-
-  const stats = await this.aggregate([
-    {
-      $match: {
-        product: validProductId,
-        status: "approved",
-      },
-    },
-    {
-      $group: {
-        _id: null,
-        avgRating: { $avg: "$rating" },
-        count: { $sum: 1 },
-      },
-    },
-  ]);
-
-  let averageRating = 0;
-  let numReviews = 0;
-  if (stats.length > 0) {
-    averageRating = Number(stats[0].avgRating.toFixed(1));
-    numReviews = stats[0].count;
-  }
-
-  try {
-    const Product = mongoose.model("Product");
-    await Product.findByIdAndUpdate(productId, { rating: averageRating, numReviews });
-  } catch (err) {
-    // Model might not be loaded in isolated tests
-  }
-
-  // Clear product list cache so UI shows new rating
-  try {
-    const { getRedisConnection } = await import("../../configs/redis.js");
-    const redis = getRedisConnection();
-    if (redis && typeof redis.keys === "function") {
-      const keys = await redis.keys("products:*");
-      if (keys.length > 0) {
-        await redis.del(...keys);
-      }
-    }
-  } catch (cacheErr) {
-    // Ignore cache errors
-  }
+  const { recalculateProductReviewStats } = await import(
+    "../products/productStats.service.js"
+  );
+  return await recalculateProductReviewStats(productId);
 };
 
 // Post hooks to automatically update product rating

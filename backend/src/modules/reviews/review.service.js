@@ -359,7 +359,7 @@ class ReviewService {
     const skip = (page - 1) * limit;
 
     const filter = {};
-    if (query.status && ["pending", "approved", "rejected"].includes(query.status)) {
+    if (query.status && ["pending", "approved", "rejected", "hidden"].includes(query.status)) {
       filter.status = query.status;
     }
     if (query.featured !== undefined) {
@@ -412,8 +412,11 @@ class ReviewService {
     const moderatorId = moderatorUser?.userId || moderatorUser?._id;
 
     // Apply allowed fields
-    if (updateData.status && ["pending", "approved", "rejected"].includes(updateData.status)) {
+    if (updateData.status && ["pending", "approved", "rejected", "hidden"].includes(updateData.status)) {
       review.status = updateData.status;
+      if (review.status !== "approved" && updateData.featured !== true) {
+        review.featured = false;
+      }
     }
 
     if (updateData.featured !== undefined) {

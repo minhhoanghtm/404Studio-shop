@@ -67,17 +67,28 @@ export async function getProductsByCategory(categoryId, page = 1, limit = 20) {
 
 /** Invalidate related cache entries when a product changes */
 export async function invalidateProductCache({ productId, categoryId }) {
-  const redis = getRedisConnection();
-  const patterns = [
-    `product:detail:${productId}`,
-    `product:category:${categoryId}:*`,
-    `product:list:*`
-  ];
-  for (const pat of patterns) {
-    const stream = redis.scanStream({ match: pat });
-    for await (const keys of stream) {
-      if (keys.length) await redis.del(...keys);
+  try {
+    const redis = getRedisConnection();
+    if (!redis) return;
+    const patterns = [
+      `product:detail:${productId}`,
+      `product:category:${categoryId}:*`,
+      `product:list:*`,
+      `products:*`,
+    ];
+    for (const pat of patterns) {
+      if (typeof redis.scanStream === "function") {
+        const stream = redis.scanStream({ match: pat });
+        for await (const keys of stream) {
+          if (keys.length) await redis.del(...keys);
+        }
+      } else if (typeof redis.keys === "function") {
+        const keys = await redis.keys(pat);
+        if (keys.length) await redis.del(...keys);
+      }
     }
+    logger.info("Invalidated product cache for %s / %s", productId, categoryId);
+  } catch (err) {
+    logger.warn("Failed to invalidate product cache: %s", err.message);
   }
-  logger.info('Invalidated product cache for %s / %s', productId, categoryId);
 }
