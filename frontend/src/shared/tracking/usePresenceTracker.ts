@@ -3,7 +3,6 @@ import { useLocation } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useToastStore } from '../stores/useToastStore';
-import { socketService } from '../services/socketService';
 
 export type PresenceStatus = 'active' | 'idle' | 'away' | 'background';
 
@@ -215,44 +214,60 @@ export function usePresenceTracker(): void {
 
   // 7. Lắng nghe sự kiện Quản trị viên buộc đăng xuất hoặc chấm dứt phiên (Admin Force Logout)
   useEffect(() => {
-    const s = socketService.connect();
-    const handleForceLogout = (payload: {
-      visitorId?: string;
-      sessionId?: string;
-      userId?: string;
-      message?: string;
-    }) => {
-      const vid = getOrCreateVisitorId();
-      const currentAuth = useAuthStore.getState();
-      const uid = currentAuth.user?.id || (currentAuth.user as any)?._id;
+    let disposed = false;
+    let detachSocket: (() => void) | null = null;
 
-      const targetVid = payload?.visitorId || payload?.sessionId;
-      const isMatch =
-        (targetVid && targetVid === vid) ||
-        (payload?.userId && String(payload.userId) === String(uid));
+    const timer = window.setTimeout(() => {
+      void import('../services/socketService')
+        .then(({ socketService }) => {
+          if (disposed) return;
+          const s = socketService.connect();
+          const handleForceLogout = (payload: {
+            visitorId?: string;
+            sessionId?: string;
+            userId?: string;
+            message?: string;
+          }) => {
+            const vid = getOrCreateVisitorId();
+            const currentAuth = useAuthStore.getState();
+            const uid = currentAuth.user?.id || (currentAuth.user as any)?._id;
 
-      if (isMatch) {
-        useToastStore
-          .getState()
-          .addToast(
-            payload?.message || 'Phiên làm việc của bạn đã được Quản trị viên kết thúc.',
-            'info'
-          );
-        if (currentAuth.isAuthenticated) {
-          currentAuth.logout();
-        }
-        if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
-          window.location.href = '/login';
-        }
-      }
-    };
+            const targetVid = payload?.visitorId || payload?.sessionId;
+            const isMatch =
+              (targetVid && targetVid === vid) ||
+              (payload?.userId && String(payload.userId) === String(uid));
 
-    s.on('presence:session_terminated', handleForceLogout);
-    s.on('auth:force_logout', handleForceLogout);
+            if (isMatch) {
+              useToastStore
+                .getState()
+                .addToast(
+                  payload?.message || 'Phiên làm việc của bạn đã được Quản trị viên kết thúc.',
+                  'info'
+                );
+              if (currentAuth.isAuthenticated) {
+                currentAuth.logout();
+              }
+              if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
+                window.location.href = '/login';
+              }
+            }
+          };
+
+          s.on('presence:session_terminated', handleForceLogout);
+          s.on('auth:force_logout', handleForceLogout);
+
+          detachSocket = () => {
+            s.off('presence:session_terminated', handleForceLogout);
+            s.off('auth:force_logout', handleForceLogout);
+          };
+        })
+        .catch(() => {});
+    }, 2600);
 
     return () => {
-      s.off('presence:session_terminated', handleForceLogout);
-      s.off('auth:force_logout', handleForceLogout);
+      disposed = true;
+      window.clearTimeout(timer);
+      detachSocket?.();
     };
   }, []);
 }

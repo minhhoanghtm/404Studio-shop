@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import { api } from '../api/client';
-import { socketService } from '../services/socketService';
 
 interface WebsiteSettingsState {
   maintenanceMode: boolean;
@@ -58,27 +57,36 @@ export const useWebsiteSettingsStore = create<WebsiteSettingsState>((set, get) =
   },
 
   initSocketListener: () => {
-    try {
-      const socket = socketService.connect();
-      const onSettingsUpdated = (data: any) => {
-        const sys = data?.system;
-        if (sys) {
-          set({
-            maintenanceMode: Boolean(sys.maintenanceMode),
-            maintenanceMessage:
-              sys.maintenanceMessage ||
-              'Hệ thống đang được nâng cấp để mang đến trải nghiệm tốt hơn. Quý khách vui lòng quay lại sau ít phút.',
-            maintenanceUntil: sys.maintenanceUntil || null,
-          });
-        }
-      };
+    let disposed = false;
+    let detach: (() => void) | null = null;
 
-      socket.on('settings:updated', onSettingsUpdated);
-      return () => {
-        socket.off('settings:updated', onSettingsUpdated);
-      };
-    } catch {
-      return () => {};
-    }
+    void import('../services/socketService')
+      .then(({ socketService }) => {
+        if (disposed) return;
+        const socket = socketService.connect();
+        const onSettingsUpdated = (data: any) => {
+          const sys = data?.system;
+          if (sys) {
+            set({
+              maintenanceMode: Boolean(sys.maintenanceMode),
+              maintenanceMessage:
+                sys.maintenanceMessage ||
+                'Hệ thống đang được nâng cấp để mang đến trải nghiệm tốt hơn. Quý khách vui lòng quay lại sau ít phút.',
+              maintenanceUntil: sys.maintenanceUntil || null,
+            });
+          }
+        };
+
+        socket.on('settings:updated', onSettingsUpdated);
+        detach = () => {
+          socket.off('settings:updated', onSettingsUpdated);
+        };
+      })
+      .catch(() => {});
+
+    return () => {
+      disposed = true;
+      detach?.();
+    };
   },
 }));

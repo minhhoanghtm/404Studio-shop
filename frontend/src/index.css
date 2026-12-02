@@ -614,16 +614,67 @@ html.dark .atelier-skeleton {
   left: 0;
   right: 0;
   z-index: var(--z-sticky, 50);
-  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
 
 .site-chrome-hidden {
-  transform: translateY(-100%);
+  transform: translate3d(0, -100%, 0);
 }
 
 .site-chrome-visible {
-  transform: translateY(0);
+  transform: translate3d(0, 0, 0);
+}
+
+/* Shared Atelier Motion Primitives (Transform / Opacity / Clip-Path Only) */
+.av-magnetic-btn {
+  transition: opacity 300ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  box-shadow: none !important;
+}
+
+.av-btn-slide-fill {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  transform: translate3d(0, 102%, 0);
+  will-change: transform;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.av-hover-zoom-target {
+  will-change: transform;
+  transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .av-magnetic-btn:hover .av-btn-slide-fill,
+  .av-magnetic-btn:focus-visible .av-btn-slide-fill {
+    transform: translate3d(0, 0%, 0);
+  }
+
+  .av-magnetic-btn:hover .av-btn-outline-label,
+  .av-magnetic-btn:focus-visible .av-btn-outline-label,
+  .av-magnetic-btn:hover .av-btn-light-label,
+  .av-magnetic-btn:focus-visible .av-btn-light-label {
+    color: #FAF8F3 !important;
+  }
+
+  .av-hover-zoom-card:hover .av-hover-zoom-target {
+    transform: scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-chrome,
+  .av-btn-slide-fill,
+  .av-hover-zoom-target {
+    transition: none !important;
+    transform: none !important;
+  }
+  .av-btn-slide-fill {
+    display: none !important;
+  }
 }
 
 .site-main-standard {
@@ -1131,4 +1182,23 @@ html.dark .metric-card-interactive:hover {
 .metric-card-interactive:active {
   transform: translateY(0) scale(0.995);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08) inset;
+}
+
+@keyframes avConsentSlideUp {
+  from {
+    transform: translate3d(0, 24px, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.av-consent-banner-enter {
+  animation: avConsentSlideUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .av-consent-banner-enter {
+    animation: none !important;
+  }
 }

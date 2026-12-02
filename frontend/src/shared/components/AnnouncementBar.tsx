@@ -6,45 +6,38 @@ import {
   StoreLanguage,
 } from '../stores/useLocaleCurrencyStore';
 
-/**
- * Top slim utility announcement bar (Section 1.1):
- * Left: "Cần hỗ trợ? FAQ" · Center: "Freeship từ 500.000đ" · Right: "Liên hệ" + Currency/Language selector
- */
 export const AnnouncementBar: React.FC = () => {
   const { currency, language, setCurrency, setLanguage } = useLocaleCurrencyStore();
 
   return (
     <aside
       aria-label="Thông báo cửa hàng"
-      className="h-9 bg-[#1A1A17] text-[#FAF8F3] border-b border-white/10 text-[11px] font-sans tracking-[0.04em]"
+      className="h-9 bg-[#F4F0E8] text-[#1A1A17] border-b border-[#E3DED2] text-[12px] font-sans"
     >
       <div className="max-w-[1440px] mx-auto h-full px-4 sm:px-6 lg:px-10 grid grid-cols-2 sm:grid-cols-3 items-center gap-2">
-        {/* Left: Help / FAQ */}
         <div className="hidden sm:flex items-center gap-2 justify-self-start">
           <Link
             to="/support"
-            className="text-[#FAF8F3]/85 hover:text-[#D4AF37] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D4AF37]"
+            className="text-[#6E685F] hover:text-[#1A1A17] transition-colors whitespace-nowrap"
           >
-            Cần hỗ trợ? <span className="underline underline-offset-4">FAQ</span>
+            Hỗ trợ &amp; FAQ
           </Link>
         </div>
 
-        {/* Center: Freeship Offer */}
         <div className="justify-self-start sm:justify-self-center truncate">
-          <span className="font-medium tracking-[0.08em] uppercase text-[10.5px] sm:text-[11px] text-[#FAF8F3]">
-            {language === 'EN' ? 'Complimentary shipping from 500.000đ' : 'Freeship từ 500.000đ'}
+          <span className="text-[12px] text-[#1A1A17]">
+            {language === 'EN' ? 'Complimentary shipping from 500.000đ' : 'Miễn phí giao hàng từ 500.000đ'}
           </span>
         </div>
 
-        {/* Right: Contact + Currency / Language */}
         <div className="flex items-center gap-3 justify-self-end">
           <Link
             to="/contact"
-            className="hidden md:inline-block text-[#FAF8F3]/85 hover:text-[#D4AF37] transition-colors whitespace-nowrap"
+            className="hidden md:inline-block text-[#6E685F] hover:text-[#1A1A17] transition-colors whitespace-nowrap"
           >
             Liên hệ
           </Link>
-          <span className="hidden md:inline text-white/25" aria-hidden="true">
+          <span className="hidden md:inline text-[#DFD9CC]" aria-hidden="true">
             |
           </span>
           <div className="flex items-center gap-1.5">
@@ -56,15 +49,11 @@ export const AnnouncementBar: React.FC = () => {
               data-compact-control="true"
               value={currency}
               onChange={(e) => setCurrency(e.target.value as StoreCurrency)}
-              className="!bg-transparent !border-white/20 !text-[#FAF8F3] text-[10.5px] font-mono uppercase rounded-[2px] px-1.5 py-0.5 cursor-pointer focus:outline-none focus:border-[#D4AF37]"
+              className="!bg-transparent !border-[#DFD9CC] !text-[#1A1A17] text-[12px] font-sans px-1.5 py-0.5 cursor-pointer focus:outline-none"
               aria-label="Chọn tiền tệ"
             >
-              <option value="VND" className="bg-[#1A1A17] text-[#FAF8F3]">
-                VND (₫)
-              </option>
-              <option value="USD" className="bg-[#1A1A17] text-[#FAF8F3]">
-                USD ($)
-              </option>
+              <option value="VND">VND (₫)</option>
+              <option value="USD">USD ($)</option>
             </select>
 
             <label htmlFor="av-language-select" className="sr-only">
@@ -75,15 +64,11 @@ export const AnnouncementBar: React.FC = () => {
               data-compact-control="true"
               value={language}
               onChange={(e) => setLanguage(e.target.value as StoreLanguage)}
-              className="!bg-transparent !border-white/20 !text-[#FAF8F3] text-[10.5px] font-mono uppercase rounded-[2px] px-1.5 py-0.5 cursor-pointer focus:outline-none focus:border-[#D4AF37]"
+              className="!bg-transparent !border-[#DFD9CC] !text-[#1A1A17] text-[12px] font-sans px-1.5 py-0.5 cursor-pointer focus:outline-none"
               aria-label="Chọn ngôn ngữ"
             >
-              <option value="VI" className="bg-[#1A1A17] text-[#FAF8F3]">
-                VI
-              </option>
-              <option value="EN" className="bg-[#1A1A17] text-[#FAF8F3]">
-                EN
-              </option>
+              <option value="VI">VI</option>
+              <option value="EN">EN</option>
             </select>
           </div>
         </div>

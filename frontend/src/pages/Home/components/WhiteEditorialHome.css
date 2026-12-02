@@ -1,9 +1,9 @@
 /* Atelier Vérité Homepage Stylesheet
-   Pure CSS transitions on transform & opacity only. Respects prefers-reduced-motion. */
+   Strictly transform, opacity, and clip-path animations only.
+   Easing: cubic-bezier(0.22, 1, 0.36, 1) / GSAP power3.out. */
 
 /* =========================================================================
-   HERO HORIZONTAL SLIDER (SECTION 2)
-   100svh single viewport horizontal slider with 800ms slide & parallax
+   HERO HORIZONTAL SLIDER (SECTION 1) — 900ms horizontal glide + 0ms LCP entry
    ========================================================================= */
 
 .av-hero-slide-pane {
@@ -15,23 +15,26 @@
   align-items: flex-end;
   overflow: hidden;
   will-change: transform, opacity;
-  transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .av-hero-slide-pane.reduced-motion {
-  transition: opacity 400ms ease;
+  transition: none !important;
   transform: none !important;
 }
 
 .av-hero-media-wrapper {
   position: absolute;
-  inset: 0;
+  top: 1px;
+  left: 0;
+  right: 0;
+  bottom: 0;
   width: 100%;
-  height: 100%;
+  height: calc(100% - 1px);
   pointer-events: none;
   overflow: hidden;
   will-change: transform;
-  transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .av-hero-slide-img {
@@ -44,200 +47,312 @@
   will-change: transform;
 }
 
-/* Active Slide: Image Scales 1.08 -> 1.0 in 1400ms */
-.av-hero-scale-active {
-  animation: avHeroImgScale 1400ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-@keyframes avHeroImgScale {
+/* Instant zero-JS-wait initial entrance on Slide 1 (preserves fast LCP) */
+@keyframes avHeroInitImgScale {
   from {
-    transform: scale(1.08);
+    transform: scale(1.1);
   }
   to {
     transform: scale(1);
   }
 }
 
+@keyframes avHeroInitLineMask {
+  from {
+    transform: translate3d(0, 108%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes avHeroInitFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.av-hero-init-scale {
+  animation: avHeroInitImgScale 1350ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.av-hero-init-line-1 {
+  animation: avHeroInitLineMask 850ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+}
+
+.av-hero-init-line-2 {
+  animation: avHeroInitLineMask 850ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both;
+}
+
+.av-hero-init-sub {
+  animation: avHeroInitFadeUp 750ms cubic-bezier(0.22, 1, 0.36, 1) 220ms both;
+}
+
+.av-hero-init-cta {
+  animation: avHeroInitFadeUp 750ms cubic-bezier(0.22, 1, 0.36, 1) 300ms both;
+}
+
 /* =========================================================================
-   HERO EDITORIAL CONTENT ANIMATIONS
-   Active: Eyebrow -> Title line 1 -> Title line 2 (+80ms) -> Desc -> CTA
-   Inactive: Fade-out in 300ms
+   CATEGORY HORIZONTAL SHOWCASE (SECTION 2)
+   - Desktop (>=768px & no-preference): 100svh pinned track, 28vw x 70svh cards, 3vw gap
+   - Mobile (<768px) or reduced-motion: natural x-scroll snap, 75vw cards, peek next card
+   - Strictly transform & opacity animations only
    ========================================================================= */
 
-.av-hero-content-block {
-  will-change: transform, opacity;
+/* Base: Mobile (<768px) & Reduced-Motion Natural Horizontal Scroll Mode */
+.av-hcat-section {
+  padding-top: 5rem;
+  padding-bottom: 5rem;
 }
 
-/* Content Active State */
-.content-active {
-  opacity: 1;
-  transform: translateY(0);
+.av-hcat-mobile-header {
+  display: block;
 }
 
-.content-active .av-hero-anim-eyebrow {
-  opacity: 1;
-  transform: translateY(0);
-  transition: opacity 600ms ease 100ms, transform 600ms cubic-bezier(0.22, 1, 0.36, 1) 100ms;
+.av-hcat-intro {
+  display: none;
 }
 
-.av-hero-mask-line {
+.av-hcat-viewport {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+}
+
+.av-hcat-track {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 4vw;
+  width: max-content;
+  padding-left: 6vw;
+  padding-right: 6vw;
+}
+
+.av-hcat-card,
+.av-hcat-end-card {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  width: 75vw;
+  aspect-ratio: 3 / 4;
+  border-radius: 6px;
   overflow: hidden;
-  display: block;
+  background-color: var(--bg-alt, #EAE4D8);
+  scroll-snap-align: start;
+  scroll-margin-left: 6vw;
 }
 
-.content-active .av-hero-anim-line {
-  display: block;
-  opacity: 1;
-  transform: translateY(0);
-  transition: opacity 700ms ease 180ms, transform 750ms cubic-bezier(0.22, 1, 0.36, 1) 180ms;
+.av-hcat-zoom-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 6px;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.content-active .av-hero-anim-line-2 {
-  transition-delay: 260ms; /* Exactly 80ms stagger after line 1 */
+.av-hcat-parallax-layer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -8%;
+  width: 116%;
+  height: 100%;
 }
 
-.content-active .av-hero-anim-desc {
-  opacity: 1;
-  transform: translateY(0);
-  transition: opacity 650ms ease 340ms, transform 650ms cubic-bezier(0.22, 1, 0.36, 1) 340ms;
+.av-hcat-title {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.content-active .av-hero-anim-cta {
-  opacity: 1;
-  transform: translateY(0);
-  transition: opacity 650ms ease 420ms, transform 650ms cubic-bezier(0.22, 1, 0.36, 1) 420ms;
+.av-hcat-arrow {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Content Inactive State (Fades out quickly in 300ms) */
-.content-inactive {
-  opacity: 0;
-  transform: translateY(12px);
-  transition: opacity 300ms ease, transform 300ms ease;
-  pointer-events: none;
+.av-hcat-hud {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-left: 6vw;
+  padding-right: 6vw;
+  margin-top: 1.5rem;
 }
 
-.content-inactive .av-hero-anim-eyebrow {
-  opacity: 0;
-  transform: translateY(8px);
-}
-
-.content-inactive .av-hero-anim-line {
-  opacity: 0;
-  transform: translateY(105%);
-}
-
-.content-inactive .av-hero-anim-desc {
-  opacity: 0;
-  transform: translateY(8px);
-}
-
-.content-inactive .av-hero-anim-cta {
-  opacity: 0;
-  transform: translateY(10px);
-}
-
-/* Reduced Motion Override */
-@media (prefers-reduced-motion: reduce) {
-  .av-hero-scale-active {
-    animation: none !important;
-    transform: scale(1) !important;
-  }
-  .av-hero-slide-pane {
-    transition: opacity 300ms ease !important;
-  }
-  .av-hero-media-wrapper {
-    transition: none !important;
-    transform: none !important;
-  }
-  .content-active .av-hero-anim-eyebrow,
-  .content-active .av-hero-anim-line,
-  .content-active .av-hero-anim-desc,
-  .content-active .av-hero-anim-cta {
-    transition: opacity 250ms ease !important;
-    transform: none !important;
-  }
-}
-
-/* Scroll-triggered reveal up 24px + fade-in */
-.av-reveal-item {
-  opacity: 0;
-  transform: translateY(24px);
-  transition:
-    opacity 620ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.av-reveal-item.is-revealed {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-    scroll-behavior: auto !important;
+/* Desktop (>=768px) with Motion Allowed: 100svh Pinned Track Mode (Zero Pre-JS CLS) */
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .av-hcat-section {
+    height: 100svh;
+    min-height: 620px;
+    padding-top: 0;
+    padding-bottom: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
   }
 
-  .av-hero-enter-img,
-  .av-hero-line,
-  .av-hero-cta-enter,
-  .av-reveal-item,
-  .av-marquee-left,
-  .av-marquee-right {
-    animation: none !important;
-    transition: none !important;
-    opacity: 1 !important;
-    transform: none !important;
+  .av-hcat-mobile-header {
+    display: none;
   }
+
+  .av-hcat-viewport {
+    overflow: visible;
+    scroll-snap-type: none;
+    width: 100%;
+  }
+
+  .av-hcat-track {
+    align-items: center;
+    gap: 3vw;
+    padding-left: 5vw;
+    padding-right: 6vw;
+    will-change: transform;
+  }
+
+  .av-hcat-intro {
+    display: flex;
+    align-items: center;
+    width: 30vw;
+    flex-shrink: 0;
+  }
+
+  .av-hcat-card,
+  .av-hcat-end-card {
+    width: 28vw;
+    height: 70svh;
+    min-height: 430px;
+    max-height: 690px;
+    aspect-ratio: auto;
+    scroll-snap-align: none;
+    will-change: transform, opacity;
+  }
+
+  .av-hcat-parallax-layer {
+    will-change: transform;
+  }
+
+  .av-hcat-hud {
+    position: absolute;
+    left: 5vw;
+    bottom: 1.75rem;
+    z-index: 20;
+    padding: 0;
+    margin-top: 0;
+    pointer-events: none;
+  }
+}
+
+/* Desktop Hover Micro-Interactions (Zoom 1.04, Arrow +45deg, Title -6px) */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .av-hcat-zoom-layer,
+  .av-hcat-title,
+  .av-hcat-arrow {
+    will-change: transform;
+  }
+  .av-hcat-card:hover .av-hcat-zoom-layer,
+  .av-hcat-card:focus-visible .av-hcat-zoom-layer {
+    transform: scale3d(1.04, 1.04, 1);
+  }
+
+  .av-hcat-card:hover .av-hcat-title,
+  .av-hcat-card:focus-visible .av-hcat-title,
+  .av-hcat-end-card:hover .av-hcat-title,
+  .av-hcat-end-card:focus-visible .av-hcat-title {
+    transform: translate3d(0, -6px, 0);
+  }
+
+  .av-hcat-card:hover .av-hcat-arrow,
+  .av-hcat-card:focus-visible .av-hcat-arrow,
+  .av-hcat-end-card:hover .av-hcat-arrow,
+  .av-hcat-end-card:focus-visible .av-hcat-arrow {
+    transform: rotate(45deg);
+  }
+
+  .av-cat-row .av-cat-arrow {
+    transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .av-cat-row:hover .av-cat-arrow,
+  .av-cat-row:focus-visible .av-cat-arrow {
+    transform: translate3d(4px, -2px, 0) rotate(45deg);
+  }
+}
+
+/* Clean hidden scrollbar utility for horizontal carousel track */
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
 /* =========================================================================
-   SECTION 11: PURE CSS MARQUEE ANIMATIONS (SLOW, PAUSE ON HOVER)
+   CUSTOMER REVIEWS CAROUSEL (SECTION 6 — "Khách hàng mặc Atelier")
+   Strictly transform & opacity animations only.
    ========================================================================= */
-@keyframes marqueeScrollLeft {
-  0% {
-    transform: translateX(0%);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
-}
 
-@keyframes marqueeScrollRight {
-  0% {
-    transform: translateX(-50%);
+@keyframes avReviewProgressFill {
+  from {
+    transform: scaleX(0);
   }
-  100% {
-    transform: translateX(0%);
+  to {
+    transform: scaleX(1);
   }
 }
 
-.av-marquee-left {
-  display: flex;
-  width: max-content;
-  will-change: transform;
-  animation: marqueeScrollLeft 36s linear infinite;
+@keyframes avReviewReducedFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
-.av-marquee-right {
-  display: flex;
-  width: max-content;
-  will-change: transform;
-  animation: marqueeScrollRight 40s linear infinite;
+.av-review-progress-fill {
+  transform-origin: left center;
+  animation-name: avReviewProgressFill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
 }
 
-.av-marquee-container:hover .av-marquee-left,
-.av-marquee-container:hover .av-marquee-right {
-  animation-play-state: paused;
+.av-review-reduced-fade {
+  animation: avReviewReducedFade 280ms ease forwards;
 }
+
+/* =========================================================================
+   REDUCED MOTION OVERRIDE (Disables all transitions & transforms)
+   ========================================================================= */
 
 @media (prefers-reduced-motion: reduce) {
-  .av-marquee-left,
-  .av-marquee-right {
+  .av-hero-slide-pane,
+  .av-hero-media-wrapper,
+  .av-hero-slide-img,
+  .av-hero-init-scale,
+  .av-hero-init-line-1,
+  .av-hero-init-line-2,
+  .av-hero-init-sub,
+  .av-hero-init-cta,
+  .av-hcat-zoom-layer,
+  .av-hcat-parallax-layer,
+  .av-hcat-title,
+  .av-hcat-arrow {
     animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+
+  .av-review-progress-fill {
+    animation: none !important;
+    transform: scaleX(1) !important;
   }
 }

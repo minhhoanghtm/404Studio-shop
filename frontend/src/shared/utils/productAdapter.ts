@@ -46,7 +46,16 @@ export function adaptBackendProduct(raw: any): Product {
     colorName: string;
     colorHex: string;
     images: string[];
-    sizes: Array<{ size: string; inStock: boolean; stockCount: number; variantId?: string }>;
+    sku?: string;
+    price?: number;
+    sizes: Array<{
+      size: string;
+      inStock: boolean;
+      stockCount: number;
+      variantId?: string;
+      sku?: string;
+      price?: number;
+    }>;
   }>();
 
   if (Array.isArray(raw.variants) && raw.variants.length > 0) {
@@ -57,23 +66,41 @@ export function adaptBackendProduct(raw: any): Product {
       const inStock = stock > 0;
       const variantId = String(v._id || v.id || '');
       const imageUrl = v.image_url || v.imageUrl;
+      const explicitHex =
+        typeof v.color_code === 'string' && /^#[0-9A-Fa-f]{3,8}$/.test(v.color_code.trim())
+          ? v.color_code.trim()
+          : typeof v.colorHex === 'string' && /^#[0-9A-Fa-f]{3,8}$/.test(v.colorHex.trim())
+          ? v.colorHex.trim()
+          : undefined;
+      const variantSku = typeof v.sku === 'string' && v.sku.trim() ? v.sku.trim() : undefined;
+      const variantPrice =
+        typeof v.price === 'number' && v.price > 0 ? Number(v.price) : undefined;
 
       if (!variantsByColor.has(color)) {
+        const mergedImages = Array.from(
+          new Set((imageUrl ? [imageUrl, ...displayImages] : [...displayImages]).filter(Boolean))
+        );
         variantsByColor.set(color, {
           id: variantId || `var_${id}_${variantsByColor.size}`,
           colorName: color,
-          colorHex: getColorHex(color),
-          images: imageUrl ? [imageUrl, ...displayImages] : displayImages,
+          colorHex: explicitHex || getColorHex(color),
+          images: mergedImages,
+          sku: variantSku,
+          price: variantPrice,
           sizes: [],
         });
       }
 
       const group = variantsByColor.get(color)!;
+      if (!group.sku && variantSku) group.sku = variantSku;
+      if (group.price === undefined && variantPrice !== undefined) group.price = variantPrice;
       group.sizes.push({
         size: sizeName,
         inStock,
         stockCount: stock,
         variantId,
+        sku: variantSku,
+        price: variantPrice,
       });
       if (imageUrl && !group.images.includes(imageUrl)) {
         group.images.unshift(imageUrl);
@@ -88,21 +115,29 @@ export function adaptBackendProduct(raw: any): Product {
       colorName: g.colorName,
       colorHex: g.colorHex,
       images: g.images,
+      sku: g.sku,
+      price: g.price,
       sizes: g.sizes,
     }));
   } else {
     // Default fallback variant if product has no variants in DB
-    const stock = typeof raw.stock === 'number' ? raw.stock : 15;
+    const stock =
+      typeof raw.available_stock === 'number'
+        ? raw.available_stock
+        : typeof raw.stock === 'number'
+        ? raw.stock
+        : 15;
+    const perSizeStock = stock > 0 ? Math.max(1, Math.floor(stock / 3)) : 0;
     variants = [
       {
         id: `var_${id}_def`,
         colorName: 'Đen Noir',
         colorHex: '#121215',
-        images: displayImages,
+        images: Array.from(new Set(displayImages.filter(Boolean))),
         sizes: [
-          { size: 'S', inStock: stock > 0, stockCount: Math.ceil(stock / 3) },
-          { size: 'M', inStock: stock > 0, stockCount: Math.ceil(stock / 3) },
-          { size: 'L', inStock: stock > 0, stockCount: Math.ceil(stock / 3) },
+          { size: 'S', inStock: stock > 0, stockCount: perSizeStock },
+          { size: 'M', inStock: stock > 0, stockCount: perSizeStock },
+          { size: 'L', inStock: stock > 0, stockCount: Math.max(0, stock - perSizeStock * 2) || perSizeStock },
         ],
       },
     ];
@@ -140,10 +175,34 @@ export function adaptBackendProduct(raw: any): Product {
       'Bảo quản nơi khô thoáng, tránh ánh nắng trực tiếp',
     ],
     variants,
-    galleryImages: displayImages,
+    galleryImages: Array.from(new Set(displayImages.filter(Boolean))),
     featuredImage: displayImages[0],
-    rating: Number(raw.rating || 4.8),
-    reviewCount: Number(raw.sold || 45),
+    brand: typeof raw.brand === 'string' && raw.brand.trim() ? raw.brand.trim() : 'ATELIER VÉRITÉ',
+    sku:
+      typeof raw.sku === 'string' && raw.sku.trim()
+        ? raw.sku.trim()
+        : variants.find((v) => v.sku)?.sku || `AV-${id.slice(-6).toUpperCase()}`,
+    soldCount: typeof raw.sold === 'number' ? raw.sold : 0,
+    stockCount:
+      typeof raw.available_stock === 'number'
+        ? raw.available_stock
+        : typeof raw.stock === 'number'
+        ? raw.stock
+        : variants.reduce(
+            (sum, v) => sum + v.sizes.reduce((sSum, s) => sSum + (s.stockCount ?? 0), 0),
+            0
+          ),
+    rating: typeof raw.rating === 'number' && raw.rating > 0 ? Number(raw.rating) : 4.8,
+    reviewCount:
+      typeof raw.reviewCount === 'number'
+        ? raw.reviewCount
+        : typeof raw.reviewsCount === 'number'
+        ? raw.reviewsCount
+        : typeof raw.numReviews === 'number'
+        ? raw.numReviews
+        : Array.isArray(raw.reviews)
+        ? raw.reviews.length
+        : 0,
     isNewArrival: Boolean(raw.is_new || raw.is_featured),
     isTrending: Boolean(raw.sold && raw.sold > 100),
     isFeatured: Boolean(raw.is_featured),

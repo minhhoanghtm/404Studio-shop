@@ -1,5 +1,4 @@
 import React from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import { ShieldCheck, SlidersHorizontal, Check, X, ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useConsentStore } from './useConsentStore';
@@ -13,17 +12,12 @@ export const ConsentBanner: React.FC = () => {
 
   return (
     <ModalPortal>
-      <AnimatePresence>
-        <motion.aside
-          aria-label="Thông báo và quản lý quyền riêng tư cookie"
-          role="region"
-          initial={{ y: 64, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: 64, opacity: 0 }}
-          transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-          className="fixed bottom-0 left-0 right-0 p-2 sm:p-4 pointer-events-none"
-          style={{ zIndex: Z_INDEX.sticky + 5 }}
-        >
+      <aside
+        aria-label="Thông báo và quản lý quyền riêng tư cookie"
+        role="region"
+        className="av-consent-banner-enter fixed bottom-0 left-0 right-0 p-2 sm:p-4 pointer-events-none"
+        style={{ zIndex: Z_INDEX.sticky + 5 }}
+      >
           <div className="max-w-4xl mx-auto bg-[var(--surface)]/95 backdrop-blur-md border border-[var(--border)] shadow-2xl rounded-xl p-3 sm:px-5 sm:py-3.5 pointer-events-auto text-[var(--text)]">
             <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-2.5 lg:gap-5">
               {/* Left Column: Descriptive Text & Legal Notice */}
@@ -39,9 +33,14 @@ export const ConsentBanner: React.FC = () => {
                     Luật 91/2025/QH15
                   </span>
                 </div>
-                <p className="text-[11px] sm:text-xs text-[var(--text-secondary)] leading-snug sm:leading-relaxed">
-                  Atelier Vérité áp dụng <strong>Chặn trước (Prior Consent)</strong>: cookie phân tích và quảng cáo không thiết yếu <strong>bị vô hiệu hóa mặc định</strong> và chỉ bật khi quý khách cho phép.
-                </p>
+                <div className="text-[11px] sm:text-xs text-[var(--text-secondary)] leading-snug sm:leading-relaxed">
+                  <p>
+                    Atelier Vérité áp dụng <strong>Chặn trước (Prior Consent)</strong>: cookie phân tích và quảng cáo
+                  </p>
+                  <p>
+                    không thiết yếu <strong>bị vô hiệu hóa mặc định</strong> và chỉ bật khi quý khách cho phép.
+                  </p>
+                </div>
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] sm:text-xs">
                   <Link
                     to="/cookie-policy"
@@ -97,8 +96,7 @@ export const ConsentBanner: React.FC = () => {
               </div>
             </div>
           </div>
-        </motion.aside>
-      </AnimatePresence>
+      </aside>
     </ModalPortal>
   );
 };

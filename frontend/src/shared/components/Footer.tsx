@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { SlidersHorizontal, ArrowRight, CheckCircle2, ShieldCheck, Mail } from 'lucide-react';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useConsentStore } from '../consent';
+import { MagneticButton } from '../motion';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -9,7 +10,6 @@ export const Footer: React.FC = () => {
   const [currency, setCurrency] = useState('VND (₫)');
   const openPreferences = useConsentStore((state) => state.openPreferences);
 
-  // Newsletter state
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterConsent, setNewsletterConsent] = useState(false);
   const [newsletterStatus, setNewsletterStatus] = useState<'idle' | 'success' | 'error'>('idle');
@@ -43,282 +43,218 @@ export const Footer: React.FC = () => {
   };
 
   return (
-    <footer className="w-full bg-[#1A1A17] border-t border-white/15 text-[#FAF8F3] pt-12 pb-8 transition-colors duration-300 relative overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+    <footer
+      data-testid="section-footer"
+      className="editorial-dark-section w-full bg-[#181715] text-[#FAF8F3] pt-20 lg:pt-28 pb-12 transition-colors duration-300"
+    >
+      <div className="max-w-[1360px] mx-auto px-6 sm:px-8 lg:px-12">
+        {/* Top Row: Brand Wordmark + 1-Line Description + Single Newsletter CTA */}
+        <div className="pb-14 border-b border-white/12 grid grid-cols-1 lg:grid-cols-12 gap-10 items-end">
+          <div className="lg:col-span-5 space-y-3">
+            <Link
+              to="/"
+              className="inline-block font-serif font-light text-2xl sm:text-3xl tracking-[0.14em] text-[#FAF8F3] hover:text-[#C2A878] transition-colors"
+              aria-label="Trang chủ Atelier Vérité"
+            >
+              ATELIER VÉRITÉ
+            </Link>
+            <p className="font-sans text-[15px] lg:text-base text-[#B8B1A6] leading-[1.6] font-normal max-w-md">
+              May đo kiến trúc cho đời sống thường nhật.
+            </p>
+          </div>
 
-        {/* =========================================
-            HÀNG 1: LOGO, TÔN CHỈ & NEWSLETTER INVITATION
-            ========================================= */}
-        <div className="pb-8 border-b border-white/15">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Brand Intro & Locations */}
-            <div className="lg:col-span-5 space-y-3">
-              <div className="flex flex-wrap items-center gap-3">
-                <Link
-                  to="/"
-                  className="font-serif text-2xl tracking-[0.14em] text-[#FAF8F3] hover:text-[#D4AF37] transition-colors font-medium"
-                  aria-label="Trang chủ Atelier Vérité"
-                >
-                  ATELIER VÉRITÉ
-                </Link>
-                <span className="text-[11px] font-mono uppercase tracking-[0.16em] sm:tracking-[0.18em] text-[#D4AF37] border-l-0 sm:border-l border-white/20 pl-0 sm:pl-3">
-                  PARIS · MILAN · TOKYO · SÀI GÒN
-                </span>
+          <div className="lg:col-span-6 lg:col-start-7">
+            {newsletterStatus === 'success' ? (
+              <div className="p-4 border border-white/20 bg-white/5 text-[#FAF8F3] text-[14px] font-sans flex items-center gap-3">
+                <CheckCircle2 className="w-4 h-4 text-[#C2A878] shrink-0" />
+                <span>{newsletterMsg}</span>
               </div>
-              <p className="text-xs text-[#FAF8F3]/75 leading-relaxed max-w-md">
-                Nhà mốt may đo kiến trúc và phục trang đương đại. Từng phom dáng được định hình để chuyển động tự nhiên cùng cơ thể trong đời sống thực.
-              </p>
-            </div>
-
-            {/* Newsletter Private Invitation */}
-            <div className="lg:col-span-7">
-              {newsletterStatus === 'success' ? (
-                <div className="p-3 border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 text-xs flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>{newsletterMsg}</span>
+            ) : (
+              <form onSubmit={handleNewsletterSubmit} className="space-y-3">
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <input
+                    type="email"
+                    value={newsletterEmail}
+                    onChange={(e) => {
+                      setNewsletterEmail(e.target.value);
+                      if (newsletterStatus === 'error') setNewsletterStatus('idle');
+                    }}
+                    placeholder="Nhập email nhận bản tin mùa mới"
+                    className="flex-1 min-h-[46px] px-4 py-2.5 text-[14px] font-sans focus:outline-none"
+                    aria-label="Email nhận thư mời"
+                  />
+                  <MagneticButton type="submit" variant="solid-light" className="shrink-0">
+                    <span>Đăng ký</span>
+                    <ArrowRight className="w-4 h-4 stroke-[1.5]" />
+                  </MagneticButton>
                 </div>
-              ) : (
-                <form onSubmit={handleNewsletterSubmit} className="space-y-2">
-                  <div className="flex items-center justify-between text-xs text-[#F0D478] font-mono font-medium">
-                    <span className="flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
-                      <Mail className="w-3 h-3" /> THƯ MỜI RIÊNG · ĐẶC QUYỀN HỘI VIÊN KÍN
-                    </span>
-                  </div>
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <input
-                      type="email"
-                      value={newsletterEmail}
-                      onChange={(e) => {
-                        setNewsletterEmail(e.target.value);
-                        if (newsletterStatus === 'error') setNewsletterStatus('idle');
-                      }}
-                      placeholder="Nhập địa chỉ email của quý khách..."
-                      className="flex-1 min-h-[44px] bg-[var(--surface)] border border-white/20 px-3.5 py-2.5 text-xs text-[var(--text)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[#D4AF37] font-light"
-                      aria-label="Email nhận thư mời"
-                    />
-                    <button
-                      type="submit"
-                      className="min-h-[44px] inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-[#D4AF37] text-[#121217] text-xs uppercase tracking-[0.2em] font-semibold hover:bg-[#E5C158] transition-colors shrink-0 cursor-pointer"
-                    >
-                      <span>Đăng Ký</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </button>
-                  </div>
 
-                  <div className="flex items-center gap-2 pt-0.5">
-                    <input
-                      type="checkbox"
-                      id="footer-newsletter-consent"
-                      checked={newsletterConsent}
-                      onChange={(e) => setNewsletterConsent(e.target.checked)}
-                      className="accent-[#D4AF37] cursor-pointer"
-                    />
-                    <label
-                      htmlFor="footer-newsletter-consent"
-                      className="text-[11px] text-[#FAF8F3]/75 font-light cursor-pointer select-none leading-none"
-                    >
-                      Tôi đồng ý nhận thư mời và xác nhận đã đọc{' '}
-                      <Link to="/privacy-policy" className="underline hover:text-[#F0D478]">
-                        Chính sách bảo mật
-                      </Link>{' '}
-                      (Luật 91/2025/QH15).
-                    </label>
-                  </div>
+                <div className="flex items-center gap-2.5">
+                  <input
+                    type="checkbox"
+                    id="footer-newsletter-consent"
+                    checked={newsletterConsent}
+                    onChange={(e) => setNewsletterConsent(e.target.checked)}
+                    className="cursor-pointer"
+                  />
+                  <label
+                    htmlFor="footer-newsletter-consent"
+                    className="font-sans text-[14px] text-[#B8B1A6] cursor-pointer select-none"
+                  >
+                    Tôi đồng ý với{' '}
+                    <Link to="/privacy-policy" className="underline text-[#FAF8F3] hover:text-[#C2A878]">
+                      Chính sách bảo mật
+                    </Link>
+                    .
+                  </label>
+                </div>
 
-                  {newsletterStatus === 'error' && (
-                    <p className="text-xs text-red-400 pt-0.5">{newsletterMsg}</p>
-                  )}
-                </form>
-              )}
-            </div>
+                {newsletterStatus === 'error' && (
+                  <p className="font-sans text-[14px] text-[#F28B82]">{newsletterMsg}</p>
+                )}
+              </form>
+            )}
           </div>
         </div>
 
-        {/* =========================================
-            HÀNG 2: 4 CỘT LINK TINH GỌN
-            ========================================= */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8 py-8 border-b border-white/15 text-xs">
-          {/* Cột 1: BỘ SƯU TẬP */}
-          <div className="space-y-2.5">
-            <h4 className="font-mono text-[11px] tracking-[0.16em] uppercase text-[#F0D478] font-semibold">
-              BỘ SƯU TẬP
-            </h4>
-            <ul className="space-y-2 text-[#FAF8F3]/75 text-xs">
+        {/* Middle Row: 4 Clean Navigation Columns */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 lg:gap-12 py-14 border-b border-white/12">
+          <div className="space-y-4">
+            <h3 className="font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-[#FAF8F3]">
+              Bộ sưu tập
+            </h3>
+            <ul className="space-y-2.5 font-sans text-[14px] text-[#B8B1A6]">
               <li>
-                <Link to="/collections" className="hover:text-[#FAF8F3] hover:underline transition-colors py-0.5 inline-block">
-                  Noir Absolu (FW26)
+                <Link to="/collections" className="hover:text-[#FAF8F3] transition-colors">
+                  Noir Absolu
                 </Link>
               </li>
               <li>
-                <Link to="/collections" className="hover:text-[#FAF8F3] hover:underline transition-colors py-0.5 inline-block">
-                  L'Ombre Claire (SS26)
+                <Link to="/collections" className="hover:text-[#FAF8F3] transition-colors">
+                  L&apos;Ombre Claire
                 </Link>
               </li>
               <li>
-                <Link to="/collections" className="hover:text-[#FAF8F3] hover:underline transition-colors py-0.5 inline-block">
-                  Géométrie Pure (Couture)
+                <Link to="/lookbooks" className="hover:text-[#FAF8F3] transition-colors">
+                  Lookbook mùa mới
                 </Link>
               </li>
               <li>
-                <Link to="/lookbooks" className="hover:text-[#FAF8F3] hover:underline transition-colors py-0.5 inline-block">
-                  Ấn phẩm Lookbooks mùa mới
-                </Link>
-              </li>
-              <li>
-                <Link to="/products" className="hover:text-[#FAF8F3] hover:underline transition-colors py-0.5 inline-block">
-                  Toàn bộ danh mục sản phẩm
+                <Link to="/products" className="hover:text-[#FAF8F3] transition-colors">
+                  Tất cả sản phẩm
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Cột 2: PHÁP LÝ & QUYỀN RIÊNG TƯ */}
-          <div className="space-y-2.5">
-            <h4 className="font-mono text-[11px] tracking-[0.16em] uppercase text-[#F0D478] font-semibold">
-              PHÁP LÝ & QUYỀN RIÊNG TƯ
-            </h4>
-            <ul className="space-y-2 text-[#FAF8F3]/75 text-xs">
+          <div className="space-y-4">
+            <h3 className="font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-[#FAF8F3]">
+              Pháp lý
+            </h3>
+            <ul className="space-y-2.5 font-sans text-[14px] text-[#B8B1A6]">
               <li>
-                <Link to="/privacy-policy" className="hover:text-[#FAF8F3] hover:underline transition-colors py-0.5 inline-block">
-                  Chính sách bảo mật (Luật 91/2025)
+                <Link to="/privacy-policy" className="hover:text-[#FAF8F3] transition-colors">
+                  Chính sách bảo mật
                 </Link>
               </li>
               <li>
-                <Link to="/terms-of-service" className="hover:text-[#FAF8F3] hover:underline transition-colors py-0.5 inline-block">
-                  Điều khoản sử dụng dịch vụ
+                <Link to="/terms-of-service" className="hover:text-[#FAF8F3] transition-colors">
+                  Điều khoản dịch vụ
                 </Link>
               </li>
               <li>
-                <Link to="/cookie-policy" className="hover:text-[#FAF8F3] hover:underline transition-colors py-0.5 inline-block">
-                  Chính sách Cookie riêng biệt
-                </Link>
-              </li>
-              <li>
-                <Link to="/returns-refunds" className="hover:text-[#FAF8F3] hover:underline transition-colors py-0.5 inline-block">
-                  Chính sách đổi trả & hoàn tiền
+                <Link to="/cookie-policy" className="hover:text-[#FAF8F3] transition-colors">
+                  Chính sách Cookie
                 </Link>
               </li>
               <li>
                 <button
                   type="button"
                   onClick={openPreferences}
-                  className="text-[#F0D478] hover:underline inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider cursor-pointer py-1 font-semibold"
+                  className="text-[#B8B1A6] hover:text-[#FAF8F3] transition-colors cursor-pointer text-left"
                 >
-                  <SlidersHorizontal className="w-3 h-3" /> Cài đặt Cookie
+                  Cài đặt Cookie
                 </button>
               </li>
             </ul>
           </div>
 
-          {/* Cột 3: DỊCH VỤ KHÁCH HÀNG */}
-          <div className="space-y-2.5">
-            <h4 className="font-mono text-[11px] tracking-[0.16em] uppercase text-[#F0D478] font-semibold">
-              DỊCH VỤ KHÁCH HÀNG
-            </h4>
-            <ul className="space-y-2 text-[#FAF8F3]/75 text-xs">
+          <div className="space-y-4">
+            <h3 className="font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-[#FAF8F3]">
+              Dịch vụ
+            </h3>
+            <ul className="space-y-2.5 font-sans text-[14px] text-[#B8B1A6]">
               <li>
-                <Link to="/support#faq" className="hover:text-[#FAF8F3] hover:underline transition-colors py-0.5 inline-block">
-                  Câu hỏi thường gặp (FAQ)
+                <Link to="/support#faq" className="hover:text-[#FAF8F3] transition-colors">
+                  Câu hỏi thường gặp
                 </Link>
               </li>
               <li>
-                <Link to="/support#shipping" className="hover:text-[#FAF8F3] hover:underline transition-colors py-0.5 inline-block">
-                  Vận chuyển găng tay trắng
+                <Link to="/returns-refunds" className="hover:text-[#FAF8F3] transition-colors">
+                  Chính sách đổi trả
                 </Link>
               </li>
               <li>
-                <Link to="/returns-refunds" className="hover:text-[#FAF8F3] hover:underline transition-colors py-0.5 inline-block">
-                  Đổi trả trong 07 ngày
+                <Link to="/order-lookup" className="hover:text-[#FAF8F3] transition-colors">
+                  Tra cứu đơn hàng
                 </Link>
               </li>
               <li>
-                <Link to="/order-lookup" className="hover:text-[#FAF8F3] hover:underline transition-colors py-0.5 inline-block">
-                  Tra cứu đơn hàng vãng lai
-                </Link>
-              </li>
-              <li>
-                <Link to="/vouchers" className="hover:text-[#FAF8F3] hover:underline transition-colors py-0.5 inline-block">
-                  Kho ưu đãi & Mã đặc quyền
+                <Link to="/vouchers" className="hover:text-[#FAF8F3] transition-colors">
+                  Ưu đãi thành viên
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Cột 4: ATELIER */}
-          <div className="space-y-2.5">
-            <h4 className="font-mono text-[11px] tracking-[0.16em] uppercase text-[#F0D478] font-semibold">
-              ATELIER
-            </h4>
-            <ul className="space-y-2 text-[#FAF8F3]/75 text-xs">
+          <div className="space-y-4">
+            <h3 className="font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-[#FAF8F3]">
+              Atelier
+            </h3>
+            <ul className="space-y-2.5 font-sans text-[14px] text-[#B8B1A6]">
               <li>
-                <Link to="/about" className="hover:text-[#FAF8F3] hover:underline transition-colors py-0.5 inline-block">
-                  Tôn chỉ sáng tạo & Lịch sử
+                <Link to="/about" className="hover:text-[#FAF8F3] transition-colors">
+                  Về Atelier Vérité
                 </Link>
               </li>
               <li>
-                <Link to="/journal" className="hover:text-[#FAF8F3] hover:underline transition-colors py-0.5 inline-block">
-                  Tạp chí chuyên đề & Khảo luận
+                <Link to="/journal" className="hover:text-[#FAF8F3] transition-colors">
+                  Tạp chí chuyên đề
                 </Link>
               </li>
               <li>
-                <Link to="/account" className="hover:text-[#FAF8F3] hover:underline transition-colors py-0.5 inline-block">
-                  Không gian Quý khách (Patron Portal)
+                <Link to="/contact" className="hover:text-[#FAF8F3] transition-colors">
+                  Liên hệ tư vấn
                 </Link>
               </li>
               <li>
-                <Link to="/contact" className="hover:text-[#FAF8F3] hover:underline transition-colors py-0.5 inline-block">
-                  Liên hệ Concierge riêng
-                </Link>
-              </li>
-              <li>
-                <Link to="/admin" className="hover:text-[#F0D478] hover:underline transition-colors py-0.5 inline-block text-[#FAF8F3]/75">
-                  Cổng quản trị Atelier (Admin)
+                <Link to="/account" className="hover:text-[#FAF8F3] transition-colors">
+                  Tài khoản khách hàng
                 </Link>
               </li>
             </ul>
           </div>
         </div>
 
-        {/* =========================================
-            HÀNG CUỐI: COPYRIGHT, PHÁP LÝ & CHỌN TIỀN TỆ
-            ========================================= */}
-        <div className="pt-5 space-y-4">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-[#FAF8F3]/70 font-mono">
-            {/* Copyright & Legal */}
-            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
-              <span>© 2026 ATELIER VÉRITÉ. MỌI QUYỀN ĐƯỢC BẢO LƯU.</span>
-              <span className="hidden md:inline" aria-hidden="true">•</span>
-              <span className="text-[11px] text-[#FAF8F3]/75 inline-flex items-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#D4AF37]" />
-                TUÂN THỦ LUẬT 91/2025/QH15 &amp; NĐ 13/2023/NĐ-CP
-              </span>
-            </div>
+        {/* Bottom Row: Minimal Copyright & Currency (Right padding reserves clean lane for floating Stylist AI pill) */}
+        <div className="pt-8 sm:pr-44 flex flex-col sm:flex-row items-center justify-between gap-4 font-sans text-[12px] text-[#8E877D]">
+          <span>© 2026 Atelier Vérité</span>
 
-            {/* Chọn Tiền Tệ */}
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-[11px] uppercase tracking-wider text-[#FAF8F3]/75">Tiền tệ:</span>
-              <select
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
-                className="bg-[var(--surface)] border border-white/25 text-[var(--text)] text-[11px] font-mono px-2.5 py-1.5 rounded-none focus:outline-none focus:border-[#D4AF37] cursor-pointer"
-                aria-label="Lựa chọn tiền tệ hiển thị"
-              >
-                <option value="VND (₫)">VND (₫) — Việt Nam Đồng</option>
-                <option value="USD ($)">USD ($) — USD Dollar</option>
-                <option value="EUR (€)">EUR (€) — Euro</option>
-                <option value="JPY (¥)">JPY (¥) — Japanese Yen</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Dòng Mono Châm Ngôn */}
-          <div className="text-center pt-1">
-            <p className="font-mono text-[11px] tracking-[0.16em] uppercase text-[#FAF8F3]/65 select-none">
-              [ THIẾT KẾ VÌ ĐỜI SỐNG THỰC · MAY ĐO CÓ CHỦ ĐÍCH · 0% POLYESTER ]
-            </p>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span>Tiền tệ</span>
+            <select
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value)}
+              className="px-2.5 py-1 text-[12px] font-sans cursor-pointer focus:outline-none"
+              aria-label="Lựa chọn tiền tệ hiển thị"
+            >
+              <option value="VND (₫)">VND (₫)</option>
+              <option value="USD ($)">USD ($)</option>
+              <option value="EUR (€)">EUR (€)</option>
+              <option value="JPY (¥)">JPY (¥)</option>
+            </select>
           </div>
         </div>
-
       </div>
     </footer>
   );

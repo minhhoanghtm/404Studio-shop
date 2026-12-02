@@ -17,7 +17,6 @@ import {
   ArrowRight,
   ArrowUpRight,
 } from 'lucide-react';
-import { UserProfileModal } from './profile';
 import { useCartStore } from '../stores/useCartStore';
 import { useSearchStore } from '../stores/useSearchStore';
 import { useWishlistStore } from '../stores/useWishlistStore';
@@ -28,12 +27,15 @@ import { useModal, ModalPortal } from '../context/ModalContext';
 import { Z_INDEX } from '../config/zIndex';
 import { productsApi } from '../api';
 import { adaptBackendProduct } from '../utils/productAdapter';
-import { PRODUCTS } from '../data/products';
 import { Product } from '../types';
 import { formatCurrency } from '../utils/formatters';
 import { useBehaviorTracking } from '../tracking/useBehaviorTracking';
 import { useLocaleCurrencyStore, StoreCurrency, StoreLanguage } from '../stores/useLocaleCurrencyStore';
 import { AtelierImage } from './AtelierImage';
+
+const UserProfileModal = React.lazy(() =>
+  import('./profile').then((m) => ({ default: m.UserProfileModal }))
+);
 
 interface MegaColumn {
   heading: string;
@@ -238,7 +240,7 @@ export const Header: React.FC = () => {
   const [openAccordions, setOpenAccordions] = useState<Record<string, boolean>>({});
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
-  const [featuredProducts, setFeaturedProducts] = useState<Product[]>(PRODUCTS.slice(0, 4));
+  const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
   const [searchInput, setSearchInput] = useState('');
 
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -302,7 +304,9 @@ export const Header: React.FC = () => {
         }
       })
       .catch(() => {
-        // Keep safe initial fallback if backend temporarily unreachable
+        void import('../data/products').then(({ PRODUCTS }) => {
+          if (active) setFeaturedProducts((prev) => (prev.length > 0 ? prev : PRODUCTS.slice(0, 4)));
+        });
       });
 
     const timer = window.setTimeout(() => searchInputRef.current?.focus(), 60);
@@ -411,13 +415,26 @@ export const Header: React.FC = () => {
       onMouseEnter={cancelCloseMega}
     >
       <header
-        className={`w-full transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          isSolid
-            ? 'bg-[#FAF8F3]/95 dark:bg-[#0D0D12]/95 backdrop-blur-md border-b border-[var(--border)] text-[var(--text-primary)] shadow-[0_6px_24px_rgba(26,26,23,0.06)]'
-            : 'bg-gradient-to-b from-black/55 to-transparent border-b border-white/10 text-[#FAF8F3]'
+        className={`relative w-full ${
+          isSolid ? 'text-[var(--text-primary)]' : 'text-[#FAF8F3]'
         }`}
       >
-        <div className="max-w-[1440px] mx-auto h-16 sm:h-[72px] px-4 sm:px-6 lg:px-10 grid grid-cols-[1fr_auto] lg:grid-cols-[1fr_auto_1fr] items-center gap-4">
+        {/* Top Hero Scrim Layer (Opacity-only cross-fade) */}
+        <div
+          aria-hidden="true"
+          className={`absolute inset-0 pointer-events-none bg-gradient-to-b from-black/55 via-black/20 to-transparent border-b border-white/10 transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isSolid ? 'opacity-0' : 'opacity-100'
+          }`}
+        />
+        {/* Solid Glass Surface Layer (Opacity-only cross-fade) */}
+        <div
+          aria-hidden="true"
+          className={`absolute inset-0 pointer-events-none bg-[#FAF8F3]/95 dark:bg-[#0D0D12]/95 backdrop-blur-md border-b border-[var(--border)] shadow-[0_6px_24px_rgba(26,26,23,0.06)] transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isSolid ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+
+        <div className="relative z-10 max-w-[1440px] mx-auto h-16 sm:h-[72px] px-4 sm:px-6 lg:px-10 grid grid-cols-[1fr_auto] lg:grid-cols-[1fr_auto_1fr] items-center gap-4">
           {/* Logo Left (centered on <lg mobile-tablet if needed, kept crisp on left) */}
           <Link
             to="/"
@@ -1003,7 +1020,11 @@ export const Header: React.FC = () => {
         </ModalPortal>
       )}
 
-      <UserProfileModal isOpen={isProfileModalOpen} onClose={() => setIsProfileModalOpen(false)} />
+      {isProfileModalOpen && (
+        <React.Suspense fallback={null}>
+          <UserProfileModal isOpen={isProfileModalOpen} onClose={() => setIsProfileModalOpen(false)} />
+        </React.Suspense>
+      )}
     </div>
   );
 };

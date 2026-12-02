@@ -7,6 +7,8 @@ export interface ProductSize {
   inStock: boolean;
   stockCount?: number;
   variantId?: string;
+  sku?: string;
+  price?: number;
 }
 
 export interface ProductVariant {
@@ -15,6 +17,8 @@ export interface ProductVariant {
   colorHex: string;
   sizes: ProductSize[];
   images: string[];
+  sku?: string;
+  price?: number;
 }
 
 export interface ProductReview {
@@ -50,6 +54,10 @@ export interface Product {
   isNewArrival?: boolean;
   isTrending?: boolean;
   inStock?: boolean;
+  stockCount?: number;
+  soldCount?: number;
+  sku?: string;
+  brand?: string;
   collectionSlug?: string;
   rating: number;
   reviewCount: number;

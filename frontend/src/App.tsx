@@ -1,24 +1,30 @@
 import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Outlet, Navigate, useLocation } from 'react-router-dom';
-import {
-  AnnouncementBar,
-  Header,
-  Footer,
-  CartDrawer,
-  QuickSearchModal,
-  ToastContainer,
-  ScrollToTop,
-} from './shared/components';
+import { AnnouncementBar } from './shared/components/AnnouncementBar';
+import { Header } from './shared/components/Header';
+import { ToastContainer } from './shared/components/ToastContainer';
+import { ScrollToTop } from './shared/components/ScrollToTop';
+const Footer = lazy(() =>
+  import('./shared/components/Footer').then((m) => ({ default: m.Footer }))
+);
+const CartDrawer = lazy(() =>
+  import('./shared/components/CartDrawer').then((m) => ({ default: m.CartDrawer }))
+);
+const QuickSearchModal = lazy(() =>
+  import('./shared/components/QuickSearchModal').then((m) => ({ default: m.QuickSearchModal }))
+);
 const PromotionalPopup = lazy(() =>
   import('./shared/components/PromotionalPopup').then((m) => ({ default: m.PromotionalPopup }))
 );
 const AiAssistantModal = lazy(() =>
   import('./shared/components/AiAssistantModal').then((m) => ({ default: m.AiAssistantModal }))
 );
-import { ConsentProvider } from './shared/consent';
+import { ConsentProvider } from './shared/consent/ConsentProvider';
+import { useConsentStore } from './shared/consent/useConsentStore';
 import { ModalProvider } from './shared/context/ModalContext';
 import { Z_INDEX } from './shared/config/zIndex';
 import { useCartStore } from './shared/stores/useCartStore';
+import { useSearchStore } from './shared/stores/useSearchStore';
 import { useWishlistStore } from './shared/stores/useWishlistStore';
 import { useAuthStore } from './shared/stores/useAuthStore';
 import { useToastStore } from './shared/stores/useToastStore';
@@ -26,10 +32,10 @@ import { ProtectedRoute } from './shared/components/ProtectedRoute';
 import { setupMultiTabAuthSync } from './shared/utils/authSync';
 import { usePresenceTracker } from './shared/tracking';
 import { useHeaderScroll } from './shared/hooks/useHeaderScroll';
+import { useSmoothScrollLenis, PageTransitionCurtain } from './shared/motion';
 import { MaintenancePage } from './pages/Maintenance';
 import { useWebsiteSettingsStore } from './shared/stores/useWebsiteSettingsStore';
 import { Sparkles, ShieldAlert } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
 
 // Direct import for immediate zero-latency hero rendering
 import { HomePage } from './pages/Home';
@@ -137,26 +143,13 @@ const PageLoadingFallback: React.FC = () => (
   </div>
 );
 
-const AnimatedOutlet: React.FC = () => {
-  const location = useLocation();
-  const prefersReducedMotion = useReducedMotion();
-  const reduceMotion = prefersReducedMotion !== false;
-
-  return (
-    <motion.div
-      key={location.pathname}
-      className="editorial-page min-h-full flex-1"
-      initial={reduceMotion ? false : { opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: 'easeOut' }}
-      data-page-transition
-    >
-      <Suspense fallback={<PageLoadingFallback />}>
-        <Outlet />
-      </Suspense>
-    </motion.div>
-  );
-};
+const AnimatedOutlet: React.FC = () => (
+  <div className="editorial-page min-h-full flex-1" data-page-transition>
+    <Suspense fallback={<PageLoadingFallback />}>
+      <Outlet />
+    </Suspense>
+  </div>
+);
 
 // Admin Portal Wrapper (Guarantees zero-leak viewport lock and disables window-level scroll)
 const AdminPortalRouteWrapper: React.FC = () => {
@@ -186,8 +179,11 @@ const AdminPortalRouteWrapper: React.FC = () => {
 const RootLayout: React.FC = () => {
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [isFooterNear, setIsFooterNear] = useState(false);
+  const [isFooterReady, setIsFooterReady] = useState(false);
   const location = useLocation();
   const isHomeRoute = location.pathname === '/';
+  const isCartDrawerOpen = useCartStore((s) => s.isDrawerOpen);
+  const isSearchOpen = useSearchStore((s) => s.isOpen);
   const validateCartWithBackend = useCartStore((s) => s.validateCartWithBackend);
   const refreshWishlist = useWishlistStore((s) => s.refreshWishlist);
   const isHeaderVisible = useHeaderScroll();
@@ -195,13 +191,17 @@ const RootLayout: React.FC = () => {
   const { maintenanceMode } = useWebsiteSettingsStore();
   const { user, isAuthenticated } = useAuthStore();
   const isAdmin = isAuthenticated && user?.role === 'admin';
+  const canMountPromo = useConsentStore((s) => s.isInitialized && !s.isBannerOpen);
+
+  // Desktop-only lazy Lenis smooth scroll synchronized with GSAP ScrollTrigger
+  useSmoothScrollLenis(!maintenanceMode || isAdmin);
 
   useEffect(() => {
     if (!maintenanceMode || isAdmin) {
       const timer = setTimeout(() => {
         void validateCartWithBackend();
         void refreshWishlist();
-      }, 1200);
+      }, 2400);
       return () => clearTimeout(timer);
     }
   }, [validateCartWithBackend, refreshWishlist, maintenanceMode, isAdmin, isAuthenticated, user?.id]);
@@ -210,12 +210,30 @@ const RootLayout: React.FC = () => {
     const handleOpenAi = () => {
       setIsAiOpen(true);
     };
+    const handleSearchShortcut = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        useSearchStore.getState().openSearch();
+      }
+    };
     window.addEventListener('open-stylist-ai', handleOpenAi);
-    return () => window.removeEventListener('open-stylist-ai', handleOpenAi);
+    window.addEventListener('keydown', handleSearchShortcut);
+    return () => {
+      window.removeEventListener('open-stylist-ai', handleOpenAi);
+      window.removeEventListener('keydown', handleSearchShortcut);
+    };
+  }, []);
+
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      React.startTransition(() => setIsFooterReady(true));
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, []);
 
   // Observe footer presence to gracefully push up & shrink the Stylist AI button when footer is visible
   useEffect(() => {
+    if (!isFooterReady) return;
     const footerEl = document.querySelector('footer');
     if (!footerEl) return;
 
@@ -228,7 +246,7 @@ const RootLayout: React.FC = () => {
 
     observer.observe(footerEl);
     return () => observer.disconnect();
-  }, [location.pathname]);
+  }, [location.pathname, isFooterReady]);
 
   // If maintenance mode is active and user is NOT an admin: show MaintenancePage
   if (maintenanceMode && !isAdmin) {
@@ -255,6 +273,8 @@ const RootLayout: React.FC = () => {
         </div>
       )}
 
+      <PageTransitionCurtain />
+
       <div className={`site-chrome ${isHeaderVisible ? 'site-chrome-visible' : 'site-chrome-hidden'}`}>
         <AnnouncementBar />
         <Header />
@@ -262,22 +282,36 @@ const RootLayout: React.FC = () => {
       <main className={`site-main flex-1 flex flex-col ${isHomeRoute ? 'site-main-home' : 'site-main-standard'}`}>
         <AnimatedOutlet />
       </main>
-      <Footer />
-      <CartDrawer />
-      <QuickSearchModal />
+      {isFooterReady ? (
+        <Suspense fallback={<div className="min-h-[420px] bg-[#181715]" aria-hidden="true" />}>
+          <Footer />
+        </Suspense>
+      ) : (
+        <div className="min-h-[420px] bg-[#181715]" aria-hidden="true" />
+      )}
+      {isCartDrawerOpen && (
+        <Suspense fallback={null}>
+          <CartDrawer />
+        </Suspense>
+      )}
+      {isSearchOpen && (
+        <Suspense fallback={null}>
+          <QuickSearchModal />
+        </Suspense>
+      )}
       <ToastContainer />
-      <Suspense fallback={null}>
-        <PromotionalPopup />
-      </Suspense>
+      {canMountPromo && (
+        <Suspense fallback={null}>
+          <PromotionalPopup />
+        </Suspense>
+      )}
 
       {/* Stylist AI Assistant Floating Action Button */}
       <button
         onClick={() => setIsAiOpen(true)}
         style={{ zIndex: Z_INDEX.sticky }}
-        className={`fixed right-6 min-h-[40px] bg-[var(--surface)]/95 border border-[var(--border)] hover:border-[var(--accent)] text-[var(--accent)] rounded-full shadow-2xl backdrop-blur-md flex items-center gap-2 group transition-all duration-300 hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[var(--accent)] ${
-          isFooterNear
-            ? 'bottom-28 px-3 py-2 scale-90 sm:scale-95'
-            : 'bottom-6 px-4 py-2.5'
+        className={`fixed right-6 bottom-6 min-h-[40px] px-4 py-2.5 bg-[var(--surface)]/95 border border-[var(--border)] hover:border-[var(--accent)] text-[var(--accent)] rounded-full shadow-2xl backdrop-blur-md flex items-center gap-2 group transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[var(--accent)] ${
+          isFooterNear ? '-translate-y-20 scale-90 sm:scale-95' : 'translate-y-0'
         }`}
         title="Trợ lý Stylist AI Maison"
         aria-label="Mở Trợ lý Stylist AI"
@@ -309,7 +343,7 @@ const AppInitializer: React.FC<{ children: React.ReactNode }> = ({ children }) =
       void hydrateSession();
       void useWebsiteSettingsStore.getState().fetchSettings();
       unsubSettings = useWebsiteSettingsStore.getState().initSocketListener();
-    }, 1200);
+    }, 2400);
 
     // Global 403 Forbidden Toast Listener
     const handleForbidden = (e: any) => {

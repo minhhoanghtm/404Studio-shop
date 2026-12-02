@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Star, Check, ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react';
+import { Star, ArrowUpRight } from 'lucide-react';
 import { reviewsApi } from '../../../shared/api';
 import { formatCurrency } from '../../../shared/utils/formatters';
+import { extractImageToken } from './ProductCarouselSection';
+import { MagneticLink, MaskHeading } from '../../../shared/motion';
 
 export interface FeaturedReviewProduct {
   _id?: string;
@@ -35,44 +37,147 @@ export interface FeaturedReviewItem {
   };
 }
 
-export const CustomerReviewsSection: React.FC = () => {
-  const [reviews, setReviews] = useState<FeaturedReviewItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isHovered, setIsHovered] = useState(false);
-  const [isPageHidden, setIsPageHidden] = useState(false);
+interface CustomerReviewsSectionProps {
+  excludeImageKeys?: string[];
+  onAssetsResolved?: (payload: { productKeys: string[]; imageKeys: string[] }) => void;
+}
 
-  // Reduced-motion detection
+export const AUTOPLAY_MS = 4000;
+export const TRANSITION_MS = 700;
+export const CARD_GAP = 8;
+const CARD_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const VIRTUAL_SLOTS = [-4, -3, -2, -1, 0, 1, 2, 3, 4] as const;
+
+const REVIEW_PORTRAIT_FALLBACKS = [
+  'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&fm=webp&w=900&h=1200&q=82',
+  'https://images.unsplash.com/photo-1485968579580-b6d095142e6e?auto=format&fit=crop&fm=webp&w=900&h=1200&q=82',
+  'https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&fm=webp&w=900&h=1200&q=82',
+  'https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?auto=format&fit=crop&fm=webp&w=900&h=1200&q=82',
+  'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&fm=webp&w=900&h=1200&q=82',
+  'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&fm=webp&w=900&h=1200&q=82',
+];
+
+export const toWebpUrl = (url: string): string => {
+  if (!url) return url;
+  if (url.includes('images.unsplash.com')) {
+    let next = url;
+    if (!next.includes('auto=format')) {
+      next += next.includes('?') ? '&auto=format' : '?auto=format';
+    }
+    if (!next.includes('fm=webp')) {
+      next += next.includes('?') ? '&fm=webp' : '?fm=webp';
+    }
+    return next;
+  }
+  if (url.includes('res.cloudinary.com') && url.includes('/upload/')) {
+    if (!url.includes('f_webp') && !url.includes('f_auto')) {
+      return url.replace('/upload/', '/upload/f_webp,q_auto/');
+    }
+  }
+  return url;
+};
+
+export const getSlotScale = (absSlot: number, isMobile: boolean): number => {
+  if (isMobile) {
+    if (absSlot === 0) return 1.0;
+    if (absSlot === 1) return 0.86;
+    return 0.74;
+  }
+  if (absSlot === 0) return 1.0;
+  if (absSlot === 1) return 0.84;
+  if (absSlot === 2) return 0.7;
+  return 0.58;
+};
+
+export const computeSlotTranslateX = (
+  slot: number,
+  cardWidth: number,
+  isMobile: boolean,
+  gap = CARD_GAP
+): number => {
+  if (slot === 0) return 0;
+  const absSlot = Math.abs(slot);
+  let tx = 0;
+  for (let k = 1; k <= absSlot; k += 1) {
+    tx +=
+      (cardWidth * getSlotScale(k - 1, isMobile)) / 2 +
+      gap +
+      (cardWidth * getSlotScale(k, isMobile)) / 2;
+  }
+  return slot > 0 ? tx : -tx;
+};
+
+const getInitialStageWidth = (winWidth: number): number => {
+  if (winWidth >= 1024) return Math.max(320, Math.min(winWidth, 1360) - 96);
+  if (winWidth >= 768) return Math.max(320, winWidth - 64);
+  return Math.max(320, winWidth);
+};
+
+export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
+  excludeImageKeys = [],
+  onAssetsResolved,
+}) => {
+  const [rawReviews, setRawReviews] = useState<FeaturedReviewItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [virtualIndex, setVirtualIndex] = useState(0);
+  const [cycleId, setCycleId] = useState(0);
+  const [hasTransitioned, setHasTransitioned] = useState(false);
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  const [isInView, setIsInView] = useState(
+    typeof window !== 'undefined' && typeof IntersectionObserver === 'undefined'
+  );
+  const [isHovered, setIsHovered] = useState(false);
+  const [isTouching, setIsTouching] = useState(false);
+  const [isPageHidden, setIsPageHidden] = useState(() =>
+    typeof document !== 'undefined' ? document.hidden : false
+  );
+
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined'
       ? window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false
       : false
   );
 
-  // Touch gesture state for mobile swiping
-  const touchStartX = useRef<number | null>(null);
-  const touchDeltaX = useRef<number>(0);
-
-  // Responsive screen width detection for translateX calculations
   const [windowWidth, setWindowWidth] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1440
   );
+  const [stageWidth, setStageWidth] = useState(() =>
+    typeof window !== 'undefined' ? getInitialStageWidth(window.innerWidth) : 1264
+  );
+
+  const sectionRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const remainingMsRef = useRef<number>(AUTOPLAY_MS);
+  const timerStartedAtRef = useRef<number | null>(null);
+  const transitionEndTimerRef = useRef<number | null>(null);
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
+  const touchDeltaX = useRef<number>(0);
+  const touchDeltaY = useRef<number>(0);
+  const lastTouchAtRef = useRef<number>(0);
 
   useEffect(() => {
-    const handleResize = () => setWindowWidth(window.innerWidth);
+    const handleResize = () => {
+      const nextWin = window.innerWidth;
+      setWindowWidth(nextWin);
+      if (stageRef.current && stageRef.current.clientWidth > 0) {
+        setStageWidth(stageRef.current.clientWidth);
+      } else {
+        setStageWidth(getInitialStageWidth(nextWin));
+      }
+    };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !window.matchMedia) return;
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const handler = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);
   }, []);
 
-  // Listen to tab visibility to pause autoplay when hidden
   useEffect(() => {
     const handleVisibility = () => {
       setIsPageHidden(document.hidden);
@@ -81,20 +186,27 @@ export const CustomerReviewsSection: React.FC = () => {
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, []);
 
-  // Fetch featured reviews from GET /reviews/featured
+  useEffect(() => {
+    return () => {
+      if (transitionEndTimerRef.current !== null) {
+        window.clearTimeout(transitionEndTimerRef.current);
+      }
+    };
+  }, []);
+
   useEffect(() => {
     let isMounted = true;
     const fetchFeatured = async () => {
       try {
         const res = await reviewsApi.getFeaturedReviews();
         const raw = res?.data || res;
-        const list = Array.isArray(raw) ? raw : (raw?.reviews || []);
+        const list = Array.isArray(raw) ? raw : raw?.reviews || [];
         if (isMounted) {
-          setReviews(list);
+          setRawReviews(list);
         }
-      } catch (err) {
+      } catch {
         if (isMounted) {
-          setReviews([]);
+          setRawReviews([]);
         }
       } finally {
         if (isMounted) {
@@ -108,380 +220,538 @@ export const CustomerReviewsSection: React.FC = () => {
     };
   }, []);
 
-  const total = reviews.length;
+  const reviews = useMemo(() => {
+    const seenImages = new Set<string>();
+    const seenProducts = new Set<string>();
+    let fallbackCursor = 0;
 
-  const handleNext = useCallback(() => {
-    if (total === 0) return;
-    setCurrentIndex((prev) => (prev + 1) % total);
-  }, [total]);
+    const isBlockedImg = (url?: string): boolean => {
+      const token = extractImageToken(url);
+      if (!token) return true;
+      if (seenImages.has(token)) return true;
+      return excludeImageKeys.some((b) => b && (token.includes(b) || b.includes(token)));
+    };
 
-  const handlePrev = useCallback(() => {
-    if (total === 0) return;
-    setCurrentIndex((prev) => (prev - 1 + total) % total);
-  }, [total]);
+    const curated: Array<FeaturedReviewItem & { resolvedPhoto: string }> = [];
 
-  // Autoplay every 6 seconds, paused when hovered, tab hidden, or reduced motion
+    for (const rev of rawReviews) {
+      const pKey = String(
+        rev.product?.slug || rev.product?._id || rev.product?.id || rev.product?.name || ''
+      )
+        .toLowerCase()
+        .trim();
+
+      if (pKey && seenProducts.has(pKey)) continue;
+
+      const candidatePhotos = [...(rev.images || [])].filter(Boolean);
+      let chosenPhoto = candidatePhotos.find((u) => !isBlockedImg(u)) || '';
+
+      if (!chosenPhoto) {
+        while (fallbackCursor < REVIEW_PORTRAIT_FALLBACKS.length) {
+          const fb = REVIEW_PORTRAIT_FALLBACKS[fallbackCursor++];
+          if (!isBlockedImg(fb)) {
+            chosenPhoto = fb;
+            break;
+          }
+        }
+      }
+
+      if (!chosenPhoto) continue;
+
+      seenImages.add(extractImageToken(chosenPhoto));
+      if (pKey) seenProducts.add(pKey);
+
+      curated.push({
+        ...rev,
+        resolvedPhoto: toWebpUrl(chosenPhoto),
+      });
+    }
+
+    return curated;
+  }, [rawReviews, excludeImageKeys]);
+
   useEffect(() => {
-    if (total < 3 || isHovered || isPageHidden || reducedMotion) return;
-    const timer = setInterval(() => {
-      handleNext();
-    }, 6000);
-    return () => clearInterval(timer);
-  }, [total, isHovered, isPageHidden, reducedMotion, handleNext]);
+    if (loading || !onAssetsResolved) return;
+    if (reviews.length < 3) {
+      onAssetsResolved({ productKeys: [], imageKeys: [] });
+      return;
+    }
 
-  // Keyboard navigation when section is focused or keys pressed
+    const productKeys: string[] = [];
+    const imageKeys: string[] = [];
+
+    reviews.forEach((rev) => {
+      if (rev.product?._id) productKeys.push(String(rev.product._id));
+      if (rev.product?.id) productKeys.push(String(rev.product.id));
+      if (rev.product?.slug) productKeys.push(String(rev.product.slug));
+      if (rev.product?.name) productKeys.push(String(rev.product.name));
+      const pImgToken = extractImageToken(rev.product?.image);
+      if (pImgToken) imageKeys.push(pImgToken);
+      const rImgToken = extractImageToken(rev.resolvedPhoto);
+      if (rImgToken) imageKeys.push(rImgToken);
+    });
+
+    onAssetsResolved({ productKeys, imageKeys });
+  }, [loading, reviews, onAssetsResolved]);
+
+  const total = reviews.length;
+  const hasEnoughReviews = total >= 3;
+  const activeIndex = total > 0 ? ((virtualIndex % total) + total) % total : 0;
+
+  // Measure actual carousel stage width so gaps remain exact 8px on all viewports
+  useEffect(() => {
+    if (loading || !hasEnoughReviews) return;
+    const node = stageRef.current;
+    if (!node) return;
+
+    const measure = () => {
+      if (node.clientWidth > 0) {
+        setStageWidth(node.clientWidth);
+      }
+    };
+    measure();
+
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loading, hasEnoughReviews]);
+
+  // Only run autoplay when section enters the viewport
+  useEffect(() => {
+    if (loading || !hasEnoughReviews) return;
+    const node = sectionRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setIsInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsInView(Boolean(entry?.isIntersecting));
+      },
+      { threshold: 0.2 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loading, hasEnoughReviews]);
+
+  const stepBy = useCallback(
+    (delta: number) => {
+      if (total < 3 || delta === 0) return;
+      timerStartedAtRef.current = null;
+      remainingMsRef.current = AUTOPLAY_MS;
+      setHasTransitioned(true);
+      setVirtualIndex((prev) => prev + delta);
+      setCycleId((prev) => prev + 1);
+
+      if (!reducedMotion) {
+        setIsTransitioning(true);
+        if (transitionEndTimerRef.current !== null) {
+          window.clearTimeout(transitionEndTimerRef.current);
+        }
+        transitionEndTimerRef.current = window.setTimeout(() => {
+          setIsTransitioning(false);
+          transitionEndTimerRef.current = null;
+        }, TRANSITION_MS + 50);
+      } else {
+        setIsTransitioning(false);
+      }
+    },
+    [total, reducedMotion]
+  );
+
+  const isAutoplayActive =
+    !loading &&
+    hasEnoughReviews &&
+    isInView &&
+    !isPageHidden &&
+    !isHovered &&
+    !isTouching &&
+    !reducedMotion;
+
+  // 4-second pause/resume autoplay loop synchronized with bottom progress bar
+  useEffect(() => {
+    if (!isAutoplayActive) return;
+
+    timerStartedAtRef.current = Date.now();
+    const timeoutId = window.setTimeout(() => {
+      timerStartedAtRef.current = null;
+      remainingMsRef.current = AUTOPLAY_MS;
+      stepBy(1);
+    }, remainingMsRef.current);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      if (timerStartedAtRef.current !== null) {
+        const elapsed = Date.now() - timerStartedAtRef.current;
+        remainingMsRef.current = Math.max(50, remainingMsRef.current - elapsed);
+        timerStartedAtRef.current = null;
+      }
+    };
+  }, [isAutoplayActive, cycleId, stepBy]);
+
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        handlePrev();
+        stepBy(-1);
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        handleNext();
+        stepBy(1);
       }
     },
-    [handlePrev, handleNext]
+    [stepBy]
   );
 
-  // Touch handlers for mobile horizontal swipe
   const handleTouchStart = (e: React.TouchEvent) => {
+    lastTouchAtRef.current = Date.now();
+    setIsTouching(true);
     touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
     touchDeltaX.current = 0;
+    touchDeltaY.current = 0;
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    if (touchStartX.current === null) return;
+    if (touchStartX.current === null || touchStartY.current === null) return;
     touchDeltaX.current = e.touches[0].clientX - touchStartX.current;
+    touchDeltaY.current = e.touches[0].clientY - touchStartY.current;
   };
 
   const handleTouchEnd = () => {
-    if (touchStartX.current === null) return;
-    if (touchDeltaX.current < -40) {
-      handleNext();
-    } else if (touchDeltaX.current > 40) {
-      handlePrev();
+    lastTouchAtRef.current = Date.now();
+    if (
+      touchStartX.current !== null &&
+      Math.abs(touchDeltaX.current) > 40 &&
+      Math.abs(touchDeltaX.current) > Math.abs(touchDeltaY.current)
+    ) {
+      stepBy(touchDeltaX.current < 0 ? 1 : -1);
     }
     touchStartX.current = null;
+    touchStartY.current = null;
     touchDeltaX.current = 0;
+    touchDeltaY.current = 0;
+    setIsTouching(false);
   };
 
-  // Rule: If less than 3 reviews, hide the entire section
+  const handleStageMouseEnter = () => {
+    if (Date.now() - lastTouchAtRef.current < 800) return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(hover: none)')?.matches) return;
+    setIsHovered(true);
+  };
+
+  const handleStageMouseLeave = () => {
+    setIsHovered(false);
+  };
+
   if (!loading && total < 3) {
     return null;
   }
 
-  // Calculate position parameters based on window width
   const isMobile = windowWidth < 768;
   const isTablet = windowWidth >= 768 && windowWidth < 1024;
+  const cardWidth = isMobile
+    ? Math.max(220, Math.min(276, Math.round(stageWidth * 0.72)))
+    : isTablet
+      ? Math.max(220, Math.min(276, Math.floor(stageWidth * 0.36)))
+      : Math.max(200, Math.min(300, Math.floor((stageWidth - CARD_GAP * 4) / 4.08)));
+  const cardHeight = Math.round((cardWidth * 4) / 3);
 
-  // Responsive spacing between card centers
-  const desktopSpacing1 = isTablet ? 210 : 255; // Offset ±1
-  const desktopSpacing2 = isTablet ? 380 : 470; // Offset ±2
-  const mobileSpacing = Math.min(windowWidth * 0.78, 270); // Mobile peek distance
+  const renderCardContent = (
+    rev: FeaturedReviewItem & { resolvedPhoto: string },
+    isCenter: boolean,
+    slot: number
+  ) => {
+    const product = rev.product || {
+      _id: '',
+      name: 'Thiết kế Atelier Vérité',
+      price: 0,
+    };
+    const productPrice = product.price ?? product.new_price ?? 0;
+    const productUrl = `/products/${product.slug || product._id || product.id || ''}`;
+    const shortName = rev.user?.name || rev.user?.fullName || 'Khách hàng';
+
+    const overlayTransition = reducedMotion
+      ? 'opacity 250ms ease'
+      : !hasTransitioned
+        ? 'none'
+        : isCenter
+          ? `opacity 300ms ${CARD_EASING} 400ms`
+          : `opacity 200ms ${CARD_EASING} 0ms`;
+
+    return (
+      <>
+        <img
+          src={rev.resolvedPhoto}
+          alt={`Khách hàng ${shortName} mặc trang phục Atelier`}
+          width={cardWidth}
+          height={cardHeight}
+          loading="lazy"
+          decoding="async"
+          onError={(e) => {
+            const imgEl = e.currentTarget;
+            if (imgEl.dataset.fallbackApplied === 'true') return;
+            imgEl.dataset.fallbackApplied = 'true';
+            imgEl.src = REVIEW_PORTRAIT_FALLBACKS[0];
+          }}
+          className="w-full h-full object-cover select-none pointer-events-none block"
+        />
+
+        {/* Side card scrim inside overflow-hidden card so neighbor cards never overlap or bleed */}
+        <div
+          aria-hidden="true"
+          style={{
+            opacity: isCenter ? 0 : 1,
+            transition: reducedMotion ? 'opacity 250ms ease' : `opacity 500ms ${CARD_EASING}`,
+          }}
+          className="absolute inset-0 bg-black/35 pointer-events-none"
+        />
+
+        {/* Center Card Text Overlay: 200ms fade-out on exit, 300ms fade-in after settle */}
+        <div
+          data-testid="review-card-overlay"
+          style={{
+            opacity: isCenter ? 1 : 0,
+            pointerEvents: isCenter ? 'auto' : 'none',
+            transition: overlayTransition,
+          }}
+          className="absolute inset-x-0 bottom-0 p-5 sm:p-6 flex flex-col justify-end bg-gradient-to-t from-black/90 via-black/60 to-transparent z-20"
+        >
+          <div className="flex items-center gap-1 text-[#C2A878] mb-2">
+            {[...Array(5)].map((_, s) => (
+              <Star
+                key={s}
+                className={`w-3.5 h-3.5 ${
+                  s < (rev.rating || 5) ? 'fill-current text-[#C2A878]' : 'text-white/25'
+                }`}
+              />
+            ))}
+          </div>
+
+          <p className="font-serif italic font-light text-[15px] sm:text-[16px] text-[#FAF8F3] leading-[1.45] line-clamp-2">
+            &ldquo;{rev.comment}&rdquo;
+          </p>
+
+          <p className="font-sans text-[13px] sm:text-[14px] text-[#D8D2C5] mt-2">
+            {shortName}
+          </p>
+
+          <Link
+            to={productUrl}
+            tabIndex={isCenter ? 0 : -1}
+            onClick={(e) => e.stopPropagation()}
+            className="mt-3 pt-3 border-t border-white/20 flex items-center justify-between gap-2 text-[#FAF8F3] hover:opacity-80 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          >
+            <span className="font-sans text-[13px] sm:text-[14px] truncate">{product.name}</span>
+            <span className="font-sans text-[13px] sm:text-[14px] text-[#D8D2C5] av-num-tabular shrink-0 inline-flex items-center gap-1">
+              {productPrice > 0 ? formatCurrency(productPrice) : ''}
+              <ArrowUpRight className="w-3.5 h-3.5 stroke-[1.5]" />
+            </span>
+          </Link>
+        </div>
+        {!isCenter && (
+          <span className="sr-only">
+            Xem đánh giá vị trí {slot > 0 ? `+${slot}` : slot}
+          </span>
+        )}
+      </>
+    );
+  };
+
+  const reducedMotionSlots = isMobile ? ([-1, 0, 1] as const) : ([-2, -1, 0, 1, 2] as const);
 
   return (
     <section
+      ref={sectionRef}
       id="customer-reviews-section"
       data-testid="section-customer-reviews"
       aria-labelledby="customer-reviews-heading"
       tabIndex={0}
       onKeyDown={handleKeyDown}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      className="w-full py-14 sm:py-18 lg:py-20 bg-[var(--bg-page)] text-[var(--text-primary)] border-b border-[var(--border)] transition-colors duration-300 relative overflow-hidden focus:outline-none"
+      className="w-full py-24 lg:py-[140px] bg-[#FAF8F3] text-[#1A1A17] relative overflow-hidden focus:outline-none"
     >
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10">
-        {/* ================= SECTION HEADER ================= */}
-        <div className="text-center max-w-xl mx-auto mb-8 sm:mb-12 px-4 space-y-2">
-          <div className="inline-flex items-center justify-center gap-2 text-[10px] sm:text-[11px] font-mono uppercase tracking-[0.25em] text-[var(--accent)] font-semibold">
-            <span>09</span>
-            <span className="w-4 h-px bg-[var(--accent)]/50" aria-hidden="true" />
-            <span>VOICES OF ATELIER · KHÁCH HÀNG NÓI GÌ</span>
-          </div>
-          <h2
+      <div className="max-w-[1360px] mx-auto px-6 sm:px-8 lg:px-12">
+        {/* Centered Header */}
+        <div className="text-center max-w-xl mx-auto mb-10 lg:mb-12 space-y-3.5">
+          <MaskHeading
+            as="h2"
             id="customer-reviews-heading"
-            className="font-serif text-2xl sm:text-3xl lg:text-[2.25rem] text-[var(--text-primary)] font-normal tracking-tight"
-          >
-            Khách hàng mặc Atelier
-          </h2>
-          <p className="text-xs sm:text-sm text-[var(--text-muted)] font-light leading-relaxed">
-            Những khoảnh khắc chân thực và trải nghiệm tinh xảo từ khách hàng khi khoác lên mình trang phục may đo Atelier Vérité.
+            lines={['Khách hàng', 'mặc Atelier']}
+            className="font-serif font-light text-[clamp(2.25rem,3.8vw,3.5rem)] leading-[1.06] tracking-[-0.02em] text-[#1A1A17]"
+          />
+          <p className="font-sans text-[15px] lg:text-base text-[#6E685F] leading-[1.6] font-normal">
+            Khoảnh khắc đời thường của khách hàng cùng trang phục Atelier.
           </p>
+          <div className="pt-1">
+            <MagneticLink to="/lookbooks" variant="outline-dark">
+              <span>Xem Lookbook</span>
+              <ArrowUpRight className="w-4 h-4 stroke-[1.5]" />
+            </MagneticLink>
+          </div>
         </div>
 
-        {/* ================= LOADING SKELETON ================= */}
         {loading && (
-          <div className="w-full h-[450px] sm:h-[490px] flex items-end justify-center gap-4 sm:gap-6 animate-pulse">
-            <div className="hidden lg:block w-[180px] aspect-[3/4] bg-[var(--surface)] border border-[var(--border)] rounded-[8px] opacity-40" />
-            <div className="hidden sm:block w-[230px] aspect-[3/4] bg-[var(--surface)] border border-[var(--border)] rounded-[8px] opacity-70" />
-            <div className="w-[280px] sm:w-[320px] aspect-[3/4] bg-[var(--surface)] border border-[var(--border)] rounded-[8px] shadow-lg relative p-4 flex flex-col justify-end gap-2">
-              <div className="w-24 h-4 bg-[var(--border)] rounded mb-2" />
-              <div className="w-full h-3 bg-[var(--border)] rounded" />
-              <div className="w-3/4 h-3 bg-[var(--border)] rounded" />
-              <div className="w-full h-12 bg-[var(--border)] rounded-md mt-2" />
-            </div>
-            <div className="hidden sm:block w-[230px] aspect-[3/4] bg-[var(--surface)] border border-[var(--border)] rounded-[8px] opacity-70" />
-            <div className="hidden lg:block w-[180px] aspect-[3/4] bg-[var(--surface)] border border-[var(--border)] rounded-[8px] opacity-40" />
-          </div>
-        )}
-
-        {/* ================= 5-CARD HIERARCHY CAROUSEL ================= */}
-        {!loading && total >= 3 && (
-          <div className="relative w-full">
-            {/* Carousel Stage (Bottom Aligned Center) */}
-            <div
-              className="relative w-full h-[470px] sm:h-[510px] lg:h-[530px] overflow-hidden select-none"
-              onTouchStart={handleTouchStart}
-              onTouchMove={handleTouchMove}
-              onTouchEnd={handleTouchEnd}
-            >
-              {reviews.map((rev, idx) => {
-                // Calculate cyclic distance from currentIndex
-                let diff = idx - currentIndex;
-                while (diff > total / 2) diff -= total;
-                while (diff < -total / 2) diff += total;
-
-                const isCenter = diff === 0;
-                const absDiff = Math.abs(diff);
-
-                // Desktop / Tablet layout transforms
-                let translateX = 0;
-                let scale = 1;
-                let zIndex = 20;
-                let opacity = 1;
-                let isVisible = true;
-
-                if (isMobile) {
-                  // Mobile: 1 center card + peek on both sides
-                  if (isCenter) {
-                    translateX = 0;
-                    scale = 1.0;
-                    zIndex = 30;
-                    opacity = 1;
-                  } else if (absDiff === 1) {
-                    translateX = diff * mobileSpacing;
-                    scale = 0.88;
-                    zIndex = 20;
-                    opacity = 0.75;
-                  } else {
-                    translateX = (diff > 0 ? 1 : -1) * mobileSpacing * 1.8;
-                    scale = 0.75;
-                    zIndex = 10;
-                    opacity = 0;
-                    isVisible = false;
-                  }
-                } else {
-                  // Desktop / Tablet: 5 vertical cards
-                  if (isCenter) {
-                    translateX = 0;
-                    scale = 1.0;
-                    zIndex = 30;
-                    opacity = 1.0;
-                  } else if (absDiff === 1) {
-                    translateX = diff * desktopSpacing1;
-                    scale = 0.85;
-                    zIndex = 20;
-                    opacity = 0.82;
-                  } else if (absDiff === 2) {
-                    translateX = (diff > 0 ? 1 : -1) * desktopSpacing2;
-                    scale = 0.72;
-                    zIndex = 10;
-                    opacity = 0.55;
-                  } else {
-                    // Out-of-view cards
-                    translateX = (diff > 0 ? 1 : -1) * (desktopSpacing2 + 250);
-                    scale = 0.6;
-                    zIndex = 0;
-                    opacity = 0;
-                    isVisible = false;
-                  }
-                }
-
-                // Customer outfit photo
-                const customerPhoto =
-                  (rev.images && rev.images[0]) ||
-                  rev.product?.image ||
-                  'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&fm=webp&w=900&h=1200&q=82';
-
-                // Product details
-                const product = rev.product || {
-                  _id: '',
-                  name: 'Thiết Kế Atelier Vérité',
-                  price: 0,
-                  image: customerPhoto,
-                };
-                const productImage =
-                  product.image ||
-                  (Array.isArray(product.displayProduct) ? product.displayProduct[0] : '') ||
-                  customerPhoto;
-                const productPrice = product.price ?? product.new_price ?? 0;
-                const productUrl = `/products/${product.slug || product._id || product.id || ''}`;
-
-                // Formatted short name
-                const rawName = rev.user?.name || rev.user?.fullName || 'Khách Hàng';
-                const shortName = rawName.includes('.') ? rawName : rawName;
-
-                return (
-                  <div
-                    key={rev._id || idx}
-                    onClick={() => {
-                      if (!isCenter) setCurrentIndex(idx);
-                    }}
-                    style={{
-                      transform: `translateX(calc(-50% + ${translateX}px)) scale(${scale})`,
-                      transformOrigin: 'bottom center',
-                      zIndex,
-                      opacity: isVisible ? opacity : 0,
-                      pointerEvents: isVisible ? 'auto' : 'none',
-                      transition: reducedMotion
-                        ? 'opacity 250ms ease'
-                        : 'transform 500ms cubic-bezier(0.22, 1, 0.36, 1), opacity 500ms cubic-bezier(0.22, 1, 0.36, 1)',
-                    }}
-                    className={`absolute bottom-0 left-1/2 w-[270px] sm:w-[310px] lg:w-[340px] aspect-[3/4] rounded-[8px] overflow-hidden border transition-shadow duration-300 ${
-                      isCenter
-                        ? 'border-[var(--accent)]/50 shadow-2xl cursor-default'
-                        : 'border-[var(--border)] shadow-md hover:border-[var(--accent)]/40 cursor-pointer'
-                    }`}
-                  >
-                    {/* Background Customer Photo (3:4 WebP) */}
-                    <img
-                      src={customerPhoto}
-                      alt={`Khách hàng ${shortName} diện trang phục Atelier`}
-                      width={340}
-                      height={453}
-                      loading="lazy"
-                      decoding="async"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&fm=webp&w=900&h=1200&q=82';
-                      }}
-                      className="w-full h-full object-cover select-none pointer-events-none"
-                    />
-
-                    {/* Darker Tint Overlay for Side Cards */}
-                    <div
-                      aria-hidden="true"
-                      className={`absolute inset-0 bg-black/40 backdrop-contrast-[1.05] rounded-[8px] pointer-events-none transition-opacity duration-300 ${
-                        isCenter ? 'opacity-0' : 'opacity-100'
-                      }`}
-                    />
-
-                    {/* ================= CENTER CARD FULL CONTENT OVERLAY ================= */}
-                    <div
-                      className={`absolute inset-x-0 bottom-0 p-4 sm:p-5 flex flex-col justify-end bg-gradient-to-t from-black/95 via-black/80 via-65% to-transparent rounded-b-[8px] z-20 ${
-                        isCenter
-                          ? 'opacity-100 pointer-events-auto transition-opacity duration-250 ease-out delay-100'
-                          : 'opacity-0 pointer-events-none transition-opacity duration-200 ease-in'
-                      }`}
-                    >
-                      {/* 5 Gold Stars Rating */}
-                      <div className="flex items-center gap-1 text-[#C5A059] mb-1.5">
-                        {[...Array(5)].map((_, s) => (
-                          <Star
-                            key={s}
-                            className={`w-3.5 h-3.5 ${
-                              s < (rev.rating || 5)
-                                ? 'fill-current text-[#C5A059]'
-                                : 'text-neutral-600'
-                            }`}
-                          />
-                        ))}
-                      </div>
-
-                      {/* Quoted Customer Review (Max 3 lines) */}
-                      <p className="font-serif text-xs sm:text-[13px] text-neutral-100 leading-relaxed italic line-clamp-3 select-text">
-                        "{rev.comment}"
-                      </p>
-
-                      {/* Masked Author Short Name & Verified Buyer Badge */}
-                      <div className="flex items-center gap-2 mt-2.5">
-                        <span className="font-serif text-xs text-white font-medium tracking-wide">
-                          {shortName}
-                        </span>
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] bg-[#C5A059]/20 border border-[#C5A059]/40 text-[#C5A059] text-[10px] font-mono font-semibold tracking-wider uppercase">
-                          <Check className="w-2.5 h-2.5 stroke-[2.5]" />
-                          Đã mua hàng
-                        </span>
-                      </div>
-
-                      {/* Small Product Card Bottom (Image, Name, Price) */}
-                      <Link
-                        to={productUrl}
-                        className="mt-3 flex items-center gap-2.5 p-2 rounded-md bg-neutral-900/85 hover:bg-neutral-800/95 border border-neutral-700/60 backdrop-blur-md transition-colors duration-200 group/prod cursor-pointer"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <img
-                          src={productImage}
-                          alt={product.name}
-                          width={40}
-                          height={40}
-                          loading="lazy"
-                          decoding="async"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&fm=webp&w=400&q=80';
-                          }}
-                          className="w-10 h-10 object-cover rounded-[4px] bg-neutral-800 shrink-0 border border-neutral-700/50"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <div className="text-xs font-medium text-white truncate group-hover/prod:text-[var(--accent)] transition-colors">
-                            {product.name}
-                          </div>
-                          <div className="text-[11px] font-mono text-[var(--accent)] mt-0.5 font-semibold">
-                            {formatCurrency(productPrice)}
-                          </div>
-                        </div>
-                        <ArrowUpRight className="w-4 h-4 text-neutral-400 group-hover/prod:text-[var(--accent)] group-hover/prod:translate-x-0.5 group-hover/prod:-translate-y-0.5 transition-transform shrink-0" />
-                      </Link>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* ================= NAVIGATION CONTROLS ================= */}
-            <div className="flex items-center justify-between max-w-xs mx-auto mt-6 sm:mt-8 px-4">
-              <button
-                type="button"
-                onClick={handlePrev}
-                aria-label="Đánh giá trước"
-                className="w-10 h-10 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] hover:bg-[var(--bg-alt)] flex items-center justify-center transition-all cursor-pointer shadow-sm active:scale-95"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-
-              {/* Progress dots & counter */}
-              <div className="flex flex-col items-center gap-1.5">
-                <span className="text-[11px] font-mono tracking-widest text-[var(--text-muted)] font-medium">
-                  {String(currentIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
-                </span>
-                <div className="flex items-center gap-1.5">
-                  {reviews.map((_, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => setCurrentIndex(i)}
-                      aria-label={`Chuyển tới đánh giá ${i + 1}`}
-                      className={`h-1 rounded-full transition-all duration-300 cursor-pointer ${
-                        currentIndex === i
-                          ? 'w-6 bg-[var(--accent)]'
-                          : 'w-1.5 bg-[var(--border)] hover:bg-[var(--text-muted)]'
-                      }`}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleNext}
-                aria-label="Đánh giá tiếp theo"
-                className="w-10 h-10 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] hover:bg-[var(--bg-alt)] flex items-center justify-center transition-all cursor-pointer shadow-sm active:scale-95"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </div>
+          <div className="w-full h-[420px] flex items-end justify-center gap-2 animate-pulse">
+            <div className="hidden lg:block w-[210px] aspect-[3/4] bg-[#EFECE4]" />
+            <div className="hidden sm:block w-[252px] aspect-[3/4] bg-[#EFECE4]" />
+            <div className="w-[270px] sm:w-[300px] aspect-[3/4] bg-[#EFECE4]" />
+            <div className="hidden sm:block w-[252px] aspect-[3/4] bg-[#EFECE4]" />
+            <div className="hidden lg:block w-[210px] aspect-[3/4] bg-[#EFECE4]" />
           </div>
         )}
       </div>
+
+      {!loading && total >= 3 && (
+        <div className="w-full max-w-[1360px] mx-auto px-0 md:px-8 lg:px-12">
+          <div
+            ref={stageRef}
+            data-testid="reviews-carousel-stage"
+            data-active-index={activeIndex}
+            data-autoplay-active={isAutoplayActive ? 'true' : 'false'}
+            onMouseEnter={handleStageMouseEnter}
+            onMouseLeave={handleStageMouseLeave}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onTouchCancel={handleTouchEnd}
+            style={{ height: cardHeight }}
+            className="relative w-full overflow-hidden select-none touch-pan-y"
+          >
+            {reducedMotion
+              ? reducedMotionSlots.map((slot) => {
+                  const vIdx = virtualIndex + slot;
+                  const reviewIndex = ((vIdx % total) + total) % total;
+                  const rev = reviews[reviewIndex];
+                  const isCenter = slot === 0;
+                  const absSlot = Math.abs(slot);
+                  const scale = getSlotScale(absSlot, isMobile);
+                  const translateX = computeSlotTranslateX(slot, cardWidth, isMobile);
+
+                  return (
+                    <div
+                      key={`rm-slot-${slot}`}
+                      data-testid="review-card"
+                      data-slot={slot}
+                      data-review-index={reviewIndex}
+                      data-active={isCenter ? 'true' : 'false'}
+                      onClick={() => {
+                        if (!isCenter) stepBy(slot);
+                      }}
+                      style={{
+                        width: cardWidth,
+                        height: cardHeight,
+                        transform: `translate3d(calc(-50% + ${translateX}px), 0, 0) scale(${scale})`,
+                        transformOrigin: 'bottom center',
+                        zIndex: 30 - absSlot * 5,
+                        opacity: 1,
+                        willChange: 'auto',
+                      }}
+                      className={`editorial-dark-card absolute bottom-0 left-1/2 overflow-hidden bg-[#EAE4D8] ${
+                        isCenter ? 'cursor-default' : 'cursor-pointer'
+                      }`}
+                    >
+                      <div
+                        key={`rm-rev-${vIdx}-${rev._id || reviewIndex}`}
+                        className={`w-full h-full relative ${
+                          hasTransitioned ? 'av-review-reduced-fade' : ''
+                        }`}
+                      >
+                        {renderCardContent(rev, isCenter, slot)}
+                      </div>
+                    </div>
+                  );
+                })
+              : VIRTUAL_SLOTS.map((slot) => {
+                  const vIdx = virtualIndex + slot;
+                  const reviewIndex = ((vIdx % total) + total) % total;
+                  const rev = reviews[reviewIndex];
+                  const isCenter = slot === 0;
+                  const absSlot = Math.abs(slot);
+                  const isVisible = isMobile ? absSlot <= 1 : absSlot <= 2;
+                  const scale = getSlotScale(absSlot, isMobile);
+                  const translateX = computeSlotTranslateX(slot, cardWidth, isMobile);
+
+                  return (
+                    <div
+                      key={vIdx}
+                      data-testid="review-card"
+                      data-slot={slot}
+                      data-review-index={reviewIndex}
+                      data-active={isCenter ? 'true' : 'false'}
+                      onClick={() => {
+                        if (!isCenter && isVisible) stepBy(slot);
+                      }}
+                      style={{
+                        width: cardWidth,
+                        height: cardHeight,
+                        transform: `translate3d(calc(-50% + ${translateX}px), 0, 0) scale(${scale})`,
+                        transformOrigin: 'bottom center',
+                        zIndex: 30 - absSlot * 5,
+                        opacity: isVisible ? 1 : 0,
+                        pointerEvents: isVisible ? 'auto' : 'none',
+                        willChange: isTransitioning ? 'transform' : 'auto',
+                        transition: `transform ${TRANSITION_MS}ms ${CARD_EASING}, opacity ${TRANSITION_MS}ms ${CARD_EASING}`,
+                      }}
+                      className={`editorial-dark-card absolute bottom-0 left-1/2 overflow-hidden bg-[#EAE4D8] ${
+                        isCenter ? 'cursor-default' : 'cursor-pointer'
+                      }`}
+                    >
+                      {renderCardContent(rev, isCenter, slot)}
+                    </div>
+                  );
+                })}
+          </div>
+
+          {/* Non-interactive progress indicator bar */}
+          <div
+            data-testid="reviews-progress-dots"
+            role="status"
+            aria-live="polite"
+            aria-label={`Đánh giá ${activeIndex + 1} trên ${total}`}
+            className="flex items-center justify-center gap-2 mt-7 pointer-events-none select-none"
+          >
+            {reviews.map((rev, i) => {
+              const isCurrent = i === activeIndex;
+              if (isCurrent) {
+                return (
+                  <span
+                    key={rev._id || i}
+                    data-testid="reviews-progress-dot"
+                    data-active="true"
+                    className="w-10 h-1.5 rounded-full bg-[#1A1A17]/15 overflow-hidden relative block"
+                  >
+                    <span
+                      key={cycleId}
+                      data-testid="reviews-progress-fill"
+                      className={
+                        reducedMotion
+                          ? 'block w-full h-full bg-[#7B5F13]'
+                          : 'av-review-progress-fill block w-full h-full bg-[#7B5F13]'
+                      }
+                      style={
+                        reducedMotion
+                          ? undefined
+                          : {
+                              animationDuration: `${AUTOPLAY_MS}ms`,
+                              animationPlayState: isAutoplayActive ? 'running' : 'paused',
+                            }
+                      }
+                    />
+                  </span>
+                );
+              }
+              return (
+                <span
+                  key={rev._id || i}
+                  data-testid="reviews-progress-dot"
+                  data-active="false"
+                  className="w-2 h-1.5 rounded-full bg-[#1A1A17]/20 block"
+                />
+              );
+            })}
+          </div>
+        </div>
+      )}
     </section>
   );
 };
