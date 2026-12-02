@@ -43,10 +43,11 @@ interface CustomerReviewsSectionProps {
 }
 
 export const AUTOPLAY_MS = 4000;
-export const TRANSITION_MS = 700;
-export const CARD_GAP = 8;
-const CARD_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
-const VIRTUAL_SLOTS = [-4, -3, -2, -1, 0, 1, 2, 3, 4] as const;
+export const ROTATION_MS = 900;
+export const PAUSE_MS = 3100;
+export const MAX_RING_CARDS = 8;
+export const MIN_RING_SLOTS = 6;
+const TEXT_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 const REVIEW_PORTRAIT_FALLBACKS = [
   'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&fm=webp&w=900&h=1200&q=82',
@@ -77,41 +78,82 @@ export const toWebpUrl = (url: string): string => {
   return url;
 };
 
-export const getSlotScale = (absSlot: number, isMobile: boolean): number => {
+export function buildRingItems<T>(items: T[]): Array<{ item: T; logicalIndex: number }> {
+  if (items.length < 3) return [];
+  const capped = items.slice(0, MAX_RING_CARDS);
+  if (capped.length < 5) {
+    const repeated: Array<{ item: T; logicalIndex: number }> = [];
+    for (let i = 0; i < MIN_RING_SLOTS; i += 1) {
+      const idx = i % capped.length;
+      repeated.push({ item: capped[idx], logicalIndex: idx });
+    }
+    return repeated;
+  }
+  return capped.map((item, idx) => ({ item, logicalIndex: idx }));
+}
+
+export function computeCylinderRadius(cardWidth: number, count: number, gap = 40): number {
+  if (count < 3) return Math.round(cardWidth);
+  return Math.round(cardWidth / 2 / Math.tan(Math.PI / count) + gap);
+}
+
+export function normalizeAngleDeg(deg: number): number {
+  let wrapped = ((deg + 180) % 360 + 360) % 360 - 180;
+  if (wrapped <= -180) wrapped += 360;
+  return wrapped;
+}
+
+export function computeCardDepthMetrics(
+  relDeg: number,
+  stepDeg: number,
+  isMobile: boolean
+): { opacity: number; shadeOpacity: number; isInteractive: boolean } {
+  const absDeg = Math.abs(relDeg);
+  const cosVal = Math.cos((relDeg * Math.PI) / 180);
+  const depthFactor = Math.max(0, (cosVal + 1) / 2);
+
   if (isMobile) {
-    if (absSlot === 0) return 1.0;
-    if (absSlot === 1) return 0.84;
-    return 0.72;
+    const isNearFront = absDeg <= stepDeg * 1.15;
+    const opacity = isNearFront
+      ? Number((0.35 + 0.65 * Math.max(0, cosVal)).toFixed(3))
+      : 0.08;
+    const shadeOpacity = Number((0.55 * (1 - Math.max(0, cosVal))).toFixed(3));
+    return {
+      opacity,
+      shadeOpacity,
+      isInteractive: isNearFront,
+    };
   }
-  if (absSlot === 0) return 1.0;
-  if (absSlot === 1) return 0.84;
-  if (absSlot === 2) return 0.68;
-  return 0.56;
-};
 
-export const computeSlotTranslateX = (
-  slot: number,
-  cardWidth: number,
-  isMobile: boolean,
-  gap = CARD_GAP
-): number => {
-  if (slot === 0) return 0;
-  const absSlot = Math.abs(slot);
-  let tx = 0;
-  for (let k = 1; k <= absSlot; k += 1) {
-    tx +=
-      (cardWidth * getSlotScale(k - 1, isMobile)) / 2 +
-      gap +
-      (cardWidth * getSlotScale(k, isMobile)) / 2;
+  const opacity = Number((0.25 + 0.75 * Math.pow(depthFactor, 1.35)).toFixed(3));
+  const shadeOpacity = Number((0.52 * (1 - Math.max(0, cosVal))).toFixed(3));
+  return {
+    opacity,
+    shadeOpacity,
+    isInteractive: absDeg < 95,
+  };
+}
+
+function evaluateCubicBezier(x1: number, y1: number, x2: number, y2: number, t: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  const sample = (u: number, a1: number, a2: number) =>
+    3 * (1 - u) * (1 - u) * u * a1 + 3 * (1 - u) * u * u * a2 + u * u * u;
+
+  let lo = 0;
+  let hi = 1;
+  let u = t;
+  for (let i = 0; i < 12; i += 1) {
+    u = (lo + hi) * 0.5;
+    const x = sample(u, x1, x2);
+    if (x < t) {
+      lo = u;
+    } else {
+      hi = u;
+    }
   }
-  return slot > 0 ? tx : -tx;
-};
-
-const getInitialStageWidth = (winWidth: number): number => {
-  if (winWidth >= 1024) return Math.max(320, Math.min(winWidth, 1680) - 96);
-  if (winWidth >= 768) return Math.max(320, winWidth - 64);
-  return Math.max(320, winWidth);
-};
+  return sample(u, y1, y2);
+}
 
 export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
   excludeImageKeys = [],
@@ -119,15 +161,16 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
 }) => {
   const [rawReviews, setRawReviews] = useState<FeaturedReviewItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [virtualIndex, setVirtualIndex] = useState(0);
+  const [activeSlot, setActiveSlot] = useState(0);
   const [cycleId, setCycleId] = useState(0);
+  const [rotationDoneTick, setRotationDoneTick] = useState(0);
   const [hasTransitioned, setHasTransitioned] = useState(false);
-  const [isTransitioning, setIsTransitioning] = useState(false);
   const [isInView, setIsInView] = useState(
     typeof window !== 'undefined' && typeof IntersectionObserver === 'undefined'
   );
   const [isHovered, setIsHovered] = useState(false);
   const [isTouching, setIsTouching] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [isPageHidden, setIsPageHidden] = useState(() =>
     typeof document !== 'undefined' ? document.hidden : false
   );
@@ -144,36 +187,39 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
   const [viewportHeight, setViewportHeight] = useState(() =>
     typeof window !== 'undefined' ? window.innerHeight : 900
   );
-  const [stageWidth, setStageWidth] = useState(() =>
-    typeof window !== 'undefined' ? getInitialStageWidth(window.innerWidth) : 1344
-  );
-  const [slotHeight, setSlotHeight] = useState(0);
 
   const sectionRef = useRef<HTMLElement>(null);
-  const stageSlotRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const remainingMsRef = useRef<number>(AUTOPLAY_MS);
-  const timerStartedAtRef = useRef<number | null>(null);
-  const transitionEndTimerRef = useRef<number | null>(null);
-  const touchStartX = useRef<number | null>(null);
-  const touchStartY = useRef<number | null>(null);
-  const touchDeltaX = useRef<number>(0);
-  const touchDeltaY = useRef<number>(0);
+  const ringRef = useRef<HTMLDivElement>(null);
+  const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const shadeRefs = useRef<Array<HTMLDivElement | null>>([]);
+
+  const currentAngleRef = useRef<number>(0);
+  const currentStepRef = useRef<number>(0);
+  const rafIdRef = useRef<number | null>(null);
+  const dragRafIdRef = useRef<number | null>(null);
+  const pauseTimeoutRef = useRef<number | null>(null);
+  const remainingPauseMsRef = useRef<number>(PAUSE_MS);
+  const pauseStartedAtRef = useRef<number | null>(null);
+  const isAnimatingRef = useRef<boolean>(false);
+
+  const pointerActiveRef = useRef<boolean>(false);
+  const pointerIdRef = useRef<number | null>(null);
+  const dragStartXRef = useRef<number>(0);
+  const dragStartYRef = useRef<number>(0);
+  const dragStartAngleRef = useRef<number>(0);
+  const lastPointerXRef = useRef<number>(0);
+  const lastPointerTimeRef = useRef<number>(0);
+  const velocityDegPerMsRef = useRef<number>(0);
+  const hasDraggedRef = useRef<boolean>(false);
+  const justDraggedRef = useRef<boolean>(false);
+  const justDraggedTimerRef = useRef<number | null>(null);
   const lastTouchAtRef = useRef<number>(0);
 
   useEffect(() => {
     const handleResize = () => {
-      const nextWin = window.innerWidth;
-      setWindowWidth(nextWin);
+      setWindowWidth(window.innerWidth);
       setViewportHeight(window.innerHeight);
-      if (stageRef.current && stageRef.current.clientWidth > 0) {
-        setStageWidth(stageRef.current.clientWidth);
-      } else {
-        setStageWidth(getInitialStageWidth(nextWin));
-      }
-      if (stageSlotRef.current && stageSlotRef.current.clientHeight > 0) {
-        setSlotHeight(stageSlotRef.current.clientHeight);
-      }
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
@@ -193,14 +239,6 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
     };
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (transitionEndTimerRef.current !== null) {
-        window.clearTimeout(transitionEndTimerRef.current);
-      }
-    };
   }, []);
 
   useEffect(() => {
@@ -276,7 +314,7 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
       });
     }
 
-    return curated;
+    return curated.slice(0, MAX_RING_CARDS);
   }, [rawReviews, excludeImageKeys]);
 
   useEffect(() => {
@@ -305,33 +343,82 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
 
   const total = reviews.length;
   const hasEnoughReviews = total >= 3;
-  const activeIndex = total > 0 ? ((virtualIndex % total) + total) % total : 0;
+  const ringItems = useMemo(() => buildRingItems(reviews), [reviews]);
+  const ringCount = ringItems.length;
+  const stepDeg = ringCount > 0 ? 360 / ringCount : 72;
 
-  // Measure actual carousel stage width and available slot height so cards stay 3:4 within 1 viewport
+  const isMobile = windowWidth < 768;
+  const cardWidth = useMemo(() => {
+    if (isMobile) {
+      const targetHeightVh = Math.round(viewportHeight * 0.44);
+      const maxWidthMobile = Math.min(248, Math.round(windowWidth * 0.64));
+      return Math.max(180, Math.min(Math.round((targetHeightVh * 3) / 4), maxWidthMobile));
+    }
+    const targetHeightVh = Math.round(viewportHeight * 0.5);
+    const estHeaderAndChrome = Math.max(205, Math.round(viewportHeight * 0.27));
+    const maxHeightFromViewport = Math.max(240, viewportHeight - 108 - estHeaderAndChrome);
+    const desktopHeight = Math.max(240, Math.min(targetHeightVh, maxHeightFromViewport, 520));
+    return Math.round((desktopHeight * 3) / 4);
+  }, [isMobile, viewportHeight, windowWidth]);
+
+  const cardHeight = Math.round((cardWidth * 4) / 3);
+  const radius = useMemo(
+    () => computeCylinderRadius(cardWidth, ringCount, isMobile ? 18 : 40),
+    [cardWidth, ringCount, isMobile]
+  );
+  const stageHeight = cardHeight + Math.round(radius * 0.08);
+
+  const applyAngleToDom = useCallback(
+    (angleDeg: number) => {
+      if (ringRef.current) {
+        if (reducedMotion) {
+          ringRef.current.style.transform = `translate3d(0, 0, ${-radius}px) rotateX(-4deg) rotateY(0deg)`;
+        } else {
+          ringRef.current.style.transform = `translate3d(0, 0, ${-radius}px) rotateX(-4deg) rotateY(${-angleDeg.toFixed(3)}deg)`;
+        }
+      }
+      const effectiveAngle = reducedMotion ? 0 : angleDeg;
+      for (let i = 0; i < ringCount; i += 1) {
+        const cardEl = cardRefs.current[i];
+        const shadeEl = shadeRefs.current[i];
+        if (!cardEl) continue;
+        const relDeg = normalizeAngleDeg(i * stepDeg - effectiveAngle);
+        const { opacity, shadeOpacity, isInteractive } = computeCardDepthMetrics(
+          relDeg,
+          stepDeg,
+          isMobile
+        );
+        cardEl.style.opacity = String(opacity);
+        cardEl.style.pointerEvents = isInteractive ? 'auto' : 'none';
+        if (shadeEl) {
+          shadeEl.style.opacity = String(shadeOpacity);
+        }
+      }
+    },
+    [radius, ringCount, stepDeg, isMobile, reducedMotion]
+  );
+
+  // Sync static 3D ring transforms whenever geometry or reduced-motion state changes
   useEffect(() => {
-    if (loading || !hasEnoughReviews) return;
-    const stageNode = stageRef.current;
-    const slotNode = stageSlotRef.current;
-    if (!stageNode && !slotNode) return;
+    if (loading || !hasEnoughReviews || ringCount === 0) return;
+    const snappedAngle = currentStepRef.current * stepDeg;
+    if (!isAnimatingRef.current && !pointerActiveRef.current) {
+      currentAngleRef.current = snappedAngle;
+    }
+    applyAngleToDom(currentAngleRef.current);
+  }, [loading, hasEnoughReviews, ringCount, stepDeg, applyAngleToDom]);
 
-    const measure = () => {
-      if (stageNode && stageNode.clientWidth > 0) {
-        setStageWidth(stageNode.clientWidth);
-      }
-      if (slotNode && slotNode.clientHeight > 0) {
-        setSlotHeight(slotNode.clientHeight);
-      }
+  // Clean up timers & rAF on unmount
+  useEffect(() => {
+    return () => {
+      if (rafIdRef.current !== null) window.cancelAnimationFrame(rafIdRef.current);
+      if (dragRafIdRef.current !== null) window.cancelAnimationFrame(dragRafIdRef.current);
+      if (pauseTimeoutRef.current !== null) window.clearTimeout(pauseTimeoutRef.current);
+      if (justDraggedTimerRef.current !== null) window.clearTimeout(justDraggedTimerRef.current);
     };
-    measure();
+  }, []);
 
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    if (stageNode) observer.observe(stageNode);
-    if (slotNode) observer.observe(slotNode);
-    return () => observer.disconnect();
-  }, [loading, hasEnoughReviews]);
-
-  // Only run autoplay when section enters the viewport
+  // Only auto-rotate when section enters the viewport
   useEffect(() => {
     if (loading || !hasEnoughReviews) return;
     const node = sectionRef.current;
@@ -349,29 +436,71 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
     return () => observer.disconnect();
   }, [loading, hasEnoughReviews]);
 
-  const stepBy = useCallback(
-    (delta: number) => {
-      if (total < 3 || delta === 0) return;
-      timerStartedAtRef.current = null;
-      remainingMsRef.current = AUTOPLAY_MS;
+  const animateToStep = useCallback(
+    (targetStep: number, durationMs = ROTATION_MS) => {
+      if (ringCount < 3) return;
+      if (rafIdRef.current !== null) {
+        window.cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+      if (pauseTimeoutRef.current !== null) {
+        window.clearTimeout(pauseTimeoutRef.current);
+        pauseTimeoutRef.current = null;
+      }
+      pauseStartedAtRef.current = null;
+      remainingPauseMsRef.current = PAUSE_MS;
+
+      const normalizedSlot = ((targetStep % ringCount) + ringCount) % ringCount;
+      currentStepRef.current = targetStep;
       setHasTransitioned(true);
-      setVirtualIndex((prev) => prev + delta);
+      setActiveSlot(normalizedSlot);
       setCycleId((prev) => prev + 1);
 
-      if (!reducedMotion) {
-        setIsTransitioning(true);
-        if (transitionEndTimerRef.current !== null) {
-          window.clearTimeout(transitionEndTimerRef.current);
-        }
-        transitionEndTimerRef.current = window.setTimeout(() => {
-          setIsTransitioning(false);
-          transitionEndTimerRef.current = null;
-        }, TRANSITION_MS + 50);
-      } else {
-        setIsTransitioning(false);
+      const targetAngle = targetStep * stepDeg;
+
+      if (reducedMotion || durationMs <= 0) {
+        isAnimatingRef.current = false;
+        currentAngleRef.current = targetAngle;
+        applyAngleToDom(targetAngle);
+        setRotationDoneTick((prev) => prev + 1);
+        return;
       }
+
+      const startAngle = currentAngleRef.current;
+      const deltaAngle = targetAngle - startAngle;
+      if (Math.abs(deltaAngle) < 0.01) {
+        isAnimatingRef.current = false;
+        currentAngleRef.current = targetAngle;
+        applyAngleToDom(targetAngle);
+        setRotationDoneTick((prev) => prev + 1);
+        return;
+      }
+
+      isAnimatingRef.current = true;
+      const startTime = Date.now();
+
+      const tick = () => {
+        const elapsed = Date.now() - startTime;
+        const t = Math.min(1, elapsed / durationMs);
+        const eased = evaluateCubicBezier(0.22, 1, 0.36, 1, t);
+        const nextAngle = startAngle + deltaAngle * eased;
+        currentAngleRef.current = nextAngle;
+        applyAngleToDom(nextAngle);
+
+        if (t < 1) {
+          rafIdRef.current = window.requestAnimationFrame(tick);
+        } else {
+          rafIdRef.current = null;
+          isAnimatingRef.current = false;
+          currentAngleRef.current = targetAngle;
+          applyAngleToDom(targetAngle);
+          setRotationDoneTick((prev) => prev + 1);
+        }
+      };
+
+      rafIdRef.current = window.requestAnimationFrame(tick);
     },
-    [total, reducedMotion]
+    [ringCount, stepDeg, reducedMotion, applyAngleToDom]
   );
 
   const isAutoplayActive =
@@ -381,72 +510,173 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
     !isPageHidden &&
     !isHovered &&
     !isTouching &&
+    !isDragging &&
     !reducedMotion;
 
-  // 4-second pause/resume autoplay loop synchronized with bottom progress bar
+  // Pause 3.1s between 900ms rotations (= 4s cadence), pause/resume cleanly
   useEffect(() => {
-    if (!isAutoplayActive) return;
+    if (!isAutoplayActive || isAnimatingRef.current) return;
 
-    timerStartedAtRef.current = Date.now();
-    const timeoutId = window.setTimeout(() => {
-      timerStartedAtRef.current = null;
-      remainingMsRef.current = AUTOPLAY_MS;
-      stepBy(1);
-    }, remainingMsRef.current);
+    pauseStartedAtRef.current = Date.now();
+    pauseTimeoutRef.current = window.setTimeout(() => {
+      pauseTimeoutRef.current = null;
+      pauseStartedAtRef.current = null;
+      remainingPauseMsRef.current = PAUSE_MS;
+      animateToStep(currentStepRef.current + 1, ROTATION_MS);
+    }, remainingPauseMsRef.current);
 
     return () => {
-      window.clearTimeout(timeoutId);
-      if (timerStartedAtRef.current !== null) {
-        const elapsed = Date.now() - timerStartedAtRef.current;
-        remainingMsRef.current = Math.max(50, remainingMsRef.current - elapsed);
-        timerStartedAtRef.current = null;
+      if (pauseTimeoutRef.current !== null) {
+        window.clearTimeout(pauseTimeoutRef.current);
+        pauseTimeoutRef.current = null;
+      }
+      if (pauseStartedAtRef.current !== null) {
+        const elapsed = Date.now() - pauseStartedAtRef.current;
+        remainingPauseMsRef.current = Math.max(50, remainingPauseMsRef.current - elapsed);
+        pauseStartedAtRef.current = null;
       }
     };
-  }, [isAutoplayActive, cycleId, stepBy]);
+  }, [isAutoplayActive, rotationDoneTick, cycleId, animateToStep]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        stepBy(-1);
+        animateToStep(currentStepRef.current - 1, ROTATION_MS);
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        stepBy(1);
+        animateToStep(currentStepRef.current + 1, ROTATION_MS);
       }
     },
-    [stepBy]
+    [animateToStep]
   );
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    lastTouchAtRef.current = Date.now();
-    setIsTouching(true);
-    touchStartX.current = e.touches[0].clientX;
-    touchStartY.current = e.touches[0].clientY;
-    touchDeltaX.current = 0;
-    touchDeltaY.current = 0;
-  };
+  // Pointer drag / swipe with inertia & nearest-slot snap
+  const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if ((e.target as HTMLElement | null)?.closest('a')) return;
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (touchStartX.current === null || touchStartY.current === null) return;
-    touchDeltaX.current = e.touches[0].clientX - touchStartX.current;
-    touchDeltaY.current = e.touches[0].clientY - touchStartY.current;
-  };
-
-  const handleTouchEnd = () => {
-    lastTouchAtRef.current = Date.now();
-    if (
-      touchStartX.current !== null &&
-      Math.abs(touchDeltaX.current) > 40 &&
-      Math.abs(touchDeltaX.current) > Math.abs(touchDeltaY.current)
-    ) {
-      stepBy(touchDeltaX.current < 0 ? 1 : -1);
+    if (e.pointerType === 'touch') {
+      lastTouchAtRef.current = Date.now();
+      setIsTouching(true);
     }
-    touchStartX.current = null;
-    touchStartY.current = null;
-    touchDeltaX.current = 0;
-    touchDeltaY.current = 0;
-    setIsTouching(false);
+
+    if (rafIdRef.current !== null) {
+      window.cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+      isAnimatingRef.current = false;
+    }
+
+    pointerActiveRef.current = true;
+    pointerIdRef.current = e.pointerId;
+    dragStartXRef.current = e.clientX;
+    dragStartYRef.current = e.clientY;
+    dragStartAngleRef.current = currentAngleRef.current;
+    lastPointerXRef.current = e.clientX;
+    lastPointerTimeRef.current = Date.now();
+    velocityDegPerMsRef.current = 0;
+    hasDraggedRef.current = false;
   };
+
+  useEffect(() => {
+    const degPerPx = isMobile ? 0.28 : 0.2;
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!pointerActiveRef.current) return;
+      if (pointerIdRef.current !== null && e.pointerId !== pointerIdRef.current) return;
+
+      const dx = e.clientX - dragStartXRef.current;
+      const dy = e.clientY - dragStartYRef.current;
+
+      if (!hasDraggedRef.current) {
+        if (Math.abs(dy) > Math.abs(dx) + 8 && Math.abs(dx) < 8) {
+          // Vertical scroll gesture: release ring tracking cleanly
+          pointerActiveRef.current = false;
+          pointerIdRef.current = null;
+          setIsTouching(false);
+          setIsDragging(false);
+          return;
+        }
+        if (Math.abs(dx) > 6) {
+          hasDraggedRef.current = true;
+          setIsDragging(true);
+        }
+      }
+
+      if (!hasDraggedRef.current || reducedMotion) return;
+
+      const now = Date.now();
+      const dt = Math.max(1, now - lastPointerTimeRef.current);
+      const stepDx = e.clientX - lastPointerXRef.current;
+      velocityDegPerMsRef.current = (-stepDx * degPerPx) / dt;
+      lastPointerXRef.current = e.clientX;
+      lastPointerTimeRef.current = now;
+
+      currentAngleRef.current = dragStartAngleRef.current - dx * degPerPx;
+
+      if (dragRafIdRef.current === null) {
+        dragRafIdRef.current = window.requestAnimationFrame(() => {
+          dragRafIdRef.current = null;
+          applyAngleToDom(currentAngleRef.current);
+        });
+      }
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      if (!pointerActiveRef.current) return;
+      if (pointerIdRef.current !== null && e.pointerId !== pointerIdRef.current) return;
+
+      const wasDragging = hasDraggedRef.current;
+      const totalDx = e.clientX - dragStartXRef.current;
+
+      pointerActiveRef.current = false;
+      pointerIdRef.current = null;
+      hasDraggedRef.current = false;
+      setIsTouching(false);
+      setIsDragging(false);
+
+      if (dragRafIdRef.current !== null) {
+        window.cancelAnimationFrame(dragRafIdRef.current);
+        dragRafIdRef.current = null;
+      }
+
+      if (wasDragging) {
+        justDraggedRef.current = true;
+        if (justDraggedTimerRef.current !== null) {
+          window.clearTimeout(justDraggedTimerRef.current);
+        }
+        justDraggedTimerRef.current = window.setTimeout(() => {
+          justDraggedRef.current = false;
+          justDraggedTimerRef.current = null;
+        }, 120);
+
+        if (reducedMotion) {
+          if (Math.abs(totalDx) > 35) {
+            animateToStep(currentStepRef.current + (totalDx < 0 ? 1 : -1), 0);
+          }
+          return;
+        }
+
+        const maxInertia = stepDeg * 1.35;
+        const inertia = Math.max(
+          -maxInertia,
+          Math.min(maxInertia, velocityDegPerMsRef.current * 160)
+        );
+        const projectedAngle = currentAngleRef.current + inertia;
+        const targetStep = Math.round(projectedAngle / stepDeg);
+        animateToStep(targetStep, 550);
+      }
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+    };
+  }, [isMobile, reducedMotion, stepDeg, applyAngleToDom, animateToStep]);
 
   const handleStageMouseEnter = () => {
     if (Date.now() - lastTouchAtRef.current < 800) return;
@@ -458,30 +688,32 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
     setIsHovered(false);
   };
 
+  const handleCardClick = (slotIdx: number) => {
+    if (justDraggedRef.current) return;
+    if (reducedMotion) {
+      if (slotIdx === 0) return;
+      const delta = slotIdx > ringCount / 2 ? slotIdx - ringCount : slotIdx;
+      animateToStep(currentStepRef.current + delta, 0);
+      return;
+    }
+    if (slotIdx === activeSlot) return;
+
+    let delta = slotIdx - activeSlot;
+    while (delta > ringCount / 2) delta -= ringCount;
+    while (delta < -ringCount / 2) delta += ringCount;
+    animateToStep(currentStepRef.current + delta, ROTATION_MS);
+  };
+
   if (!loading && total < 3) {
     return null;
   }
 
-  const isMobile = windowWidth < 768;
-  const isTablet = windowWidth >= 768 && windowWidth < 1024;
-  const targetHeightVh = Math.round(viewportHeight * (isMobile ? 0.46 : 0.5));
-  const maxHeightFromWidth = isMobile
-    ? Math.round(Math.min(276, stageWidth * 0.72) * (4 / 3))
-    : isTablet
-      ? Math.round(Math.min(290, stageWidth * 0.36) * (4 / 3))
-      : Math.round(((stageWidth - CARD_GAP * 4) / 4.04) * (4 / 3));
-  const estChromeAndHeader = isMobile ? 280 : Math.max(185, Math.round(viewportHeight * 0.25));
-  const maxHeightFromViewport = Math.max(240, viewportHeight - (isMobile ? 100 : 108) - estChromeAndHeader);
-  const cardHeight = Math.max(
-    240,
-    Math.min(targetHeightVh, maxHeightFromWidth, maxHeightFromViewport)
-  );
-  const cardWidth = Math.round((cardHeight * 3) / 4);
+  const activeLogicalIndex = ringItems[activeSlot]?.logicalIndex ?? 0;
 
-  const renderCardContent = (
+  const renderCardInner = (
     rev: FeaturedReviewItem & { resolvedPhoto: string },
-    isCenter: boolean,
-    slot: number
+    isFront: boolean,
+    slotIdx: number
   ) => {
     const product = rev.product || {
       _id: '',
@@ -492,13 +724,14 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
     const productUrl = `/products/${product.slug || product._id || product.id || ''}`;
     const shortName = rev.user?.name || rev.user?.fullName || 'Khách hàng';
 
+    const showOverlay = isFront && !isDragging;
     const overlayTransition = reducedMotion
       ? 'opacity 250ms ease'
       : !hasTransitioned
         ? 'none'
-        : isCenter
-          ? `opacity 300ms ${CARD_EASING} 400ms`
-          : `opacity 200ms ${CARD_EASING} 0ms`;
+        : showOverlay
+          ? `opacity 300ms ${TEXT_EASING} 550ms`
+          : `opacity 200ms ${TEXT_EASING} 0ms`;
 
     return (
       <>
@@ -507,8 +740,9 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
           alt={`Khách hàng ${shortName} mặc trang phục Atelier`}
           width={cardWidth}
           height={cardHeight}
-          loading="lazy"
-          decoding="async"
+          loading={isFront ? 'eager' : 'lazy'}
+          decoding={isFront ? 'sync' : 'async'}
+          draggable={false}
           onError={(e) => {
             const imgEl = e.currentTarget;
             if (imgEl.dataset.fallbackApplied === 'true') return;
@@ -518,27 +752,27 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
           className="av-cover-media w-full h-full object-cover select-none pointer-events-none block"
         />
 
-        {/* Side card scrim inside overflow-hidden card so neighbor cards never overlap or bleed */}
+        {/* Depth darkening overlay driven by cos(angle) on GPU opacity (zero filter jank) */}
         <div
-          aria-hidden="true"
-          style={{
-            opacity: isCenter ? 0 : 1,
-            transition: reducedMotion ? 'opacity 250ms ease' : `opacity 500ms ${CARD_EASING}`,
+          ref={(el) => {
+            shadeRefs.current[slotIdx] = el;
           }}
-          className="absolute inset-0 bg-black/35 pointer-events-none"
+          aria-hidden="true"
+          className="absolute inset-0 bg-black pointer-events-none z-10"
+          style={{ opacity: isFront ? 0 : 0.35 }}
         />
 
-        {/* Center Card Text Overlay: 200ms fade-out on exit, 300ms fade-in after settle */}
+        {/* Front Card Editorial Overlay: 200ms fade-out, 300ms fade-in */}
         <div
           data-testid="review-card-overlay"
           style={{
-            opacity: isCenter ? 1 : 0,
-            pointerEvents: isCenter ? 'auto' : 'none',
+            opacity: showOverlay ? 1 : 0,
+            pointerEvents: showOverlay ? 'auto' : 'none',
             transition: overlayTransition,
           }}
-          className="absolute inset-x-0 bottom-0 p-4 sm:p-5 flex flex-col justify-end bg-gradient-to-t from-black/90 via-black/60 to-transparent z-20"
+          className="absolute inset-x-0 bottom-0 p-3.5 sm:p-5 flex flex-col justify-end bg-gradient-to-t from-black/92 via-black/62 to-transparent z-20"
         >
-          <div className="flex items-center gap-1 text-[#C2A878] mb-1.5">
+          <div className="flex items-center gap-1 text-[#C2A878] mb-1 sm:mb-1.5">
             {[...Array(5)].map((_, s) => (
               <Star
                 key={s}
@@ -549,37 +783,34 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
             ))}
           </div>
 
-          <p className="font-serif italic font-light text-[13.5px] sm:text-[15px] text-[#FAF8F3] leading-[1.4] line-clamp-2">
+          <p className="font-serif italic font-light text-[13px] sm:text-[15px] text-[#FAF8F3] leading-[1.35] sm:leading-[1.4] line-clamp-2">
             &ldquo;{rev.comment}&rdquo;
           </p>
 
-          <p className="font-sans text-[12.5px] sm:text-[13.5px] text-[#D8D2C5] mt-1.5">
+          <p className="font-sans text-[12px] sm:text-[13.5px] text-[#D8D2C5] mt-1 sm:mt-1.5">
             {shortName}
           </p>
 
           <Link
             to={productUrl}
-            tabIndex={isCenter ? 0 : -1}
+            tabIndex={showOverlay ? 0 : -1}
             onClick={(e) => e.stopPropagation()}
-            className="mt-2.5 pt-2.5 border-t border-white/20 flex items-center justify-between gap-2 text-[#FAF8F3] hover:opacity-80 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className="mt-2 pt-2 sm:mt-2.5 sm:pt-2.5 border-t border-white/20 flex items-center justify-between gap-2 text-[#FAF8F3] hover:opacity-80 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
           >
-            <span className="font-sans text-[12.5px] sm:text-[13.5px] truncate">{product.name}</span>
-            <span className="font-sans text-[12.5px] sm:text-[13.5px] text-[#D8D2C5] av-num-tabular shrink-0 inline-flex items-center gap-1">
+            <span className="font-sans text-[12px] sm:text-[13.5px] truncate">{product.name}</span>
+            <span className="font-sans text-[12px] sm:text-[13.5px] text-[#D8D2C5] av-num-tabular shrink-0 inline-flex items-center gap-1">
               {productPrice > 0 ? formatCurrency(productPrice) : ''}
               <ArrowUpRight className="w-3.5 h-3.5 stroke-[1.5]" />
             </span>
           </Link>
         </div>
-        {!isCenter && (
-          <span className="sr-only">
-            Xem đánh giá vị trí {slot > 0 ? `+${slot}` : slot}
-          </span>
+
+        {!isFront && (
+          <span className="sr-only">Xem đánh giá {shortName}</span>
         )}
       </>
     );
   };
-
-  const reducedMotionSlots = isMobile ? ([-1, 0, 1] as const) : ([-2, -1, 0, 1, 2] as const);
 
   return (
     <section
@@ -591,7 +822,7 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
       onKeyDown={handleKeyDown}
       className="av-reviews-viewport-section w-full bg-[#FAF8F3] text-[#1A1A17] relative overflow-hidden focus:outline-none flex flex-col justify-center"
     >
-      <div className="w-full max-w-[1600px] mx-auto px-6 sm:px-8 lg:px-12 shrink-0">
+      <div className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 shrink-0">
         {/* Compact Centered Header (<= ~20vh) */}
         <div className="text-center max-w-2xl mx-auto">
           <MaskHeading
@@ -617,115 +848,84 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
       </div>
 
       {loading && (
-        <div className="mt-[clamp(16px,3vh,32px)] flex-1 min-h-0 w-full max-w-[1600px] mx-auto px-6 sm:px-8 lg:px-12 flex items-end justify-center gap-2 animate-pulse">
-          <div className="hidden lg:block h-[34vh] aspect-[3/4] bg-[#EFECE4]" />
-          <div className="hidden sm:block h-[42vh] aspect-[3/4] bg-[#EFECE4]" />
-          <div className="h-[50vh] aspect-[3/4] bg-[#EFECE4]" />
-          <div className="hidden sm:block h-[42vh] aspect-[3/4] bg-[#EFECE4]" />
-          <div className="hidden lg:block h-[34vh] aspect-[3/4] bg-[#EFECE4]" />
+        <div className="mt-[clamp(16px,3vh,32px)] flex-1 min-h-0 w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 flex items-center justify-center gap-4 animate-pulse">
+          <div className="hidden lg:block h-[34vh] aspect-[3/4] rounded-[8px] bg-[#EFECE4]" />
+          <div className="hidden sm:block h-[42vh] aspect-[3/4] rounded-[8px] bg-[#EFECE4]" />
+          <div className="h-[50vh] aspect-[3/4] rounded-[8px] bg-[#EFECE4]" />
+          <div className="hidden sm:block h-[42vh] aspect-[3/4] rounded-[8px] bg-[#EFECE4]" />
+          <div className="hidden lg:block h-[34vh] aspect-[3/4] rounded-[8px] bg-[#EFECE4]" />
         </div>
       )}
 
       {!loading && total >= 3 && (
-        <div className="mt-[clamp(16px,3vh,32px)] w-full max-w-[1680px] mx-auto px-0 md:px-8 lg:px-12 shrink-0 flex flex-col justify-center">
-          <div ref={stageSlotRef} className="w-full flex items-end justify-center">
+        <div className="mt-[clamp(16px,3vh,32px)] w-full max-w-[1680px] mx-auto px-0 md:px-8 lg:px-12 shrink-0 flex flex-col items-center">
+          {/* 3D Perspective Viewport (overflow: visible inside; section clips outer horizontal edges) */}
+          <div
+            ref={stageRef}
+            data-testid="reviews-carousel-stage"
+            data-active-index={activeLogicalIndex}
+            data-active-slot={activeSlot}
+            data-autoplay-active={isAutoplayActive ? 'true' : 'false'}
+            data-ring-count={ringCount}
+            onMouseEnter={handleStageMouseEnter}
+            onMouseLeave={handleStageMouseLeave}
+            onPointerDown={handleStagePointerDown}
+            style={{ height: stageHeight }}
+            className="av-reviews-3d-viewport relative w-full select-none touch-pan-y cursor-grab active:cursor-grabbing"
+          >
             <div
-              ref={stageRef}
-              data-testid="reviews-carousel-stage"
-              data-active-index={activeIndex}
-              data-autoplay-active={isAutoplayActive ? 'true' : 'false'}
-              onMouseEnter={handleStageMouseEnter}
-              onMouseLeave={handleStageMouseLeave}
-              onTouchStart={handleTouchStart}
-              onTouchMove={handleTouchMove}
-              onTouchEnd={handleTouchEnd}
-              onTouchCancel={handleTouchEnd}
-              style={{ height: cardHeight }}
-              className="relative w-full overflow-hidden select-none touch-pan-y"
+              ref={ringRef}
+              data-testid="reviews-3d-ring"
+              className="av-reviews-3d-ring"
+              style={{
+                transform: `translate3d(0, 0, ${-radius}px) rotateX(-4deg) rotateY(0deg)`,
+              }}
             >
-            {reducedMotion
-              ? reducedMotionSlots.map((slot) => {
-                  const vIdx = virtualIndex + slot;
-                  const reviewIndex = ((vIdx % total) + total) % total;
-                  const rev = reviews[reviewIndex];
-                  const isCenter = slot === 0;
-                  const absSlot = Math.abs(slot);
-                  const scale = getSlotScale(absSlot, isMobile);
-                  const translateX = computeSlotTranslateX(slot, cardWidth, isMobile);
+              {ringItems.map((entry, idx) => {
+                const displayEntry = reducedMotion
+                  ? ringItems[(idx + activeSlot) % ringCount]
+                  : entry;
+                const rev = displayEntry.item;
+                const reviewIndex = displayEntry.logicalIndex;
+                const isFront = reducedMotion ? idx === 0 : idx === activeSlot;
 
-                  return (
-                    <div
-                      key={`rm-slot-${slot}`}
-                      data-testid="review-card"
-                      data-slot={slot}
-                      data-review-index={reviewIndex}
-                      data-active={isCenter ? 'true' : 'false'}
-                      onClick={() => {
-                        if (!isCenter) stepBy(slot);
-                      }}
-                      style={{
-                        width: cardWidth,
-                        height: cardHeight,
-                        transform: `translate3d(calc(-50% + ${translateX}px), 0, 0) scale(${scale})`,
-                        transformOrigin: 'bottom center',
-                        zIndex: 30 - absSlot * 5,
-                        opacity: 1,
-                        willChange: 'auto',
-                      }}
-                      className={`av-cover-frame editorial-dark-card absolute bottom-0 left-1/2 overflow-hidden rounded-[6px] bg-[#EAE4D8] ${
-                        isCenter ? 'cursor-default' : 'cursor-pointer'
-                      }`}
-                    >
+                return (
+                  <div
+                    key={reducedMotion ? `rm-slot-${idx}` : `ring-slot-${idx}`}
+                    ref={(el) => {
+                      cardRefs.current[idx] = el;
+                    }}
+                    data-testid="review-card"
+                    data-slot-index={idx}
+                    data-review-index={reviewIndex}
+                    data-active={isFront ? 'true' : 'false'}
+                    onClick={() => handleCardClick(idx)}
+                    style={{
+                      width: cardWidth,
+                      height: cardHeight,
+                      marginLeft: -cardWidth / 2,
+                      marginTop: -cardHeight / 2,
+                      transform: `rotateY(${(idx * stepDeg).toFixed(3)}deg) translateZ(${radius}px)`,
+                    }}
+                    className={`av-reviews-3d-card av-cover-frame editorial-dark-card ${
+                      isFront ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
+                    }`}
+                  >
+                    {reducedMotion ? (
                       <div
-                        key={`rm-rev-${vIdx}-${rev._id || reviewIndex}`}
+                        key={`rm-fade-${activeSlot}-${idx}`}
                         className={`w-full h-full relative ${
                           hasTransitioned ? 'av-review-reduced-fade' : ''
                         }`}
                       >
-                        {renderCardContent(rev, isCenter, slot)}
+                        {renderCardInner(rev, isFront, idx)}
                       </div>
-                    </div>
-                  );
-                })
-              : VIRTUAL_SLOTS.map((slot) => {
-                  const vIdx = virtualIndex + slot;
-                  const reviewIndex = ((vIdx % total) + total) % total;
-                  const rev = reviews[reviewIndex];
-                  const isCenter = slot === 0;
-                  const absSlot = Math.abs(slot);
-                  const isVisible = isMobile ? absSlot <= 1 : absSlot <= 2;
-                  const scale = getSlotScale(absSlot, isMobile);
-                  const translateX = computeSlotTranslateX(slot, cardWidth, isMobile);
-
-                  return (
-                    <div
-                      key={vIdx}
-                      data-testid="review-card"
-                      data-slot={slot}
-                      data-review-index={reviewIndex}
-                      data-active={isCenter ? 'true' : 'false'}
-                      onClick={() => {
-                        if (!isCenter && isVisible) stepBy(slot);
-                      }}
-                      style={{
-                        width: cardWidth,
-                        height: cardHeight,
-                        transform: `translate3d(calc(-50% + ${translateX}px), 0, 0) scale(${scale})`,
-                        transformOrigin: 'bottom center',
-                        zIndex: 30 - absSlot * 5,
-                        opacity: isVisible ? 1 : 0,
-                        pointerEvents: isVisible ? 'auto' : 'none',
-                        willChange: isTransitioning ? 'transform' : 'auto',
-                        transition: `transform ${TRANSITION_MS}ms ${CARD_EASING}, opacity ${TRANSITION_MS}ms ${CARD_EASING}`,
-                      }}
-                      className={`av-cover-frame editorial-dark-card absolute bottom-0 left-1/2 overflow-hidden rounded-[6px] bg-[#EAE4D8] ${
-                        isCenter ? 'cursor-default' : 'cursor-pointer'
-                      }`}
-                    >
-                      {renderCardContent(rev, isCenter, slot)}
-                    </div>
-                  );
-                })}
+                    ) : (
+                      renderCardInner(rev, isFront, idx)
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -734,11 +934,11 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
             data-testid="reviews-progress-dots"
             role="status"
             aria-live="polite"
-            aria-label={`Đánh giá ${activeIndex + 1} trên ${total}`}
+            aria-label={`Đánh giá ${activeLogicalIndex + 1} trên ${total}`}
             className="flex items-center justify-center gap-2 mt-4 shrink-0 pointer-events-none select-none"
           >
             {reviews.map((rev, i) => {
-              const isCurrent = i === activeIndex;
+              const isCurrent = i === activeLogicalIndex;
               if (isCurrent) {
                 return (
                   <span
@@ -759,7 +959,7 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
                         reducedMotion
                           ? undefined
                           : {
-                              animationDuration: `${AUTOPLAY_MS}ms`,
+                              animationDuration: `${hasTransitioned ? AUTOPLAY_MS : PAUSE_MS}ms`,
                               animationPlayState: isAutoplayActive ? 'running' : 'paused',
                             }
                       }

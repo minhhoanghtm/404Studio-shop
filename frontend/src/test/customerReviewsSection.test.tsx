@@ -3,11 +3,13 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AUTOPLAY_MS,
-  CARD_GAP,
   CustomerReviewsSection,
-  TRANSITION_MS,
-  computeSlotTranslateX,
-  getSlotScale,
+  MIN_RING_SLOTS,
+  PAUSE_MS,
+  ROTATION_MS,
+  buildRingItems,
+  computeCardDepthMetrics,
+  computeCylinderRadius,
 } from '@/pages/Home/components/CustomerReviewsSection';
 
 const { getFeaturedReviewsMock } = vi.hoisted(() => ({
@@ -146,7 +148,7 @@ async function renderLoadedSection() {
   });
 }
 
-describe('CustomerReviewsSection', () => {
+describe('CustomerReviewsSection 3D Cylinder', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     ioCallback = null;
@@ -191,49 +193,64 @@ describe('CustomerReviewsSection', () => {
     expect(screen.queryByTestId('section-customer-reviews')).not.toBeInTheDocument();
   });
 
-  it('renders no prev/next arrow buttons and renders non-interactive progress dots', async () => {
+  it('computes 3D cylinder radius, repeats < 5 reviews to 6 slots, caps at 8, and shades depth smoothly', () => {
+    expect(computeCylinderRadius(320, 6, 40)).toBe(Math.round(160 / Math.tan(Math.PI / 6) + 40));
+
+    expect(buildRingItems(MOCK_REVIEWS.slice(0, 2))).toHaveLength(0);
+    const threeRepeated = buildRingItems(MOCK_REVIEWS.slice(0, 3));
+    expect(threeRepeated).toHaveLength(MIN_RING_SLOTS);
+    expect(threeRepeated.map((r) => r.logicalIndex)).toEqual([0, 1, 2, 0, 1, 2]);
+
+    const fourRepeated = buildRingItems(MOCK_REVIEWS.slice(0, 4));
+    expect(fourRepeated).toHaveLength(MIN_RING_SLOTS);
+    expect(fourRepeated.map((r) => r.logicalIndex)).toEqual([0, 1, 2, 3, 0, 1]);
+
+    expect(buildRingItems(MOCK_REVIEWS)).toHaveLength(5);
+
+    const frontDepth = computeCardDepthMetrics(0, 72, false);
+    expect(frontDepth.opacity).toBe(1);
+    expect(frontDepth.shadeOpacity).toBe(0);
+    expect(frontDepth.isInteractive).toBe(true);
+
+    const rearDepth = computeCardDepthMetrics(180, 72, false);
+    expect(rearDepth.opacity).toBe(0.25);
+    expect(rearDepth.shadeOpacity).toBeCloseTo(0.52, 2);
+    expect(rearDepth.isInteractive).toBe(false);
+  });
+
+  it('renders 3D viewport/ring structure with no prev/next arrow buttons and progress dots', async () => {
     await renderLoadedSection();
 
-    expect(screen.queryByRole('button', { name: /trước|tiếp/i })).not.toBeInTheDocument();
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    const stage = screen.getByTestId('reviews-carousel-stage');
+    const ring = screen.getByTestId('reviews-3d-ring');
+    expect(stage).toHaveClass('av-reviews-3d-viewport');
+    expect(ring).toHaveClass('av-reviews-3d-ring');
 
+    const cards = screen.getAllByTestId('review-card');
+    expect(cards).toHaveLength(5);
+    for (const card of cards) {
+      expect(card).toHaveClass('av-reviews-3d-card');
+    }
+
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
     const dots = screen.getAllByTestId('reviews-progress-dot');
     expect(dots).toHaveLength(MOCK_REVIEWS.length);
     expect(dots[0]).toHaveAttribute('data-active', 'true');
-    expect(screen.getByTestId('reviews-progress-fill')).toHaveClass('av-review-progress-fill');
   });
 
-  it('guarantees exact 8px spacing between adjacent slots on both desktop and mobile', () => {
-    for (const [cardWidth, isMobile] of [
-      [300, false],
-      [253, false],
-      [276, true],
-      [230, true],
-    ] as const) {
-      const maxSlot = isMobile ? 1 : 2;
-      for (let k = -maxSlot; k < maxSlot; k += 1) {
-        const txLeft = computeSlotTranslateX(k, cardWidth, isMobile);
-        const hwLeft = (cardWidth * getSlotScale(Math.abs(k), isMobile)) / 2;
-        const txRight = computeSlotTranslateX(k + 1, cardWidth, isMobile);
-        const hwRight = (cardWidth * getSlotScale(Math.abs(k + 1), isMobile)) / 2;
-        const gap = txRight - hwRight - (txLeft + hwLeft);
-        expect(gap).toBeCloseTo(CARD_GAP, 6);
-      }
-    }
-  });
-
-  it('auto-advances every 4000ms only while in view, loops infinitely, and pauses out of view', async () => {
+  it('rotates one way every 4s (3.1s pause + 900ms rotation) only while in view and loops seamlessly', async () => {
     await renderLoadedSection();
     const stage = screen.getByTestId('reviews-carousel-stage');
+    const ring = screen.getByTestId('reviews-3d-ring');
 
-    // Out of view initially -> must NOT advance
     await act(async () => {
       await vi.advanceTimersByTimeAsync(AUTOPLAY_MS * 2);
     });
     expect(stage).toHaveAttribute('data-active-index', '0');
 
-    // Enters viewport -> cycles 0 -> 1 -> 2 -> 3 -> 4 -> 0 smoothly
     triggerIntersection(true);
+
+    // Pause 3100ms + Rotation 900ms = 4000ms per step
     for (const expectedIdx of [1, 2, 3, 4, 0]) {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(AUTOPLAY_MS);
@@ -241,7 +258,10 @@ describe('CustomerReviewsSection', () => {
       expect(stage).toHaveAttribute('data-active-index', String(expectedIdx));
     }
 
-    // Leaves viewport -> stops advancing
+    // Ring angle rotated monotonically by -360deg (one full forward revolution)
+    expect(ring.style.transform).toMatch(/rotateY\(-360(\.0+)?deg\)/);
+
+    // Out of view stops rotation
     triggerIntersection(false);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(AUTOPLAY_MS * 2);
@@ -249,14 +269,13 @@ describe('CustomerReviewsSection', () => {
     expect(stage).toHaveAttribute('data-active-index', '0');
   });
 
-  it('pauses when document.hidden is true and resumes when visible again', async () => {
+  it('pauses when document.hidden is true or hovered and resumes afterward', async () => {
     await renderLoadedSection();
     triggerIntersection(true);
     const stage = screen.getByTestId('reviews-carousel-stage');
 
     setDocumentHidden(true);
     expect(stage).toHaveAttribute('data-autoplay-active', 'false');
-
     await act(async () => {
       await vi.advanceTimersByTimeAsync(AUTOPLAY_MS * 2);
     });
@@ -264,98 +283,52 @@ describe('CustomerReviewsSection', () => {
 
     setDocumentHidden(false);
     expect(stage).toHaveAttribute('data-autoplay-active', 'true');
-
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(AUTOPLAY_MS);
+      await vi.advanceTimersByTimeAsync(PAUSE_MS + ROTATION_MS);
     });
     expect(stage).toHaveAttribute('data-active-index', '1');
-  });
-
-  it('pauses on hover and touch, then resumes on leave/end', async () => {
-    await renderLoadedSection();
-    triggerIntersection(true);
-    const stage = screen.getByTestId('reviews-carousel-stage');
 
     fireEvent.mouseEnter(stage);
     expect(stage).toHaveAttribute('data-autoplay-active', 'false');
     await act(async () => {
       await vi.advanceTimersByTimeAsync(AUTOPLAY_MS * 2);
     });
-    expect(stage).toHaveAttribute('data-active-index', '0');
+    expect(stage).toHaveAttribute('data-active-index', '1');
 
     fireEvent.mouseLeave(stage);
     expect(stage).toHaveAttribute('data-autoplay-active', 'true');
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(AUTOPLAY_MS);
-    });
-    expect(stage).toHaveAttribute('data-active-index', '1');
-
-    fireEvent.touchStart(stage, { touches: [{ clientX: 200, clientY: 100 }] });
-    expect(stage).toHaveAttribute('data-autoplay-active', 'false');
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(AUTOPLAY_MS * 2);
-    });
-    expect(stage).toHaveAttribute('data-active-index', '1');
-
-    fireEvent.touchEnd(stage);
-    expect(stage).toHaveAttribute('data-autoplay-active', 'true');
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(AUTOPLAY_MS);
+      await vi.advanceTimersByTimeAsync(PAUSE_MS + ROTATION_MS);
     });
     expect(stage).toHaveAttribute('data-active-index', '2');
   });
 
-  it('brings clicked side card to center and resets the 4000ms timer', async () => {
+  it('rotates clicked side card to front and resets pause timer', async () => {
     await renderLoadedSection();
     triggerIntersection(true);
     const stage = screen.getByTestId('reviews-carousel-stage');
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(2500);
+      await vi.advanceTimersByTimeAsync(2000);
     });
     expect(stage).toHaveAttribute('data-active-index', '0');
 
-    const slotOneCard = stage.querySelector('[data-slot="1"]') as HTMLElement;
-    fireEvent.click(slotOneCard);
+    const sideCard = stage.querySelector('[data-slot-index="1"]') as HTMLElement;
+    fireEvent.click(sideCard);
     expect(stage).toHaveAttribute('data-active-index', '1');
 
-    // Old remaining 1500ms must NOT advance because timer reset to 4000ms
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(2500);
+      await vi.advanceTimersByTimeAsync(ROTATION_MS + 1500);
     });
     expect(stage).toHaveAttribute('data-active-index', '1');
 
-    // Full 4000ms from click -> advances to 2
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(1500);
+      await vi.advanceTimersByTimeAsync(PAUSE_MS);
     });
     expect(stage).toHaveAttribute('data-active-index', '2');
   });
 
-  it('sets will-change: transform only during transition and clears to auto afterward', async () => {
-    await renderLoadedSection();
-    triggerIntersection(true);
-    const stage = screen.getByTestId('reviews-carousel-stage');
-
-    const centerBefore = stage.querySelector('[data-slot="0"]') as HTMLElement;
-    expect(centerBefore.style.willChange).toBe('auto');
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(AUTOPLAY_MS);
-    });
-
-    const centerDuring = stage.querySelector('[data-slot="0"]') as HTMLElement;
-    expect(centerDuring.style.willChange).toBe('transform');
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(TRANSITION_MS + 60);
-    });
-
-    const centerAfter = stage.querySelector('[data-slot="0"]') as HTMLElement;
-    expect(centerAfter.style.willChange).toBe('auto');
-  });
-
-  it('disables autoplay under prefers-reduced-motion and switches cards with fade class', async () => {
+  it('disables auto-rotation under prefers-reduced-motion and switches cards with fade class', async () => {
     mockReducedMotion(true);
     await renderLoadedSection();
     triggerIntersection(true);
@@ -366,24 +339,25 @@ describe('CustomerReviewsSection', () => {
     });
     expect(stage).toHaveAttribute('data-active-index', '0');
 
-    const rightCard = stage.querySelector('[data-slot="1"]') as HTMLElement;
-    fireEvent.click(rightCard);
+    const sideCard = stage.querySelector('[data-slot-index="1"]') as HTMLElement;
+    fireEvent.click(sideCard);
     expect(stage).toHaveAttribute('data-active-index', '1');
 
-    const centerCard = stage.querySelector('[data-slot="0"]') as HTMLElement;
-    expect(centerCard.firstElementChild).toHaveClass('av-review-reduced-fade');
+    const frontCard = stage.querySelector('[data-slot-index="0"]') as HTMLElement;
+    expect(frontCard.firstElementChild).toHaveClass('av-review-reduced-fade');
   });
 
-  it('renders WebP lazy-loaded images with explicit width and height attributes', async () => {
+  it('renders WebP images with eager front loading, lazy off-front loading, and explicit dimensions', async () => {
     await renderLoadedSection();
 
-    const images = screen.getAllByRole('img');
-    expect(images.length).toBeGreaterThan(0);
-    for (const img of images) {
+    const cards = screen.getAllByTestId('review-card');
+    expect(cards).toHaveLength(5);
+    cards.forEach((card, idx) => {
+      const img = card.querySelector('img') as HTMLImageElement;
       expect(img.getAttribute('src')).toContain('fm=webp');
-      expect(img).toHaveAttribute('loading', 'lazy');
+      expect(img).toHaveAttribute('loading', idx === 0 ? 'eager' : 'lazy');
       expect(Number(img.getAttribute('width'))).toBeGreaterThan(0);
       expect(Number(img.getAttribute('height'))).toBeGreaterThan(0);
-    }
+    });
   });
 });
