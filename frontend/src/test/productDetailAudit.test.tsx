@@ -77,6 +77,16 @@ describe('ProductDetailPage edge cases, LCP preload, and leak-free route switchi
   beforeEach(() => {
     vi.clearAllMocks();
     window.scrollTo = vi.fn() as any;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: true,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })) as any;
     vi.spyOn(reviewsApi, 'getProductReviews').mockResolvedValue({
       success: true,
       data: { reviews: [], stats: { avgRating: 0, reviewCount: 0, distribution: {} } },

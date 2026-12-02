@@ -24,9 +24,24 @@
       })();
     </script>
 
-    <!-- Preload LCP Hero Image for Immediate Zero-Delay Discovery -->
-    <link rel="preload" as="image" href="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&fm=webp&w=640&h=960&q=70" media="(max-width: 767px)" fetchpriority="high" type="image/webp" />
-    <link rel="preload" as="image" href="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&fm=webp&w=1600&h=960&q=80" media="(min-width: 768px)" fetchpriority="high" type="image/webp" />
+    <!-- Preconnect to image CDN for fast product & editorial LCP -->
+    <link rel="preconnect" href="https://images.unsplash.com" crossorigin />
+
+    <!-- Preload Homepage LCP Hero Image ONLY on '/' so product pages keep full bandwidth for their own LCP -->
+    <script>
+      (function() {
+        if (window.location.pathname !== '/') return;
+        var l = document.createElement('link');
+        l.rel = 'preload';
+        l.as = 'image';
+        l.type = 'image/webp';
+        l.setAttribute('fetchpriority', 'high');
+        l.href = window.innerWidth < 768
+          ? 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&fm=webp&w=640&h=960&q=70'
+          : 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&fm=webp&w=1600&h=960&q=80';
+        document.head.appendChild(l);
+      })();
+    </script>
 
     <!-- Google Fonts: Strictly 2 families (Cormorant Garamond & Plus Jakarta Sans) loaded non-blockingly -->
     <link rel="preconnect" href="https://fonts.googleapis.com">

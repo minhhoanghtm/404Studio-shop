@@ -1,6 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Gift,
@@ -16,10 +14,13 @@ import { Product } from '@/shared/types';
 import { reviewsApi } from '@/shared/api';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
 import { formatDate } from '@/shared/utils/formatters';
-import { ReviewModal } from '@/shared/components/ReviewModal';
-import { ReviewLightbox } from '@/shared/components/ReviewLightbox';
 
-gsap.registerPlugin(ScrollTrigger);
+const ReviewModal = lazy(() =>
+  import('@/shared/components/ReviewModal').then((m) => ({ default: m.ReviewModal }))
+);
+const ReviewLightbox = lazy(() =>
+  import('@/shared/components/ReviewLightbox').then((m) => ({ default: m.ReviewLightbox }))
+);
 
 interface SizeRow {
   code: string;
@@ -176,13 +177,15 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
 
   const { isAuthenticated } = useAuthStore();
 
+  const scrollTriggerRef = useRef<{ refresh: () => void } | null>(null);
+
   const scheduleRefresh = useCallback(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !scrollTriggerRef.current) return;
     if (refreshTimerRef.current !== null) {
       window.clearTimeout(refreshTimerRef.current);
     }
     refreshTimerRef.current = window.setTimeout(() => {
-      ScrollTrigger.refresh();
+      scrollTriggerRef.current?.refresh();
       refreshTimerRef.current = null;
     }, 120);
   }, []);
@@ -383,205 +386,202 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
     [filteredReviews, visibleReviewsCount]
   );
 
-  // GSAP ScrollTrigger: Desktop sticky paper-stacking overlap (scale 1 -> 0.95 + dim scrim), entry reveals, parallax
+  // GSAP ScrollTrigger: dynamically loaded ONLY on desktop (>= 1024px) so mobile downloads zero GSAP JS
   useEffect(() => {
     const root = rootRef.current;
     if (!root || typeof window === 'undefined') return;
+    if (
+      typeof window.matchMedia === 'function' &&
+      !window.matchMedia('(min-width: 1024px) and (prefers-reduced-motion: no-preference)').matches
+    ) {
+      return;
+    }
 
-    const mm = gsap.matchMedia();
+    let cancelled = false;
+    let mm: { revert: () => void } | null = null;
 
-    mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
-      const blocks = Array.from(root.querySelectorAll<HTMLElement>('.av-s2-block'));
-      const deckStack = root.closest('.av-pd-deck-stack');
-      const heroEl = deckStack?.querySelector<HTMLElement>('.av-pd-hero') || null;
+    void Promise.all([import('gsap'), import('gsap/ScrollTrigger')]).then(
+      ([{ default: gsap }, { ScrollTrigger }]) => {
+        if (cancelled) return;
+        gsap.registerPlugin(ScrollTrigger);
+        scrollTriggerRef.current = ScrollTrigger;
 
-      // 1. Section 1 (.av-pd-hero) gets covered/scaled/dimmed when Section 2 Block 01 slides over it
-      if (heroEl && blocks[0]) {
-        const heroScrim = heroEl.querySelector<HTMLElement>('.av-s2-dim-scrim');
-        const tlHero = gsap.timeline({
-          scrollTrigger: {
-            trigger: blocks[0],
-            start: 'top bottom',
-            end: 'top top+=108',
-            scrub: true,
-            invalidateOnRefresh: true,
-          },
-        });
-        tlHero.to(
-          heroEl,
-          {
-            scale: 0.95,
-            rotation: -0.45,
-            transformOrigin: 'center top',
-            ease: 'none',
-          },
-          0
-        );
-        if (heroScrim) {
-          tlHero.to(heroScrim, { opacity: 0.28, ease: 'none' }, 0);
-        }
-      }
+        const matchMedia = gsap.matchMedia();
+        mm = matchMedia;
 
-      // 2. Blocks 01..04 get covered by the next block (02..05)
-      blocks.forEach((block, idx) => {
-        const nextBlock = blocks[idx + 1];
-        if (nextBlock) {
-          const shell = block.querySelector<HTMLElement>('.av-s2-card-shell');
-          const scrim = block.querySelector<HTMLElement>('.av-s2-dim-scrim');
-          const tiltDeg = idx % 2 === 0 ? 0.45 : -0.45;
-          const tlCover = gsap.timeline({
-            scrollTrigger: {
-              trigger: nextBlock,
-              start: 'top bottom',
-              end: 'top top+=108',
-              scrub: true,
-              invalidateOnRefresh: true,
-            },
-          });
-          if (shell) {
-            tlCover.to(
-              shell,
+        matchMedia.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+          const blocks = Array.from(root.querySelectorAll<HTMLElement>('.av-s2-block'));
+          const deckStack = root.closest('.av-pd-deck-stack');
+          const heroEl = deckStack?.querySelector<HTMLElement>('.av-pd-hero') || null;
+
+          // 1. Section 1 (.av-pd-hero) gets covered/scaled/dimmed when Section 2 Block 01 slides over it
+          if (heroEl && blocks[0]) {
+            const heroScrim = heroEl.querySelector<HTMLElement>('.av-s2-dim-scrim');
+            const tlHero = gsap.timeline({
+              scrollTrigger: {
+                trigger: blocks[0],
+                start: 'top bottom',
+                end: 'top top+=108',
+                scrub: true,
+                invalidateOnRefresh: true,
+              },
+            });
+            tlHero.to(
+              heroEl,
               {
                 scale: 0.95,
-                rotation: tiltDeg,
+                rotation: -0.45,
                 transformOrigin: 'center top',
                 ease: 'none',
               },
               0
             );
+            if (heroScrim) {
+              tlHero.to(heroScrim, { opacity: 0.28, ease: 'none' }, 0);
+            }
           }
-          if (scrim) {
-            tlCover.to(scrim, { opacity: 0.28, ease: 'none' }, 0);
-          }
-        }
 
-        // 3. In-block entrance animations: title line mask, 80ms stagger, image clip-path + scale 1.12 -> 1
-        const titleLines = block.querySelectorAll<HTMLElement>('.av-s2-title-line');
-        const staggerItems = block.querySelectorAll<HTMLElement>('.av-s2-stagger');
-        const mediaReveal = block.querySelector<HTMLElement>('.av-s2-media-reveal');
-        const mediaParallax = block.querySelector<HTMLElement>('.av-s2-media-parallax');
-        const bgNum = block.querySelector<HTMLElement>('.av-s2-bg-num');
-
-        if (titleLines.length > 0) {
-          gsap.fromTo(
-            titleLines,
-            { yPercent: 108, opacity: 0 },
-            {
-              yPercent: 0,
-              opacity: 1,
-              duration: 0.72,
-              stagger: 0.08,
-              ease: 'power3.out',
-              scrollTrigger: {
-                trigger: block,
-                start: 'top 78%',
-                once: true,
-              },
+          // 2. Blocks 01..04 get covered by the next block (02..05)
+          blocks.forEach((block, idx) => {
+            const nextBlock = blocks[idx + 1];
+            if (nextBlock) {
+              const shell = block.querySelector<HTMLElement>('.av-s2-card-shell');
+              const scrim = block.querySelector<HTMLElement>('.av-s2-dim-scrim');
+              const tiltDeg = idx % 2 === 0 ? 0.45 : -0.45;
+              const tlCover = gsap.timeline({
+                scrollTrigger: {
+                  trigger: nextBlock,
+                  start: 'top bottom',
+                  end: 'top top+=108',
+                  scrub: true,
+                  invalidateOnRefresh: true,
+                },
+              });
+              if (shell) {
+                tlCover.to(
+                  shell,
+                  {
+                    scale: 0.95,
+                    rotation: tiltDeg,
+                    transformOrigin: 'center top',
+                    ease: 'none',
+                  },
+                  0
+                );
+              }
+              if (scrim) {
+                tlCover.to(scrim, { opacity: 0.28, ease: 'none' }, 0);
+              }
             }
-          );
-        }
 
-        if (staggerItems.length > 0) {
-          gsap.fromTo(
-            staggerItems,
-            { y: 20, opacity: 0 },
-            {
-              y: 0,
-              opacity: 1,
-              duration: 0.62,
-              stagger: 0.08,
-              ease: 'power2.out',
-              scrollTrigger: {
-                trigger: block,
-                start: 'top 76%',
-                once: true,
-              },
+            // 3. In-block entrance animations: title line mask, 80ms stagger, image clip-path + scale 1.12 -> 1
+            const titleLines = block.querySelectorAll<HTMLElement>('.av-s2-title-line');
+            const staggerItems = block.querySelectorAll<HTMLElement>('.av-s2-stagger');
+            const mediaReveal = block.querySelector<HTMLElement>('.av-s2-media-reveal');
+            const mediaParallax = block.querySelector<HTMLElement>('.av-s2-media-parallax');
+            const bgNum = block.querySelector<HTMLElement>('.av-s2-bg-num');
+
+            if (titleLines.length > 0) {
+              gsap.fromTo(
+                titleLines,
+                { yPercent: 108, opacity: 0 },
+                {
+                  yPercent: 0,
+                  opacity: 1,
+                  duration: 0.72,
+                  stagger: 0.08,
+                  ease: 'power3.out',
+                  scrollTrigger: {
+                    trigger: block,
+                    start: 'top 78%',
+                    once: true,
+                  },
+                }
+              );
             }
-          );
-        }
 
-        if (mediaReveal) {
-          gsap.fromTo(
-            mediaReveal,
-            { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.12 },
-            {
-              clipPath: 'inset(0% 0% 0% 0%)',
-              scale: 1,
-              duration: 0.95,
-              ease: 'power3.out',
-              scrollTrigger: {
-                trigger: block,
-                start: 'top 80%',
-                once: true,
-              },
+            if (staggerItems.length > 0) {
+              gsap.fromTo(
+                staggerItems,
+                { y: 20, opacity: 0 },
+                {
+                  y: 0,
+                  opacity: 1,
+                  duration: 0.62,
+                  stagger: 0.08,
+                  ease: 'power2.out',
+                  scrollTrigger: {
+                    trigger: block,
+                    start: 'top 76%',
+                    once: true,
+                  },
+                }
+              );
             }
-          );
-        }
 
-        // Scrubbed image parallax ±6%
-        if (mediaParallax) {
-          gsap.fromTo(
-            mediaParallax,
-            { yPercent: -6 },
-            {
-              yPercent: 6,
-              ease: 'none',
-              scrollTrigger: {
-                trigger: block,
-                start: 'top bottom',
-                end: 'bottom top',
-                scrub: true,
-                invalidateOnRefresh: true,
-              },
+            if (mediaReveal) {
+              gsap.fromTo(
+                mediaReveal,
+                { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.12 },
+                {
+                  clipPath: 'inset(0% 0% 0% 0%)',
+                  scale: 1,
+                  duration: 0.95,
+                  ease: 'power3.out',
+                  scrollTrigger: {
+                    trigger: block,
+                    start: 'top 80%',
+                    once: true,
+                  },
+                }
+              );
             }
-          );
-        }
 
-        // Subtle drifting background numeral
-        if (bgNum) {
-          gsap.fromTo(
-            bgNum,
-            { y: -16 },
-            {
-              y: 22,
-              ease: 'none',
-              scrollTrigger: {
-                trigger: block,
-                start: 'top bottom',
-                end: 'bottom top',
-                scrub: true,
-                invalidateOnRefresh: true,
-              },
+            // Scrubbed image parallax ±6%
+            if (mediaParallax) {
+              gsap.fromTo(
+                mediaParallax,
+                { yPercent: -6 },
+                {
+                  yPercent: 6,
+                  ease: 'none',
+                  scrollTrigger: {
+                    trigger: block,
+                    start: 'top bottom',
+                    end: 'bottom top',
+                    scrub: true,
+                    invalidateOnRefresh: true,
+                  },
+                }
+              );
             }
-          );
-        }
-      });
-    });
 
-    // Mobile (< 1024px): clean fade-up only, no sticky stacking
-    mm.add('(max-width: 1023px) and (prefers-reduced-motion: no-preference)', () => {
-      const blocks = Array.from(root.querySelectorAll<HTMLElement>('.av-s2-block'));
-      blocks.forEach((block) => {
-        gsap.fromTo(
-          block,
-          { opacity: 0, y: 18 },
-          {
-            opacity: 1,
-            y: 0,
-            duration: 0.52,
-            ease: 'power2.out',
-            scrollTrigger: {
-              trigger: block,
-              start: 'top 88%',
-              once: true,
-            },
-          }
-        );
-      });
-    });
+            // Subtle drifting background numeral
+            if (bgNum) {
+              gsap.fromTo(
+                bgNum,
+                { y: -16 },
+                {
+                  y: 22,
+                  ease: 'none',
+                  scrollTrigger: {
+                    trigger: block,
+                    start: 'top bottom',
+                    end: 'bottom top',
+                    scrub: true,
+                    invalidateOnRefresh: true,
+                  },
+                }
+              );
+            }
+          });
+        });
+      }
+    );
 
     return () => {
-      mm.revert();
+      cancelled = true;
+      mm?.revert();
     };
   }, [product.id]);
 
@@ -1342,28 +1342,36 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
           </div>
         </div>
 
-        {/* Review Submission Modal */}
-        <ReviewModal
-          isOpen={isWriteModalOpen}
-          onClose={() => setIsWriteModalOpen(false)}
-          productId={product.id}
-          productName={product.name}
-          orderId={eligibleOrderId}
-          onSuccess={() => {
-            setIsWriteModalOpen(false);
-            loadReviews();
-          }}
-        />
+        {/* Review Submission Modal (lazy loaded when opened) */}
+        {isWriteModalOpen && (
+          <Suspense fallback={null}>
+            <ReviewModal
+              isOpen={isWriteModalOpen}
+              onClose={() => setIsWriteModalOpen(false)}
+              productId={product.id}
+              productName={product.name}
+              orderId={eligibleOrderId}
+              onSuccess={() => {
+                setIsWriteModalOpen(false);
+                loadReviews();
+              }}
+            />
+          </Suspense>
+        )}
 
-        {/* Review Image Lightbox */}
-        <ReviewLightbox
-          isOpen={lightboxOpen}
-          onClose={() => setLightboxOpen(false)}
-          images={lightboxImages}
-          initialIndex={lightboxIndex}
-          authorName={lightboxAuthor}
-          rating={lightboxRating}
-        />
+        {/* Review Image Lightbox (lazy loaded when opened) */}
+        {lightboxOpen && (
+          <Suspense fallback={null}>
+            <ReviewLightbox
+              isOpen={lightboxOpen}
+              onClose={() => setLightboxOpen(false)}
+              images={lightboxImages}
+              initialIndex={lightboxIndex}
+              authorName={lightboxAuthor}
+              rating={lightboxRating}
+            />
+          </Suspense>
+        )}
       </section>
     </div>
   );

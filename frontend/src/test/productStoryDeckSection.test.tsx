@@ -246,17 +246,17 @@ describe('ProductStoryDeckSection (Section 2)', () => {
     expect(screen.getByText('Nguyễn Thảo V.')).toBeInTheDocument();
     expect(screen.queryByText('Trần Quốc B.')).not.toBeInTheDocument();
 
-    // Click review photo opens ReviewLightbox
+    // Click review photo opens ReviewLightbox (lazy loaded)
     const photoBtn = screen.getByRole('button', { name: /Xem ảnh đánh giá 1/i });
     fireEvent.click(photoBtn);
-    const lightbox = screen.getByRole('dialog', { name: 'Xem ảnh đánh giá' });
+    const lightbox = await screen.findByRole('dialog', { name: 'Xem ảnh đánh giá' });
     expect(within(lightbox).getByText('https://example.com/review-1.jpg')).toBeInTheDocument();
     fireEvent.click(within(lightbox).getByRole('button', { name: 'Đóng lightbox' }));
 
-    // Verified buyer sees "Viết đánh giá" button and can open ReviewModal
+    // Verified buyer sees "Viết đánh giá" button and can open ReviewModal (lazy loaded)
     const writeBtn = screen.getByRole('button', { name: /Viết đánh giá/i });
     fireEvent.click(writeBtn);
-    expect(screen.getByRole('dialog', { name: 'Viết đánh giá' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Viết đánh giá' })).toBeInTheDocument();
 
     // Sort/Sentiment dropdown: Mặc định, Mới nhất, Cũ nhất, Tích cực, Tiêu cực
     fireEvent.click(screen.getByRole('button', { name: /Tất cả/i }));
@@ -282,7 +282,19 @@ describe('ProductStoryDeckSection (Section 2)', () => {
     expect(screen.getByText('Nguyễn Thảo V.')).toBeInTheDocument();
   });
 
-  it('cleans up GSAP matchMedia / ScrollTrigger cleanly on unmount', () => {
+  it('cleans up GSAP matchMedia / ScrollTrigger cleanly on unmount on desktop', async () => {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: true,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })) as any;
+
     const product = makeProduct();
     const { unmount } = render(
       <ProductStoryDeckSection
@@ -291,7 +303,11 @@ describe('ProductStoryDeckSection (Section 2)', () => {
         selectedSize=""
       />
     );
+    await waitFor(() => {
+      expect(screen.getByText('Nguyễn Thảo V.')).toBeInTheDocument();
+    });
     unmount();
     expect(mockMmRevert).toHaveBeenCalledTimes(1);
+    window.matchMedia = origMatchMedia;
   });
 });

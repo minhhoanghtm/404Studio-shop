@@ -1,14 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowUpRight } from 'lucide-react';
 import { Product } from '@/shared/types';
 import { productsApi } from '@/shared/api';
 import { adaptBackendProduct } from '@/shared/utils/productAdapter';
 import { CompactProductCard } from '@/shared/components/ProductCard';
-
-gsap.registerPlugin(ScrollTrigger);
 
 interface YouMayAlsoLikeProps {
   currentProduct: Product;
@@ -67,84 +63,101 @@ export const YouMayAlsoLikeSection: React.FC<YouMayAlsoLikeProps> = ({ currentPr
 
   useEffect(() => {
     const section = sectionRef.current;
-    if (!section || items.length < 3) return;
-    const cards = gsap.utils.toArray<HTMLElement>('.av-fan-slot', section);
-    const titleLines = gsap.utils.toArray<HTMLElement>('.av-fan-title-line', section);
-    const mm = gsap.matchMedia();
+    if (!section || items.length < 3 || typeof window === 'undefined') return;
+    if (typeof window.matchMedia === 'function' && !window.matchMedia('(min-width: 900px)').matches) {
+      return;
+    }
 
-    mm.add(
-      '(min-width: 900px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)',
-      () => {
-        gsap.set(titleLines, { yPercent: 112 });
-        gsap.set(cards, {
-          xPercent: -50,
-          x: 0,
-          y: 64,
-          rotation: 0,
-          scale: 0.94,
-          transformOrigin: '50% 120%',
-        });
+    let cancelled = false;
+    let mm: { revert: () => void } | null = null;
 
-        const setWillChange = (enabled: boolean) => {
-          cards.forEach((card) => {
-            card.style.willChange = enabled ? 'transform' : 'auto';
-          });
-        };
+    void Promise.all([import('gsap'), import('gsap/ScrollTrigger')]).then(
+      ([{ default: gsap }, { ScrollTrigger }]) => {
+        if (cancelled) return;
+        gsap.registerPlugin(ScrollTrigger);
+        const cards = gsap.utils.toArray<HTMLElement>('.av-fan-slot', section);
+        const titleLines = gsap.utils.toArray<HTMLElement>('.av-fan-title-line', section);
+        const matchMedia = gsap.matchMedia();
+        mm = matchMedia;
 
-        const timeline = gsap.timeline({
-          defaults: { ease: 'none' },
-          scrollTrigger: {
-            id: `similar-fan-${currentProduct.id}`,
-            trigger: section,
-            start: 'top top',
-            end: () => `+=${Math.max(980, items.length * 190)}`,
-            pin: true,
-            pinSpacing: true,
-            scrub: 0.55,
-            anticipatePin: 1,
-            invalidateOnRefresh: true,
-            onEnter: () => setWillChange(true),
-            onEnterBack: () => setWillChange(true),
-            onLeave: () => setWillChange(false),
-            onLeaveBack: () => setWillChange(false),
-          },
-        });
+        matchMedia.add(
+          '(min-width: 900px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)',
+          () => {
+            gsap.set(titleLines, { yPercent: 112 });
+            gsap.set(cards, {
+              xPercent: -50,
+              x: 0,
+              y: 64,
+              rotation: 0,
+              scale: 0.94,
+              transformOrigin: '50% 120%',
+            });
 
-        timeline.to(titleLines, { yPercent: 0, duration: 0.2, stagger: 0.07 }, 0);
-        timeline.to(
-          cards,
-          {
+            const setWillChange = (enabled: boolean) => {
+              cards.forEach((card) => {
+                card.style.willChange = enabled ? 'transform' : 'auto';
+              });
+            };
+
+            const timeline = gsap.timeline({
+              defaults: { ease: 'none' },
+              scrollTrigger: {
+                id: `similar-fan-${currentProduct.id}`,
+                trigger: section,
+                start: 'top top',
+                end: () => `+=${Math.max(980, items.length * 190)}`,
+                pin: true,
+                pinSpacing: true,
+                scrub: 0.55,
+                anticipatePin: 1,
+                invalidateOnRefresh: true,
+                onEnter: () => setWillChange(true),
+                onEnterBack: () => setWillChange(true),
+                onLeave: () => setWillChange(false),
+                onLeaveBack: () => setWillChange(false),
+              },
+            });
+
+            timeline.to(titleLines, { yPercent: 0, duration: 0.2, stagger: 0.07 }, 0);
+            timeline.to(
+              cards,
+              {
+                x: (index) => fanPose(index, cards.length).x,
+                y: (index) => fanPose(index, cards.length).y,
+                rotation: (index) => fanPose(index, cards.length).rotation,
+                scale: 1,
+                duration: 0.78,
+                stagger: { each: 0.055, from: 'center' },
+              },
+              0.12
+            );
+
+            const refreshRaf = window.requestAnimationFrame(() => ScrollTrigger.refresh());
+            return () => {
+              window.cancelAnimationFrame(refreshRaf);
+              setWillChange(false);
+            };
+          }
+        );
+
+        matchMedia.add('(min-width: 900px) and (prefers-reduced-motion: reduce)', () => {
+          gsap.set(titleLines, { yPercent: 0 });
+          gsap.set(cards, {
+            xPercent: -50,
             x: (index) => fanPose(index, cards.length).x,
             y: (index) => fanPose(index, cards.length).y,
             rotation: (index) => fanPose(index, cards.length).rotation,
             scale: 1,
-            duration: 0.78,
-            stagger: { each: 0.055, from: 'center' },
-          },
-          0.12
-        );
-
-        const refreshRaf = window.requestAnimationFrame(() => ScrollTrigger.refresh());
-        return () => {
-          window.cancelAnimationFrame(refreshRaf);
-          setWillChange(false);
-        };
+            transformOrigin: '50% 120%',
+          });
+        });
       }
     );
 
-    mm.add('(min-width: 900px) and (prefers-reduced-motion: reduce)', () => {
-      gsap.set(titleLines, { yPercent: 0 });
-      gsap.set(cards, {
-        xPercent: -50,
-        x: (index) => fanPose(index, cards.length).x,
-        y: (index) => fanPose(index, cards.length).y,
-        rotation: (index) => fanPose(index, cards.length).rotation,
-        scale: 1,
-        transformOrigin: '50% 120%',
-      });
-    });
-
-    return () => mm.revert();
+    return () => {
+      cancelled = true;
+      mm?.revert();
+    };
   }, [currentProduct.id, items.length]);
 
   const tiltRafRef = useRef<number | null>(null);
@@ -162,14 +175,16 @@ export const YouMayAlsoLikeSection: React.FC<YouMayAlsoLikeProps> = ({ currentPr
       if (Math.abs(diff) < 0.01 && !dragStartRef.current) {
         tiltCurrentRef.current = target;
         if (fanPlaneRef.current) {
-          gsap.set(fanPlaneRef.current, { rotation: target, transformOrigin: '50% 112%' });
+          fanPlaneRef.current.style.transformOrigin = '50% 112%';
+          fanPlaneRef.current.style.transform = `rotate(${target}deg)`;
         }
         tiltRafRef.current = null;
         return;
       }
       tiltCurrentRef.current += diff * 0.085;
       if (fanPlaneRef.current) {
-        gsap.set(fanPlaneRef.current, { rotation: tiltCurrentRef.current, transformOrigin: '50% 112%' });
+        fanPlaneRef.current.style.transformOrigin = '50% 112%';
+        fanPlaneRef.current.style.transform = `rotate(${tiltCurrentRef.current}deg)`;
       }
       tiltRafRef.current = window.requestAnimationFrame(tick);
     };
@@ -181,7 +196,7 @@ export const YouMayAlsoLikeSection: React.FC<YouMayAlsoLikeProps> = ({ currentPr
       window.cancelAnimationFrame(tiltRafRef.current);
       tiltRafRef.current = null;
     }
-    if (fanPlaneRef.current) gsap.set(fanPlaneRef.current, { clearProps: 'transform' });
+    if (fanPlaneRef.current) fanPlaneRef.current.style.transform = '';
     if (scrollRafRef.current !== null) {
       window.cancelAnimationFrame(scrollRafRef.current);
       scrollRafRef.current = null;
