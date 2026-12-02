@@ -6,5 +6,4 @@ export * from './components/SizeGuideModal';
 export * from './components/AddToCartButton';
 export * from './components/ProductStoryDeckSection';
 export * from './components/ProductReviewsSection';
-export * from './components/RelatedProducts';
 export * from './components/discovery';

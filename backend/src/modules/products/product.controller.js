@@ -98,15 +98,6 @@ export const getProductDetail = async (req, res, next) => {
   }
 };
 
-export const getSimilarProducts = async (req, res, next) => {
-  try {
-    const products = await productFacade.getSimilarProducts(req.params.id);
-    return successResponse(res, products);
-  } catch (error) {
-    next(error);
-  }
-};
-
 export const getProductOutfit = async (req, res, next) => {
   try {
     const outfit = await productFacade.getProductOutfit(req.params.id);

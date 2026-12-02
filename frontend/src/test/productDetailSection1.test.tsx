@@ -20,7 +20,6 @@ vi.mock('@/pages/ProductDetail/components/ProductStoryDeckSection', () => ({
 }));
 vi.mock('@/pages/ProductDetail/components/discovery', () => ({
   CompleteTheLookSection: () => <div />,
-  YouMayAlsoLikeSection: () => <div />,
   ProductRecentlyViewedSection: () => <div />,
 }));
 

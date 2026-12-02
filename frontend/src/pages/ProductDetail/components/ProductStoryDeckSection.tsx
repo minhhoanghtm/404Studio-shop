@@ -390,13 +390,6 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
   useEffect(() => {
     const root = rootRef.current;
     if (!root || typeof window === 'undefined') return;
-    if (
-      typeof window.matchMedia === 'function' &&
-      !window.matchMedia('(min-width: 1024px) and (prefers-reduced-motion: no-preference)').matches
-    ) {
-      return;
-    }
-
     let cancelled = false;
     let mm: { revert: () => void } | null = null;
 
@@ -411,48 +404,16 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
 
         matchMedia.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
           const blocks = Array.from(root.querySelectorAll<HTMLElement>('.av-s2-block'));
-          const deckStack = root.closest('.av-pd-deck-stack');
-          const heroEl = deckStack?.querySelector<HTMLElement>('.av-pd-hero') || null;
-
-          // 1. Section 1 (.av-pd-hero) gets covered/scaled/dimmed when Section 2 Block 01 slides over it
-          if (heroEl && blocks[0]) {
-            const heroScrim = heroEl.querySelector<HTMLElement>('.av-s2-dim-scrim');
-            const tlHero = gsap.timeline({
-              scrollTrigger: {
-                trigger: blocks[0],
-                start: 'top bottom',
-                end: 'top top+=108',
-                scrub: true,
-                invalidateOnRefresh: true,
-              },
-            });
-            tlHero.to(
-              heroEl,
-              {
-                scale: 0.95,
-                rotation: -0.45,
-                transformOrigin: 'center top',
-                ease: 'none',
-              },
-              0
-            );
-            if (heroScrim) {
-              tlHero.to(heroScrim, { opacity: 0.28, ease: 'none' }, 0);
-            }
-          }
-
-          // 2. Blocks 01..04 get covered by the next block (02..05)
           blocks.forEach((block, idx) => {
             const nextBlock = blocks[idx + 1];
             if (nextBlock) {
               const shell = block.querySelector<HTMLElement>('.av-s2-card-shell');
               const scrim = block.querySelector<HTMLElement>('.av-s2-dim-scrim');
-              const tiltDeg = idx % 2 === 0 ? 0.45 : -0.45;
               const tlCover = gsap.timeline({
                 scrollTrigger: {
                   trigger: nextBlock,
                   start: 'top bottom',
-                  end: 'top top+=108',
+                  end: () => `top ${getComputedStyle(block).top}`,
                   scrub: true,
                   invalidateOnRefresh: true,
                 },
@@ -462,7 +423,6 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                   shell,
                   {
                     scale: 0.95,
-                    rotation: tiltDeg,
                     transformOrigin: 'center top',
                     ease: 'none',
                   },
@@ -470,11 +430,11 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                 );
               }
               if (scrim) {
-                tlCover.to(scrim, { opacity: 0.28, ease: 'none' }, 0);
+                tlCover.to(scrim, { opacity: 0.16, ease: 'none' }, 0);
               }
             }
 
-            // 3. In-block entrance animations: title line mask, 80ms stagger, image clip-path + scale 1.12 -> 1
+            // The media frame clips a translated image to reveal it from below.
             const titleLines = block.querySelectorAll<HTMLElement>('.av-s2-title-line');
             const staggerItems = block.querySelectorAll<HTMLElement>('.av-s2-stagger');
             const mediaReveal = block.querySelector<HTMLElement>('.av-s2-media-reveal');
@@ -522,9 +482,9 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
             if (mediaReveal) {
               gsap.fromTo(
                 mediaReveal,
-                { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.12 },
+                { yPercent: 100, scale: 1.12 },
                 {
-                  clipPath: 'inset(0% 0% 0% 0%)',
+                  yPercent: 0,
                   scale: 1,
                   duration: 0.95,
                   ease: 'power3.out',
@@ -576,14 +536,25 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
             }
           });
         });
+        matchMedia.add('(max-width: 1023px) and (prefers-reduced-motion: no-preference)', () => {
+          root.querySelectorAll('.av-s2-block').forEach((block) => {
+            gsap.from(block.querySelectorAll('.av-s2-media-col, .av-s2-content-col'), {
+              opacity: 0,
+              duration: 0.45,
+              scrollTrigger: { trigger: block, start: 'top 90%', once: true },
+            });
+          });
+        });
+        scheduleRefresh();
       }
     );
 
     return () => {
       cancelled = true;
       mm?.revert();
+      scrollTriggerRef.current = null;
     };
-  }, [product.id]);
+  }, [product.id, scheduleRefresh]);
 
   return (
     <div ref={rootRef} data-testid="section-2-story-deck">
@@ -598,7 +569,6 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
         <div className="av-s2-dim-scrim" aria-hidden="true" />
         <EdgeProgressRail activeStep={0} />
         <div className="av-s2-card-shell">
-          <span className="av-s2-bg-num" aria-hidden="true">01</span>
           <div className="av-s2-grid">
             {/* Left: Image */}
             <div className="av-s2-media-col">
@@ -631,9 +601,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
             {/* Right: Content */}
             <div className="av-s2-content-col">
               <div className="max-w-lg space-y-5">
-                <span className="av-s2-stagger block text-[10px] font-mono uppercase tracking-[0.24em] text-[var(--accent)] font-semibold">
-                  01 · CHI TIẾT CHẾ TÁC &amp; PHOM DÁNG
-                </span>
+                <span className="av-s2-bg-num" aria-hidden="true">01</span>
 
                 <h2
                   id="s2-craft-heading"
@@ -680,14 +648,11 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
         <div className="av-s2-dim-scrim" aria-hidden="true" />
         <EdgeProgressRail activeStep={1} />
         <div className="av-s2-card-shell">
-          <span className="av-s2-bg-num" aria-hidden="true">02</span>
           <div className="av-s2-grid">
             {/* Left: Content */}
             <div className="av-s2-content-col">
               <div className="max-w-lg space-y-5">
-                <span className="av-s2-stagger block text-[10px] font-mono uppercase tracking-[0.24em] text-[var(--accent)] font-semibold">
-                  02 · CHẤT LIỆU &amp; XUẤT XỨ
-                </span>
+                <span className="av-s2-bg-num" aria-hidden="true">02</span>
 
                 <h2
                   id="s2-material-heading"
@@ -707,7 +672,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                       Thành phần chất liệu
                     </p>
                     <p className="text-sm font-medium text-[var(--text-primary)] leading-snug">
-                      {product.composition || '100% chất liệu tuyển chọn chuẩn Atelier'}
+                      {product.composition || 'Chưa có thông tin'}
                     </p>
                   </div>
                   <div className="space-y-1">
@@ -715,7 +680,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                       Xuất xứ chế tác
                     </p>
                     <p className="text-sm font-medium text-[var(--text-primary)] leading-snug">
-                      {product.origin || 'Chế tác tại xưởng Atelier Vérité'}
+                      {product.origin || 'Chưa có thông tin'}
                     </p>
                   </div>
                 </div>
@@ -782,7 +747,6 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
         <div className="av-s2-dim-scrim" aria-hidden="true" />
         <EdgeProgressRail activeStep={2} />
         <div className="av-s2-card-shell">
-          <span className="av-s2-bg-num" aria-hidden="true">03</span>
           <div className="av-s2-grid">
             {/* Left: Image */}
             <div className="av-s2-media-col">
@@ -816,9 +780,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
             <div className="av-s2-content-col">
               <div className="max-w-xl w-full space-y-4">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="av-s2-stagger text-[10px] font-mono uppercase tracking-[0.24em] text-[var(--accent)] font-semibold">
-                    03 · THÔNG SỐ KÍCH CỠ
-                  </span>
+                  <span className="av-s2-bg-num" aria-hidden="true">03</span>
                   <div
                     role="group"
                     aria-label="Chọn đơn vị đo"
@@ -940,14 +902,11 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
         <div className="av-s2-dim-scrim" aria-hidden="true" />
         <EdgeProgressRail activeStep={3} />
         <div className="av-s2-card-shell">
-          <span className="av-s2-bg-num" aria-hidden="true">04</span>
           <div className="av-s2-grid">
             {/* Left: Content */}
             <div className="av-s2-content-col">
               <div className="max-w-xl space-y-5">
-                <span className="av-s2-stagger block text-[10px] font-mono uppercase tracking-[0.24em] text-[var(--accent)] font-semibold">
-                  04 · VẬN CHUYỂN &amp; ĐỔI TRẢ 07 NGÀY
-                </span>
+                <span className="av-s2-bg-num" aria-hidden="true">04</span>
 
                 <h2
                   id="s2-shipping-heading"
@@ -986,7 +945,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                   {RETURN_STEPS.map((step) => (
                     <div key={step.num} className="flex items-start gap-2.5">
                       <span className="font-mono text-xs font-semibold text-[var(--accent)] shrink-0 mt-0.5 tabular-nums">
-                        0{step.num}
+                        {step.num}
                       </span>
                       <div className="space-y-0.5 text-xs">
                         <h3 className="font-semibold text-[var(--text-primary)]">{step.title}</h3>
@@ -1032,7 +991,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
       </section>
 
       {/* =======================================================================
-          KHỐI 05: ĐÁNH GIÁ CỦA KHÁCH (Toàn chiều ngang, không ảnh, có dropdown lọc)
+          KHỐI 05: ĐÁNH GIÁ CỦA KHÁCH (Ảnh trái · Nội dung phải)
           ======================================================================= */}
       <section
         id="customer-reviews"
@@ -1041,15 +1000,38 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
         className="av-s2-block av-s2-block--flow av-s2-block--elevated"
       >
         <EdgeProgressRail activeStep={4} />
-        <div className="av-s2-card-shell py-12 lg:py-16 px-5 sm:px-8 lg:px-14">
-          <span className="av-s2-bg-num" aria-hidden="true">05</span>
-          <div className="relative z-10 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-            {/* Left Summary Column (4/12) */}
-            <div className="lg:col-span-4 space-y-5">
+        <div className="av-s2-card-shell">
+          <div className="av-s2-grid">
+            <div className="av-s2-media-col">
+              <div className="av-s2-media-reveal">
+                <div className="av-s2-media-parallax">
+                  <div
+                    className="av-s2-media-crop"
+                    style={
+                      blockMedia[4].cropScale > 1
+                        ? { transform: `scale(${blockMedia[4].cropScale})` }
+                        : undefined
+                    }
+                  >
+                    <img
+                      src={blockMedia[4].src}
+                      alt={`Chi tiết chế tác & phom dáng ${product.name}`}
+                      width={900}
+                      height={1125}
+                      loading="lazy"
+                      decoding="async"
+                      onLoad={scheduleRefresh}
+                      style={{ objectPosition: blockMedia[4].objectPosition }}
+                      className="av-s2-media-img"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="av-s2-content-col av-s2-review-content">
+            <div className="space-y-5">
               <div className="space-y-2">
-                <span className="av-s2-stagger block text-[10px] font-mono uppercase tracking-[0.24em] text-[var(--accent)] font-semibold">
-                  05 · ĐÁNH GIÁ CỦA KHÁCH
-                </span>
+                <span className="av-s2-bg-num" aria-hidden="true">05</span>
                 <h2
                   id="s2-reviews-heading"
                   className="font-serif text-[clamp(26px,3.3vh,42px)] leading-[1.12] tracking-[-0.015em] text-[var(--text-primary)]"
@@ -1112,7 +1094,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                         </span>
                         <span className="flex-1 h-1.5 rounded-full bg-[var(--border)] overflow-hidden">
                           <span
-                            className="block h-full bg-[var(--accent)] rounded-full transition-[width] duration-300"
+                            className="block h-full bg-[var(--accent)] rounded-full"
                             style={{ width: `${pct}%` }}
                           />
                         </span>
@@ -1143,7 +1125,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
             </div>
 
             {/* Right Full-Width Reviews Feed Column (8/12) */}
-            <div className="lg:col-span-8 space-y-5">
+            <div className="space-y-5">
               {/* Filter Pills + Sort/Sentiment Dropdown */}
               <div className="av-s2-stagger flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]/70">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1340,6 +1322,8 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
               )}
             </div>
           </div>
+        </div>
+
         </div>
 
         {/* Review Submission Modal (lazy loaded when opened) */}

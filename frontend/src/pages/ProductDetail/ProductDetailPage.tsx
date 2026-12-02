@@ -12,7 +12,6 @@ import { ProductHeroSection } from './components/ProductHeroSection';
 import { ProductStoryDeckSection } from './components/ProductStoryDeckSection';
 import {
   CompleteTheLookSection,
-  YouMayAlsoLikeSection,
 } from './components/discovery';
 import { AlertCircle, ShoppingBag } from 'lucide-react';
 import { useBehaviorTracking } from '@/shared/tracking/useBehaviorTracking';
@@ -412,10 +411,6 @@ export const ProductDetailPage: React.FC = () => {
           ========================================================================= */}
       <CompleteTheLookSection key={`outfit-${product.id}`} currentProduct={product} />
 
-      {/* =========================================================================
-          SECTION 4: RELATED PRODUCTS FAN ("Các sản phẩm liên quan")
-          ========================================================================= */}
-      <YouMayAlsoLikeSection key={`similar-${product.id}`} currentProduct={product} />
     </div>
   );
 };

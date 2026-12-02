@@ -50,7 +50,6 @@ export async function invalidateProductStatsCache(productIds = []) {
     await deleteKeysByPattern(redis, "products:*");
     await deleteKeysByPattern(redis, "product:list:*");
     await deleteKeysByPattern(redis, "product:category:*");
-    await deleteKeysByPattern(redis, "product:similar:*");
   } catch (_) {
     // Soft-fail if Redis is offline or unavailable during tests
   }

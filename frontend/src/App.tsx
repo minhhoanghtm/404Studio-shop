@@ -182,6 +182,7 @@ const RootLayout: React.FC = () => {
   const [isFooterReady, setIsFooterReady] = useState(false);
   const location = useLocation();
   const isHomeRoute = location.pathname === '/';
+  const isProductDetailRoute = /^\/products\/[^/]+\/?$/.test(location.pathname);
   const isCartDrawerOpen = useCartStore((s) => s.isDrawerOpen);
   const isSearchOpen = useSearchStore((s) => s.isOpen);
   const validateCartWithBackend = useCartStore((s) => s.validateCartWithBackend);
@@ -275,7 +276,7 @@ const RootLayout: React.FC = () => {
 
       <PageTransitionCurtain />
 
-      <div className={`site-chrome ${isHeaderVisible ? 'site-chrome-visible' : 'site-chrome-hidden'}`}>
+      <div className={`site-chrome ${isHeaderVisible ? 'site-chrome-visible' : 'site-chrome-hidden'}${isProductDetailRoute ? ' site-chrome-product-detail' : ''}`}>
         <AnnouncementBar />
         <Header />
       </div>

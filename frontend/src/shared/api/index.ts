@@ -208,9 +208,6 @@ export const productsApi = {
   getProductDetail: (id: string) =>
     api.get<ApiResponse<any>>(`/products/detail/${id}`),
 
-  getSimilarProducts: (id: string) =>
-    api.get<ApiResponse<any[]>>(`/products/${id}/similar`),
-
   getProductOutfit: (id: string) =>
     api.get<ApiResponse<any>>(`/products/${id}/outfit`),
 
