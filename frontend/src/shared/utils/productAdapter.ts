@@ -24,21 +24,56 @@ const getColorHex = (name: string): string => {
   return '#1e1e24';
 };
 
+const normalizeWebpUrl = (url?: string): string => {
+  if (!url || typeof url !== 'string') return '';
+  let target = url.trim();
+  if (!target) return '';
+  if (target.includes('images.unsplash.com') && !target.includes('fm=webp')) {
+    target += target.includes('?') ? '&fm=webp' : '?fm=webp';
+  }
+  return target;
+};
+
 export function adaptBackendProduct(raw: any): Product {
   const id = String(raw._id || raw.id || '');
   const name = String(raw.name || 'Sản phẩm Atelier Vérité');
   const slug = String(raw.slug || id);
-  const price = Number(raw.price || raw.new_price || 0);
-  const originalPrice = raw.old_price || raw.oldPrice ? Number(raw.old_price || raw.oldPrice) : undefined;
+  const basePrice = Number(raw.price ?? raw.new_price ?? 0);
+  const rawSalePrice = raw.salePrice !== undefined && raw.salePrice !== null ? Number(raw.salePrice) : undefined;
+  const hasActiveSaleField =
+    typeof rawSalePrice === 'number' &&
+    Number.isFinite(rawSalePrice) &&
+    rawSalePrice > 0 &&
+    basePrice > 0 &&
+    rawSalePrice < basePrice;
 
-  const displayImages: string[] = Array.isArray(raw.displayProduct) && raw.displayProduct.length > 0
-    ? raw.displayProduct
-    : raw.image
-    ? [raw.image]
-    : [
-        'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=1200&q=85',
-        'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1200&q=85',
-      ];
+  const price = hasActiveSaleField ? rawSalePrice! : basePrice;
+  const rawOriginal = hasActiveSaleField
+    ? basePrice
+    : raw.originalPrice ?? raw.original_price ?? raw.old_price ?? raw.oldPrice;
+  const originalPrice =
+    rawOriginal !== undefined && Number(rawOriginal) > price ? Number(rawOriginal) : undefined;
+
+  const candidateImages = [
+    ...(Array.isArray(raw.images) ? raw.images : []),
+    ...(Array.isArray(raw.displayProduct) ? raw.displayProduct : []),
+    ...(raw.image ? [raw.image] : []),
+    ...(raw.featuredImage ? [raw.featuredImage] : []),
+    ...(Array.isArray(raw.galleryImages) ? raw.galleryImages : []),
+  ]
+    .map((entry: any) =>
+      normalizeWebpUrl(typeof entry === 'string' ? entry : entry?.url)
+    )
+    .filter(Boolean);
+
+  const uniqueCandidateImages = Array.from(new Set(candidateImages));
+  const displayImages: string[] =
+    uniqueCandidateImages.length > 0
+      ? uniqueCandidateImages
+      : [
+          'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&fm=webp&w=800&q=85',
+          'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&fm=webp&w=800&q=85',
+        ];
 
   // Group backend variants by color
   const variantsByColor = new Map<string, {
@@ -114,11 +149,47 @@ export function adaptBackendProduct(raw: any): Product {
       id: g.id,
       colorName: g.colorName,
       colorHex: g.colorHex,
-      images: g.images,
+      images: g.images.map((img) => normalizeWebpUrl(img)).filter(Boolean),
       sku: g.sku,
       price: g.price,
       sizes: g.sizes,
     }));
+  } else if (Array.isArray(raw.colors) && raw.colors.length > 0) {
+    const rawSizes =
+      Array.isArray(raw.sizes) && raw.sizes.length > 0
+        ? raw.sizes.map((s: any) =>
+            typeof s === 'string'
+              ? { size: s, inStock: true, stockCount: 10 }
+              : {
+                  size: String(s.size || 'F'),
+                  inStock: s.inStock !== false && (typeof s.stock !== 'number' || s.stock > 0),
+                  stockCount: typeof s.stock === 'number' ? s.stock : s.inStock === false ? 0 : 10,
+                }
+          )
+        : [
+            { size: 'S', inStock: true, stockCount: 5 },
+            { size: 'M', inStock: true, stockCount: 5 },
+            { size: 'L', inStock: true, stockCount: 5 },
+          ];
+
+    variants = raw.colors.map((c: any, idx: number) => {
+      const colorName = String(c.name || c.colorName || `Màu ${idx + 1}`);
+      const colorHex =
+        typeof c.code === 'string' && /^#[0-9A-Fa-f]{3,8}$/.test(c.code.trim())
+          ? c.code.trim()
+          : getColorHex(colorName);
+      const colorImg = normalizeWebpUrl(c.image || c.image_url);
+      const mergedImgs = Array.from(
+        new Set((colorImg ? [colorImg, ...displayImages] : [...displayImages]).filter(Boolean))
+      );
+      return {
+        id: `var_${id}_color_${idx}`,
+        colorName,
+        colorHex,
+        images: mergedImgs,
+        sizes: rawSizes,
+      };
+    });
   } else {
     // Default fallback variant if product has no variants in DB
     const stock =
@@ -128,17 +199,29 @@ export function adaptBackendProduct(raw: any): Product {
         ? raw.stock
         : 15;
     const perSizeStock = stock > 0 ? Math.max(1, Math.floor(stock / 3)) : 0;
+    const fallbackSizes =
+      Array.isArray(raw.sizes) && raw.sizes.length > 0
+        ? raw.sizes.map((s: any) =>
+            typeof s === 'string'
+              ? { size: s, inStock: stock > 0, stockCount: perSizeStock }
+              : {
+                  size: String(s.size || 'F'),
+                  inStock: s.inStock !== false && (typeof s.stock !== 'number' || s.stock > 0),
+                  stockCount: typeof s.stock === 'number' ? s.stock : s.inStock === false ? 0 : perSizeStock,
+                }
+          )
+        : [
+            { size: 'S', inStock: stock > 0, stockCount: perSizeStock },
+            { size: 'M', inStock: stock > 0, stockCount: perSizeStock },
+            { size: 'L', inStock: stock > 0, stockCount: Math.max(0, stock - perSizeStock * 2) || perSizeStock },
+          ];
     variants = [
       {
         id: `var_${id}_def`,
         colorName: 'Đen Noir',
         colorHex: '#121215',
         images: Array.from(new Set(displayImages.filter(Boolean))),
-        sizes: [
-          { size: 'S', inStock: stock > 0, stockCount: perSizeStock },
-          { size: 'M', inStock: stock > 0, stockCount: perSizeStock },
-          { size: 'L', inStock: stock > 0, stockCount: Math.max(0, stock - perSizeStock * 2) || perSizeStock },
-        ],
+        sizes: fallbackSizes,
       },
     ];
   }
@@ -150,6 +233,35 @@ export function adaptBackendProduct(raw: any): Product {
   else if (rawCat.includes('phụ kiện') || rawCat.includes('accessories') || rawCat.includes('túi')) category = 'accessories';
   else if (rawCat.includes('couture') || rawCat.includes('may đo')) category = 'couture';
 
+  const soldCount =
+    typeof raw.soldCount === 'number'
+      ? Math.max(0, raw.soldCount)
+      : typeof raw.sold === 'number'
+      ? Math.max(0, raw.sold)
+      : 0;
+
+  const reviewCount =
+    typeof raw.reviewCount === 'number'
+      ? Math.max(0, raw.reviewCount)
+      : typeof raw.reviewsCount === 'number'
+      ? Math.max(0, raw.reviewsCount)
+      : typeof raw.numReviews === 'number'
+      ? Math.max(0, raw.numReviews)
+      : Array.isArray(raw.reviews)
+      ? raw.reviews.length
+      : 0;
+
+  const rawRating =
+    typeof raw.avgRating === 'number'
+      ? raw.avgRating
+      : typeof raw.rating === 'number'
+      ? raw.rating
+      : 0;
+  const rating =
+    reviewCount > 0 || rawRating > 0
+      ? Math.min(5, Math.max(0, Number(rawRating.toFixed(1))))
+      : 0;
+
   return {
     id,
     slug,
@@ -157,9 +269,15 @@ export function adaptBackendProduct(raw: any): Product {
     subtitle: raw.description ? String(raw.description).slice(0, 100) : 'Bộ sưu tập Haute Couture Atelier Vérité',
     price,
     originalPrice,
+    discountPercent:
+      originalPrice && originalPrice > price
+        ? Math.round(((originalPrice - price) / originalPrice) * 100)
+        : typeof raw.discountPercent === 'number'
+        ? raw.discountPercent
+        : undefined,
     category,
     subCategory: raw.subCategory || 'Thời trang thiết kế',
-    badge: raw.is_featured ? 'Tuyển chọn' : undefined,
+    badge: raw.badge || (raw.is_featured ? 'Tuyển chọn' : raw.is_new || raw.isNewArrival ? 'Mới' : undefined),
     description: raw.description || 'Chế tác thủ công từ các chất liệu cao cấp tuyển chọn theo tiêu chuẩn nghệ thuật Paris.',
     details: [
       'Phom dáng kiến trúc may đo chuẩn mực',
@@ -176,13 +294,14 @@ export function adaptBackendProduct(raw: any): Product {
     ],
     variants,
     galleryImages: Array.from(new Set(displayImages.filter(Boolean))),
+    images: Array.from(new Set(displayImages.filter(Boolean))).slice(0, 4),
     featuredImage: displayImages[0],
     brand: typeof raw.brand === 'string' && raw.brand.trim() ? raw.brand.trim() : 'ATELIER VÉRITÉ',
     sku:
       typeof raw.sku === 'string' && raw.sku.trim()
         ? raw.sku.trim()
         : variants.find((v) => v.sku)?.sku || `AV-${id.slice(-6).toUpperCase()}`,
-    soldCount: typeof raw.sold === 'number' ? raw.sold : 0,
+    soldCount,
     stockCount:
       typeof raw.available_stock === 'number'
         ? raw.available_stock
@@ -192,19 +311,11 @@ export function adaptBackendProduct(raw: any): Product {
             (sum, v) => sum + v.sizes.reduce((sSum, s) => sSum + (s.stockCount ?? 0), 0),
             0
           ),
-    rating: typeof raw.rating === 'number' && raw.rating > 0 ? Number(raw.rating) : 4.8,
-    reviewCount:
-      typeof raw.reviewCount === 'number'
-        ? raw.reviewCount
-        : typeof raw.reviewsCount === 'number'
-        ? raw.reviewsCount
-        : typeof raw.numReviews === 'number'
-        ? raw.numReviews
-        : Array.isArray(raw.reviews)
-        ? raw.reviews.length
-        : 0,
-    isNewArrival: Boolean(raw.is_new || raw.is_featured),
-    isTrending: Boolean(raw.sold && raw.sold > 100),
+    rating,
+    avgRating: rating,
+    reviewCount,
+    isNewArrival: Boolean(raw.is_new || raw.isNewArrival || raw.is_featured),
+    isTrending: Boolean(soldCount > 100),
     isFeatured: Boolean(raw.is_featured),
     inStock: variants.some((v) => v.sizes.some((s) => s.inStock)),
   };

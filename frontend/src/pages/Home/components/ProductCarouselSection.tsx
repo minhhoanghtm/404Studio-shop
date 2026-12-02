@@ -4,8 +4,8 @@ import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { productsApi } from '../../../shared/api';
 import { Product } from '../../../shared/types';
 import { adaptBackendProduct } from '../../../shared/utils/productAdapter';
-import { formatCurrency } from '../../../shared/utils/formatters';
 import { PRODUCTS } from '../../../shared/data/products';
+import { ProductCard, ProductCardSkeleton } from '../../../shared/components/ProductCard';
 import { MagneticLink, MaskHeading, ensureGsapSettle } from '../../../shared/motion';
 
 export interface ProductCarouselSectionProps {
@@ -344,82 +344,35 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
           </div>
         </div>
 
-        {/* Frameless Horizontal Product Track: Stagger 100ms + Hover Zoom 1.04 + Only Image + Name + Price */}
+        {/* Unified Editorial Horizontal Product Track */}
         <div
           ref={trackRef}
           className="flex gap-6 lg:gap-8 overflow-x-auto scrollbar-none snap-x snap-mandatory touch-pan-x overscroll-x-contain"
         >
           {loading
             ? Array.from({ length: 4 }).map((_, idx) => (
-                <div
+                <ProductCardSkeleton
                   key={`skeleton-${idx}`}
-                  className="w-[74vw] sm:w-[calc(50%-12px)] lg:w-[calc(25%-24px)] min-w-[240px] shrink-0 snap-start space-y-4 animate-pulse"
-                >
-                  <div className="aspect-[3/4] bg-[#EFECE4]" />
-                  <div className="space-y-2">
-                    <div className="h-4 bg-[#EFECE4] w-3/4" />
-                    <div className="h-3.5 bg-[#EFECE4] w-1/3" />
-                  </div>
-                </div>
-              ))
-            : products.map((product) => (
-                <FramelessProductCard
-                  key={product.id}
-                  product={product}
-                  imageUrl={product.resolvedImage}
-                  fallbackUrl={product.fallbackImage}
+                  className="w-[74vw] sm:w-[calc(50%-12px)] lg:w-[calc(25%-24px)] min-w-[240px] shrink-0 snap-start"
                 />
+              ))
+            : products.map((product, idx) => (
+                <div
+                  key={product.id}
+                  className="av-product-stagger-card w-[74vw] sm:w-[calc(50%-12px)] lg:w-[calc(25%-24px)] min-w-[240px] shrink-0 snap-start will-change-transform"
+                >
+                  <ProductCard
+                    product={{
+                      ...product,
+                      featuredImage: product.resolvedImage,
+                    }}
+                    priority={idx === 0}
+                    fallbackImage={product.fallbackImage}
+                  />
+                </div>
               ))}
         </div>
       </div>
     </section>
-  );
-};
-
-interface FramelessProductCardProps {
-  product: Product;
-  imageUrl: string;
-  fallbackUrl: string;
-}
-
-const FramelessProductCard: React.FC<FramelessProductCardProps> = ({
-  product,
-  imageUrl,
-  fallbackUrl,
-}) => {
-  const [imgSrc, setImgSrc] = useState(imageUrl);
-
-  useEffect(() => {
-    setImgSrc(imageUrl);
-  }, [imageUrl]);
-
-  return (
-    <article className="av-product-stagger-card w-[74vw] sm:w-[calc(50%-12px)] lg:w-[calc(25%-24px)] min-w-[240px] shrink-0 snap-start will-change-transform">
-      <Link to={`/products/${product.slug}`} className="block space-y-4">
-        <div className="av-cover-frame relative aspect-[3/4] overflow-hidden rounded-[6px] bg-[#EFECE4]">
-          <img
-            src={imgSrc}
-            alt={product.name}
-            width={600}
-            height={800}
-            loading="lazy"
-            decoding="async"
-            onError={() => {
-              if (imgSrc !== fallbackUrl) setImgSrc(fallbackUrl);
-            }}
-            className="av-cover-media block w-full h-full object-cover"
-          />
-        </div>
-
-        <div className="space-y-1">
-          <h3 className="font-sans text-[15px] lg:text-base font-normal text-[#1A1A17] line-clamp-1 leading-snug">
-            {product.name}
-          </h3>
-          <p className="font-sans text-[14px] font-normal text-[#6E685F] av-num-tabular">
-            {formatCurrency(product.price)}
-          </p>
-        </div>
-      </Link>
-    </article>
   );
 };

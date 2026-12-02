@@ -50,6 +50,8 @@ export interface Product {
   sizes?: string[];
   featuredImage: string;
   galleryImages: string[];
+  images?: string[];
+  discountPercent?: number;
   isFeatured?: boolean;
   isNewArrival?: boolean;
   isTrending?: boolean;
@@ -60,6 +62,7 @@ export interface Product {
   brand?: string;
   collectionSlug?: string;
   rating: number;
+  avgRating?: number;
   reviewCount: number;
   reviewsCount?: number;
   reviews?: ProductReview[];

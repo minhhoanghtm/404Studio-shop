@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Plus, Eye, Sparkles } from 'lucide-react';
+import { ArrowRight, Plus } from 'lucide-react';
 import { productsApi } from '../../../shared/api';
 import { Product } from '../../../shared/types';
 import { adaptBackendProduct } from '../../../shared/utils/productAdapter';
 import { formatCurrency } from '../../../shared/utils/formatters';
 import { useCartStore } from '../../../shared/stores/useCartStore';
 import { AtelierImage } from '../../../shared/components/AtelierImage';
+import { ProductCard, ProductCardSkeleton } from '../../../shared/components/ProductCard';
 
 export const NewArrivalsSection: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
@@ -98,7 +99,7 @@ export const NewArrivalsSection: React.FC = () => {
             <div className="lg:col-span-7 aspect-[4/5] bg-[var(--bg-card)] rounded-2xl animate-pulse" />
             <div className="lg:col-span-5 grid grid-cols-2 gap-4">
               {[1, 2, 3, 4].map((n) => (
-                <div key={n} className="aspect-[3/4] bg-[var(--bg-card)] rounded-xl animate-pulse" />
+                <ProductCardSkeleton key={n} />
               ))}
             </div>
           </div>
@@ -164,56 +165,10 @@ export const NewArrivalsSection: React.FC = () => {
               </div>
             </div>
 
-            {/* Right: 4 Side Products Grid */}
+            {/* Right: 4 Side Products Grid using shared ProductCard */}
             <div className="lg:col-span-5 grid grid-cols-2 gap-4 sm:gap-6">
               {sideProducts.map((p) => (
-                <div
-                  key={p.id}
-                  className="group flex flex-col justify-between rounded-xl border border-[var(--border)] bg-[var(--bg-card)] overflow-hidden shadow-sm hover:shadow-md transition-shadow"
-                >
-                  <Link to={`/products/${p.slug}`} className="relative aspect-[3/4] overflow-hidden block">
-                    <AtelierImage
-                      src={p.featuredImage}
-                      alt={p.name}
-                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                      loading="lazy"
-                    />
-                    <div className="absolute top-3 left-3">
-                      <span className="px-2 py-0.5 rounded text-[11px] font-mono uppercase tracking-wider bg-[var(--bg-card)]/95 backdrop-blur-md text-[var(--accent)] border border-[var(--border)] font-semibold">
-                        NEW
-                      </span>
-                    </div>
-                  </Link>
-
-                  <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
-                    <div>
-                      <p className="text-[11px] font-mono tracking-wider uppercase text-[var(--text-secondary)] truncate">
-                        {p.subCategory || 'Atelier'}
-                      </p>
-                      <Link
-                        to={`/products/${p.slug}`}
-                        className="font-serif text-sm text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors line-clamp-1 font-medium mt-0.5"
-                      >
-                        {p.name}
-                      </Link>
-                    </div>
-
-                    <div className="pt-2 border-t border-[var(--border)]/60 flex items-center justify-between gap-2">
-                      <span className="text-xs font-serif font-semibold text-[var(--accent)]">
-                        {formatCurrency(p.price)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => handleQuickAdd(p, e)}
-                        className="w-9 h-9 rounded-full bg-[var(--border)]/60 hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] flex items-center justify-center text-[var(--text-primary)] transition-colors"
-                        title="Thêm nhanh vào túi"
-                        aria-label={`Thêm nhanh ${p.name} vào túi`}
-                      >
-                        <Plus className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                <ProductCard key={p.id} product={p} />
               ))}
             </div>
           </div>

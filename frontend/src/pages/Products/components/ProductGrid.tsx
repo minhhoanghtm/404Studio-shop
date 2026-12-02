@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Product } from '../../../shared/types';
-import { ProductCard } from '../../../shared/components/ProductCard';
+import { ProductCard, ProductCardSkeleton } from '../../../shared/components/ProductCard';
 import { QuickViewModal } from '../../../shared/components/QuickViewModal';
-import { EmptyState, LoadingState } from '../../../shared/components/StatePanel';
+import { EmptyState } from '../../../shared/components/StatePanel';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { vi } from '../../../shared/locales/vi/common';
 
@@ -26,7 +26,16 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
 
   if (isLoading && products.length === 0) {
-    return <LoadingState label="Đang tải kho lưu trữ sản phẩm Atelier Vérité..." />;
+    return (
+      <div
+        aria-label="Đang tải danh sách sản phẩm"
+        className="product-card-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6"
+      >
+        {Array.from({ length: 8 }).map((_, idx) => (
+          <ProductCardSkeleton key={`grid-skeleton-${idx}`} />
+        ))}
+      </div>
+    );
   }
 
   if (products.length === 0) {
@@ -44,10 +53,11 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
   return (
     <div className="space-y-12">
       <div className="product-card-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
-        {products.map((product) => (
+        {products.map((product, idx) => (
           <ProductCard
             key={product.id}
             product={product}
+            priority={idx === 0}
             onQuickView={(p) => setQuickViewProduct(p)}
           />
         ))}
