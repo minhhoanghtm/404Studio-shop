@@ -673,6 +673,10 @@ export const recommendationsApi = {
       headers: params?.anonymousId ? { 'X-Anonymous-ID': params.anonymousId } : undefined,
     });
   },
+  getHomeFeed: (limit: number = 20) =>
+    api.get<ApiResponse<{ mode: 'personalized' | 'guest'; products: any[]; source?: string }>>(
+      `/recommendations/home-feed?limit=${limit}`
+    ),
 };
 
 export const trackingApi = {

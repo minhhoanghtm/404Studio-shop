@@ -440,3 +440,149 @@ export async function getProductDetailRecommendations({ req, productId, limit = 
   await writeRedisJson(guestCacheKey, guestPayload, GUEST_TTL_SECONDS);
   return guestPayload;
 }
+
+/**
+ * Homepage "Những sản phẩm bạn có thể thích" feed (always 20 items, no cross-section exclusions):
+ * - Tracked user (consent granted + UserInterest profile): ranked by UserInterest tracking scores
+ * - New user / no consent: 10 newest products + 10 best-selling products = 20 items
+ */
+export async function getHomeFeedRecommendations({ req, limit = 20 }) {
+  const safeLimit = Math.min(20, Math.max(1, Number(limit) || 20));
+  const hasConsent = cookieConsent(req);
+  const userId = req?.user?.userId ? String(req.user.userId) : null;
+  const guestVisitor = hasConsent ? visitorId(req) : null;
+  const actorId = hasConsent ? userId || guestVisitor : null;
+
+  if (hasConsent && actorId) {
+    const actorCacheKey = `product:rec:home:actor:${actorId}:${safeLimit}`;
+    const cachedActor = await readRedisJson(actorCacheKey);
+    if (cachedActor && Array.isArray(cachedActor.products) && cachedActor.products.length > 0) {
+      return cachedActor;
+    }
+
+    const rawProfile = await UserInterest.findById(actorId).lean();
+    const decayedProfile = rawProfile ? combineInterest(actorId, [rawProfile], Date.now()) : null;
+
+    if (decayedProfile && (decayedProfile.eventCount || 0) >= 1) {
+      const docs = await Product.find({ is_active: true })
+        .populate({ path: "category_id", select: "name slug" })
+        .populate({ path: "variants", match: { is_active: { $ne: false }, stock: { $gt: 0 } } })
+        .sort({ sold: -1, createdAt: -1 })
+        .limit(160)
+        .lean();
+
+      const inStockDocs = docs.filter(hasInStockInventory);
+      const maxSold = Math.max(1, ...inStockDocs.map((p) => Number(p?.sold) || 0));
+      const maxCatScore = Math.max(1, ...Object.values(decayedProfile.categoryScores || {}), 0);
+      const maxTagScore = Math.max(1, ...Object.values(decayedProfile.tagScores || {}), 0);
+      const maxProdScore = Math.max(1, ...Object.values(decayedProfile.productScores || {}), 0);
+      const range = decayedProfile.priceRange;
+
+      const ranked = inStockDocs
+        .map((product) => {
+          const pid = String(product._id);
+          const catId = product?.category_id?._id
+            ? String(product.category_id._id)
+            : String(product?.category_id || "");
+          const catNorm = catId
+            ? Math.min(1, (decayedProfile.categoryScores?.[catId] || 0) / maxCatScore)
+            : 0;
+          const tags = productTagHashes(product);
+          let tagSum = 0;
+          for (const hash of tags) {
+            tagSum += decayedProfile.tagScores?.[hash] || 0;
+          }
+          const tagNorm =
+            tags.size > 0 ? Math.min(1, tagSum / (maxTagScore * Math.min(tags.size, 3))) : 0;
+
+          let priceFit = 0.5;
+          const price = Number(product?.new_price) || 0;
+          if (range && range.min > 0 && range.max >= range.min && price > 0) {
+            priceFit = price >= range.min * 0.7 && price <= range.max * 1.3 ? 1 : 0.15;
+          }
+
+          const interestScore = 0.5 * catNorm + 0.35 * tagNorm + 0.15 * priceFit;
+          const viewedScore = Math.min(1, (decayedProfile.productScores?.[pid] || 0) / maxProdScore);
+          const popularityScore = computePopularity(product, maxSold);
+          const total = 0.65 * interestScore + 0.2 * viewedScore + 0.15 * popularityScore;
+          return { product, score: total };
+        })
+        .sort((a, b) => b.score - a.score)
+        .slice(0, safeLimit);
+
+      const products = await finalizeProducts(ranked);
+      const payload = {
+        mode: "personalized",
+        products,
+        source: "home_user_interest",
+      };
+      await writeRedisJson(actorCacheKey, payload, PERSONALIZED_TTL_SECONDS);
+      return payload;
+    }
+  }
+
+  // Guest / new user: 10 newest + 10 best-selling = 20 items
+  const guestCacheKey = `product:rec:home:guest:${safeLimit}`;
+  const cachedGuest = await readRedisJson(guestCacheKey);
+  if (cachedGuest && Array.isArray(cachedGuest.products) && cachedGuest.products.length > 0) {
+    return cachedGuest;
+  }
+
+  const [newestDocs, bestSellerDocs] = await Promise.all([
+    Product.find({ is_active: true })
+      .populate({ path: "category_id", select: "name slug" })
+      .populate({ path: "variants", match: { is_active: { $ne: false }, stock: { $gt: 0 } } })
+      .sort({ createdAt: -1 })
+      .limit(40)
+      .lean(),
+    Product.find({ is_active: true })
+      .populate({ path: "category_id", select: "name slug" })
+      .populate({ path: "variants", match: { is_active: { $ne: false }, stock: { $gt: 0 } } })
+      .sort({ sold: -1, rating_avg: -1 })
+      .limit(40)
+      .lean(),
+  ]);
+
+  const newestInStock = newestDocs.filter(hasInStockInventory);
+  const bestInStock = bestSellerDocs.filter(hasInStockInventory);
+
+  const half = Math.ceil(safeLimit / 2);
+  const picked = [];
+  const usedIds = new Set();
+
+  for (const doc of newestInStock) {
+    if (picked.length >= half) break;
+    const id = String(doc._id);
+    if (usedIds.has(id)) continue;
+    usedIds.add(id);
+    picked.push({ product: doc });
+  }
+
+  for (const doc of bestInStock) {
+    if (picked.length >= safeLimit) break;
+    const id = String(doc._id);
+    if (usedIds.has(id)) continue;
+    usedIds.add(id);
+    picked.push({ product: doc });
+  }
+
+  // Backfill up to safeLimit if overlap reduced count
+  if (picked.length < safeLimit) {
+    for (const doc of [...newestInStock, ...bestInStock]) {
+      if (picked.length >= safeLimit) break;
+      const id = String(doc._id);
+      if (usedIds.has(id)) continue;
+      usedIds.add(id);
+      picked.push({ product: doc });
+    }
+  }
+
+  const products = await finalizeProducts(picked);
+  const guestPayload = {
+    mode: "guest",
+    products,
+    source: "home_newest_plus_bestseller",
+  };
+  await writeRedisJson(guestCacheKey, guestPayload, GUEST_TTL_SECONDS);
+  return guestPayload;
+}

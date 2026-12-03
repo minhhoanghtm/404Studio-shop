@@ -148,7 +148,10 @@ jest.unstable_mockModule("../../tracking/interest.service.js", () => ({
   },
 }));
 
-const { getProductDetailRecommendations } = await import("../productRecommendations.service.js");
+const {
+  getProductDetailRecommendations,
+  getHomeFeedRecommendations,
+} = await import("../productRecommendations.service.js");
 const { invalidateAllProductRecCache } = await import("../../tracking/interest.service.js");
 const { PRIVACY_POLICY_VERSION } = await import("../../../common/constants/privacyPolicy.js");
 
@@ -227,5 +230,38 @@ describe("productRecommendations.service", () => {
 
     await invalidateAllProductRecCache();
     expect(mockRedisStore.has(`product:rec:guest:${CURRENT_ID}`)).toBe(false);
+  });
+
+  it("returns 20 personalized products for tracked home user and 20 (10 newest + 10 best-seller) for guest", async () => {
+    const guestRes = await getHomeFeedRecommendations({
+      req: { cookies: {} },
+      limit: 20,
+    });
+    expect(guestRes.mode).toBe("guest");
+    expect(guestRes.products).toHaveLength(20);
+
+    const userId = String(oid(888));
+    mockInterestProfile = {
+      _id: userId,
+      actorId: userId,
+      eventCount: 5,
+      updatedAt: new Date(),
+      categoryScores: { [String(CAT_C)]: 20 },
+      productScores: {},
+      tagScores: {},
+      priceRange: { min: 1500000, max: 2500000 },
+    };
+    const trackedRes = await getHomeFeedRecommendations({
+      req: {
+        user: { userId },
+        cookies: {
+          atelier_privacy_consent: JSON.stringify({ v: PRIVACY_POLICY_VERSION, p: 1 }),
+        },
+      },
+      limit: 20,
+    });
+    expect(trackedRes.mode).toBe("personalized");
+    expect(trackedRes.products).toHaveLength(20);
+    expect(String(trackedRes.products[0].category_id?._id || trackedRes.products[0].category_id)).toBe(String(CAT_C));
   });
 });

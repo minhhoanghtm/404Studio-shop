@@ -1,23 +1,61 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
-import { productsApi } from '../../../shared/api';
+import { productsApi, recommendationsApi } from '../../../shared/api';
 import { Product } from '../../../shared/types';
 import { adaptBackendProduct } from '../../../shared/utils/productAdapter';
 import { PRODUCTS } from '../../../shared/data/products';
 import { ProductCard, ProductCardSkeleton } from '../../../shared/components/ProductCard';
 import { MagneticLink, MaskHeading, ensureGsapSettle } from '../../../shared/motion';
+import { HOME_NEW_ARRIVALS_LIMIT } from '../../../shared/config/product.config';
 
 export interface ProductCarouselSectionProps {
   id: string;
   titleLines: string[];
   subtitle: string;
-  sortMode?: 'newest' | 'bestseller';
+  sortMode?: 'newest' | 'bestseller' | 'recommended';
   viewAllLink: string;
   viewAllLabel: string;
   excludeProductKeys?: string[];
   excludeImageKeys?: string[];
 }
+
+const LazyCarouselCard: React.FC<{
+  product: Product & { resolvedImage: string; fallbackImage: string };
+  index: number;
+  scrollRoot: React.RefObject<HTMLDivElement | null>;
+}> = ({ product, index, scrollRoot }) => {
+  const shellRef = useRef<HTMLDivElement>(null);
+  const [isNear, setIsNear] = useState(index < 4);
+  const [isVisible, setIsVisible] = useState(index < 4);
+
+  useEffect(() => {
+    const element = shellRef.current;
+    if (!element || typeof IntersectionObserver === 'undefined') {
+      setIsNear(true); setIsVisible(true); return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      setIsNear(entry.isIntersecting);
+      setIsVisible(entry.intersectionRatio >= 0.35);
+    }, { root: scrollRoot.current, rootMargin: '0px 75% 0px 75%', threshold: [0, 0.35] });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [scrollRoot]);
+
+  return (
+    <div ref={shellRef} className="av-product-stagger-card w-[74vw] sm:w-[calc(50%-12px)] lg:w-[calc(25%-24px)] min-w-[240px] shrink-0 snap-start">
+      {isNear ? (
+        <ProductCard
+          product={{ ...product, featuredImage: product.resolvedImage }}
+          priority={index === 0}
+          fallbackImage={product.fallbackImage}
+          scrollIndex={index}
+          enableScrollImages={isVisible}
+        />
+      ) : <ProductCardSkeleton />}
+    </div>
+  );
+};
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
@@ -73,17 +111,59 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
   const trackRef = useRef<HTMLDivElement>(null);
   const [canScrollPrev, setCanScrollPrev] = useState(false);
   const [canScrollNext, setCanScrollNext] = useState(true);
+  const [progress, setProgress] = useState(0);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
+
+    if (sortMode === 'recommended') {
+      recommendationsApi
+        .getHomeFeed(HOME_NEW_ARRIVALS_LIMIT)
+        .then((res: any) => {
+          if (!active) return;
+          const rawList = res?.data?.products || res?.products || [];
+          const adapted = Array.isArray(rawList)
+            ? rawList.map(adaptBackendProduct).filter((p: Product) => p && p.id)
+            : [];
+          if (adapted.length > 0) {
+            setRawProducts(adapted.slice(0, HOME_NEW_ARRIVALS_LIMIT));
+          } else {
+            const luxuryNew = PRODUCTS.filter((p) => p.isNewArrival).slice(0, 10);
+            const seen = new Set(luxuryNew.map((p) => p.id));
+            const best = [...PRODUCTS]
+              .sort((a, b) => (b.soldCount || 0) - (a.soldCount || 0))
+              .filter((p) => !seen.has(p.id))
+              .slice(0, 10);
+            setRawProducts([...luxuryNew, ...best].slice(0, HOME_NEW_ARRIVALS_LIMIT));
+          }
+          setLoading(false);
+        })
+        .catch(() => {
+          if (!active) return;
+          const luxuryNew = PRODUCTS.filter((p) => p.isNewArrival).slice(0, 10);
+          const seen = new Set(luxuryNew.map((p) => p.id));
+          const best = [...PRODUCTS]
+            .sort((a, b) => (b.soldCount || 0) - (a.soldCount || 0))
+            .filter((p) => !seen.has(p.id))
+            .slice(0, 10);
+          setRawProducts([...luxuryNew, ...best].slice(0, HOME_NEW_ARRIVALS_LIMIT));
+          setLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }
 
     const apiSort = sortMode === 'newest' ? 'newest' : 'popular';
 
     productsApi
       .getProducts({
         sort: apiSort,
-        limit: 16,
+        // Fetch a slightly larger pool so that, after excluding products already shown in other sections,
+        // the carousel still ends up with HOME_NEW_ARRIVALS_LIMIT (20) items.
+        limit: HOME_NEW_ARRIVALS_LIMIT + 10,
+        onlyInStock: true,
       })
       .then((res: any) => {
         if (!active) return;
@@ -92,21 +172,15 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
           ? rawList.map(adaptBackendProduct).filter((p: Product) => p && p.id)
           : [];
 
-        const luxuryNew = PRODUCTS.filter((p) => p.isNewArrival);
-        const luxuryRest = PRODUCTS.filter((p) => !p.isNewArrival);
-        const combined =
-          adapted.length > 0
-            ? [...adapted, ...luxuryNew, ...luxuryRest]
-            : [...luxuryNew, ...luxuryRest];
 
-        setRawProducts(combined);
+        setRawProducts(adapted);
         setLoading(false);
       })
       .catch(() => {
         if (!active) return;
         const luxuryNew = PRODUCTS.filter((p) => p.isNewArrival);
         const luxuryRest = PRODUCTS.filter((p) => !p.isNewArrival);
-        setRawProducts([...luxuryNew, ...luxuryRest]);
+        setRawProducts([...luxuryNew, ...luxuryRest].slice(0, HOME_NEW_ARRIVALS_LIMIT));
         setLoading(false);
       });
 
@@ -121,10 +195,13 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
     );
     const usedImages = new Set<string>();
 
+    // Exclusions from other sections are intentionally NOT applied: always show the full set of newest products.
+    const strict = false;
     const isImageBlocked = (imgUrl: string): boolean => {
       const token = extractImageToken(imgUrl);
       if (!token) return true;
       if (usedImages.has(token)) return true;
+      if (!strict) return false;
       return excludeImageKeys.some((blocked) => blocked && (token.includes(blocked) || blocked.includes(token)));
     };
 
@@ -143,15 +220,16 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
       return FALLBACK_POOL[0];
     };
 
+    const runPass = () => {
     for (const p of rawProducts) {
       const idKey = String(p.id || '').toLowerCase().trim();
       const slugKey = String(p.slug || '').toLowerCase().trim();
       const nameKey = String(p.name || '').toLowerCase().trim();
 
       if (
-        (idKey && (seenProducts.has(idKey) || blockedProducts.has(idKey))) ||
-        (slugKey && (seenProducts.has(slugKey) || blockedProducts.has(slugKey))) ||
-        (nameKey && (seenProducts.has(nameKey) || blockedProducts.has(nameKey)))
+        (idKey && (seenProducts.has(idKey) || (strict && blockedProducts.has(idKey)))) ||
+        (slugKey && (seenProducts.has(slugKey) || (strict && blockedProducts.has(slugKey)))) ||
+        (nameKey && (seenProducts.has(nameKey) || (strict && blockedProducts.has(nameKey))))
       ) {
         continue;
       }
@@ -180,8 +258,11 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
         fallbackImage: dedicatedFallback,
       });
 
-      if (result.length >= 8) break;
+      if (result.length >= HOME_NEW_ARRIVALS_LIMIT) break;
     }
+    };
+
+    runPass();
 
     return result;
   }, [rawProducts, excludeProductKeys, excludeImageKeys]);
@@ -261,6 +342,13 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
     const { scrollLeft, scrollWidth, clientWidth } = el;
     setCanScrollPrev(scrollLeft > 10);
     setCanScrollNext(scrollLeft < scrollWidth - clientWidth - 10);
+    const cards = Array.from(el.children) as HTMLElement[];
+    const visibleRight = scrollLeft + clientWidth;
+    const lastVisibleIndex = cards.reduce(
+      (last, card, index) => card.offsetLeft < visibleRight - 8 ? index : last,
+      0
+    );
+    setProgress(cards.length ? (lastVisibleIndex + 1) / cards.length : 0);
   };
 
   useEffect(() => {
@@ -357,22 +445,14 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
                 />
               ))
             : products.map((product, idx) => (
-                <div
-                  key={product.id}
-                  className="av-product-stagger-card w-[74vw] sm:w-[calc(50%-12px)] lg:w-[calc(25%-24px)] min-w-[240px] shrink-0 snap-start will-change-transform"
-                >
-                  <ProductCard
-                    product={{
-                      ...product,
-                      featuredImage: product.resolvedImage,
-                    }}
-                    priority={idx === 0}
-                    fallbackImage={product.fallbackImage}
-                    scrollIndex={idx}
-                  />
-                </div>
+                <LazyCarouselCard key={product.id} product={product} index={idx} scrollRoot={trackRef} />
               ))}
         </div>
+        {!loading && products.length > 0 && (
+          <div className="mt-8 h-px bg-[#DFD9CC] overflow-hidden" aria-label={`Tiến trình carousel ${Math.round(progress * 100)}%`}>
+            <div className="h-full bg-[#7B5F13] origin-left" style={{ transform: `scaleX(${Math.max(1 / products.length, progress)})` }} />
+          </div>
+        )}
       </div>
     </section>
   );

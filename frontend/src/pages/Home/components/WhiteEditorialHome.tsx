@@ -9,6 +9,9 @@ const AsymmetricBannerCollage = lazy(() =>
 const ProductCarouselSection = lazy(() =>
   import('./ProductCarouselSection').then((m) => ({ default: m.ProductCarouselSection }))
 );
+const CustomerVoucherSection = lazy(() =>
+  import('./CustomerVoucherSection').then((m) => ({ default: m.CustomerVoucherSection }))
+);
 const SaleCountdownSection = lazy(() =>
   import('./SaleCountdownSection').then((m) => ({ default: m.SaleCountdownSection }))
 );
@@ -169,17 +172,18 @@ export const WhiteEditorialHome: React.FC = () => {
           {/* SECTION 3: COLLAGE BẤT ĐỐI XỨNG (WARM CREAM) */}
           <AsymmetricBannerCollage />
 
-          {/* SECTION 4: SẢN PHẨM MỚI VỀ — 1 CAROUSEL DUY NHẤT (WARM IVORY) */}
+          {/* SECTION 4: NHỮNG SẢN PHẨM BẠN CÓ THỂ THÍCH — 20 SẢN PHẨM */}
           <ProductCarouselSection
             id="new-arrivals"
-            titleLines={['Sản phẩm mới về']}
-            subtitle="Những thiết kế vừa hoàn thiện tại xưởng may."
-            sortMode="newest"
-            viewAllLink="/products?sort=newest"
+            titleLines={['Những sản phẩm bạn có thể thích']}
+            subtitle="Gợi ý dành riêng cho phong cách của bạn."
+            sortMode="recommended"
+            viewAllLink="/products"
             viewAllLabel="Xem tất cả"
-            excludeProductKeys={reviewUsedProductKeys}
-            excludeImageKeys={[...STATIC_EDITORIAL_IMAGE_TOKENS, ...reviewUsedImageKeys]}
           />
+
+          {/* SECTION 4B: ƯU ĐÃI DÀNH CHO BẠN — VÉ VOUCHER CÔNG KHAI (WARM LINEN) */}
+          <CustomerVoucherSection />
 
           {/* SECTION 5: SALE CÓ ĐẾM NGƯỢC (DARK WARM LUXURY · GET /sales/active) */}
           <SaleCountdownSection />
