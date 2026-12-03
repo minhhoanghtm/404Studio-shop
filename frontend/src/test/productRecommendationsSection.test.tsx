@@ -6,6 +6,16 @@ import { ProductRecommendationsSection } from '@/pages/ProductDetail/components/
 import { productsApi, trackingApi } from '@/shared/api';
 import { Product } from '@/shared/types';
 
+vi.mock('@/shared/motion/useScrollCardImages', () => ({
+  MAX_SCROLL_IMAGES: 4,
+  SCROLL_IMAGE_DIRECTION: 1,
+  useScrollCardImages: () => ({
+    activeScrollIndex: 0,
+    activeScrollIndexRef: { current: 0 },
+  }),
+  scheduleScrollTriggerRefresh: () => {},
+}));
+
 const makeProduct = (id: string, name: string): Product => ({
   id,
   slug: id,

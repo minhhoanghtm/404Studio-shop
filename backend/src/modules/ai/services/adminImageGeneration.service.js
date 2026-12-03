@@ -156,7 +156,7 @@ export async function validateAndPersistGeneratedImage({ rawImage, jobId, public
   return {
     assetId,
     storageKey,
-    imageUrl: processed?.url || `${baseUrl}/${storageKey}`,
+    imageUrl: `${baseUrl}/${storageKey}`,
     mimeType,
     width: processed?.width || metadata.width,
     height: processed?.height || metadata.height,
