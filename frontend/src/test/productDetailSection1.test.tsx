@@ -316,7 +316,7 @@ describe('ProductDetail Section 1', () => {
     Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 2600 });
 
     const panel = screen.getByRole('complementary', { name: 'Bảng mua hàng' });
-    expect(panel).toHaveAttribute('data-docked', 'false');
+    expect(panel).toHaveAttribute('data-position', 'right');
 
     // Immediate wheel update without lerp under reduced motion
     act(() => {
@@ -324,22 +324,17 @@ describe('ProductDetail Section 1', () => {
     });
     expect(track.style.transform).toBe('translate3d(-400px, 0, 0)');
     expect(screen.getByTestId('pd-gallery-counter')).toHaveTextContent('02 / 05');
-    expect(panel).toHaveAttribute('data-docked', 'true');
-
-    // Hovering docked panel restores it, mouseLeave re-docks it
-    fireEvent.mouseEnter(panel);
-    expect(panel).toHaveAttribute('data-docked', 'false');
-    fireEvent.mouseLeave(panel);
-    expect(panel).toHaveAttribute('data-docked', 'true');
+    expect(panel).toHaveAttribute('data-position', 'left');
 
     // Keyboard navigation from 02 -> 03 -> 02 -> 01
     fireEvent.keyDown(viewport, { key: 'ArrowRight' });
     expect(screen.getByTestId('pd-gallery-counter')).toHaveTextContent('03 / 05');
+    expect(panel).toHaveAttribute('data-position', 'left');
     fireEvent.keyDown(viewport, { key: 'ArrowLeft' });
     expect(screen.getByTestId('pd-gallery-counter')).toHaveTextContent('02 / 05');
     fireEvent.keyDown(viewport, { key: 'ArrowLeft' });
     expect(screen.getByTestId('pd-gallery-counter')).toHaveTextContent('01 / 05');
-    expect(panel).toHaveAttribute('data-docked', 'false');
+    expect(panel).toHaveAttribute('data-position', 'right');
 
     // Click image to open lightbox
     fireEvent.click(screen.getByRole('button', { name: `Phóng to ảnh 1 của ${product.name}` }));

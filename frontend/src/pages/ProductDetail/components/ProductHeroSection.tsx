@@ -104,7 +104,6 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
   const [animateEntry, setAnimateEntry] = useState(true);
 
   const [activeIndex, setActiveIndex] = useState(0);
-  const [isPanelHovered, setIsPanelHovered] = useState(false);
   const [slideRatios, setSlideRatios] = useState<Record<string, number>>({});
   const [isDragging, setIsDragging] = useState(false);
   const [cursorVisible, setCursorVisible] = useState(false);
@@ -700,7 +699,7 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
         onPointerCancel={endDrag}
         aria-label={`Thư viện ảnh ${product.name}, dùng cuộn chuột hoặc phím mũi tên để xem ảnh`}
         className={`av-pd-gallery-viewport focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)] ${
-          activeIndex >= 1 && !isPanelHovered ? 'is-panel-docked' : ''
+          activeIndex >= 1 ? 'is-panel-left' : ''
         } ${isDragging ? 'is-dragging' : ''} ${cursorVisible ? 'is-cursor-active' : ''}`}
       >
         {/* Optional fading-out track during color variant switch */}
@@ -864,12 +863,8 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
         onShare={onShare}
         onScrollToSizeGuide={onScrollToSizeGuide}
         onScrollToReviews={onScrollToReviews}
-        isDocked={activeIndex >= 1 && !isPanelHovered}
-        onPanelMouseEnter={() => {
-          setCursorVisible(false);
-          setIsPanelHovered(true);
-        }}
-        onPanelMouseLeave={() => setIsPanelHovered(false)}
+        isLeft={activeIndex >= 1}
+        onPanelMouseEnter={() => setCursorVisible(false)}
         sizeRowRef={sizeRowRef}
       />
 

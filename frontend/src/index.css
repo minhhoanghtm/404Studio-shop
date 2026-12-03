@@ -1831,14 +1831,16 @@ html.dark .av-pd-glass-sheen::before,
   }
 
   .av-pd-gallery-viewport {
+    position: relative;
+    left: 0;
     height: 100%;
     width: calc(100% - clamp(424px, 38vw, 456px));
-    transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: left 480ms cubic-bezier(0.22, 1, 0.36, 1);
     cursor: grab;
   }
 
-  .av-pd-gallery-viewport.is-panel-docked {
-    width: calc(100% - 60px);
+  .av-pd-gallery-viewport.is-panel-left {
+    left: clamp(424px, 38vw, 456px);
   }
 
   .av-pd-gallery-viewport.is-dragging {
@@ -1863,26 +1865,18 @@ html.dark .av-pd-glass-sheen::before,
     z-index: 20;
     border-radius: 16px;
     overflow: hidden;
-    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease;
+    transform: translate3d(0, 0, 0);
+    transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
     will-change: transform;
   }
 
-  .av-pd-glass-panel.is-docked {
-    transform: translate3d(calc(100% - 52px + clamp(16px, 2.5vw, 40px)), 0, 0);
-  }
-
-  .av-pd-glass-panel.is-docked .av-pd-glass-scroll {
-    opacity: 0.14;
-    transition: opacity 260ms ease;
-  }
-
-  .av-pd-glass-panel .av-pd-glass-scroll {
-    transition: opacity 280ms ease;
+  .av-pd-glass-panel.is-left {
+    transform: translate3d(calc(-100vw + 100% + (clamp(16px, 2.5vw, 40px) * 2)), 0, 0);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .av-pd-glass-panel,
-    .av-pd-glass-panel .av-pd-glass-scroll {
+    .av-pd-gallery-viewport,
+    .av-pd-glass-panel {
       transition: none;
     }
   }

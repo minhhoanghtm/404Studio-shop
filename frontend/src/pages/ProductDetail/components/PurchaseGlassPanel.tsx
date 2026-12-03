@@ -38,9 +38,8 @@ export interface PurchaseGlassPanelProps {
   onShare: () => void;
   onScrollToSizeGuide: () => void;
   onScrollToReviews: () => void;
-  isDocked?: boolean;
+  isLeft?: boolean;
   onPanelMouseEnter?: () => void;
-  onPanelMouseLeave?: () => void;
   sizeRowRef?: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -76,9 +75,8 @@ export const PurchaseGlassPanel: React.FC<PurchaseGlassPanelProps> = ({
   onShare,
   onScrollToSizeGuide,
   onScrollToReviews,
-  isDocked = false,
+  isLeft = false,
   onPanelMouseEnter,
-  onPanelMouseLeave,
   sizeRowRef,
 }) => {
   const titleLines = useMemo(() => splitTitleIntoLines(product.name), [product.name]);
@@ -114,25 +112,10 @@ export const PurchaseGlassPanel: React.FC<PurchaseGlassPanelProps> = ({
   return (
     <aside
       aria-label="Bảng mua hàng"
-      data-docked={isDocked ? 'true' : 'false'}
+      data-position={isLeft ? 'left' : 'right'}
       onMouseEnter={onPanelMouseEnter}
-      onMouseLeave={onPanelMouseLeave}
-      className={`av-pd-glass-panel av-pd-panel-enter ${isDocked ? 'is-docked' : ''}`}
+      className={`av-pd-glass-panel av-pd-panel-enter ${isLeft ? 'is-left' : ''}`}
     >
-      {isDocked && (
-        <div
-          aria-hidden="true"
-          className="hidden md:flex absolute inset-y-0 left-0 w-[52px] z-30 flex-col items-center justify-center gap-3 pointer-events-none select-none"
-        >
-          <ShoppingBag className="w-4 h-4 text-[var(--text-primary)]" />
-          <span
-            className="text-[10px] font-mono uppercase tracking-[0.2em] text-[var(--text-primary)] whitespace-nowrap"
-            style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
-          >
-            Đặt hàng · Xem chi tiết
-          </span>
-        </div>
-      )}
       <div className="av-pd-glass-veil" aria-hidden="true" />
       <div className="av-pd-glass-sheen" aria-hidden="true" />
       <div
