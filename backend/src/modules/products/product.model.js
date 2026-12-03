@@ -88,6 +88,28 @@ const productSchema = new mongoose.Schema(
     displayProduct: {
       type: Array,
     },
+    imageMetadata: {
+      type: [
+        {
+          url: { type: String, required: true },
+          hash: { type: String },
+          width: { type: Number },
+          height: { type: Number },
+          aspectRatio: { type: Number },
+          fit: { type: String, enum: ["cover", "contain"], default: "cover" },
+          dominantColor: { type: String },
+          blurDataURL: { type: String },
+          focalPoint: {
+            x: { type: Number, default: 50 },
+            y: { type: Number, default: 50 },
+          },
+          lowRes: { type: Boolean, default: false },
+          offRatio: { type: Boolean, default: false },
+          variants: { type: [mongoose.Schema.Types.Mixed], default: [] },
+        },
+      ],
+      default: [],
+    },
     category_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Category",

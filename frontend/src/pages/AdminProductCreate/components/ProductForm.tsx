@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Save, ArrowLeft, Plus, X, Image as ImageIcon, Tag, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Save, ArrowLeft, Plus, Image as ImageIcon, Tag, CheckCircle2, AlertCircle } from 'lucide-react';
 import { AdminProductFormValues, CategoryOption, ProductVariantItem } from '../../AdminProducts/types';
 import { VariantTable } from './VariantTable';
 import { categoriesApi } from '@/shared/api';
 import { formatCurrency } from '@/shared/utils/formatters';
 import { StatusToggle } from '@/shared/components';
+import { AdminImageUploadManager, ManagedImageItem } from '@/shared/components/AdminImageUploadManager';
 
 interface ProductFormProps {
   initialValues?: Partial<AdminProductFormValues>;
@@ -38,7 +39,18 @@ export const ProductForm: React.FC<ProductFormProps> = ({
       ? initialValues.displayProduct
       : ['https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=800&q=80']
   );
+  const [imageItems, setImageItems] = useState<ManagedImageItem[]>(() =>
+    (initialValues?.displayProduct && initialValues.displayProduct.length > 0
+      ? initialValues.displayProduct
+      : ['https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=800&q=80']
+    ).map((url) => ({ url, focalPoint: { x: 50, y: 50 } }))
+  );
   const [newImageUrl, setNewImageUrl] = useState('');
+
+  const handleImageItemsChange = (nextItems: ManagedImageItem[]) => {
+    setImageItems(nextItems);
+    setDisplayProduct(nextItems.map((i) => i.url));
+  };
 
   // Variants & Inventory
   const [variants, setVariants] = useState<ProductVariantItem[]>(
@@ -426,7 +438,12 @@ export const ProductForm: React.FC<ProductFormProps> = ({
             />
             <button
               type="button"
-              onClick={handleAddImage}
+              onClick={() => {
+                const trimmed = newImageUrl.trim();
+                if (!trimmed) return;
+                handleImageItemsChange([...imageItems, { url: trimmed, focalPoint: { x: 50, y: 50 } }]);
+                setNewImageUrl('');
+              }}
               className="px-4 py-2 bg-white/10 hover:bg-white/15 text-xs text-white rounded-sm transition-colors flex items-center gap-1.5"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -434,32 +451,13 @@ export const ProductForm: React.FC<ProductFormProps> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
-            {displayProduct.map((url, idx) => (
-              <div key={idx} className="relative group rounded-sm overflow-hidden border border-white/10 aspect-[3/4] bg-noir-950">
-                <img
-                  src={url}
-                  alt={`Product img ${idx + 1}`}
-                  className="w-full h-full object-cover"
-                />
-                {idx === 0 && (
-                  <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 bg-champagne text-noir-950 font-bold text-[9px] uppercase tracking-wider rounded-sm">
-                    Ảnh Chính
-                  </span>
-                )}
-                {displayProduct.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveImage(idx)}
-                    className="absolute top-1.5 right-1.5 p-1 bg-noir-950/80 text-white/70 hover:text-red-400 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-                    title="Xóa ảnh này"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
+          <AdminImageUploadManager
+            items={imageItems}
+            onChange={handleImageItemsChange}
+            uploadType="product"
+            maxImages={12}
+            recommendedMin={3}
+          />
         </div>
       </div>
 

@@ -84,39 +84,13 @@ export const reviewMulterUpload = multer({
   },
 });
 
+import { processAndStoreImage } from "../uploads/imageProcessor.service.js";
+
 /**
- * Compresses an image buffer to WebP with max 1600px longest edge
+ * Validates via magic bytes (allows lowRes flag below 600px short edge),
+ * auto-rotates EXIF, strips metadata, converts to sRGB, and saves WebP/AVIF variants.
  */
 export async function processReviewImageBuffer(buffer) {
-  const image = sharp(buffer, { limitInputPixels: MAX_IMAGE_PIXELS }).rotate();
-  const metadata = await image.metadata();
-
-  const validFormats = ["jpeg", "png", "webp"];
-  if (!validFormats.includes(metadata.format)) {
-    throw new Error("Chỉ chấp nhận file ảnh định dạng JPG, PNG hoặc WEBP");
-  }
-
-  if (!metadata.width || !metadata.height) {
-    throw new Error("Không thể xác định kích thước ảnh");
-  }
-
-  const uploadDir = path.resolve("uploads", "reviews");
-  if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
-  }
-
-  const filename = `review-${crypto.randomUUID()}.webp`;
-  const destination = path.join(uploadDir, filename);
-
-  await image
-    .resize({
-      width: MAX_REVIEW_IMAGE_DIMENSION,
-      height: MAX_REVIEW_IMAGE_DIMENSION,
-      fit: "inside",
-      withoutEnlargement: true,
-    })
-    .webp({ quality: 82 })
-    .toFile(destination);
-
-  return `/uploads/reviews/${filename}`;
+  const result = await processAndStoreImage(buffer, { type: "review" });
+  return result.url;
 }

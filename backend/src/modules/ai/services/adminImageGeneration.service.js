@@ -9,6 +9,7 @@ import AdminImageJob from "../models/adminImageJob.model.js";
 import Product from "../../products/product.model.js";
 import { getBackendListenConfig } from "../../../configs/network.config.js";
 import * as tools from "./adminAiTools.service.js";
+import { processAndStoreImage } from "../../uploads/imageProcessor.service.js";
 
 // Ensure local asset upload directory exists
 const DESIGNS_DIR = path.resolve(process.cwd(), "uploads", "designs");
@@ -147,16 +148,24 @@ export async function validateAndPersistGeneratedImage({ rawImage, jobId, public
   await fsp.writeFile(filePath, buffer);
   const sha256 = crypto.createHash("sha256").update(buffer).digest("hex");
   const baseUrl = resolvePublicBaseUrl(publicBaseUrl);
+  const processed = await processAndStoreImage(buffer, {
+    type: "ai",
+    publicBaseUrl: baseUrl,
+  }).catch(() => null);
 
   return {
     assetId,
     storageKey,
-    imageUrl: `${baseUrl}/${storageKey}`,
+    imageUrl: processed?.url || `${baseUrl}/${storageKey}`,
     mimeType,
-    width: metadata.width,
-    height: metadata.height,
+    width: processed?.width || metadata.width,
+    height: processed?.height || metadata.height,
     byteSize: buffer.length,
     sha256,
+    dominantColor: processed?.dominantColor,
+    blurDataURL: processed?.blurDataURL,
+    focalPoint: processed?.focalPoint || { x: 50, y: 50 },
+    variants: processed?.variants || [],
   };
 }
 

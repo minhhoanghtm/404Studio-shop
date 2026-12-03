@@ -228,11 +228,41 @@ export const productsApi = {
 // ============================================================================
 // UPLOAD APIs
 // ============================================================================
+export interface UploadedImageMetadata {
+  url: string;
+  hash?: string;
+  width?: number;
+  height?: number;
+  aspectRatio?: number;
+  fit?: 'cover' | 'contain';
+  dominantColor?: string;
+  blurDataURL?: string;
+  focalPoint?: { x: number; y: number };
+  lowRes?: boolean;
+  offRatio?: boolean;
+  warnings?: string[];
+  variants?: Array<{ width: number; height: number; format: string; url: string; size: number }>;
+}
+
 export const uploadApi = {
-  uploadImage: (file: File) => {
+  uploadImage: (
+    file: File,
+    options?: {
+      type?: 'product' | 'banner' | 'category' | 'avatar' | 'review' | 'blog' | 'ai' | 'general';
+      existingHashes?: string[];
+      focalPoint?: { x: number; y: number };
+    }
+  ) => {
     const formData = new FormData();
     formData.append('image', file);
-    return api.post<ApiResponse<{ url: string }> & { url?: string }>('/upload', formData);
+    if (options?.type) formData.append('type', options.type);
+    if (options?.existingHashes?.length) {
+      formData.append('existingHashes', JSON.stringify(options.existingHashes));
+    }
+    if (options?.focalPoint) {
+      formData.append('focalPoint', JSON.stringify(options.focalPoint));
+    }
+    return api.post<ApiResponse<UploadedImageMetadata> & UploadedImageMetadata>('/upload', formData);
   },
 };
 
