@@ -1858,6 +1858,28 @@ html.dark .av-pd-glass-sheen::before,
     z-index: 20;
     border-radius: 16px;
     overflow: hidden;
+    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease;
+    will-change: transform;
+  }
+
+  .av-pd-glass-panel.is-docked {
+    transform: translate3d(calc(100% - 52px + clamp(16px, 2.5vw, 40px)), 0, 0);
+  }
+
+  .av-pd-glass-panel.is-docked .av-pd-glass-scroll {
+    opacity: 0.14;
+    transition: opacity 260ms ease;
+  }
+
+  .av-pd-glass-panel .av-pd-glass-scroll {
+    transition: opacity 280ms ease;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .av-pd-glass-panel,
+    .av-pd-glass-panel .av-pd-glass-scroll {
+      transition: none;
+    }
   }
 
   .av-pd-glass-scroll {

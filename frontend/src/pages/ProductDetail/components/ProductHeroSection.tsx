@@ -104,6 +104,7 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
   const [animateEntry, setAnimateEntry] = useState(true);
 
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isPanelHovered, setIsPanelHovered] = useState(false);
   const [slideRatios, setSlideRatios] = useState<Record<string, number>>({});
   const [isDragging, setIsDragging] = useState(false);
   const [cursorVisible, setCursorVisible] = useState(false);
@@ -801,7 +802,12 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
         onShare={onShare}
         onScrollToSizeGuide={onScrollToSizeGuide}
         onScrollToReviews={onScrollToReviews}
-        onPanelMouseEnter={() => setCursorVisible(false)}
+        isDocked={activeIndex >= 1 && !isPanelHovered}
+        onPanelMouseEnter={() => {
+          setCursorVisible(false);
+          setIsPanelHovered(true);
+        }}
+        onPanelMouseLeave={() => setIsPanelHovered(false)}
         sizeRowRef={sizeRowRef}
       />
 
