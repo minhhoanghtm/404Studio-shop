@@ -35,7 +35,7 @@ describe('ProductsPage pagination & Home New Arrivals limits', () => {
     const getProductsSpy = vi.spyOn(productsApi, 'getProducts').mockResolvedValue({
       success: true,
       data: {
-        products: makeBackendItems(50),
+        products: makeBackendItems(5),
         pagination: {
           page: 1,
           limit: 50,

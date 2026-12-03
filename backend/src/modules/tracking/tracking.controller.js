@@ -1,6 +1,11 @@
 import trackingService from "./tracking.service.js";
 import presenceService from "./presence.service.js";
 import { successResponse } from "../../common/responses/index.js";
+import {
+  invalidateActorProductRecCache,
+  UserInterest,
+  visitorId as getInterestVisitorId,
+} from "./interest.service.js";
 import { PRIVACY_POLICY_EFFECTIVE_DATE, PRIVACY_POLICY_VERSION } from "../../common/constants/privacyPolicy.js";
 import dataSubjectService from "./dataSubject.service.js";
 
@@ -169,6 +174,13 @@ class TrackingController {
         anonymousToken,
         reqUser: req.user,
       });
+      const interestVisitor = getInterestVisitorId(req);
+      const actorIds = [userId && String(userId), interestVisitor].filter(Boolean);
+      if (actorIds.length) {
+        await UserInterest.deleteMany({ _id: { $in: actorIds } }).catch(() => {});
+        await Promise.all(actorIds.map((id) => invalidateActorProductRecCache(id)));
+      }
+      res.clearCookie("atelier_interest_visitor", { httpOnly: true, secure: req.secure, sameSite: "lax", path: "/" });
       return successResponse(res, result, "Đã xóa toàn bộ lịch sử hành vi của bạn thành công");
     } catch (error) {
       next(error);

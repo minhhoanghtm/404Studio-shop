@@ -5,8 +5,18 @@ import { successResponse } from "../../common/responses/index.js";
 import logger from "../../common/logger.js";
 import { getRedisConnection } from "../../configs/redis.js";
 import { invalidatePopularRecommendationsCache } from "../recommendations/recommendation.service.js";
+import { invalidateAllProductRecCache } from "../tracking/interest.service.js";
+import { getProductDetailRecommendations } from "./productRecommendations.service.js";
 import { createAdminFormProduct, updateAdminFormProduct as updateAdminFormProductService } from "./productAdminForm.service.js";
 import { invalidateProductStatsCache } from "./productStats.service.js";
+import {
+  HOME_NEW_ARRIVALS_CACHE_TTL_SECONDS,
+  HOME_NEW_ARRIVALS_LIMIT,
+  PRODUCTS_MAX_PAGE_SIZE,
+  PRODUCTS_PAGE_SIZE,
+} from "../../configs/product.config.js";
+
+const HOME_NEW_ARRIVALS_CACHE_KEY = "products:catalog:home-new-arrivals:v1";
 
 export const addAdminFormProduct = async (req, res, next) => {
   try {
@@ -30,6 +40,9 @@ const clearProductCache = async () => {
     await invalidateProductStatsCache();
     logger.info("Cleared product cache keys in Redis");
     await invalidatePopularRecommendationsCache();
+    await invalidateAllProductRecCache();
+    const redis = getRedisConnection();
+    if (redis) await redis.del(HOME_NEW_ARRIVALS_CACHE_KEY);
   } catch (err) {
     logger.error("Failed to clear product cache: %s", err);
   }
@@ -102,6 +115,20 @@ export const getProductOutfit = async (req, res, next) => {
   try {
     const outfit = await productFacade.getProductOutfit(req.params.id);
     return successResponse(res, outfit);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getProductRecommendations = async (req, res, next) => {
+  try {
+    const limit = Number(req.query.limit) || 10;
+    const data = await getProductDetailRecommendations({
+      req,
+      productId: req.params.id,
+      limit,
+    });
+    return successResponse(res, data);
   } catch (error) {
     next(error);
   }
@@ -194,8 +221,11 @@ export const getProducts = async (req, res, next) => {
   const redis = getRedisConnection();
   const CACHE_TTL = 600; // seconds
   const { limit } = req.query;
-  const numericLimit = limit ? parseInt(limit, 10) : undefined;
-  const CACHE_KEY = `products:all:limit:${numericLimit || "default"}`;
+  const numericLimit = Math.min(
+    Math.max(parseInt(limit, 10) || PRODUCTS_PAGE_SIZE, 1),
+    PRODUCTS_MAX_PAGE_SIZE
+  );
+  const CACHE_KEY = `products:all:limit:${numericLimit}`;
   try {
     if (redis && redis.status === 'ready') {
       try {
@@ -212,7 +242,7 @@ export const getProducts = async (req, res, next) => {
     logger.info('Cache miss or Redis unavailable for %s – querying DB', CACHE_KEY);
     const products = await productFacade.getAllProducts(numericLimit);
     if (redis && redis.status === 'ready') {
-      redis.set(CACHE_KEY, JSON.stringify(products), 'EX', CACHE_TTL).catch(() => {});
+      redis.set(CACHE_KEY, JSON.stringify(products), 'EX', CACHE_TTL).catch(() => { });
       logger.info('Cache set for %s with TTL %ds', CACHE_KEY, CACHE_TTL);
     }
     return successResponse(res, products);
@@ -226,7 +256,26 @@ export const getProducts = async (req, res, next) => {
 // GET /products remains untouched for clients that rely on its random listing.
 export const getCatalogProducts = async (req, res, next) => {
   try {
+    const isHomeNewArrivalsRequest =
+      req.query.sort === "newest" &&
+      Number(req.query.limit) === HOME_NEW_ARRIVALS_LIMIT &&
+      (req.query.onlyInStock === "true" || req.query.onlyInStock === true) &&
+      Number(req.query.page || 1) === 1 &&
+      !req.query.q && !req.query.search && !req.query.category;
+    const redis = getRedisConnection();
+    if (isHomeNewArrivalsRequest && redis?.status === "ready") {
+      const cached = await redis.get(HOME_NEW_ARRIVALS_CACHE_KEY);
+      if (cached) return successResponse(res, JSON.parse(cached), "From cache");
+    }
     const results = await productFacade.searchProducts({ ...req.query, search: req.query.search || req.query.q });
+    if (isHomeNewArrivalsRequest && redis?.status === "ready") {
+      await redis.set(
+        HOME_NEW_ARRIVALS_CACHE_KEY,
+        JSON.stringify(results),
+        "EX",
+        HOME_NEW_ARRIVALS_CACHE_TTL_SECONDS
+      );
+    }
     return successResponse(res, results);
   } catch (error) { next(error); }
 };

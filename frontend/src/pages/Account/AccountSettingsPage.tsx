@@ -2,8 +2,11 @@ import React, { useState } from 'react';
 import { AccountLayout } from './AccountLayout';
 import { useAuthStore } from '../../shared/stores/useAuthStore';
 import { useToastStore } from '../../shared/stores/useToastStore';
-import { ShieldCheck, UserCheck, Bell, Lock, Phone, Mail, KeyRound } from 'lucide-react';
+import { ShieldCheck, UserCheck, Bell, Lock, Phone, Mail, KeyRound, Trash2 } from 'lucide-react';
 import { SecurityVerificationModal, SensitiveActionType } from '../../shared/components/security/SecurityVerificationModal';
+import { trackingApi } from '../../shared/api';
+import { getOrCreateAnonymousId } from '../../shared/consent/ConsentStorage';
+import { clearLocalBehaviorSignals } from '../../shared/tracking/useBehaviorTracking';
 
 export const AccountSettingsPage: React.FC = () => {
   const { user, updateProfile } = useAuthStore();
@@ -11,6 +14,32 @@ export const AccountSettingsPage: React.FC = () => {
 
   const [name, setName] = useState(user?.name || '');
   const [newsletterSubscribed, setNewsletterSubscribed] = useState(true);
+  const [clearingRecData, setClearingRecData] = useState(false);
+
+  const handleClearRecommendationData = async () => {
+    setClearingRecData(true);
+    try {
+      const { anonymousId, anonymousToken } = getOrCreateAnonymousId();
+      await Promise.allSettled([
+        trackingApi.clearMyData(anonymousId, anonymousToken),
+      ]);
+      clearLocalBehaviorSignals();
+      addToast({
+        type: 'success',
+        title: 'Đã xóa dữ liệu gợi ý',
+        message: 'Hồ sơ sở thích và lịch sử gợi ý cá nhân hóa của bạn đã được đặt lại.',
+      });
+    } catch {
+      clearLocalBehaviorSignals();
+      addToast({
+        type: 'info',
+        title: 'Đã đặt lại dữ liệu cục bộ',
+        message: 'Lịch sử gợi ý trên trình duyệt đã được xóa.',
+      });
+    } finally {
+      setClearingRecData(false);
+    }
+  };
 
   // Security Modal state
   const [securityModalOpen, setSecurityModalOpen] = useState(false);
@@ -164,6 +193,25 @@ export const AccountSettingsPage: React.FC = () => {
               Tiếp nhận thư mời riêng tham dự các buổi diễn Runway Paris & Tokyo, bản tin khảo luận nội bộ và thông báo bộ sưu tập giới hạn.
             </span>
           </label>
+
+          <div className="pt-4 border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-[var(--text)]">Dữ liệu gợi ý sản phẩm</p>
+              <p className="text-xs text-[var(--text-muted)]">
+                Xóa toàn bộ lịch sử xem, tìm kiếm và hồ sơ sở thích dùng để cá nhân hóa gợi ý sản phẩm.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleClearRecommendationData}
+              disabled={clearingRecData}
+              data-testid="clear-recommendation-data-btn"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors text-xs font-medium uppercase tracking-wider shrink-0 disabled:opacity-50"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>{clearingRecData ? 'Đang xóa...' : 'Xóa dữ liệu gợi ý'}</span>
+            </button>
+          </div>
         </div>
       </div>
 

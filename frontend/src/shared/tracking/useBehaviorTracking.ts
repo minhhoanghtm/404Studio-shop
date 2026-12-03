@@ -177,6 +177,42 @@ export async function sendBehaviorEvent(
     await trackingApi.trackEvent(payload).catch(() => {
       // Graceful offline fallback
     });
+
+    // Also update UserInterest behavioral profile via acceptInterestBatch
+    const interestTypeMap: Record<string, string> = {
+      product_view: 'product_view',
+      add_to_cart: 'add_to_cart',
+      product_favorite: 'wishlist_add',
+      search_performed: 'search',
+      category_view: 'category_click',
+      recommendation_clicked: 'recommendation_click',
+      recommendation_click: 'recommendation_click',
+    };
+    const interestType = interestTypeMap[eventType];
+    if (interestType) {
+      const interestEvent: {
+        type: string;
+        productId?: string;
+        categoryId?: string;
+        keyword?: string;
+        section?: string;
+        position?: number;
+      } = { type: interestType };
+      if (data.productId) interestEvent.productId = data.productId;
+      if (data.categoryId) interestEvent.categoryId = data.categoryId;
+      if (interestType === 'search' && data.searchTerm) {
+        interestEvent.keyword = data.searchTerm.trim();
+      }
+      if (interestType === 'recommendation_click' && data.meta) {
+        if (typeof data.meta.section === 'string') interestEvent.section = data.meta.section;
+        if (typeof data.meta.position === 'number') interestEvent.position = data.meta.position;
+      }
+      if (interestEvent.productId || interestEvent.categoryId || interestEvent.keyword) {
+        await trackingApi.trackInterestBatch([interestEvent]).catch(() => {
+          // Non-blocking
+        });
+      }
+    }
   } catch {
     // Non-blocking
   }
@@ -205,8 +241,8 @@ export function useBehaviorTracking() {
     trackRecommendationImpression: (tab: string, productIds: string[]) =>
       sendBehaviorEvent('recommendation_impression', { meta: { tab, productIds } }),
 
-    trackRecommendationClick: (productId: string, tab: string, position: number) =>
-      sendBehaviorEvent('recommendation_clicked', { productId, meta: { tab, position } }),
+    trackRecommendationClick: (productId: string, section: string, position: number) =>
+      sendBehaviorEvent('recommendation_click', { productId, meta: { section, position } }),
 
     getSignals: getLocalBehaviorSignals,
     clearSignals: clearLocalBehaviorSignals,

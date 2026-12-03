@@ -185,6 +185,7 @@ export const productsApi = {
     page?: number;
     limit?: number;
     search?: string;
+    onlyInStock?: boolean;
   }) => {
     const query = new URLSearchParams();
     if (params?.category && params.category !== 'all') query.set('category', params.category);
@@ -194,7 +195,8 @@ export const productsApi = {
     if (params?.page) query.set('page', params.page.toString());
     if (params?.limit) query.set('limit', params.limit.toString());
     if (params?.search) query.set('q', params.search);
-    
+    if (params?.onlyInStock) query.set('onlyInStock', 'true');
+
     const qs = query.toString();
     return api.get<ApiResponse<any[]>>(`/products/catalog${qs ? `?${qs}` : ''}`);
   },
@@ -210,6 +212,11 @@ export const productsApi = {
 
   getProductOutfit: (id: string) =>
     api.get<ApiResponse<any>>(`/products/${id}/outfit`),
+
+  getProductRecommendations: (id: string, limit: number = 10) =>
+    api.get<ApiResponse<{ mode: 'personalized' | 'guest'; products: any[]; source?: string }>>(
+      `/products/${id}/recommendations?limit=${limit}`
+    ),
 
   checkAvailability: (productId: string) =>
     api.get<ApiResponse<{ available: boolean; stock: number }>>(`/products/${productId}/availability`),
@@ -291,14 +298,70 @@ export const paymentsApi = {
 // ============================================================================
 // VOUCHERS APIs
 // ============================================================================
+export interface PublicVoucherItem {
+  _id: string;
+  code: string;
+  title?: string;
+  name?: string;
+  description?: string;
+  type?: 'percent' | 'fixed' | 'freeship';
+  voucherType?: 'order' | 'shipping' | 'product';
+  discountType?: 'percentage' | 'fixed';
+  value?: number;
+  discountValue?: number;
+  maxDiscount?: number;
+  maxDiscountAmount?: number;
+  minOrder?: number;
+  minOrderValue?: number;
+  startAt?: string;
+  startDate?: string;
+  endAt?: string;
+  endDate?: string;
+  usageLimit?: number;
+  totalQuantity?: number;
+  usedCount?: number;
+  usedQuantity?: number;
+  remainingUses?: number;
+  remainingQuantity?: number;
+  perUserLimit?: number;
+  isPublic?: boolean;
+  active?: boolean;
+}
+
+export interface ValidateVoucherResult {
+  voucherId: string;
+  code: string;
+  name: string;
+  title?: string;
+  type?: 'percent' | 'fixed' | 'freeship';
+  discountType: 'percentage' | 'fixed';
+  discountValue: number;
+  discountAmount: number;
+  voucherType: 'order' | 'shipping' | 'product';
+  maxDiscountAmount?: number;
+  minOrderValue?: number;
+  finalTotal: number;
+}
+
 export const vouchersApi = {
-  getVouchers: () => api.get<ApiResponse<any[]>>('/vouchers'),
-  getMyVouchers: () => api.get<ApiResponse<any[]>>('/vouchers/wallet'),
+  getPublicHomeVouchers: () => api.get<ApiResponse<PublicVoucherItem[]>>('/vouchers/public'),
+  getVouchers: () => api.get<ApiResponse<PublicVoucherItem[]>>('/vouchers'),
+  getMyVouchers: (status?: string) =>
+    api.get<ApiResponse<any[]>>(
+      status ? `/vouchers/wallet?status=${encodeURIComponent(status)}` : '/vouchers/wallet'
+    ),
   saveVoucher: (voucherId: string) => api.post<ApiResponse<any>>('/vouchers/claim', { voucherId }),
-  applyVoucher: (code: string, orderTotal: number) =>
-    api.post<ApiResponse<{ discountAmount: number; finalTotal: number }>>('/vouchers/validate', {
+  applyVoucher: (
+    code: string,
+    subtotal: number,
+    shippingFee?: number,
+    items?: Array<{ product_id: string; variant_id?: string | null; quantity: number; price: number }>
+  ) =>
+    api.post<ApiResponse<ValidateVoucherResult>>('/vouchers/validate', {
       code,
-      orderTotal,
+      subtotal,
+      ...(shippingFee !== undefined ? { shippingFee } : {}),
+      ...(items ? { items } : {}),
     }),
 };
 
@@ -479,6 +542,7 @@ export const salesApi = {
           saleEndAt: string;
         }>;
         serverTime: string;
+        endsAt: string | null;
       }>
     >('/sales/active'),
 };
@@ -596,6 +660,17 @@ export const trackingApi = {
 
   trackBatch: (events: Record<string, unknown>[]) =>
     api.post<ApiResponse<{ processed: number }>>('/events/batch', { events }),
+
+  trackInterestBatch: (
+    events: Array<{
+      type: string;
+      productId?: string;
+      categoryId?: string;
+      keyword?: string;
+      section?: string;
+      position?: number;
+    }>
+  ) => api.post<{ accepted: number }>('/events', events),
 
   getSearchHistory: () =>
     api.get<ApiResponse<{ keywords: string[] }>>('/search/history'),

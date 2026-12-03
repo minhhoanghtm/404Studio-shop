@@ -12,6 +12,7 @@ import { ProductHeroSection } from './components/ProductHeroSection';
 import { ProductStoryDeckSection } from './components/ProductStoryDeckSection';
 import {
   CompleteTheLookSection,
+  ProductRecommendationsSection,
 } from './components/discovery';
 import { AlertCircle, ShoppingBag } from 'lucide-react';
 import { useBehaviorTracking } from '@/shared/tracking/useBehaviorTracking';
@@ -410,6 +411,11 @@ export const ProductDetailPage: React.FC = () => {
           SECTION 3: AI OUTFIT SUGGESTIONS ("Các sản phẩm phối đồ gợi ý")
           ========================================================================= */}
       <CompleteTheLookSection key={`outfit-${product.id}`} currentProduct={product} />
+
+      {/* =========================================================================
+          SECTION 4: PRODUCT RECOMMENDATIONS ("Sản phẩm bạn có thể thích")
+          ========================================================================= */}
+      <ProductRecommendationsSection key={`rec-${product.id}`} currentProduct={product} />
 
     </div>
   );
