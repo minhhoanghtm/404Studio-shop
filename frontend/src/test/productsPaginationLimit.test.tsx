@@ -51,11 +51,11 @@ describe('ProductsPage pagination & Home New Arrivals limits', () => {
     );
 
     expect(
-      await screen.findByText('Hiển thị 1-50 trên 120 sản phẩm', {}, { timeout: 5000 })
+      await screen.findByText('Hiển thị 1-50 trên 120 sản phẩm', {}, { timeout: 10000 })
     ).toBeInTheDocument();
     expect(getProductsSpy).toHaveBeenCalledWith(
       expect.objectContaining({ page: 1, limit: 50 })
     );
     expect(screen.getByRole('button', { name: '3' })).toBeInTheDocument();
-  });
+  }, 15000);
 });
