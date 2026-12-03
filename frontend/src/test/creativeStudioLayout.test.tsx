@@ -62,7 +62,7 @@ describe('Admin Layout & Creative Studio 1-Page Fit Suite', () => {
     );
 
     const child = screen.getByTestId('full-height-child');
-    const scrollContainer = child.parentElement;
+    const scrollContainer = child.parentElement?.parentElement;
     expect(scrollContainer).toBeDefined();
     expect(scrollContainer?.className).toContain('overflow-y-auto');
     expect(scrollContainer?.className).toContain('p-2');

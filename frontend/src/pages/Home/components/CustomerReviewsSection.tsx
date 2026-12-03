@@ -392,7 +392,7 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
     (progress: number) => {
       if (ringCount === 0) return;
 
-      const vw = typeof window !== 'undefined' ? stageRef.current?.clientWidth || document.documentElement.clientWidth || 1440 : 1440;
+      const vw = typeof window !== 'undefined' ? stageRef.current?.clientWidth || document.documentElement.clientWidth || window.innerWidth || 1440 : 1440;
       const vh = typeof window !== 'undefined' ? window.innerHeight || 900 : 900;
       const mobileViewport = vw < 768;
       const rxPx = vw * (mobileViewport ? MOBILE_ELLIPSE_RX_VW : DESKTOP_ELLIPSE_RX_VW);

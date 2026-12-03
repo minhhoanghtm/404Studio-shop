@@ -3,16 +3,19 @@ import Campaign from "../modules/campaigns/campaign.model.js";
 import CampaignProduct from "../modules/campaigns/campaignProduct.model.js";
 import { Product } from "../modules/products/product.model.js";
 
-const { LOCAL_DEV_MONGO_URI: uri } = process.env;
+const { LOCAL_DEV_MONGO_URI: uri, STOREFRONT_URL } = process.env;
 const slug = "atelier-flash-sale-local";
 
 if (!uri || !/^mongodb:\/\/(localhost|127\.0\.0\.1):\d+\/[\w-]+(?:\?.*)?$/.test(uri)) {
   throw new Error("LOCAL_DEV_MONGO_URI must identify a loopback MongoDB and an explicit database.");
 }
+if (!STOREFRONT_URL) {
+  throw new Error("STOREFRONT_URL env is required.");
+}
 
 try {
   await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
-  const api = await fetch("http://127.0.0.1:5173/api/products/catalog?limit=4");
+  const api = await fetch(`${STOREFRONT_URL.replace(/\/$/, "")}/api/products/catalog?limit=4`);
   const { data } = await api.json();
   const ids = data?.products?.map((product) => product._id) ?? [];
   if (!ids.length || await Product.countDocuments({ _id: { $in: ids } }) !== ids.length) {

@@ -234,7 +234,7 @@ export const PinnedCategoryHorizontalSection: React.FC = () => {
           <span data-testid="category-active-counter" className="text-xs tracking-widest tabular-nums">
             {HORIZONTAL_CATEGORIES[index].num} / 06
           </span>
-          <Link to="/products" className="text-sm underline underline-offset-4">Xem tất cả sản phẩm</Link>
+          <Link to="/products" data-testid="category-card-view-all" className="text-sm underline underline-offset-4">Xem tất cả sản phẩm</Link>
         </div>
       </div>
       <div ref={track} className="av-stairs-track">

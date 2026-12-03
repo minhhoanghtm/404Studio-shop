@@ -258,35 +258,35 @@ describe('CustomerReviewsSection Elliptical Orbit', () => {
     const rx = 1440 * DESKTOP_ELLIPSE_RX_VW;
     const vh = 900;
 
-    // Front card at progress = 0: x = 0, d = 1, y = 0, scale = 1, opacity = 1, zIndex = 100, tilt = 0
+    // Front card at progress = 0: x = 0, d = 1, y = 0, scale = 1.15, opacity = 1, zIndex = 100, tilt = 0
     const front = computeEllipseCardFrame(0, 8, 0, rx, vh);
     expect(front.x).toBeCloseTo(0, 4);
     expect(front.d).toBeCloseTo(1, 4);
     expect(front.y).toBeCloseTo(0, 4);
-    expect(front.scale).toBeCloseTo(1, 4);
+    expect(front.scale).toBeCloseTo(1.15, 4);
     expect(front.opacity).toBeCloseTo(1, 4);
     expect(front.zIndex).toBe(100);
     expect(front.rotateYDeg).toBeCloseTo(0, 4);
     expect(front.isFrontCandidate).toBe(true);
 
-    // Right-most card (slot 2 of 8 => θ = π/2): x = +rx, d = 0.5, scale = 0.775, tilt = -12deg
+    // Right-most card (slot 2 of 8 => θ = π/2): x = +rx, d = 0.5, scale = 0.6625, tilt = -12deg
     const rightExtreme = computeEllipseCardFrame(2, 8, 0, rx, vh);
     expect(rightExtreme.x).toBeCloseTo(rx, 2);
     expect(rightExtreme.d).toBeCloseTo(0.5, 4);
     expect(rightExtreme.y).toBeCloseTo(-0.5 * 0.05 * vh, 2);
-    expect(rightExtreme.scale).toBeCloseTo(0.775, 4);
-    expect(rightExtreme.opacity).toBeCloseTo(0.625, 4);
+    expect(rightExtreme.scale).toBeCloseTo(0.6625, 4);
+    expect(rightExtreme.opacity).toBeCloseTo(1, 4);
     expect(rightExtreme.zIndex).toBe(50);
     expect(rightExtreme.rotateYDeg).toBeCloseTo(-MAX_CARD_TILT_DEG, 4);
     expect(rightExtreme.isFrontCandidate).toBe(false);
 
-    // Back card (slot 4 of 8 => θ = π): x = 0, d = 0, y = -5vh, scale = 0.55, opacity = 0.25, zIndex = 0
+    // Back card (slot 4 of 8 => θ = π): x = 0, d = 0, y = -5vh, scale = 0.5, opacity = 1, zIndex = 0
     const back = computeEllipseCardFrame(4, 8, 0, rx, vh);
     expect(back.x).toBeCloseTo(0, 2);
     expect(back.d).toBeCloseTo(0, 4);
     expect(back.y).toBeCloseTo(-0.05 * vh, 2);
-    expect(back.scale).toBeCloseTo(0.55, 4);
-    expect(back.opacity).toBeCloseTo(0.25, 4);
+    expect(back.scale).toBeCloseTo(0.5, 4);
+    expect(back.opacity).toBeCloseTo(1, 4);
     expect(back.zIndex).toBe(0);
     expect(back.isFrontCandidate).toBe(false);
 
@@ -302,11 +302,11 @@ describe('CustomerReviewsSection Elliptical Orbit', () => {
     expect(slot0AfterFullTurn.d).toBeCloseTo(1, 4);
   });
 
-  it('pins desktop section with GSAP ScrollTrigger, shows text only on front card, and cleans up on unmount', async () => {
+  it('renders unpinned desktop ellipse orbit, shows text only on front card, and navigates on click/ArrowRight', async () => {
     const { unmount } = await renderLoadedSection();
 
     const stage = screen.getByTestId('reviews-carousel-stage');
-    expect(stage).toHaveAttribute('data-pinned-mode', 'true');
+    expect(stage).toHaveAttribute('data-pinned-mode', 'false');
     expect(stage).toHaveAttribute('data-ring-count', '8');
     expect(stage).toHaveAttribute('data-autoplay-active', 'false');
 
@@ -331,27 +331,25 @@ describe('CustomerReviewsSection Elliptical Orbit', () => {
       expect(Number(img.getAttribute('height'))).toBeGreaterThan(0);
     });
 
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
     const dots = screen.getAllByTestId('reviews-progress-dot');
     expect(dots).toHaveLength(MOCK_REVIEWS.length);
     expect(dots[0]).toHaveAttribute('data-active', 'true');
 
-    const stGlobal = (window as any).ScrollTrigger;
-    expect(stGlobal.getById('customer-reviews-orbit')).toBeTruthy();
-
-    // Clicking a side card on desktop smoothly scrolls via Lenis when available
-    const lenisScrollTo = vi.fn();
-    (window as any).lenis = { scrollTo: lenisScrollTo, isScrolling: false, reset: vi.fn() };
+    // Clicking a side card advances the orbit smoothly
     fireEvent.click(cards[1]);
-    expect(lenisScrollTo).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ROTATION_MS + 50);
+    });
+    expect(stage).toHaveAttribute('data-active-slot', '1');
 
-    // ArrowRight also scrolls smoothly to next card snap position
-    const section = screen.getByTestId('section-customer-reviews');
-    fireEvent.keyDown(section, { key: 'ArrowRight' });
-    expect(lenisScrollTo).toHaveBeenCalledTimes(2);
+    // ArrowRight advances to next card
+    fireEvent.keyDown(stage, { key: 'ArrowRight' });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ROTATION_MS + 50);
+    });
+    expect(stage).toHaveAttribute('data-active-slot', '2');
 
     unmount();
-    expect(stGlobal.getById('customer-reviews-orbit')).toBeFalsy();
   });
 
   it('uses unpinned 38vw ellipse on mobile (<768px) with 4s autoplay, pause on touch/hidden, and click navigation', async () => {
