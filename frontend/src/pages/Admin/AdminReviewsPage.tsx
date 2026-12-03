@@ -72,10 +72,10 @@ interface AdminReviewItem {
   moderatedAt?: string;
 }
 
-type TabType = 'pending' | 'approved' | 'featured' | 'rejected';
+type TabType = 'all' | 'featured';
 
 export const AdminReviewsPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<TabType>('pending');
+  const [activeTab, setActiveTab] = useState<TabType>('all');
   const [reviews, setReviews] = useState<AdminReviewItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -84,10 +84,8 @@ export const AdminReviewsPage: React.FC = () => {
 
   // Tab counters
   const [counts, setCounts] = useState({
-    pending: 0,
-    approved: 0,
+    all: 0,
     featured: 0,
-    rejected: 0,
   });
 
   // Action modals state
@@ -131,11 +129,14 @@ export const AdminReviewsPage: React.FC = () => {
       const filterParams: any = { limit: 100 };
       if (activeTab === 'featured') {
         filterParams.featured = true;
-      } else {
-        filterParams.status = activeTab;
       }
 
-      const res = await reviewsApi.getAdminReviews(filterParams);
+      const [res, allRes, featuredRes] = await Promise.all([
+        reviewsApi.getAdminReviews(filterParams),
+        reviewsApi.getAdminReviews({ limit: 1 }),
+        reviewsApi.getAdminReviews({ featured: true, limit: 1 }),
+      ]);
+
       const data = res?.data || res;
       const list = data?.reviews || (Array.isArray(data) ? data : []);
 
@@ -145,20 +146,9 @@ export const AdminReviewsPage: React.FC = () => {
       }
 
       setReviews(list);
-
-      // 2. Fetch counts for all tabs in background
-      const [pendingRes, approvedRes, featuredRes, rejectedRes] = await Promise.allSettled([
-        reviewsApi.getAdminReviews({ status: 'pending', limit: 1 }),
-        reviewsApi.getAdminReviews({ status: 'approved', limit: 1 }),
-        reviewsApi.getAdminReviews({ featured: true, limit: 1 }),
-        reviewsApi.getAdminReviews({ status: 'rejected', limit: 1 }),
-      ]);
-
       setCounts({
-        pending: pendingRes.status === 'fulfilled' ? pendingRes.value?.data?.pagination?.total ?? (pendingRes.value?.data?.reviews?.length || 0) : 0,
-        approved: approvedRes.status === 'fulfilled' ? approvedRes.value?.data?.pagination?.total ?? (approvedRes.value?.data?.reviews?.length || 0) : 0,
-        featured: featuredRes.status === 'fulfilled' ? featuredRes.value?.data?.pagination?.total ?? (featuredRes.value?.data?.reviews?.length || 0) : 0,
-        rejected: rejectedRes.status === 'fulfilled' ? rejectedRes.value?.data?.pagination?.total ?? (rejectedRes.value?.data?.reviews?.length || 0) : 0,
+        all: allRes?.data?.pagination?.total ?? list.length,
+        featured: featuredRes?.data?.pagination?.total ?? 0,
       });
     } catch (err: any) {
       addToast({
@@ -273,18 +263,9 @@ export const AdminReviewsPage: React.FC = () => {
     }
   };
 
-  // Moderation Action: Pin / Unpin to Homepage
+  // Pin / Unpin Featured Action
   const handleToggleFeatured = async (item: AdminReviewItem) => {
-    // Rule: Chỉ cho ghim đánh giá đã duyệt và đã đồng ý hiển thị
     if (!item.featured) {
-      if (item.status !== 'approved') {
-        addToast({
-          type: 'error',
-          title: 'Không thể ghim lên trang chủ',
-          message: 'Chỉ có thể ghim đánh giá đã được phê duyệt.',
-        });
-        return;
-      }
       if (!item.consentToDisplay) {
         addToast({
           type: 'error',
@@ -419,18 +400,16 @@ export const AdminReviewsPage: React.FC = () => {
 
   return (
     <AdminLayout
-      title="Kiểm Duyệt Đánh Giá Khách Hàng"
-      subtitle="Thẩm định chất lượng nhận xét, hình ảnh thực tế và điều phối hiển thị trang chủ Haute Couture"
+      title="Quản Lý Đánh Giá & Ghim Nổi Bật"
+      subtitle="Đánh giá của khách hàng được hiển thị tự động; quản trị viên chỉ ghim các đánh giá nổi bật lên trang chủ"
     >
       <div className="space-y-6">
         {/* ================= TOP TABS BAR ================= */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
           <div className="flex flex-wrap items-center gap-2">
             {[
-              { id: 'pending', label: 'Chờ duyệt', count: counts.pending, color: 'text-amber-500' },
-              { id: 'approved', label: 'Đã duyệt', count: counts.approved, color: 'text-emerald-500' },
-              { id: 'featured', label: 'Nổi bật (Trang chủ)', count: `${counts.featured}/8`, color: 'text-[var(--accent)]', icon: Sparkles },
-              { id: 'rejected', label: 'Đã từ chối', count: counts.rejected, color: 'text-rose-500' },
+              { id: 'all', label: 'Tất cả đánh giá', count: counts.all, color: 'text-[var(--text)]' },
+              { id: 'featured', label: 'Ghim nổi bật (Trang chủ)', count: `${counts.featured}/8`, color: 'text-[var(--accent)]', icon: Sparkles },
             ].map((tab) => {
               const isActive = activeTab === tab.id;
               const Icon = (tab as any).icon;
@@ -771,7 +750,7 @@ export const AdminReviewsPage: React.FC = () => {
                       <span>{item.staffNote ? 'Sửa Ghi Chú' : 'Ghi Chú'}</span>
                     </button>
 
-                    {/* Right: Moderation Actions (Approve, Reject, Pin/Unpin) */}
+                    {/* Right: Pin/Unpin Featured Action */}
                     <div className="flex items-center gap-2">
                       {/* Pin/Unpin Button */}
                       <button
@@ -782,7 +761,7 @@ export const AdminReviewsPage: React.FC = () => {
                           item.featured
                             ? 'Bỏ ghim khỏi trang chủ'
                             : !canBeFeatured
-                            ? 'Chỉ có thể ghim đánh giá ĐÃ DUYỆT và ĐÃ ĐỒNG Ý hiển thị trên website'
+                            ? 'Cần có sự đồng ý hiển thị từ khách hàng để ghim nổi bật'
                             : 'Ghim lên danh sách nổi bật trang chủ (Tối đa 8 mục)'
                         }
                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all text-xs font-medium cursor-pointer border ${
@@ -801,36 +780,10 @@ export const AdminReviewsPage: React.FC = () => {
                         ) : (
                           <>
                             <Pin className="w-3.5 h-3.5" />
-                            <span>Ghim Trang Chủ</span>
+                            <span>Ghim Nổi Bật</span>
                           </>
                         )}
                       </button>
-
-                      {/* Reject button */}
-                      {!isRejected && (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenRejectModal(item)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                          title="Từ chối đánh giá này"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                          <span>Từ Chối</span>
-                        </button>
-                      )}
-
-                      {/* Approve button */}
-                      {!isApproved && (
-                        <button
-                          type="button"
-                          onClick={() => handleApprove(item)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium transition-colors cursor-pointer shadow-sm"
-                          title="Phê duyệt đánh giá để hiển thị công khai"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Duyệt</span>
-                        </button>
-                      )}
                     </div>
                   </div>
                 </div>

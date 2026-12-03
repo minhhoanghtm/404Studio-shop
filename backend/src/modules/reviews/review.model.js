@@ -40,7 +40,7 @@ const ReviewSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: ["pending", "approved", "rejected", "hidden"],
-      default: "pending",
+      default: "approved",
       index: true,
     },
     featured: {

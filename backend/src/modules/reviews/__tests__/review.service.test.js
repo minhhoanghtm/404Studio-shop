@@ -247,7 +247,7 @@ describe("Review Service & Security Suite", () => {
       });
     });
 
-    test("Successfully creates review with status 'pending' when user purchased in delivered order", async () => {
+    test("Successfully creates review with status 'approved' when user purchased in delivered order", async () => {
       jest.spyOn(Review, "countDocuments").mockResolvedValue(1);
       jest.spyOn(Product, "exists").mockResolvedValue({ _id: productId });
       jest.spyOn(Order, "findById").mockReturnValue({
@@ -259,6 +259,7 @@ describe("Review Service & Security Suite", () => {
       });
       jest.spyOn(OrderItem, "exists").mockResolvedValue({ _id: "item-1" });
       jest.spyOn(Review, "findOne").mockResolvedValue(null);
+      jest.spyOn(Review, "updateProductRating").mockResolvedValue(undefined);
 
       const createdDoc = {
         _id: "new-review-1",
@@ -268,7 +269,7 @@ describe("Review Service & Security Suite", () => {
         rating: 5,
         comment: "Chất len cực kỳ mềm mượt!",
         images: ["/uploads/reviews/sample.webp"],
-        status: "pending",
+        status: "approved",
         featured: false,
         featuredOrder: 0,
         consentToDisplay: true,
@@ -286,7 +287,7 @@ describe("Review Service & Security Suite", () => {
       });
 
       expect(result).toBeDefined();
-      expect(result.status).toBe("pending");
+      expect(result.status).toBe("approved");
       expect(result.rating).toBe(5);
       expect(result.consentToDisplay).toBe(true);
     });

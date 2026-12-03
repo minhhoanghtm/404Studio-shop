@@ -195,13 +195,14 @@ class ReviewService {
       rating,
       comment: sanitizedComment,
       images: processedImages,
-      status: "pending",
+      status: "approved",
       featured: false,
       featuredOrder: 0,
       consentToDisplay: true,
       staffNote: null,
     });
 
+    await Review.updateProductRating(productObjectId);
     return newReview;
   }
 
@@ -236,12 +237,12 @@ class ReviewService {
 
     const filter = {
       product: new mongoose.Types.ObjectId(resolvedProductId),
-      status: "approved",
+      status: { $in: ["approved", "pending"] },
     };
 
     const [reviews, total] = await Promise.all([
       Review.find(filter)
-        .sort({ createdAt: -1 })
+        .sort({ featured: -1, featuredOrder: 1, createdAt: -1 })
         .skip(skip)
         .limit(limit)
         .populate("user", "fullName avatar avatar_url")
@@ -255,6 +256,7 @@ class ReviewService {
       rating: rev.rating,
       comment: rev.comment,
       images: rev.images || [],
+      featured: Boolean(rev.featured),
       consentToDisplay: rev.consentToDisplay,
       createdAt: rev.createdAt,
       user: sanitizeUserForPublic(rev.user),
@@ -422,10 +424,10 @@ class ReviewService {
     if (updateData.featured !== undefined) {
       const isFeatured = Boolean(updateData.featured);
       if (isFeatured) {
-        const currentStatus = updateData.status || review.status;
-        if (currentStatus !== "approved") {
-          throw createError("Chỉ có thể ghim đánh giá đã được phê duyệt lên trang chủ.", 400, "CANNOT_FEATURE_UNAPPROVED");
+        if (review.status === "rejected" || review.status === "hidden") {
+          throw createError("Không thể ghim đánh giá đã ẩn hoặc bị từ chối.", 400, "CANNOT_FEATURE_UNAPPROVED");
         }
+        review.status = "approved";
         if (!review.consentToDisplay) {
           throw createError("Đánh giá chưa có sự đồng ý hiển thị (consentToDisplay) từ khách hàng, không thể ghim.", 400, "CONSENT_REQUIRED_FOR_FEATURED");
         }

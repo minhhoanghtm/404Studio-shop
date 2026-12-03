@@ -1001,34 +1001,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
       >
         <EdgeProgressRail activeStep={4} />
         <div className="av-s2-card-shell">
-          <div className="av-s2-grid">
-            <div className="av-s2-media-col">
-              <div className="av-s2-media-reveal">
-                <div className="av-s2-media-parallax">
-                  <div
-                    className="av-s2-media-crop"
-                    style={
-                      blockMedia[4].cropScale > 1
-                        ? { transform: `scale(${blockMedia[4].cropScale})` }
-                        : undefined
-                    }
-                  >
-                    <img
-                      src={blockMedia[4].src}
-                      alt={`Chi tiết chế tác & phom dáng ${product.name}`}
-                      width={900}
-                      height={1125}
-                      loading="lazy"
-                      decoding="async"
-                      onLoad={scheduleRefresh}
-                      style={{ objectPosition: blockMedia[4].objectPosition }}
-                      className="av-s2-media-img"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="av-s2-content-col av-s2-review-content">
+          <div className="av-s2-content-col av-s2-review-content w-full max-w-5xl mx-auto">
             <div className="space-y-5">
               <div className="space-y-2">
                 <span className="av-s2-bg-num" aria-hidden="true">05</span>
@@ -1069,7 +1042,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                     </div>
                     <p className="text-[11px] font-mono text-[var(--text-muted)] mt-1">
                       {reviewStats.total > 0
-                        ? `${reviewStats.total} đánh giá đã duyệt`
+                        ? `${reviewStats.total} đánh giá`
                         : 'Chưa có đánh giá'}
                     </p>
                   </div>
@@ -1322,8 +1295,6 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
               )}
             </div>
           </div>
-        </div>
-
         </div>
 
         {/* Review Submission Modal (lazy loaded when opened) */}
