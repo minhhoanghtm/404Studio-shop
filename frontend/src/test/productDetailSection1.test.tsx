@@ -21,6 +21,7 @@ vi.mock('@/pages/ProductDetail/components/ProductStoryDeckSection', () => ({
 vi.mock('@/pages/ProductDetail/components/discovery', () => ({
   CompleteTheLookSection: () => <div />,
   ProductRecentlyViewedSection: () => <div />,
+  ProductRecommendationsSection: () => <div />,
 }));
 
 const makeProduct = (overrides: Partial<Product> = {}): Product => ({

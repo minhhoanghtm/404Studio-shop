@@ -1,18 +1,18 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { jest, beforeEach, describe, expect, it } from "@jest/globals";
 import mongoose from "mongoose";
 
 const mockRedisStore = new Map();
 const mockRedis = {
-  get: vi.fn(async (key) => mockRedisStore.get(key) ?? null),
-  set: vi.fn(async (key, val) => {
+  get: jest.fn(async (key) => mockRedisStore.get(key) ?? null),
+  set: jest.fn(async (key, val) => {
     mockRedisStore.set(key, val);
     return "OK";
   }),
-  del: vi.fn(async (...keys) => {
+  del: jest.fn(async (...keys) => {
     for (const k of keys) mockRedisStore.delete(k);
     return keys.length;
   }),
-  scanStream: vi.fn(({ match }) => {
+  scanStream: jest.fn(({ match }) => {
     const prefix = String(match || "").replace(/\*$/, "");
     const matched = [...mockRedisStore.keys()].filter((k) => k.startsWith(prefix));
     return (async function* () {
@@ -21,18 +21,18 @@ const mockRedis = {
   }),
 };
 
-vi.mock("../../../configs/redis.js", () => ({
+jest.unstable_mockModule("../../../configs/redis.js", () => ({
   getRedisConnection: () => mockRedis,
 }));
 
-vi.mock("../../campaigns/pricing.service.js", () => ({
+jest.unstable_mockModule("../../campaigns/pricing.service.js", () => ({
   default: {
-    resolvePricesForProducts: vi.fn(async (items) => items),
+    resolvePricesForProducts: jest.fn(async (items) => items),
   },
 }));
 
-vi.mock("../productStats.service.js", () => ({
-  enrichProductsForResponse: vi.fn(async (items) => items),
+jest.unstable_mockModule("../productStats.service.js", () => ({
+  enrichProductsForResponse: jest.fn(async (items) => items),
 }));
 
 const oid = (n) => new mongoose.Types.ObjectId(String(n).padStart(24, "0"));
@@ -77,9 +77,9 @@ let mockInterestProfile = null;
 let mockOrders = [];
 let mockOrderItems = [];
 
-vi.mock("../product.model.js", () => ({
+jest.unstable_mockModule("../product.model.js", () => ({
   Product: {
-    findById: vi.fn((id) => ({
+    findById: jest.fn((id) => ({
       populate: () => ({
         select: () => ({
           lean: async () =>
@@ -87,7 +87,7 @@ vi.mock("../product.model.js", () => ({
         }),
       }),
     })),
-    find: vi.fn((query) => {
+    find: jest.fn((query) => {
       const nin = new Set((query?._id?.$nin || []).map(String));
       const filtered = catalogProducts.filter((p) => !nin.has(String(p._id)) && p.is_active);
       return {
@@ -105,16 +105,16 @@ vi.mock("../product.model.js", () => ({
   },
 }));
 
-vi.mock("../../orders/order.model.js", () => ({
+jest.unstable_mockModule("../../orders/order.model.js", () => ({
   Order: {
-    find: vi.fn(() => ({
+    find: jest.fn(() => ({
       select: () => ({
         lean: async () => mockOrders,
       }),
     })),
   },
   OrderItem: {
-    find: vi.fn(() => ({
+    find: jest.fn(() => ({
       select: () => ({
         lean: async () => mockOrderItems,
       }),
@@ -122,21 +122,35 @@ vi.mock("../../orders/order.model.js", () => ({
   },
 }));
 
-vi.mock("../../tracking/interest.service.js", async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    UserInterest: {
-      findById: vi.fn(() => ({
-        lean: async () => mockInterestProfile,
-      })),
-    },
-  };
-});
+jest.unstable_mockModule("../../tracking/interest.service.js", () => ({
+  UserInterest: {
+    findById: jest.fn(() => ({
+      lean: async () => mockInterestProfile,
+    })),
+  },
+  combineInterest: (actorId, profiles, at) => {
+    const first = profiles.find(Boolean);
+    return first ? { ...first, actorId, updatedAt: at } : null;
+  },
+  cookieConsent: (req) => {
+    try {
+      const c = JSON.parse(req?.cookies?.atelier_privacy_consent || "null");
+      return Boolean(c && c.p === 1);
+    } catch {
+      return false;
+    }
+  },
+  visitorId: () => null,
+  invalidateAllProductRecCache: async () => {
+    for (const key of [...mockRedisStore.keys()]) {
+      if (key.startsWith("product:rec:")) mockRedisStore.delete(key);
+    }
+  },
+}));
 
-import { getProductDetailRecommendations } from "../productRecommendations.service.js";
-import { invalidateAllProductRecCache } from "../../tracking/interest.service.js";
-import { PRIVACY_POLICY_VERSION } from "../../../common/constants/privacyPolicy.js";
+const { getProductDetailRecommendations } = await import("../productRecommendations.service.js");
+const { invalidateAllProductRecCache } = await import("../../tracking/interest.service.js");
+const { PRIVACY_POLICY_VERSION } = await import("../../../common/constants/privacyPolicy.js");
 
 describe("productRecommendations.service", () => {
   beforeEach(() => {
@@ -144,7 +158,6 @@ describe("productRecommendations.service", () => {
     mockInterestProfile = null;
     mockOrders = [];
     mockOrderItems = [];
-    // Pre-populate outfit Redis cache so OUTFIT_ID must be excluded
     mockRedisStore.set(
       `product:outfit:${CURRENT_ID}`,
       JSON.stringify({ items: [{ product: { _id: String(OUTFIT_ID) } }] })
