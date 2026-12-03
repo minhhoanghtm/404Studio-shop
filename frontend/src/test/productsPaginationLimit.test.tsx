@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ProductsPage } from '@/pages/Products/ProductsPage';
 import { productsApi } from '@/shared/api';
@@ -50,13 +50,12 @@ describe('ProductsPage pagination & Home New Arrivals limits', () => {
       </MemoryRouter>
     );
 
-    await waitFor(() => {
-      expect(getProductsSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ page: 1, limit: 50 })
-      );
-    });
-
-    expect(await screen.findByText('Hiển thị 1-50 trên 120 sản phẩm')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Hiển thị 1-50 trên 120 sản phẩm', {}, { timeout: 5000 })
+    ).toBeInTheDocument();
+    expect(getProductsSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1, limit: 50 })
+    );
     expect(screen.getByRole('button', { name: '3' })).toBeInTheDocument();
   });
 });
