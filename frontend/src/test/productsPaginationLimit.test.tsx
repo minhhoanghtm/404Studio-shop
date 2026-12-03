@@ -22,6 +22,7 @@ const makeBackendItems = (count: number) =>
 
 describe('ProductsPage pagination & Home New Arrivals limits', () => {
   beforeEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
