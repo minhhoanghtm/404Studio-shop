@@ -484,6 +484,7 @@ describe("Limited-Time Sale Feature Tests (Sale có hạn)", () => {
 
       expect(first.campaign.name).toBe("Sale Sắp Kết Thúc");
       expect(first.campaign.saleEndAt).toBe(nearEnd.toISOString());
+      expect(first.endsAt).toBe(nearEnd.toISOString());
       expect(first.serverTime).toBe(now.toISOString());
       expect(first.products).toHaveLength(8);
       expect(first.products[0]).toMatchObject({
@@ -508,6 +509,7 @@ describe("Limited-Time Sale Feature Tests (Sale có hạn)", () => {
       const second = await saleService.getActiveSale(laterNow);
       expect(Campaign.find).toHaveBeenCalledTimes(1);
       expect(second.serverTime).toBe(laterNow.toISOString());
+      expect(second.endsAt).toBe(nearEnd.toISOString());
       expect(second.campaign.remainingSeconds).toBe(1500);
     });
 

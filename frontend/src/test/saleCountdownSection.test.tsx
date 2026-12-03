@@ -125,7 +125,7 @@ describe('SaleCountdownSection', () => {
     });
   });
 
-  it('shows "Bắt đầu sau" when saleStartAt is in the future relative to serverTime', async () => {
+  it('does not render a scheduled sale before saleStartAt according to serverTime', async () => {
     const serverNow = new Date('2026-12-03T10:00:00.000Z');
     const saleStartAt = new Date('2026-12-03T11:00:00.000Z');
     const saleEndAt = new Date('2026-12-03T14:00:00.000Z');
@@ -160,15 +160,14 @@ describe('SaleCountdownSection', () => {
       },
     } as any);
 
-    render(
+    const { container } = render(
       <MemoryRouter>
         <SaleCountdownSection />
       </MemoryRouter>
     );
 
-    expect(await screen.findByText('Bắt đầu sau')).toBeInTheDocument();
-    expect(screen.getByTestId('sale-countdown-clock').getAttribute('aria-label')).toContain(
-      'Bắt đầu sau'
-    );
+    await waitFor(() => {
+      expect(container.querySelector('[data-testid="section-sale-countdown"]')).toBeNull();
+    });
   });
 });

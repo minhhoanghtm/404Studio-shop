@@ -11,6 +11,10 @@ export interface SaleProductItem {
   productId: string;
   _id: string;
   variantId?: string | null;
+  defaultVariantId?: string | null;
+  defaultColor?: string | null;
+  defaultColorHex?: string | null;
+  defaultSize?: string | null;
   name: string;
   slug: string;
   image?: string | null;
@@ -124,9 +128,8 @@ const AnimatedDigit: React.FC<{
       )}
       <span
         key={current}
-        className={`av-sale-digit ${previous !== null ? 'av-sale-digit--enter' : ''} ${
-          highlight ? 'text-[#D6B067]' : ''
-        }`}
+        className={`av-sale-digit ${previous !== null ? 'av-sale-digit--enter' : ''} ${highlight ? 'text-[#D6B067]' : ''
+          }`}
       >
         {current}
       </span>
@@ -161,12 +164,14 @@ const CountdownUnit: React.FC<{
 export const SaleCountdownSection: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+  const hideTimerRef = useRef<number | null>(null);
+  const addedTimerRef = useRef<number | null>(null);
+  const expiryAnnouncedRef = useRef(false);
 
   const [loading, setLoading] = useState(true);
   const [campaign, setCampaign] = useState<SaleCampaignMeta | null>(null);
   const [products, setProducts] = useState<SaleProductItem[]>([]);
   const [isFadingOut, setIsFadingOut] = useState(false);
-  const [isHidden, setIsHidden] = useState(false);
 
   // Server clock anchoring (immune to client system clock changes)
   const serverAnchorMsRef = useRef<number>(Date.now());
@@ -211,6 +216,48 @@ export const SaleCountdownSection: React.FC = () => {
     }
     return Date.now() + offsetAnchorMsRef.current;
   }, []);
+
+  const clearSale = useCallback(() => {
+    setCampaign(null);
+    setProducts([]);
+    setPhase('ended');
+    setIsFadingOut(false);
+  }, []);
+
+  const scheduleSaleHide = useCallback(
+    (announceExpiry: boolean) => {
+      if (announceExpiry && !expiryAnnouncedRef.current) {
+        expiryAnnouncedRef.current = true;
+        window.dispatchEvent(new CustomEvent('atelier:sale-expired'));
+      }
+
+      if (hideTimerRef.current !== null) {
+        window.clearTimeout(hideTimerRef.current);
+        hideTimerRef.current = null;
+      }
+
+      if (reducedMotion) {
+        clearSale();
+        return;
+      }
+
+      setIsFadingOut(true);
+      setPhase('ended');
+      hideTimerRef.current = window.setTimeout(() => {
+        clearSale();
+        hideTimerRef.current = null;
+      }, 460);
+    },
+    [clearSale, reducedMotion]
+  );
+
+  useEffect(
+    () => () => {
+      if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current);
+      if (addedTimerRef.current !== null) window.clearTimeout(addedTimerRef.current);
+    },
+    []
+  );
 
   const computeRemaining = useCallback(
     (camp: SaleCampaignMeta | null): { parts: TimeParts; nextPhase: 'upcoming' | 'active' | 'ended' } => {
@@ -263,42 +310,30 @@ export const SaleCountdownSection: React.FC = () => {
           ? payload.products
           : [];
 
-        if (!nextCampaign || nextProducts.length === 0) {
-          if (isInitial) {
-            setCampaign(null);
-            setProducts([]);
-            setIsHidden(true);
-          } else {
-            // Smooth fade out when an active sale ends
-            setPhase('ended');
-            setRemaining(splitSeconds(0));
-            setIsFadingOut(true);
-            window.dispatchEvent(new CustomEvent('atelier:sale-expired'));
-            window.setTimeout(() => {
-              setCampaign(null);
-              setProducts([]);
-              setIsHidden(true);
-            }, 460);
-          }
+        const computed = computeRemaining(nextCampaign);
+        if (!nextCampaign || nextProducts.length === 0 || computed.nextPhase === 'ended') {
+          if (isInitial) clearSale();
+          else scheduleSaleHide(true);
           return;
         }
 
-        setIsHidden(false);
+        if (hideTimerRef.current !== null) {
+          window.clearTimeout(hideTimerRef.current);
+          hideTimerRef.current = null;
+        }
+        expiryAnnouncedRef.current = false;
         setIsFadingOut(false);
         setCampaign(nextCampaign);
         setProducts(nextProducts);
-        const computed = computeRemaining(nextCampaign);
         setRemaining(computed.parts);
         setPhase(computed.nextPhase);
       } catch {
-        if (isInitial) {
-          setIsHidden(true);
-        }
+        if (isInitial) clearSale();
       } finally {
         if (isInitial) setLoading(false);
       }
     },
-    [computeRemaining]
+    [clearSale, computeRemaining, scheduleSaleHide]
   );
 
   // Initial fetch
@@ -308,7 +343,6 @@ export const SaleCountdownSection: React.FC = () => {
 
   // Re-sync every 60s & when tab becomes visible again
   useEffect(() => {
-    if (isHidden) return;
     const syncTimer = window.setInterval(() => {
       void fetchActiveSale(false);
     }, 60_000);
@@ -324,7 +358,7 @@ export const SaleCountdownSection: React.FC = () => {
       window.clearInterval(syncTimer);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [fetchActiveSale, isHidden]);
+  }, [fetchActiveSale]);
 
   // Observe section visibility: tick countdown ONLY while visible in viewport
   useEffect(() => {
@@ -346,27 +380,29 @@ export const SaleCountdownSection: React.FC = () => {
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [loading, isHidden]);
+  }, [loading, campaign, phase]);
 
   // 1-second tick loop (pauses when off-screen, cleans up on unmount)
   useEffect(() => {
-    if (!campaign || !isInView || isHidden || phase === 'ended') return;
+    if (!campaign || !isInView || phase === 'ended') return;
     let expiryFetched = false;
 
     const tick = () => {
       const { parts, nextPhase } = computeRemaining(campaign);
       setRemaining(parts);
-      setPhase(nextPhase);
       if (nextPhase === 'ended' && !expiryFetched) {
         expiryFetched = true;
+        scheduleSaleHide(true);
         void fetchActiveSale(false);
+        return;
       }
+      setPhase(nextPhase);
     };
 
     tick();
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
-  }, [campaign, isInView, isHidden, phase, computeRemaining, fetchActiveSale]);
+  }, [campaign, isInView, phase, computeRemaining, fetchActiveSale, scheduleSaleHide]);
 
   // Slow auto-scroll carousel when > 4 products (pauses on hover/focus/reduced-motion)
   useEffect(() => {
@@ -402,14 +438,14 @@ export const SaleCountdownSection: React.FC = () => {
   const handleQuickAdd = async (item: SaleProductItem) => {
     const ok = await addItem({
       productId: item.productId || item._id,
-      variantId: item.variantId || item.productId || item._id,
+      variantId: item.defaultVariantId || item.variantId || undefined,
       productSlug: item.slug,
       name: item.name,
       price: item.salePrice,
       quantity: 1,
-      selectedColor: 'Mặc định',
-      selectedColorHex: '#1A1A17',
-      selectedSize: 'M',
+      selectedColor: item.defaultColor || 'Mặc định',
+      selectedColorHex: item.defaultColorHex || '#1A1A17',
+      selectedSize: item.defaultSize || 'M',
       image: toWebpUrl(item.image),
     });
 
@@ -420,40 +456,15 @@ export const SaleCountdownSection: React.FC = () => {
         title: 'Đã thêm vào giỏ hàng',
         message: `${item.name} — ${formatCurrency(item.salePrice)}`,
       });
-      window.setTimeout(() => {
+      if (addedTimerRef.current !== null) window.clearTimeout(addedTimerRef.current);
+      addedTimerRef.current = window.setTimeout(() => {
         setAddedId((prev) => (prev === item.productId ? null : prev));
+        addedTimerRef.current = null;
       }, 1800);
     }
   };
 
-  if (isHidden) return null;
-
-  // Loading skeleton state
-  if (loading) {
-    return (
-      <section
-        ref={sectionRef}
-        data-testid="section-sale-countdown"
-        aria-label="Ưu đãi giới hạn"
-        className="av-sale-section w-full bg-[#151412] text-[#FAF8F3] flex items-center"
-      >
-        <div className="w-full max-w-[1360px] mx-auto px-5 sm:px-8 lg:px-12 py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-4 space-y-5">
-            <div className="h-12 w-3/4 rounded bg-white/10 animate-pulse" />
-            <div className="h-4 w-5/6 rounded bg-white/10 animate-pulse" />
-            <div className="h-20 w-full rounded bg-white/10 animate-pulse" />
-          </div>
-          <div className="lg:col-span-8 grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="aspect-[3/4] rounded-[6px] bg-white/10 animate-pulse" />
-            ))}
-          </div>
-        </div>
-      </section>
-    );
-  }
-
-  if (!campaign || products.length === 0) return null;
+  if (loading || !campaign || products.length === 0) return null;
 
   const isUnderOneHour = phase === 'active' && remaining.totalSeconds > 0 && remaining.totalSeconds < 3600;
   const isCarousel = products.length > 4;
@@ -463,53 +474,41 @@ export const SaleCountdownSection: React.FC = () => {
       ref={sectionRef}
       data-testid="section-sale-countdown"
       aria-labelledby="sale-countdown-heading"
-      className={`av-sale-section relative w-full bg-[#151412] text-[#FAF8F3] overflow-hidden flex items-center transition-opacity duration-500 ${
-        isFadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
-      }`}
+      className={`av-sale-section relative w-full bg-[#151412] text-[#FAF8F3] overflow-hidden ${isFadingOut ? 'is-fading-out -translate-y-2' : ''
+        }`}
     >
-      <div className="w-full max-w-[1360px] mx-auto px-5 sm:px-8 lg:px-12 py-6 lg:py-[clamp(20px,3vh,40px)]">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
-          {/* LEFT (~35% = 4 cols): Serif Title, 1-line description, 4-box Countdown, CTA */}
-          <div className="lg:col-span-4 space-y-[clamp(14px,2.2vh,26px)]">
-            <div className="space-y-2">
-              <span className="inline-block text-[10px] font-mono uppercase tracking-[0.26em] text-[#C69E52]">
-                {phase === 'upcoming'
-                  ? 'Bắt đầu sau'
-                  : phase === 'ended'
-                  ? 'Đã kết thúc'
-                  : 'ATELIER PRIVILEGE · LIMITED TIME'}
-              </span>
+      <div className="av-sale-section-inner">
+        <div className="w-full max-w-[1360px] mx-auto px-5 sm:px-8 lg:px-12 py-12 lg:py-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+            {/* LEFT (~35% = 4 cols): Serif Title, 1-line description, 4-box Countdown, CTA */}
+            <div className="lg:col-span-4 space-y-[clamp(14px,2.2vh,26px)]">
+              <div className="space-y-2">
+                <span className="inline-block text-[10px] font-mono uppercase tracking-[0.26em] text-[#C69E52]">
+                  {phase === 'upcoming' ? 'Bắt đầu sau' : 'ATELIER PRIVILEGE · LIMITED TIME'}
+                </span>
 
-              <MaskHeading
-                as="h2"
-                id="sale-countdown-heading"
-                lines={titleLines}
-                className="section-title--compact font-serif font-light text-[#FAF8F3]"
-              />
+                <MaskHeading
+                  as="h2"
+                  id="sale-countdown-heading"
+                  lines={titleLines}
+                  className="section-title--compact font-serif font-light text-[#FAF8F3]"
+                />
 
-              <p className="section-subtitle text-[13px] sm:text-[14px] text-[#B8B1A6] leading-relaxed">
-                {campaign.description ||
-                  'Ưu đãi đặc quyền dành riêng cho những thiết kế tuyển chọn.'}
-              </p>
-            </div>
+                <p className="section-subtitle text-[13px] sm:text-[14px] text-[#B8B1A6] leading-relaxed">
+                  {campaign.description ||
+                    'Ưu đãi đặc quyền dành riêng cho những thiết kế tuyển chọn.'}
+                </p>
+              </div>
 
-            {/* 4-Box Countdown Clock */}
-            <div
-              role="timer"
-              aria-live="off"
-              aria-label={formatReadableRemaining(remaining, phase)}
-              data-testid="sale-countdown-clock"
-              className={`av-sale-clock-wrap ${
-                hasEntered || reducedMotion ? 'is-entered' : ''
-              }`}
-            >
-              {phase === 'ended' ? (
-                <div className="py-4 px-5 rounded-[8px] border border-white/15 bg-white/[0.03] inline-flex items-center gap-2">
-                  <span className="font-serif text-xl text-[#D6B067] tracking-wide">
-                    Đã kết thúc
-                  </span>
-                </div>
-              ) : (
+              {/* 4-Box Countdown Clock */}
+              <div
+                role="timer"
+                aria-live="off"
+                aria-label={formatReadableRemaining(remaining, phase)}
+                data-testid="sale-countdown-clock"
+                className={`av-sale-clock-wrap ${hasEntered || reducedMotion ? 'is-entered' : ''
+                  }`}
+              >
                 <div className="av-sale-clock-grid">
                   <CountdownUnit
                     label="Ngày"
@@ -536,123 +535,121 @@ export const SaleCountdownSection: React.FC = () => {
                     highlight={isUnderOneHour}
                   />
                 </div>
-              )}
+              </div>
+
+              {/* CTA */}
+              <div>
+                <Link
+                  to="/products?sort=price-asc"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#FAF8F3] text-[#151412] text-xs font-mono uppercase tracking-[0.16em] font-semibold hover:bg-[#D6B067] transition-colors"
+                >
+                  <span>Xem tất cả ưu đãi</span>
+                  <ArrowUpRight className="w-4 h-4 stroke-[1.6]" aria-hidden="true" />
+                </Link>
+              </div>
             </div>
 
-            {/* CTA */}
-            <div>
-              <Link
-                to="/products?sort=price-asc"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#FAF8F3] text-[#151412] text-xs font-mono uppercase tracking-[0.16em] font-semibold hover:bg-[#D6B067] transition-colors"
-              >
-                <span>Xem tất cả ưu đãi</span>
-                <ArrowUpRight className="w-4 h-4 stroke-[1.6]" aria-hidden="true" />
-              </Link>
-            </div>
-          </div>
-
-          {/* RIGHT (~65% = 8 cols): 3-4 cards grid OR horizontal auto-scrolling carousel if > 4 */}
-          <div
-            className="lg:col-span-8"
-            onMouseEnter={() => setIsCarouselPaused(true)}
-            onMouseLeave={() => setIsCarouselPaused(false)}
-            onFocusCapture={() => setIsCarouselPaused(true)}
-            onBlurCapture={() => setIsCarouselPaused(false)}
-          >
+            {/* RIGHT (~65% = 8 cols): 3-4 cards grid OR horizontal auto-scrolling carousel if > 4 */}
             <div
-              ref={trackRef}
-              className={`av-sale-cards-track ${
-                isCarousel ? 'av-sale-cards-track--carousel' : 'av-sale-cards-track--grid'
-              }`}
+              className="lg:col-span-8"
+              onMouseEnter={() => setIsCarouselPaused(true)}
+              onMouseLeave={() => setIsCarouselPaused(false)}
+              onFocusCapture={() => setIsCarouselPaused(true)}
+              onBlurCapture={() => setIsCarouselPaused(false)}
             >
-              {products.map((item, idx) => {
-                const showLowStock =
-                  typeof item.saleStock === 'number' &&
-                  item.saleStock > 0 &&
-                  item.saleStock <= 10;
-                const stockPct = showLowStock
-                  ? Math.min(100, Math.max(12, Math.round((item.saleStock! / 10) * 100)))
-                  : 0;
-                const isJustAdded = addedId === item.productId;
+              <div
+                ref={trackRef}
+                className={`av-sale-cards-track ${isCarousel ? 'av-sale-cards-track--carousel' : 'av-sale-cards-track--grid'
+                  }`}
+              >
+                {products.map((item, idx) => {
+                  const showLowStock =
+                    typeof item.saleStock === 'number' &&
+                    item.saleStock > 0 &&
+                    item.saleStock <= 10;
+                  const stockPct = showLowStock
+                    ? Math.min(100, Math.max(12, Math.round((item.saleStock! / 10) * 100)))
+                    : 0;
+                  const isJustAdded = addedId === item.productId;
 
-                return (
-                  <article
-                    key={item.productId || item._id}
-                    style={{ '--sale-stagger': `${idx * 100}ms` } as React.CSSProperties}
-                    className={`av-sale-card group ${
-                      hasEntered || reducedMotion ? 'is-entered' : ''
-                    }`}
-                  >
-                    <div className="av-sale-card-media">
-                      <Link
-                        to={`/products/${item.slug}`}
-                        className="block w-full h-full focus:outline-none"
-                      >
-                        <img
-                          src={toWebpUrl(item.image)}
-                          alt={item.name}
-                          width={600}
-                          height={800}
-                          loading="lazy"
-                          decoding="async"
-                          className="av-sale-card-img"
-                        />
-                      </Link>
+                  return (
+                    <article
+                      key={item.productId || item._id}
+                      style={{ '--sale-stagger': `${idx * 100}ms` } as React.CSSProperties}
+                      className={`av-sale-card group ${hasEntered || reducedMotion ? 'is-entered' : ''
+                        }`}
+                    >
+                      <div className="av-sale-card-media">
+                        <Link
+                          to={`/products/${item.slug}`}
+                          className="block w-full h-full focus:outline-none"
+                        >
+                          <img
+                            src={toWebpUrl(item.image)}
+                            alt={item.name}
+                            width={600}
+                            height={800}
+                            loading="lazy"
+                            decoding="async"
+                            className="av-sale-card-img"
+                          />
+                        </Link>
 
-                      {item.discountPercent > 0 && (
-                        <span className="av-sale-discount-badge">
-                          -{item.discountPercent}%
-                        </span>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={() => handleQuickAdd(item)}
-                        className="av-sale-quick-add"
-                      >
-                        {isJustAdded ? (
-                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                        ) : (
-                          <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
+                        {item.discountPercent > 0 && (
+                          <span className="av-sale-discount-badge">
+                            -{item.discountPercent}%
+                          </span>
                         )}
-                        <span>{isJustAdded ? 'Đã thêm' : 'Thêm nhanh'}</span>
-                      </button>
-                    </div>
 
-                    <div className="pt-2.5 space-y-1">
-                      <Link
-                        to={`/products/${item.slug}`}
-                        className="block text-[13px] font-medium text-[#FAF8F3] hover:text-[#D6B067] transition-colors truncate"
-                      >
-                        {item.name}
-                      </Link>
-
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-[15px] font-semibold text-[#D6B067] tabular-nums">
-                          {formatCurrency(item.salePrice)}
-                        </span>
-                        <span className="text-[11px] text-[#8E877D] line-through tabular-nums">
-                          {formatCurrency(item.price)}
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleQuickAdd(item)}
+                          className="av-sale-quick-add"
+                        >
+                          {isJustAdded ? (
+                            <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          ) : (
+                            <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
+                          )}
+                          <span>{isJustAdded ? 'Đã thêm' : 'Thêm nhanh'}</span>
+                        </button>
                       </div>
 
-                      {showLowStock && (
-                        <div className="pt-1 space-y-1">
-                          <div className="h-[2px] w-full rounded-full bg-white/10 overflow-hidden">
-                            <div
-                              className="h-full bg-[#C69E52] rounded-full"
-                              style={{ width: `${stockPct}%` }}
-                            />
-                          </div>
-                          <p className="text-[10px] font-mono text-[#B8B1A6]">
-                            còn {item.saleStock} sản phẩm
-                          </p>
+                      <div className="pt-2.5 space-y-1">
+                        <Link
+                          to={`/products/${item.slug}`}
+                          className="block text-[13px] font-medium text-[#FAF8F3] hover:text-[#D6B067] transition-colors truncate"
+                        >
+                          {item.name}
+                        </Link>
+
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-[15px] font-semibold text-[#D6B067] tabular-nums">
+                            {formatCurrency(item.salePrice)}
+                          </span>
+                          <span className="text-[11px] text-[#8E877D] line-through tabular-nums">
+                            {formatCurrency(item.price)}
+                          </span>
                         </div>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
+
+                        {showLowStock && (
+                          <div className="pt-1 space-y-1">
+                            <div className="h-[2px] w-full rounded-full bg-white/10 overflow-hidden">
+                              <div
+                                className="h-full bg-[#C69E52] rounded-full"
+                                style={{ width: `${stockPct}%` }}
+                              />
+                            </div>
+                            <p className="text-[10px] font-mono text-[#B8B1A6]">
+                              còn {item.saleStock} sản phẩm
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>

@@ -42,6 +42,7 @@ const formatCampaignMeta = (campaign, now = new Date()) => {
     startAt: startIso,
     endAt: endIso,
     priority: campaign.priority || 0,
+    isDemoSale: Boolean(campaign.isDemoSale),
     remainingSeconds,
   };
 };
@@ -91,6 +92,7 @@ class SaleService {
               return {
                 campaign: null,
                 products: [],
+                endsAt: null,
                 serverTime: currentNow.toISOString(),
               };
             }
@@ -105,6 +107,7 @@ class SaleService {
                 products: Array.isArray(parsed.products)
                   ? parsed.products.slice(0, MAX_ACTIVE_SALE_PRODUCTS)
                   : [],
+                endsAt: parsed.endsAt || parsed.campaign.saleEndAt,
                 serverTime: currentNow.toISOString(),
               };
             }
@@ -143,11 +146,11 @@ class SaleService {
         const productIds = [...new Set(cpDocs.map((cp) => String(cp.product_id)))];
         const dbProducts = productIds.length
           ? await Product.find({
-              _id: { $in: productIds },
-              is_active: { $ne: false },
-            })
-              .select("name slug image displayProduct new_price price stock")
-              .lean()
+            _id: { $in: productIds },
+            is_active: { $ne: false },
+          })
+            .select("name slug image displayProduct new_price price stock")
+            .lean()
           : [];
 
         const productMap = new Map(dbProducts.map((p) => [String(p._id), p]));
@@ -163,6 +166,9 @@ class SaleService {
           for (const cp of matchingCps) {
             const prod = productMap.get(String(cp.product_id));
             if (!prod) continue;
+            if (prod.stock !== undefined && prod.stock !== null && Number(prod.stock) <= 0) {
+              continue;
+            }
 
             const regularPrice = Number(prod.new_price ?? prod.price ?? 0);
             const salePrice = Number(cp.sale_price);
@@ -230,6 +236,9 @@ class SaleService {
 
     const validProductLevelItems = [];
     for (const prod of productLevelSales || []) {
+      if (prod.stock !== undefined && prod.stock !== null && Number(prod.stock) <= 0) {
+        continue;
+      }
       const regularPrice = Number(prod.new_price ?? prod.price ?? 0);
       const salePrice = Number(prod.salePrice);
       const startMs = prod.saleStartAt ? new Date(prod.saleStartAt).getTime() : NaN;
@@ -316,15 +325,61 @@ class SaleService {
       }
     }
 
+    let enrichedProducts = selected
+      ? selected.products.slice(0, MAX_ACTIVE_SALE_PRODUCTS)
+      : [];
+
+    if (enrichedProducts.length > 0 && mongoose.connection.readyState === 1) {
+      try {
+        const prodIds = [...new Set(enrichedProducts.map((p) => String(p.productId)))];
+        const variants = await ProductVariant.find({
+          product_id: { $in: prodIds },
+          is_active: { $ne: false },
+          stock: { $gt: 0 },
+        })
+          .sort({ position: 1, createdAt: 1 })
+          .select("_id product_id color color_code size stock")
+          .lean();
+
+        const firstByProduct = new Map();
+        const byVariantId = new Map();
+        for (const v of variants) {
+          byVariantId.set(String(v._id), v);
+          const pid = String(v.product_id);
+          if (!firstByProduct.has(pid)) {
+            firstByProduct.set(pid, v);
+          }
+        }
+
+        enrichedProducts = enrichedProducts.map((item) => {
+          const picked =
+            (item.variantId ? byVariantId.get(String(item.variantId)) : null) ||
+            firstByProduct.get(String(item.productId)) ||
+            null;
+          return {
+            ...item,
+            defaultVariantId: picked ? String(picked._id) : item.defaultVariantId || null,
+            defaultColor: picked?.color || item.defaultColor || null,
+            defaultColorHex: picked?.color_code || item.defaultColorHex || null,
+            defaultSize: picked?.size || item.defaultSize || null,
+          };
+        });
+      } catch (err) {
+        console.warn("[SaleService] Không thể nạp default variant cho /sales/active:", err.message);
+      }
+    }
+
     const resultPayload = selected
       ? {
-          campaign: selected.campaign,
-          products: selected.products.slice(0, MAX_ACTIVE_SALE_PRODUCTS),
-        }
+        campaign: selected.campaign,
+        products: enrichedProducts,
+        endsAt: selected.campaign.saleEndAt,
+      }
       : {
-          campaign: null,
-          products: [],
-        };
+        campaign: null,
+        products: [],
+        endsAt: null,
+      };
 
     if (redis) {
       try {
