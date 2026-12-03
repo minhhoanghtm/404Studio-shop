@@ -1,11 +1,53 @@
-import voucherService from "./voucher.service.js";
-import { successResponse, errorResponse } from "../../common/responses/index.js";
+import voucherService, { normalizeVoucherDto } from "./voucher.service.js";
+import { AppError } from "../../common/exceptions/AppError.js";
+import Category from "../categories/category.model.js";
 
-// USER CONTROLLERS
+const defaultShippingFeeForSubtotal = (subtotal) =>
+  subtotal >= 1000000 || subtotal === 0 ? 0 : 30000;
+
+// USER / PUBLIC CONTROLLERS
 
 export const getPublicVouchers = async (req, res, next) => {
   try {
-    const vouchers = await voucherService.getPublicVouchers();
+    const now = Date.now();
+    let vouchers = (await voucherService.getPublicVouchers()).filter((v) => Date.parse(v.endAt) > now);
+    const { type, scope, sort, page, limit } = req.query;
+    if (scope === "mine") {
+      if (!req.user?.userId) throw new AppError("Vui lòng đăng nhập để xem ví ưu đãi", 401);
+      const wallet = await voucherService.getUserWallet(req.user.userId, "CLAIMED");
+      vouchers = wallet.map((row) => normalizeVoucherDto(row.voucherId))
+        .filter((v) => v?.active && Date.parse(v.endAt) > now);
+    }
+    if (["percent", "fixed", "freeship"].includes(type)) vouchers = vouchers.filter((v) => v.type === type);
+    if (sort === "ending") vouchers.sort((a, b) => Date.parse(a.endAt) - Date.parse(b.endAt));
+    const pageSize = Math.min(50, Math.max(1, Number.parseInt(limit, 10) || 12));
+    const current = Math.max(1, Number.parseInt(page, 10) || 1);
+    const paginated = page !== undefined || limit !== undefined;
+    let data = paginated ? vouchers.slice((current - 1) * pageSize, current * pageSize) : vouchers;
+    if (paginated) {
+      const ids = [...new Set(data.flatMap((v) => (v.applicableCategories || []).map(String)))];
+      if (ids.length) {
+        const categories = await Category.find({ _id: { $in: ids } }).select("name").lean();
+        const names = new Map(categories.map((category) => [String(category._id), category.name]));
+        data = data.map((v) => ({
+          ...v,
+          categoryNames: (v.applicableCategories || []).map((id) => names.get(String(id))).filter(Boolean),
+        }));
+      }
+    }
+    return res.status(200).json({
+      success: true,
+      data,
+      ...(paginated && { pagination: { page: current, limit: pageSize, total: vouchers.length } }),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getHomepagePublicVouchers = async (req, res, next) => {
+  try {
+    const vouchers = await voucherService.getHomepagePublicVouchers();
     return res.status(200).json({
       success: true,
       data: vouchers,
@@ -18,7 +60,7 @@ export const getPublicVouchers = async (req, res, next) => {
 export const claimVoucher = async (req, res, next) => {
   try {
     const userId = req.user.userId;
-    const { voucherId } = req.body;
+    const voucherId = req.params.id || req.body?.voucherId;
 
     if (!voucherId) {
       return res.status(400).json({
@@ -42,7 +84,12 @@ export const getUserWallet = async (req, res, next) => {
   try {
     const userId = req.user.userId;
     const { status } = req.query; // Optional filter: CLAIMED, USED, EXPIRED
-    const wallet = await voucherService.getUserWallet(userId, status);
+    const wallet = (await voucherService.getUserWallet(userId)).flatMap((row) => {
+      const voucher = normalizeVoucherDto(row.voucherId);
+      if (!voucher) return [];
+      const displayStatus = row.status === "CLAIMED" && Date.parse(voucher.endAt) <= Date.now() ? "EXPIRED" : row.status;
+      return !status || status === displayStatus ? [{ ...row.toObject(), voucherId: voucher, status: displayStatus }] : [];
+    });
     return res.status(200).json({
       success: true,
       data: wallet,
@@ -52,31 +99,58 @@ export const getUserWallet = async (req, res, next) => {
   }
 };
 
+export const unsaveVoucher = async (req, res, next) => {
+  try {
+    await voucherService.unsaveVoucher(req.user.userId, req.params.id);
+    return res.sendStatus(204);
+  } catch (error) { next(error); }
+};
+
+export const getBestForCart = async (req, res, next) => {
+  try {
+    const raw = req.query.items;
+    if (raw !== undefined && (typeof raw !== "string" || raw.length > 12000)) throw new AppError("Giỏ hàng không hợp lệ", 400);
+    let items;
+    try { items = raw ? JSON.parse(raw) : []; }
+    catch { throw new AppError("Giỏ hàng không hợp lệ", 400); }
+    if (!Array.isArray(items)) throw new AppError("Giỏ hàng không hợp lệ", 400);
+    const data = await voucherService.getBestForCart(req.user?.userId || null, items);
+    return res.json({ success: true, data });
+  } catch (error) { next(error); }
+};
+
 export const validateVoucher = async (req, res, next) => {
   try {
-    const userId = req.user.userId;
-    const { code, subtotal, items, shippingFee } = req.body;
+    const userId = req.user?.userId || null;
+    const { code, subtotal, orderTotal, items, shippingFee } = req.body || {};
 
-    if (!code) {
+    if (!code || typeof code !== "string" || !code.trim()) {
       return res.status(400).json({
         success: false,
         message: "Mã giảm giá là bắt buộc",
       });
     }
 
-    if (subtotal === undefined || subtotal < 0) {
+    const rawAmount = subtotal !== undefined ? subtotal : orderTotal;
+    const resolvedSubtotal = Number(rawAmount);
+    if (rawAmount === undefined || rawAmount === null || Number.isNaN(resolvedSubtotal) || resolvedSubtotal < 0) {
       return res.status(400).json({
         success: false,
         message: "Tổng tiền đơn hàng không hợp lệ",
       });
     }
 
+    const resolvedShipping =
+      shippingFee !== undefined && shippingFee !== null
+        ? Math.max(0, Number(shippingFee) || 0)
+        : defaultShippingFeeForSubtotal(resolvedSubtotal);
+
     const validationResult = await voucherService.validateVoucher(
       userId,
       code,
-      subtotal,
-      items || [],
-      shippingFee || 0
+      resolvedSubtotal,
+      Array.isArray(items) ? items : [],
+      resolvedShipping
     );
     return res.status(200).json({
       success: true,
@@ -172,4 +246,3 @@ export const getDashboardStats = async (req, res, next) => {
     next(error);
   }
 };
-

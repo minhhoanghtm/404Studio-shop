@@ -5,6 +5,7 @@ import { ProductCard } from '../../../shared/components/ProductCard';
 import { productsApi } from '../../../shared/api';
 import { adaptBackendProduct } from '../../../shared/utils/productAdapter';
 import { Product } from '../../../shared/types';
+import { HOME_NEW_ARRIVALS_LIMIT } from '../../../shared/config/product.config';
 
 export const NewArrivals: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
@@ -13,7 +14,7 @@ export const NewArrivals: React.FC = () => {
     let cancelled = false;
     async function loadNewArrivals() {
       try {
-        const res = await productsApi.getProducts({ sort: 'newest', limit: 4 });
+        const res = await productsApi.getProducts({ sort: 'newest', limit: HOME_NEW_ARRIVALS_LIMIT, onlyInStock: true });
         if (cancelled) return;
         const rawList = Array.isArray(res.data)
           ? res.data
@@ -23,7 +24,7 @@ export const NewArrivals: React.FC = () => {
           ? res
           : [];
         if (rawList.length > 0) {
-          setProducts(rawList.map(adaptBackendProduct).slice(0, 4));
+          setProducts(rawList.map(adaptBackendProduct).slice(0, HOME_NEW_ARRIVALS_LIMIT));
         }
       } catch {
         // Safe fail

@@ -8,6 +8,7 @@ import { formatCurrency } from '../../../shared/utils/formatters';
 import { useCartStore } from '../../../shared/stores/useCartStore';
 import { AtelierImage } from '../../../shared/components/AtelierImage';
 import { ProductCard, ProductCardSkeleton } from '../../../shared/components/ProductCard';
+import { HOME_NEW_ARRIVALS_LIMIT } from '../../../shared/config/product.config';
 
 export const NewArrivalsSection: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
@@ -17,7 +18,7 @@ export const NewArrivalsSection: React.FC = () => {
   useEffect(() => {
     let active = true;
     productsApi
-      .getProducts({ sort: 'newest', limit: 5 })
+      .getProducts({ sort: 'newest', limit: HOME_NEW_ARRIVALS_LIMIT, onlyInStock: true })
       .then((res: any) => {
         if (!active) return;
         const list = res?.data?.products || res?.data || res?.items || [];

@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
+﻿import React, { useState, useEffect, useRef } from 'react';
+import { NavLink, Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
   Shirt,
@@ -42,7 +42,7 @@ interface AdminLayoutProps {
   fullHeight?: boolean;
 }
 
-export const AdminLayout: React.FC<AdminLayoutProps> = ({
+const AdminChrome: React.FC<AdminLayoutProps> = ({
   children,
   title = 'Bảng Điều Khiển Quản Trị',
   subtitle = 'Hệ Thống Vận Hành Atelier Vérité Haute Couture',
@@ -358,32 +358,26 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         </header>
 
         {/* Scrollable Content Body with Independent Scrollbar */}
-        {fullHeight ? (
-          <div
-            ref={contentScrollRef}
-            className="flex-1 min-h-0 min-w-0 overflow-y-auto flex flex-col p-2 sm:p-3 md:p-4 admin-content-scrollbar"
-            style={{ overscrollBehavior: 'contain', scrollbarGutter: 'stable' }}
+        {/* Single stable tree: toggling fullHeight must NOT remount children (would reset page state) */}
+        <div
+          ref={contentScrollRef}
+          className={
+            fullHeight
+              ? 'flex-1 min-h-0 min-w-0 overflow-y-auto flex flex-col p-2 sm:p-3 md:p-4 admin-content-scrollbar'
+              : 'flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain admin-content-scrollbar'
+          }
+          style={{ overscrollBehavior: 'contain', scrollbarGutter: 'stable' }}
+        >
+          <motion.div
+            key={location.pathname}
+            initial={prefersReducedMotion === false ? { opacity: 0, y: 8 } : false}
+            animate={{ opacity: 1, y: 0 }}
+            transition={prefersReducedMotion === false ? { duration: 0.38, ease: 'easeOut' } : { duration: 0 }}
+            className={fullHeight ? 'flex-1 min-h-0 flex flex-col' : 'p-4 sm:p-6 lg:p-8 min-h-full flex flex-col'}
           >
             {children}
-          </div>
-        ) : (
-          <div
-            ref={contentScrollRef}
-            className="flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain admin-content-scrollbar"
-            style={{ overscrollBehavior: 'contain', scrollbarGutter: 'stable' }}
-          >
-            <motion.div
-              key={location.pathname}
-              initial={prefersReducedMotion === false ? { opacity: 0, y: 8 } : false}
-              animate={{ opacity: 1, y: 0 }}
-              transition={prefersReducedMotion === false ? { duration: 0.38, ease: 'easeOut' } : { duration: 0 }}
-              className="p-4 sm:p-6 lg:p-8 min-h-full flex flex-col"
-            >
-              {children}
-            </motion.div>
-          </div>
-        )}
-      </main>
+          </motion.div>
+        </div>      </main>
 
       {/* Admin AI Copilot Right Sidebar (Accessible on any Admin page) */}
       <AdminAiSidebar />
@@ -395,4 +389,41 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       />
     </div>
   );
+};
+
+interface AdminShellConfig {
+  title?: string;
+  subtitle?: string;
+  fullHeight?: boolean;
+}
+
+const AdminShellContext = React.createContext<((cfg: AdminShellConfig) => void) | null>(null);
+
+/**
+ * Persistent shell used as a layout route: sidebar/topbar stay mounted across
+ * /admin/* navigation; only the <Outlet /> content re-renders.
+ */
+export const AdminShell: React.FC = () => {
+  const [config, setConfig] = React.useState<AdminShellConfig>({});
+  return (
+    <AdminShellContext.Provider value={setConfig}>
+      <AdminChrome {...config}>
+        <Outlet />
+      </AdminChrome>
+    </AdminShellContext.Provider>
+  );
+};
+
+/**
+ * Page-level wrapper. Inside AdminShell it only registers title/subtitle and
+ * renders children; standalone it renders the full chrome.
+ */
+export const AdminLayout: React.FC<AdminLayoutProps> = (props) => {
+  const setShellConfig = React.useContext(AdminShellContext);
+  const { title, subtitle, fullHeight } = props;
+  React.useEffect(() => {
+    setShellConfig?.({ title, subtitle, fullHeight });
+  }, [setShellConfig, title, subtitle, fullHeight]);
+  if (setShellConfig) return <>{props.children}</>;
+  return <AdminChrome {...props} />;
 };

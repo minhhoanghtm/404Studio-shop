@@ -1,5 +1,5 @@
 import React from 'react';
-import { useProductFilters } from './hooks/useProductFilters';
+import { usePaginatedProducts } from './hooks/usePaginatedProducts';
 import { ProductFilterBar } from './components/ProductFilterBar';
 import { ProductGrid } from './components/ProductGrid';
 
@@ -23,7 +23,8 @@ export const ProductsPage: React.FC = () => {
     paginatedProducts,
     isLoading,
     resetFilters,
-  } = useProductFilters();
+    listTopRef,
+  } = usePaginatedProducts();
 
   const getCategoryHeader = () => {
     switch (selectedCategory) {
@@ -104,6 +105,7 @@ export const ProductsPage: React.FC = () => {
           totalCount={totalCount}
         />
 
+        <div ref={listTopRef} className="scroll-mt-24">
         <ProductGrid
           products={paginatedProducts}
           currentPage={currentPage}
@@ -111,7 +113,9 @@ export const ProductsPage: React.FC = () => {
           onPageChange={setCurrentPage}
           onResetFilters={resetFilters}
           isLoading={isLoading}
+          totalCount={totalCount}
         />
+        </div>
       </div>
     </div>
   );

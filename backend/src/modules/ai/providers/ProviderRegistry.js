@@ -6,6 +6,8 @@ import FluxProvider from "./FluxProvider.js";
 import CloudflareWorkersAIProvider from "./CloudflareWorkersAIProvider.js";
 import PollinationsProvider from "./PollinationsProvider.js";
 import ComfyUIProvider from "./ComfyUIProvider.js";
+import OpenRouterProvider from "./OpenRouterProvider.js";
+import HuggingFaceProvider from "./HuggingFaceProvider.js";
 import { PROVIDER_STATUS } from "./BaseAIProvider.js";
 import AdminAiSettings from "../models/adminAiSettings.model.js";
 import openRouterModelRegistry from "./OpenRouterModelRegistry.js";
@@ -17,6 +19,7 @@ export class ProviderRegistry {
   }
 
   initDefaultProviders() {
+    this.register(new OpenRouterProvider());
     this.register(new OpenAIProvider());
     this.register(new GeminiProvider());
     this.register(new ClaudeProvider());
@@ -25,6 +28,7 @@ export class ProviderRegistry {
     this.register(new CloudflareWorkersAIProvider());
     this.register(new PollinationsProvider());
     this.register(new ComfyUIProvider());
+    this.register(new HuggingFaceProvider());
   }
 
   register(provider) {

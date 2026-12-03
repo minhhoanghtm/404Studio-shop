@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Product, ProductVariant } from '../../../shared/types';
-import { PRODUCTS } from '../../../shared/data/products';
 import { recommendationsApi, productsApi } from '../../../shared/api';
 import { useConsentStore } from '../../../shared/consent';
 import { getOrCreateAnonymousId } from '../../../shared/consent/ConsentStorage';
@@ -187,13 +186,11 @@ export function useHomeRecommendations(initialTab: RecommendationTab = 'for-you'
       if (currentTab === 'for-you') {
         // Tab 1: "Dành riêng cho quý khách"
         if (!hasPersonalizationConsent) {
-          // Without consent: strictly fallback to popular/curated collection
-          const popularList = rankProductsWithSignals(PRODUCTS, {
-            recentWeight: 0,
-            frequentWeight: 0,
-            popularityWeight: 0.6,
-            recencyWeight: 0.4,
-          }).slice(0, 8);
+          // Without consent: fetch popular/curated collection from backend API
+          const res: any = await productsApi.getProducts({ sort: 'popular', limit: 8 });
+          if (controller.signal.aborted) return;
+          const raw = res?.data?.products || res?.data || res;
+          const popularList = Array.isArray(raw) ? raw.map(adaptBackendProduct).slice(0, 8) : [];
 
           setProducts(popularList);
           setMode('popular');
@@ -231,84 +228,68 @@ export function useHomeRecommendations(initialTab: RecommendationTab = 'for-you'
                 timestamp: Date.now(),
               });
             } else {
-              // Fallback to client hybrid ranking with local signals
-              const ranked = rankProductsWithSignals(PRODUCTS).slice(0, 8);
-              setProducts(ranked);
-              setMode('personalized');
-              setAlgorithm('client_signals_hybrid_v1');
-              recommendationCache.set(cacheKey, {
-                products: ranked,
-                mode: 'personalized',
-                algorithm: 'client_signals_hybrid_v1',
-                timestamp: Date.now(),
-              });
+              setProducts([]);
+              setMode('popular');
+              setAlgorithm('backend_hybrid_v1');
             }
           } catch {
             if (controller.signal.aborted) return;
-            // Safe fallback on network failure
-            const ranked = rankProductsWithSignals(PRODUCTS).slice(0, 8);
-            setProducts(ranked);
+            setProducts([]);
             setMode('fallback');
-            setAlgorithm('offline_hybrid_fallback');
+            setAlgorithm('api_unavailable');
           }
         }
       } else if (currentTab === 'trending') {
         // Tab 2: "Kiểu dáng thịnh hành"
         try {
-          const res = await productsApi.getProducts({ sort: 'rating', limit: 8 });
+          const res: any = await productsApi.getProducts({ sort: 'rating', limit: 8 });
           if (controller.signal.aborted) return;
-          const raw = res.data || (res as any);
+          const raw = res?.data?.products || res?.data || res;
           if (Array.isArray(raw) && raw.length > 0) {
             const adapted = raw.map(adaptBackendProduct);
             setProducts(adapted);
           } else {
-            const trending = PRODUCTS.filter((p) => p.isTrending || p.isFeatured).slice(0, 8);
-            setProducts(trending.length > 0 ? trending : PRODUCTS.slice(0, 8));
+            setProducts([]);
           }
         } catch {
           if (controller.signal.aborted) return;
-          const trending = PRODUCTS.filter((p) => p.isTrending || p.isFeatured).slice(0, 8);
-          setProducts(trending.length > 0 ? trending : PRODUCTS.slice(0, 8));
+          setProducts([]);
         }
         setMode('popular');
         setAlgorithm('trending_curation');
       } else if (currentTab === 'new-arrivals') {
         // Tab 3: "Sản phẩm mới ra mắt"
         try {
-          const res = await productsApi.getProducts({ sort: 'newest', limit: 8 });
+          const res: any = await productsApi.getProducts({ sort: 'newest', limit: 8 });
           if (controller.signal.aborted) return;
-          const raw = res.data || (res as any);
+          const raw = res?.data?.products || res?.data || res;
           if (Array.isArray(raw) && raw.length > 0) {
             const adapted = raw.map(adaptBackendProduct);
             setProducts(adapted);
           } else {
-            const newest = PRODUCTS.filter((p) => p.isNewArrival).slice(0, 8);
-            setProducts(newest.length > 0 ? newest : PRODUCTS.slice(0, 8));
+            setProducts([]);
           }
         } catch {
           if (controller.signal.aborted) return;
-          const newest = PRODUCTS.filter((p) => p.isNewArrival).slice(0, 8);
-          setProducts(newest.length > 0 ? newest : PRODUCTS.slice(0, 8));
+          setProducts([]);
         }
         setMode('popular');
         setAlgorithm('new_arrivals_feed');
       } else if (currentTab === 'best-sellers') {
         // Tab 4: "Bán chạy nhất"
         try {
-          const res = await productsApi.getProducts({ sort: 'curated', limit: 8 });
+          const res: any = await productsApi.getProducts({ sort: 'curated', limit: 8 });
           if (controller.signal.aborted) return;
-          const raw = res.data || (res as any);
+          const raw = res?.data?.products || res?.data || res;
           if (Array.isArray(raw) && raw.length > 0) {
             const adapted = raw.map(adaptBackendProduct);
             setProducts(adapted);
           } else {
-            const best = PRODUCTS.filter((p) => p.badge?.includes('Bán chạy') || p.price > 40000000).slice(0, 8);
-            setProducts(best.length > 0 ? best : PRODUCTS.slice(0, 8));
+            setProducts([]);
           }
         } catch {
           if (controller.signal.aborted) return;
-          const best = PRODUCTS.filter((p) => p.badge?.includes('Bán chạy') || p.price > 40000000).slice(0, 8);
-          setProducts(best.length > 0 ? best : PRODUCTS.slice(0, 8));
+          setProducts([]);
         }
         setMode('popular');
         setAlgorithm('best_sellers_feed');
@@ -316,7 +297,7 @@ export function useHomeRecommendations(initialTab: RecommendationTab = 'for-you'
     } catch (err: any) {
       if (controller.signal.aborted) return;
       setError(err?.message || 'Không thể tải danh sách sản phẩm.');
-      setProducts(PRODUCTS.slice(0, 8));
+      setProducts([]);
       setMode('fallback');
     } finally {
       if (!controller.signal.aborted) {

@@ -1,10 +1,13 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import { Product } from '../../../shared/types';
 import { ProductCard, ProductCardSkeleton } from '../../../shared/components/ProductCard';
-import { QuickViewModal } from '../../../shared/components/QuickViewModal';
 import { EmptyState } from '../../../shared/components/StatePanel';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { vi } from '../../../shared/locales/vi/common';
+import { PRODUCTS_PAGE_SIZE } from '../../../shared/config/product.config';
+
+const QuickViewModal = lazy(() => import('../../../shared/components/QuickViewModal')
+  .then(({ QuickViewModal }) => ({ default: QuickViewModal })));
 
 interface ProductGridProps {
   products: Product[];
@@ -13,7 +16,17 @@ interface ProductGridProps {
   onPageChange: (page: number) => void;
   onResetFilters: () => void;
   isLoading?: boolean;
+  totalCount: number;
 }
+
+type PaginationItem = number | 'ellipsis';
+
+export const getPaginationItems = (currentPage: number, totalPages: number): PaginationItem[] => {
+  if (totalPages <= 7) return Array.from({ length: totalPages }, (_, index) => index + 1);
+  if (currentPage <= 4) return [1, 2, 3, 4, 5, 'ellipsis', totalPages];
+  if (currentPage >= totalPages - 3) return [1, 'ellipsis', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+  return [1, 'ellipsis', currentPage - 1, currentPage, currentPage + 1, 'ellipsis', totalPages];
+};
 
 export const ProductGrid: React.FC<ProductGridProps> = ({
   products,
@@ -22,6 +35,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
   onPageChange,
   onResetFilters,
   isLoading = false,
+  totalCount,
 }) => {
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
 
@@ -29,9 +43,9 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
     return (
       <div
         aria-label="Đang tải danh sách sản phẩm"
-        className="product-card-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6"
+        className="product-card-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5 lg:gap-6"
       >
-        {Array.from({ length: 8 }).map((_, idx) => (
+        {Array.from({ length: PRODUCTS_PAGE_SIZE }).map((_, idx) => (
           <ProductCardSkeleton key={`grid-skeleton-${idx}`} />
         ))}
       </div>
@@ -52,14 +66,18 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
 
   return (
     <div className="space-y-12">
-      <div className="product-card-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
+      <p className="font-mono av-num-tabular text-[11px] uppercase tracking-[0.12em] text-[var(--text-secondary)]" aria-live="polite">
+        Hiển thị {(currentPage - 1) * PRODUCTS_PAGE_SIZE + 1}-{Math.min(currentPage * PRODUCTS_PAGE_SIZE, totalCount)} trên {totalCount} sản phẩm
+      </p>
+      <div className="product-card-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5 lg:gap-6">
         {products.map((product, idx) => (
           <ProductCard
             key={product.id}
             product={product}
             priority={idx === 0}
-            scrollIndex={idx}
-            onQuickView={(p) => setQuickViewProduct(p)}
+            enableScrollImages={false}
+            onQuickView={setQuickViewProduct}
+            className="[content-visibility:auto] [contain-intrinsic-block-size:auto_330px]"
           />
         ))}
       </div>
@@ -78,7 +96,9 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           </button>
 
           <div className="flex items-center gap-1.5 text-xs font-mono">
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+            {getPaginationItems(currentPage, totalPages).map((page, index) => page === 'ellipsis' ? (
+              <span key={`ellipsis-${index}`} className="min-w-[28px] text-center text-[var(--text-muted)]" aria-hidden="true">…</span>
+            ) : (
               <button
                 key={page}
                 type="button"
@@ -106,11 +126,15 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
         </div>
       )}
 
-      <QuickViewModal
-        product={quickViewProduct}
-        isOpen={Boolean(quickViewProduct)}
-        onClose={() => setQuickViewProduct(null)}
-      />
+      {quickViewProduct && (
+        <Suspense fallback={null}>
+          <QuickViewModal
+            product={quickViewProduct}
+            isOpen
+            onClose={() => setQuickViewProduct(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

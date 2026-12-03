@@ -1,9 +1,32 @@
-import React, { useState } from 'react';
-import { SIZE_CHART } from '../../../shared/data/storeInfo';
+import React, { useEffect, useState } from 'react';
+import { supportInfoApi } from '../../../shared/api';
 import { Ruler } from 'lucide-react';
+
+interface SizeChartData {
+  women: Array<{ fr: number | string; us: number | string; bust: number | string; waist: number | string; hips: number | string }>;
+  men: Array<{ it: number | string; us: number | string; chest: number | string; waist: number | string; collar: number | string }>;
+}
 
 export const SizeGuideSection: React.FC = () => {
   const [activeGender, setActiveGender] = useState<'women' | 'men'>('women');
+  const [sizeChart, setSizeChart] = useState<SizeChartData>({ women: [], men: [] });
+
+  useEffect(() => {
+    let active = true;
+    supportInfoApi
+      .getInfo()
+      .then((res: any) => {
+        if (!active) return;
+        const chart = res?.data?.sizeChart || res?.sizeChart;
+        if (chart && Array.isArray(chart.women) && Array.isArray(chart.men)) {
+          setSizeChart(chart);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div id="size-guide" className="space-y-8 scroll-mt-28">
@@ -58,7 +81,7 @@ export const SizeGuideSection: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)] text-[var(--text)] font-mono">
-              {SIZE_CHART.women.map((row) => (
+              {sizeChart.women.map((row) => (
                 <tr key={row.fr} className="hover:bg-[var(--bg-alt)] transition-colors">
                   <td className="p-4 font-bold text-[var(--text)]">{row.fr}</td>
                   <td className="p-4 text-[var(--text-muted)]">{row.us}</td>
@@ -81,7 +104,7 @@ export const SizeGuideSection: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)] text-[var(--text)] font-mono">
-              {SIZE_CHART.men.map((row) => (
+              {sizeChart.men.map((row) => (
                 <tr key={row.it} className="hover:bg-[var(--bg-alt)] transition-colors">
                   <td className="p-4 font-bold text-[var(--text)]">{row.it}</td>
                   <td className="p-4 text-[var(--text-muted)]">{row.us}</td>

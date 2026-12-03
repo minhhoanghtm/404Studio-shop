@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { api } from '../../shared/api/client';
 import { AccountLayout } from './AccountLayout';
 import { useAuthStore } from '../../shared/stores/useAuthStore';
 import { useToastStore } from '../../shared/stores/useToastStore';
@@ -14,6 +15,13 @@ export const AccountSettingsPage: React.FC = () => {
 
   const [name, setName] = useState(user?.name || '');
   const [newsletterSubscribed, setNewsletterSubscribed] = useState(true);
+  const [saleReminders, setSaleReminders] = useState<Array<{ _id: string; name: string; startAt: string }>>([]);
+  useEffect(() => {
+    let active = true;
+    api.get<{ data: Array<{ _id: string; name: string; startAt: string }> }>('/sales/reminders')
+      .then(({ data }) => { if (active) setSaleReminders(data); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   const [clearingRecData, setClearingRecData] = useState(false);
 
   const handleClearRecommendationData = async () => {
@@ -63,6 +71,12 @@ export const AccountSettingsPage: React.FC = () => {
   return (
     <AccountLayout>
       <div className="space-y-12">
+        {saleReminders.length > 0 && <section aria-labelledby="account-sale-reminders" className="rounded-xl border border-[var(--border)] p-4">
+          <h2 id="account-sale-reminders" className="font-serif text-2xl">Lịch nhắc sale</h2>
+          <ul className="mt-2 space-y-2 text-sm">{saleReminders.map((entry) => <li key={entry._id}>
+            <strong>{entry.name}</strong> · <time dateTime={entry.startAt}>{new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(Date.parse(entry.startAt))}</time>
+          </li>)}</ul>
+        </section>}
         <div>
           <span className="text-[10px] font-mono uppercase tracking-ultra text-[var(--accent)]">
             CÀI ĐẶT BẢO MẬT & HỒ SƠ

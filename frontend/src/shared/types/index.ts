@@ -102,6 +102,9 @@ export interface Coupon {
   discountPercentage: number;
   description: string;
   minimumSpend?: number;
+  discountAmount?: number;
+  voucherType?: 'order' | 'shipping' | 'product' | string;
+  maxDiscountAmount?: number;
 }
 
 export interface ShippingAddress {

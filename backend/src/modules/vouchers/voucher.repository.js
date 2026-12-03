@@ -123,6 +123,12 @@ class VoucherRepository {
     return await VoucherUsage.find(query).lean();
   }
 
+  async countUsages(query = {}, options = {}) {
+    let q = VoucherUsage.countDocuments(query);
+    if (options.session) q = q.session(options.session);
+    return await q;
+  }
+
   async deleteOneUsage(query, options = {}) {
     return await VoucherUsage.deleteOne(query, options);
   }

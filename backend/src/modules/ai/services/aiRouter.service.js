@@ -47,6 +47,14 @@ export class AIRouter {
         imageGenerationSupported: true,
       },
       {
+        id: "huggingface",
+        envVars: ["HF_TOKEN", "HF_IMAGE_MODEL", "HF_INFERENCE_BASE_URL"],
+        keyPresent: Boolean(process.env.HF_TOKEN),
+        enabled: Boolean(process.env.HF_TOKEN),
+        modelConfigured: process.env.HF_IMAGE_MODEL || "stabilityai/stable-diffusion-xl-base-1.0",
+        imageGenerationSupported: true,
+      },
+      {
         id: "pollinations",
         envVars: ["POLLINATIONS_API_KEY", "POLLINATIONS_IMAGE_MODEL"],
         keyPresent: Boolean(process.env.POLLINATIONS_API_KEY),
@@ -152,7 +160,7 @@ export class AIRouter {
 
   async getImageCandidates({ requestedProvider = "auto" } = {}) {
     const policy = this.getImageRoutingPolicy();
-    const freePriority = ["comfyui", "cloudflare", "pollinations"];
+    const freePriority = ["comfyui", "cloudflare", "huggingface", "pollinations"];
     const paidPriority = ["openai", "gemini", "flux"];
     const requested = requestedProvider === "premium_paid" ? paidPriority : requestedProvider === "auto" ? freePriority : [requestedProvider];
     const priority = requestedProvider === "auto" && policy.allowPaidFallback ? [...freePriority, ...paidPriority] : requested;
@@ -262,8 +270,8 @@ export class AIRouter {
     // request on gateway models known to be unavailable or out of credit.
     const priority =
       requiredCapability === AI_CAPABILITIES.IMAGE_GENERATION
-        ? ["openai", "gemini", "flux"]
-        : ["openai", "gemini", "claude", "deepseek"];
+        ? ["comfyui", "cloudflare", "huggingface", "pollinations", "openai", "gemini", "flux"]
+        : ["openrouter", "gemini", "openai", "claude", "deepseek"];
 
     for (const pid of priority) {
       const p = providerRegistry.getProvider(pid);
@@ -275,8 +283,9 @@ export class AIRouter {
       }
     }
 
-    // Default to OpenAI or Gemini
-    const fallback = providerRegistry.getProvider("openai") || providerRegistry.getProvider("gemini");
+    // Return a deterministic adapter so the caller receives a sanitized
+    // NOT_CONFIGURED failure rather than a null dereference.
+    const fallback = providerRegistry.getProvider("openrouter") || providerRegistry.getProvider("gemini") || providerRegistry.getProvider("openai");
     return this._wrapProvider(fallback);
   }
 
@@ -319,10 +328,11 @@ export class AIRouter {
       }
 
       // Find alternative provider
-      const fallbackCandidates = ["gemini", "openai", "claude", "deepseek"].filter((id) => id !== primary.id);
+      const fallbackCandidates = ["openrouter", "gemini", "openai", "claude", "deepseek"].filter((id) => id !== primary.id);
       for (const altId of fallbackCandidates) {
         const altProvider = providerRegistry.getProvider(altId);
-        if (altProvider && (await altProvider.getStatus()) !== PROVIDER_STATUS.NOT_CONFIGURED) {
+        const altStatus = altProvider ? await altProvider.getStatus() : PROVIDER_STATUS.NOT_CONFIGURED;
+        if (altProvider && [PROVIDER_STATUS.CONNECTED, PROVIDER_STATUS.CONFIGURED_UNVERIFIED].includes(altStatus)) {
           try {
             console.log(`[AIRouter] Đang fallback sang provider: ${altProvider.id}...`);
             const fallbackResult = await altProvider.chat({ messages, tools });

@@ -1,4 +1,6 @@
 import voucherRepository from "./voucher.repository.js";
+import UserVoucher from "./userVoucher.model.js";
+import Voucher from "./voucher.model.js";
 import { AppError } from "../../common/exceptions/AppError.js";
 import mongoose from "mongoose";
 import Product from "../products/product.model.js";
@@ -11,6 +13,75 @@ import getRedisConnection from "../../configs/redis.js";
 import { ALLOW_VOUCHER_ON_SALE } from "../campaigns/campaign.constants.js";
 
 const PUBLIC_CACHE_KEY = "vouchers:public";
+const HOME_PUBLIC_CACHE_KEY = "vouchers:public:home";
+const HOME_PUBLIC_CACHE_TTL_SEC = 45;
+
+export function normalizeVoucherDto(raw) {
+  if (!raw) return raw;
+  const v = typeof raw.toObject === "function" ? raw.toObject() : raw;
+  const type =
+    v.voucherType === "shipping"
+      ? "freeship"
+      : v.discountType === "percentage"
+        ? "percent"
+        : "fixed";
+  const totalQuantity = Number(v.totalQuantity) || 0;
+  const usedQuantity = Number(v.usedQuantity) || 0;
+  const remainingFromUses = Math.max(0, totalQuantity - usedQuantity);
+  const remainingQuantity =
+    v.remainingQuantity !== undefined && v.remainingQuantity !== null
+      ? Math.max(0, Math.min(Number(v.remainingQuantity), remainingFromUses))
+      : remainingFromUses;
+
+  return {
+    ...v,
+    title: v.name,
+    type,
+    value: Number(v.discountValue) || 0,
+    maxDiscount: Number(v.maxDiscountAmount) || 0,
+    minOrder: Number(v.minOrderValue) || 0,
+    startAt: v.startDate,
+    endAt: v.endDate,
+    usageLimit: totalQuantity,
+    usedCount: usedQuantity,
+    remainingUses: remainingQuantity,
+    remainingQuantity,
+    perUserLimit: Math.max(1, Number(v.perUserLimit) || 1),
+    isPublic: v.isPublic !== false,
+    active: v.status === "ACTIVE",
+  };
+}
+
+function mapIncomingTypeFields(data = {}) {
+  const incomingType = typeof data.type === "string" ? data.type.trim().toLowerCase() : "";
+  if (incomingType === "freeship") {
+    const rawVal = data.discountValue !== undefined ? data.discountValue : data.value;
+    const numericVal = Number(rawVal);
+    if (!Number.isNaN(numericVal) && numericVal > 0) {
+      return { voucherType: "shipping", discountType: "fixed", discountValue: numericVal };
+    }
+    return { voucherType: "shipping", discountType: "percentage", discountValue: 100 };
+  }
+  if (incomingType === "percent" || incomingType === "percentage") {
+    return {
+      voucherType: data.voucherType || "order",
+      discountType: "percentage",
+      discountValue: data.discountValue !== undefined ? data.discountValue : data.value,
+    };
+  }
+  if (incomingType === "fixed") {
+    return {
+      voucherType: data.voucherType || "order",
+      discountType: "fixed",
+      discountValue: data.discountValue !== undefined ? data.discountValue : data.value,
+    };
+  }
+  return {
+    voucherType: data.voucherType,
+    discountType: data.discountType,
+    discountValue: data.discountValue !== undefined ? data.discountValue : data.value,
+  };
+}
 
 class VoucherService {
   /**
@@ -19,8 +90,8 @@ class VoucherService {
   async _invalidateCache() {
     try {
       const redis = getRedisConnection();
-      if (redis) {
-        await redis.del(PUBLIC_CACHE_KEY);
+      if (redis && redis.status === "ready") {
+        await redis.del(PUBLIC_CACHE_KEY, HOME_PUBLIC_CACHE_KEY);
       }
     } catch (error) {
       console.error("Cache invalidation error:", error.message);
@@ -214,23 +285,54 @@ class VoucherService {
    * Admin: Create a new voucher
    */
   async createVoucher(userId, voucherData) {
+    const mappedType = mapIncomingTypeFields(voucherData);
     const {
       code,
       name,
+      title,
       description,
-      discountType = "percentage",
-      discountValue,
       maxDiscountAmount,
+      maxDiscount,
       minOrderValue,
+      minOrder,
       totalQuantity,
+      usageLimit,
+      perUserLimit,
+      isPublic,
       startDate,
+      startAt,
       endDate,
-      status = "ACTIVE",
-      voucherType = "order",
+      endAt,
+      status,
+      active,
       applicableProducts = [],
       applicableCategories = [],
       targetAudience = "all",
     } = voucherData;
+
+    const discountType = mappedType.discountType || "percentage";
+    const voucherType = mappedType.voucherType || "order";
+    const discountValue = mappedType.discountValue;
+    const resolvedName = (name ?? title ?? "").trim();
+    const resolvedMaxDiscount =
+      maxDiscountAmount !== undefined ? maxDiscountAmount : maxDiscount;
+    const resolvedMinOrder =
+      minOrderValue !== undefined ? minOrderValue : minOrder;
+    const resolvedTotalQuantity =
+      totalQuantity !== undefined ? totalQuantity : usageLimit;
+    const resolvedStartDate = startDate !== undefined ? startDate : startAt;
+    const resolvedEndDate = endDate !== undefined ? endDate : endAt;
+    const resolvedStatus =
+      status !== undefined
+        ? status
+        : active !== undefined
+          ? active
+            ? "ACTIVE"
+            : "INACTIVE"
+          : "ACTIVE";
+    const resolvedPerUserLimit =
+      perUserLimit !== undefined ? Math.max(1, Number(perUserLimit) || 1) : 1;
+    const resolvedIsPublic = isPublic !== undefined ? Boolean(isPublic) : true;
 
     if (!code) {
       throw new AppError("Mã giảm giá là bắt buộc", 400);
@@ -246,12 +348,12 @@ class VoucherService {
       throw new AppError("Mã giảm giá đã tồn tại", 400);
     }
 
-    if (!startDate || !endDate) {
+    if (!resolvedStartDate || !resolvedEndDate) {
       throw new AppError("Ngày bắt đầu và ngày kết thúc là bắt buộc", 400);
     }
 
-    const start = new Date(startDate);
-    const end = new Date(endDate);
+    const start = new Date(resolvedStartDate);
+    const end = new Date(resolvedEndDate);
     if (end <= start) {
       throw new AppError("Ngày kết thúc phải lớn hơn ngày bắt đầu", 400);
     }
@@ -265,25 +367,29 @@ class VoucherService {
       throw new AppError("Mức giảm phần trăm không được vượt quá 100%", 400);
     }
 
-    const numTotalQuantity = Number(totalQuantity);
+    const numTotalQuantity = Number(resolvedTotalQuantity);
     if (isNaN(numTotalQuantity) || numTotalQuantity <= 0) {
       throw new AppError("Tổng số lượng voucher phải lớn hơn 0", 400);
     }
 
     const voucher = await voucherRepository.create({
       code: uppercaseCode,
-      name: name ? name.trim() : `Ưu đãi ${uppercaseCode}`,
+      name: resolvedName || `Ưu đãi ${uppercaseCode}`,
       description: description ? description.trim() : "",
       discountType,
       discountValue: numDiscountValue,
       maxDiscountAmount:
-        discountType === "percentage" ? Math.max(0, Number(maxDiscountAmount) || 0) : 0,
-      minOrderValue: Math.max(0, Number(minOrderValue) || 0),
+        discountType === "percentage" || voucherType === "shipping"
+          ? Math.max(0, Number(resolvedMaxDiscount) || 0)
+          : 0,
+      minOrderValue: Math.max(0, Number(resolvedMinOrder) || 0),
       totalQuantity: numTotalQuantity,
       remainingQuantity: numTotalQuantity,
+      perUserLimit: resolvedPerUserLimit,
+      isPublic: resolvedIsPublic,
       startDate: start,
       endDate: end,
-      status,
+      status: resolvedStatus,
       voucherType,
       applicableProducts: Array.isArray(applicableProducts) ? applicableProducts : [],
       applicableCategories: Array.isArray(applicableCategories) ? applicableCategories : [],
@@ -301,29 +407,55 @@ class VoucherService {
     // Invalidate Cache
     await this._invalidateCache();
 
-    return voucher;
+    return normalizeVoucherDto(voucher);
   }
 
   /**
    * Admin: Update a voucher
    */
   async updateVoucher(userId, id, updateData) {
+    const mappedType = mapIncomingTypeFields(updateData);
     const {
       name,
+      title,
       description,
       startDate,
+      startAt,
       endDate,
+      endAt,
       totalQuantity,
+      usageLimit,
+      perUserLimit,
+      isPublic,
       status,
-      voucherType,
-      discountType,
-      discountValue,
+      active,
       maxDiscountAmount,
+      maxDiscount,
       minOrderValue,
+      minOrder,
       applicableProducts,
       applicableCategories,
       targetAudience,
     } = updateData;
+
+    const voucherType = mappedType.voucherType;
+    const discountType = mappedType.discountType;
+    const discountValue = mappedType.discountValue;
+    const resolvedName = name !== undefined ? name : title;
+    const resolvedStartDate = startDate !== undefined ? startDate : startAt;
+    const resolvedEndDate = endDate !== undefined ? endDate : endAt;
+    const resolvedTotalQuantity = totalQuantity !== undefined ? totalQuantity : usageLimit;
+    const resolvedMaxDiscount =
+      maxDiscountAmount !== undefined ? maxDiscountAmount : maxDiscount;
+    const resolvedMinOrder = minOrderValue !== undefined ? minOrderValue : minOrder;
+    const resolvedStatus =
+      status !== undefined
+        ? status
+        : active !== undefined
+          ? active
+            ? "ACTIVE"
+            : "INACTIVE"
+          : undefined;
 
     const voucher = await voucherRepository.findOne({
       _id: id,
@@ -334,11 +466,17 @@ class VoucherService {
     }
 
     const updates = {};
-    if (name !== undefined) updates.name = name.trim();
+    if (resolvedName !== undefined) updates.name = String(resolvedName).trim();
     if (description !== undefined) updates.description = description ? description.trim() : "";
-    if (status !== undefined) updates.status = status;
+    if (resolvedStatus !== undefined) updates.status = resolvedStatus;
     if (voucherType !== undefined) updates.voucherType = voucherType;
     if (discountType !== undefined) updates.discountType = discountType;
+    if (perUserLimit !== undefined) {
+      updates.perUserLimit = Math.max(1, Number(perUserLimit) || 1);
+    }
+    if (isPublic !== undefined) {
+      updates.isPublic = Boolean(isPublic);
+    }
 
     const currentDiscountType = updates.discountType || voucher.discountType;
     if (discountValue !== undefined) {
@@ -352,11 +490,11 @@ class VoucherService {
       updates.discountValue = numDiscountValue;
     }
 
-    if (maxDiscountAmount !== undefined) {
-      updates.maxDiscountAmount = Math.max(0, Number(maxDiscountAmount) || 0);
+    if (resolvedMaxDiscount !== undefined) {
+      updates.maxDiscountAmount = Math.max(0, Number(resolvedMaxDiscount) || 0);
     }
-    if (minOrderValue !== undefined) {
-      updates.minOrderValue = Math.max(0, Number(minOrderValue) || 0);
+    if (resolvedMinOrder !== undefined) {
+      updates.minOrderValue = Math.max(0, Number(resolvedMinOrder) || 0);
     }
 
     if (targetAudience !== undefined) {
@@ -372,28 +510,36 @@ class VoucherService {
       updates.applicableCategories = Array.isArray(applicableCategories) ? applicableCategories : [];
     }
 
-    const effectiveStart = startDate ? new Date(startDate) : new Date(voucher.startDate);
-    const effectiveEnd = endDate ? new Date(endDate) : new Date(voucher.endDate);
+    const effectiveStart = resolvedStartDate
+      ? new Date(resolvedStartDate)
+      : new Date(voucher.startDate);
+    const effectiveEnd = resolvedEndDate
+      ? new Date(resolvedEndDate)
+      : new Date(voucher.endDate);
 
     if (effectiveEnd <= effectiveStart) {
       throw new AppError("Ngày kết thúc phải lớn hơn ngày bắt đầu", 400);
     }
-    if (startDate !== undefined) updates.startDate = effectiveStart;
-    if (endDate !== undefined) updates.endDate = effectiveEnd;
+    if (resolvedStartDate !== undefined) updates.startDate = effectiveStart;
+    if (resolvedEndDate !== undefined) updates.endDate = effectiveEnd;
 
-    if (totalQuantity !== undefined) {
-      const numTotalQuantity = Number(totalQuantity);
+    if (resolvedTotalQuantity !== undefined) {
+      const numTotalQuantity = Number(resolvedTotalQuantity);
       if (isNaN(numTotalQuantity) || numTotalQuantity <= 0) {
         throw new AppError("Tổng số lượng voucher phải lớn hơn 0", 400);
       }
-      if (numTotalQuantity < voucher.claimedQuantity) {
+      const alreadyConsumed = Math.max(
+        Number(voucher.claimedQuantity || 0),
+        Number(voucher.usedQuantity || 0)
+      );
+      if (numTotalQuantity < alreadyConsumed) {
         throw new AppError(
-          `Không thể giảm tổng số lượng nhỏ hơn số lượng đã được nhận (${voucher.claimedQuantity})`,
+          `Không thể giảm tổng số lượng nhỏ hơn số lượng đã sử dụng/nhận (${alreadyConsumed})`,
           400,
         );
       }
       updates.totalQuantity = numTotalQuantity;
-      updates.remainingQuantity = numTotalQuantity - voucher.claimedQuantity;
+      updates.remainingQuantity = numTotalQuantity - alreadyConsumed;
     }
 
     const updatedVoucher = await voucherRepository.findOneAndUpdate(
@@ -416,7 +562,7 @@ class VoucherService {
     // Invalidate Cache
     await this._invalidateCache();
 
-    return updatedVoucher;
+    return normalizeVoucherDto(updatedVoucher);
   }
 
   /**
@@ -484,7 +630,7 @@ class VoucherService {
     await this._seedVouchersIfEmpty();
     try {
       const redis = getRedisConnection();
-      if (redis) {
+      if (redis && redis.status === "ready") {
         const cached = await redis.get(PUBLIC_CACHE_KEY);
         if (cached) {
           return JSON.parse(cached);
@@ -495,20 +641,23 @@ class VoucherService {
     }
 
     const now = new Date();
-    const vouchers = await voucherRepository.find(
+    const rawVouchers = await voucherRepository.find(
       {
         status: "ACTIVE",
+        isPublic: { $ne: false },
         isDeleted: false,
         startDate: { $lte: now },
-        endDate: { $gte: now },
+        endDate: { $gt: now },
         remainingQuantity: { $gt: 0 },
+        $expr: { $lt: ["$usedQuantity", "$totalQuantity"] },
       },
       { createdAt: -1 },
     );
+    const vouchers = rawVouchers.map(normalizeVoucherDto);
 
     try {
       const redis = getRedisConnection();
-      if (redis) {
+      if (redis && redis.status === "ready") {
         // Cache public vouchers list for 5 minutes (300 seconds)
         await redis.set(PUBLIC_CACHE_KEY, JSON.stringify(vouchers), "EX", 300);
       }
@@ -517,6 +666,74 @@ class VoucherService {
     }
 
     return vouchers;
+  }
+
+  /**
+   * Public Homepage: GET /vouchers/public
+   * Returns at most 4 public, active, non-expired vouchers with remaining uses > 0.
+   * Uses a short Redis TTL (45s) and re-checks expiration on cache read.
+   */
+  async getHomepagePublicVouchers() {
+    const now = new Date();
+    try {
+      const redis = getRedisConnection();
+      if (redis && redis.status === "ready") {
+        const cached = await redis.get(HOME_PUBLIC_CACHE_KEY);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed)) {
+            return parsed
+              .filter(
+                (v) =>
+                  v &&
+                  v.isPublic !== false &&
+                  v.active !== false &&
+                  new Date(v.endDate || v.endAt) > now &&
+                  Number(v.remainingUses ?? v.remainingQuantity ?? 0) > 0
+              )
+              .slice(0, 4);
+          }
+        }
+      }
+    } catch (err) {
+      console.error("Homepage voucher cache read error:", err.message);
+    }
+
+    const docs = await voucherRepository.find(
+      {
+        status: "ACTIVE",
+        isPublic: { $ne: false },
+        isDeleted: false,
+        startDate: { $lte: now },
+        endDate: { $gt: now },
+        remainingQuantity: { $gt: 0 },
+        $expr: { $lt: ["$usedQuantity", "$totalQuantity"] },
+      },
+      { createdAt: -1 },
+      0,
+      4
+    );
+
+    const normalized = docs
+      .map(normalizeVoucherDto)
+      .filter((v) => v.remainingUses > 0)
+      .slice(0, 4);
+
+    try {
+      const redis = getRedisConnection();
+      if (redis && redis.status === "ready") {
+        await redis.set(
+          HOME_PUBLIC_CACHE_KEY,
+          JSON.stringify(normalized),
+          "EX",
+          HOME_PUBLIC_CACHE_TTL_SEC
+        );
+      }
+    } catch (err) {
+      console.error("Homepage voucher cache write error:", err.message);
+    }
+
+    return normalized;
   }
 
   /**
@@ -629,6 +846,63 @@ class VoucherService {
   /**
    * User: Get user voucher wallet (with status filter)
    */
+  async unsaveVoucher(userId, voucherId) {
+    if (!mongoose.isValidObjectId(voucherId)) throw new AppError("Voucher không hợp lệ", 400);
+    const lock = await acquireLock(`voucher:claim:${userId}:${voucherId}`, 5000);
+    if (!lock) throw new AppError("Đang xử lý yêu cầu, vui lòng thử lại", 429);
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const claimed = await UserVoucher.findOneAndDelete({ userId, voucherId, status: "CLAIMED", usedAt: null }, { session });
+        if (!claimed) throw new AppError("Không tìm thấy voucher chưa sử dụng trong ví", 404);
+        await Voucher.updateOne({ _id: voucherId, claimedQuantity: { $gt: 0 } }, {
+          $inc: { claimedQuantity: -1, remainingQuantity: 1 },
+        }, { session });
+      });
+      await this._invalidateCache();
+    } finally {
+      await session.endSession();
+      await releaseLock(lock);
+    }
+  }
+
+  async getBestForCart(userId, cart) {
+    const vouchers = (await this.getPublicVouchers()).filter((v) => Date.parse(v.endAt) > Date.now());
+    if (userId) {
+      const wallet = await this.getUserWallet(userId, "CLAIMED");
+      const seen = new Set(vouchers.map((v) => String(v._id)));
+      for (const row of wallet) {
+        const dto = normalizeVoucherDto(row.voucherId);
+        if (dto?.active && Date.parse(dto.endAt) > Date.now() && !seen.has(String(dto._id))) vouchers.push(dto);
+      }
+    }
+    const featured = [...vouchers].sort((a, b) => Date.parse(a.endAt) - Date.parse(b.endAt))[0] ?? null;
+    if (!cart.length) return { best: null, near: null, featured, subtotal: 0, eligible: {}, gaps: {} };
+    const { quoteCheckout } = await import("../orders/checkoutQuote.service.js");
+    const quote = await quoteCheckout(userId, { items: cart });
+    const lines = quote.items.map((line) => ({ ...line, price: line.unitPrice }));
+    let best = null;
+    let near = null;
+    const eligible = {};
+    const gaps = {};
+    for (const voucher of vouchers) {
+      try {
+        const result = await this.validateVoucher(userId, voucher.code, quote.subtotal, lines, quote.shipping);
+        if (result.discountAmount <= 0) continue;
+        eligible[String(voucher._id)] = result.discountAmount;
+        if (!best || result.discountAmount > best.discount) best = { voucher, discount: result.discountAmount };
+      } catch (error) {
+        if (!(error instanceof AppError) || error.statusCode >= 500) throw error;
+        const missing = error.details?.missingSubtotal;
+        if (missing > 0) {
+          gaps[String(voucher._id)] = missing;
+          if (!near || missing < near.missing) near = { voucher, missing, minimum: voucher.minOrder };
+        }
+      }
+    }
+    return { best, near, featured, subtotal: quote.subtotal, eligible, gaps };
+  }
+
   async getUserWallet(userId, status) {
     await this._seedUserWalletIfEmpty(userId);
     const filter = { userId };
@@ -644,6 +918,9 @@ class VoucherService {
    */
   async validateVoucher(userId, code, subtotal, items = [], shippingFee = 0, options = {}) {
     const { session = null } = options;
+    if (!code || typeof code !== "string" || !code.trim()) {
+      throw new AppError("Mã giảm giá là bắt buộc", 400);
+    }
     const uppercaseCode = code.trim().toUpperCase();
 
     // 1. Find the voucher
@@ -660,7 +937,18 @@ class VoucherService {
       throw new AppError("Mã giảm giá đang tạm khóa", 400);
     }
 
+    const now = new Date();
+    if (new Date(voucher.startDate) > now) {
+      throw new AppError("Chương trình giảm giá chưa bắt đầu", 400);
+    }
+    if (new Date(voucher.endDate) <= now) {
+      throw new AppError("Mã giảm giá đã hết hạn", 400);
+    }
+
     if (voucher.targetAudience && voucher.targetAudience !== "all") {
+      if (!userId) {
+        throw new AppError("Vui lòng đăng nhập để sử dụng mã giảm giá này", 400);
+      }
       if (voucher.targetAudience === "new") {
         const orderCount = await Order.countDocuments({ user_id: userId, status: { $ne: "cancelled" } }).session(session);
         if (orderCount > 0) {
@@ -680,33 +968,47 @@ class VoucherService {
       }
     }
 
-    const now = new Date();
-    if (new Date(voucher.startDate) > now) {
-      throw new AppError("Chương trình giảm giá chưa bắt đầu", 400);
-    }
-    if (new Date(voucher.endDate) < now) {
-      throw new AppError("Mã giảm giá đã hết hạn", 400);
-    }
+    // 3. Check global usage limits & perUserLimit / wallet status
+    const voucherId = voucher._id || voucher.id;
+    const userVoucher = userId
+      ? await voucherRepository.findOneUserVoucher(
+          { userId, voucherId },
+          { session }
+        )
+      : null;
 
-    // 3. Verify user owns the voucher
-    const userVoucher = await voucherRepository.findOneUserVoucher({
-      userId,
-      voucherId: voucher._id || voucher.id,
-    }, { session });
-
-    if (!userVoucher) {
-      throw new AppError(
-        "Bạn chưa sở hữu voucher này trong ví. Hãy nhận voucher trước.",
-        400,
-      );
-    }
-
-    if (userVoucher.status === "USED") {
-      throw new AppError("Bạn đã sử dụng voucher này cho đơn hàng khác", 400);
-    }
-
-    if (userVoucher.status === "EXPIRED") {
+    if (userVoucher?.status === "EXPIRED") {
       throw new AppError("Voucher của bạn đã hết hạn sử dụng", 400);
+    }
+
+    const totalQty = Number(voucher.totalQuantity) || 0;
+    const usedQty = Number(voucher.usedQuantity) || 0;
+    const remainingQty =
+      voucher.remainingQuantity !== undefined && voucher.remainingQuantity !== null
+        ? Number(voucher.remainingQuantity)
+        : Math.max(0, totalQty - usedQty);
+    const hasClaimedUnused = userVoucher?.status === "CLAIMED";
+
+    if (usedQty >= totalQty || (!hasClaimedUnused && remainingQty <= 0)) {
+      throw new AppError("Mã giảm giá đã hết lượt sử dụng", 400);
+    }
+
+    const perUserLimit = Math.max(1, Number(voucher.perUserLimit) || 1);
+    if (userId) {
+      const usageCount = await voucherRepository.countUsages(
+        { userId, voucherId },
+        { session }
+      );
+      const effectiveUsedByUser = Math.max(
+        usageCount,
+        userVoucher?.status === "USED" ? 1 : 0
+      );
+      if (effectiveUsedByUser >= perUserLimit) {
+        throw new AppError(
+          `Bạn đã sử dụng vượt quá số lượt cho phép (${perUserLimit} lần) của mã giảm giá này`,
+          400
+        );
+      }
     }
 
     // 4. Calculate discount amount and check min value based on voucher type
@@ -805,6 +1107,7 @@ class VoucherService {
           throw new AppError(
             `Mã giảm giá này áp dụng cho các sản phẩm hợp lệ có tổng giá trị tối thiểu từ ${voucher.minOrderValue.toLocaleString("vi-VN")}đ`,
             400,
+            { missingSubtotal: voucher.minOrderValue - applicableSubtotal },
           );
         }
 
@@ -829,6 +1132,7 @@ class VoucherService {
         throw new AppError(
           `Mã miễn phí vận chuyển áp dụng cho đơn hàng tối thiểu từ ${voucher.minOrderValue.toLocaleString("vi-VN")}đ`,
           400,
+          { missingSubtotal: voucher.minOrderValue - baseOrderAmount },
         );
       }
 
@@ -868,6 +1172,7 @@ class VoucherService {
         throw new AppError(
           `Mã giảm giá này áp dụng cho các sản phẩm hợp lệ có tổng giá trị tối thiểu từ ${voucher.minOrderValue.toLocaleString("vi-VN")}đ`,
           400,
+          { missingSubtotal: voucher.minOrderValue - baseOrderAmount },
         );
       }
 
@@ -888,10 +1193,20 @@ class VoucherService {
       voucherId: voucher._id || voucher.id,
       code: voucher.code,
       name: voucher.name,
+      title: voucher.name,
+      type:
+        vType === "shipping"
+          ? "freeship"
+          : voucher.discountType === "percentage"
+            ? "percent"
+            : "fixed",
       discountType: voucher.discountType,
       discountValue: voucher.discountValue,
       discountAmount,
       voucherType: vType,
+      maxDiscountAmount: voucher.maxDiscountAmount || 0,
+      minOrderValue: voucher.minOrderValue || 0,
+      finalTotal: Math.max(0, currentSubtotal + (Number(shippingFee) || 0) - discountAmount),
     };
   }
 
@@ -1001,6 +1316,75 @@ class VoucherService {
   // High-Level Domain Business Logic Methods
   // ==========================================
 
+  async _consumeVoucherAtomically(userId, voucher, repoOptions = {}) {
+    const perUserLimit = Math.max(1, Number(voucher.perUserLimit) || 1);
+
+    if (userId) {
+      const priorUses = await voucherRepository.countUsages(
+        { userId, voucherId: voucher._id },
+        repoOptions
+      );
+      if (priorUses >= perUserLimit) {
+        throw new AppError(
+          `Bạn đã sử dụng vượt quá số lượt cho phép (${perUserLimit} lần) của mã giảm giá này`,
+          400
+        );
+      }
+    }
+
+    // Try consuming a pre-claimed wallet voucher first (remainingQuantity was already reserved at claim time)
+    let consumedClaimedWallet = null;
+    if (userId) {
+      const nextUsedCount =
+        (await voucherRepository.countUsages({ userId, voucherId: voucher._id }, repoOptions)) + 1;
+      const nextStatus = nextUsedCount >= perUserLimit ? "USED" : "CLAIMED";
+      consumedClaimedWallet = await voucherRepository.findOneAndUpdateUserVoucher(
+        { userId, voucherId: voucher._id, status: "CLAIMED" },
+        {
+          $set:
+            nextStatus === "USED"
+              ? { status: "USED", usedAt: new Date() }
+              : { status: "CLAIMED" },
+        },
+        { ...repoOptions, new: true }
+      );
+    }
+
+    if (consumedClaimedWallet) {
+      const voucherUpdate = await voucherRepository.findOneAndUpdate(
+        {
+          _id: voucher._id,
+          isDeleted: false,
+          $expr: { $lt: ["$usedQuantity", "$totalQuantity"] },
+        },
+        { $inc: { usedQuantity: 1 } },
+        { ...repoOptions, new: true }
+      );
+      if (!voucherUpdate) {
+        throw new AppError("Không thể áp dụng voucher này (đã hết lượt sử dụng)", 400);
+      }
+      return voucherUpdate;
+    }
+
+    // Direct code application without pre-claimed wallet slot: decrement remainingQuantity & increment usedQuantity atomically
+    const voucherUpdate = await voucherRepository.findOneAndUpdate(
+      {
+        _id: voucher._id,
+        isDeleted: false,
+        remainingQuantity: { $gt: 0 },
+        $expr: { $lt: ["$usedQuantity", "$totalQuantity"] },
+      },
+      { $inc: { usedQuantity: 1, remainingQuantity: -1 } },
+      { ...repoOptions, new: true }
+    );
+
+    if (!voucherUpdate) {
+      throw new AppError("Không thể áp dụng voucher này (đã hết lượt sử dụng)", 400);
+    }
+
+    return voucherUpdate;
+  }
+
   /**
    * Apply a voucher to an order (increment used count, mark UserVoucher as USED, create VoucherUsage)
    */
@@ -1012,51 +1396,22 @@ class VoucherService {
     options = {},
   ) {
     const uppercaseCode = voucherCode.toUpperCase();
-    const voucher = await voucherRepository.findOne({
-      code: uppercaseCode,
-      isDeleted: false,
-    });
+    const voucher = await voucherRepository.findOne(
+      {
+        code: uppercaseCode,
+        isDeleted: false,
+      },
+      options
+    );
     if (!voucher) {
       throw new AppError("Voucher không tồn tại", 404);
     }
 
-    // 1. Increment usedQuantity of the Voucher (with atomic safeguard to not exceed totalQuantity)
-    const voucherUpdate = await voucherRepository.findOneAndUpdate(
-      {
-        _id: voucher._id,
-        isDeleted: false,
-        $expr: { $lt: ["$usedQuantity", "$totalQuantity"] },
-      },
-      { $inc: { usedQuantity: 1 } },
-      { ...options, new: true },
-    );
+    const voucherUpdate = await this._consumeVoucherAtomically(userId, voucher, options);
 
-    if (!voucherUpdate) {
-      throw new AppError(
-        "Không thể áp dụng voucher này (đã hết lượt sử dụng)",
-        400,
-      );
-    }
-
-    // 2. Mark UserVoucher status as USED
-    const userVoucherUpdate =
-      await voucherRepository.findOneAndUpdateUserVoucher(
-        { userId, voucherId: voucher._id, status: "CLAIMED" },
-        { $set: { status: "USED", usedAt: new Date() } },
-        { ...options, new: true },
-      );
-
-    if (!userVoucherUpdate) {
-      throw new AppError(
-        "Voucher của bạn đã được sử dụng hoặc không hợp lệ",
-        400,
-      );
-    }
-
-    // 3. Create VoucherUsage record
     await voucherRepository.createUsage(
       {
-        userId,
+        userId: userId || null,
         voucherId: voucher._id,
         orderId,
         discountAmount,
@@ -1065,17 +1420,17 @@ class VoucherService {
       options,
     );
 
-    // 4. Log to history
     await voucherRepository.createHistory(
       {
         voucherId: voucher._id,
         action: "USE",
-        userId,
+        userId: userId || null,
         details: { orderId, discountAmount },
       },
       options,
     );
 
+    void this._invalidateCache();
     return voucherUpdate;
   }
 
@@ -1098,46 +1453,13 @@ class VoucherService {
       throw new AppError("Voucher không tồn tại", 404);
     }
 
-    // 1. Increment usedQuantity of the Voucher (Atomic operation with safeguard)
-    const voucherUpdate = await voucherRepository.findOneAndUpdate(
-      {
-        _id: voucher._id,
-        isDeleted: false,
-        $expr: { $lt: ["$usedQuantity", "$totalQuantity"] },
-      },
-      { $inc: { usedQuantity: 1 } },
-      { ...repoOptions, new: true },
-    );
+    const voucherUpdate = await this._consumeVoucherAtomically(userId, voucher, repoOptions);
 
-    if (!voucherUpdate) {
-      throw new AppError(
-        "Không thể áp dụng voucher này (đã hết lượt sử dụng)",
-        400,
-      );
-    }
-
-    // 2. Mark UserVoucher status as USED (Atomic operation)
-    const userVoucherUpdate =
-      await voucherRepository.findOneAndUpdateUserVoucher(
-        { userId, voucherId: voucher._id, status: "CLAIMED" },
-        { $set: { status: "USED", usedAt: new Date() } },
-        { ...repoOptions, new: true },
-      );
-
-    if (!userVoucherUpdate) {
-      throw new AppError(
-        "Voucher của bạn đã được sử dụng hoặc không hợp lệ",
-        400,
-      );
-    }
-
-    // Create a temporary placeholder orderId
     const placeholderOrderId = providedPlaceholderId || new mongoose.Types.ObjectId();
 
-    // 3. Create VoucherUsage record with placeholder orderId
     await voucherRepository.createUsage(
       {
-        userId,
+        userId: userId || null,
         voucherId: voucher._id,
         orderId: placeholderOrderId,
         discountAmount,
@@ -1146,12 +1468,11 @@ class VoucherService {
       repoOptions,
     );
 
-    // 4. Log to history
     await voucherRepository.createHistory(
       {
         voucherId: voucher._id,
         action: "USE",
-        userId,
+        userId: userId || null,
         details: {
           note: "Apply voucher with placeholder orderId",
           placeholderOrderId,
@@ -1161,6 +1482,7 @@ class VoucherService {
       repoOptions,
     );
 
+    void this._invalidateCache();
     return voucherUpdate;
   }
 
@@ -1169,9 +1491,10 @@ class VoucherService {
    */
   async linkVoucherUsageToOrder(userId, voucherId, orderId, options = {}) {
     const { placeholderOrderId, ...repoOptions } = options;
+    const normalizedUser = userId || null;
     const filter = placeholderOrderId
-      ? { userId, voucherId, orderId: placeholderOrderId }
-      : { userId, voucherId, orderId: { $ne: orderId } };
+      ? { userId: normalizedUser, voucherId, orderId: placeholderOrderId }
+      : { userId: normalizedUser, voucherId, orderId: { $ne: orderId } };
     const updatedUsage = await voucherRepository.findOneAndUpdateUsage(
       filter,
       { $set: { orderId } },
@@ -1193,30 +1516,8 @@ class VoucherService {
       throw new AppError("Voucher không tồn tại", 404);
     }
 
-    // 1. Increment usedQuantity of the Voucher (with atomic safeguard)
-    const updateResult = await voucherRepository.updateOne(
-      {
-        _id: voucher._id,
-        $expr: { $lt: ["$usedQuantity", "$totalQuantity"] },
-      },
-      { $inc: { usedQuantity: 1 } },
-      options,
-    );
-
-    if (updateResult.modifiedCount === 0) {
-      throw new AppError(
-        "Không thể áp dụng voucher này (đã hết lượt sử dụng)",
-        400,
-      );
-    }
-
-    // 2. Mark UserVoucher status as USED
-    await voucherRepository.updateUserVoucher(
-      { userId, voucherId: voucher._id, status: "CLAIMED" },
-      { $set: { status: "USED", usedAt: new Date() } },
-      options,
-    );
-
+    await this._consumeVoucherAtomically(userId, voucher, options);
+    void this._invalidateCache();
     return voucher._id;
   }
 
@@ -1232,7 +1533,7 @@ class VoucherService {
   ) {
     return await voucherRepository.createUsage(
       {
-        userId,
+        userId: userId || null,
         voucherId,
         orderId,
         discountAmount,

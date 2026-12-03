@@ -1,4 +1,4 @@
-import jwt from "jsonwebtoken";
+﻿import jwt from "jsonwebtoken";
 import User from "../modules/users/user.model.js";
 import { isAccessValid } from "../modules/auth/auth.redis.service.js";
 
@@ -209,5 +209,31 @@ export const noAdmin = async (req, res, next) => {
       success: false,
       message: "Lỗi hệ thống",
     });
+  }
+};
+
+// Only storefront customers (and anonymous guests) may add to cart / place orders.
+// Any internal role (admin, manager, staff, custom roles) is rejected.
+const CUSTOMER_ROLES = new Set(["customer", "user"]);
+export const customerOnly = async (req, res, next) => {
+  try {
+    const user = req.user;
+    if (user?.userId) {
+      let role = user.role;
+      if (!role) {
+        const dbUser = await User.findById(user.userId).select("role");
+        role = dbUser?.role;
+      }
+      if (!role || !CUSTOMER_ROLES.has(role)) {
+        return res.status(403).json({
+          success: false,
+          message: "Tài khoản quản trị/nhân viên không được phép mua hàng hoặc thêm vào giỏ hàng",
+        });
+      }
+    }
+    return next();
+  } catch (error) {
+    console.error("Lỗi khi kiểm tra quyền khách hàng trong customerOnly:", error);
+    return res.status(500).json({ success: false, message: "Lỗi hệ thống" });
   }
 };

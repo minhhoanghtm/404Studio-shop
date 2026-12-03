@@ -1,4 +1,4 @@
-import express from "express";
+﻿import express from "express";
 import authRouter from "../modules/auth/auth.route.js";
 import userRouter from "../modules/users/user.route.js";
 import categoryRouter from "../modules/categories/category.route.js";
@@ -9,6 +9,7 @@ import { orderRouter, orderItemRouter } from "../modules/orders/order.route.js";
 import paymentRouter from "../modules/payments/payment.route.js";
 import uploadRouter from "../modules/uploads/upload.route.js";
 import voucherRouter from "../modules/vouchers/voucher.route.js";
+import { getUserWallet } from "../modules/vouchers/voucher.controller.js";
 import websiteSettingsRouter from "../modules/websiteSettings/websiteSettings.route.js";
 import bannerRouter from "../modules/banners/banner.route.js";
 import { campaignRouter, adminCampaignRouter } from "../modules/campaigns/campaign.route.js";
@@ -21,7 +22,7 @@ import {
   customerCommunicationRouter,
 } from "../modules/communication/communication.route.js";
 import roleRouter from "../modules/roles/role.route.js";
-import { protectedRoute, optionalProtectedRoute, adminOnly, noAdmin } from "../middlewares/auth.middleware.js";
+import { protectedRoute, optionalProtectedRoute, adminOnly, noAdmin, customerOnly } from "../middlewares/auth.middleware.js";
 import { authenticate, authorize } from "../middlewares/rbac.middleware.js";
 import { authGlobalLimiter } from "../middlewares/rateLimiter.middleware.js";
 import shippingRouter from "../modules/shipping/shipping.routes.js";
@@ -36,10 +37,16 @@ import adminAiRouter from "../modules/ai/adminAi.route.js";
 import inventoryRouter, { checkoutReservationRouter } from "../modules/inventory/inventory.route.js";
 import loyaltyRouter from "../modules/loyalty/loyalty.route.js";
 import supportTicketRouter from "../modules/support/supportTicket.route.js";
+import {
+  collectionsRouter,
+  journalRouter,
+  supportInfoRouter,
+} from "../modules/editorial/editorial.route.js";
 import mongoose from "mongoose";
 import { getRedisConnection } from "../configs/redis.js";
 
 const rootRouter = express.Router();
+rootRouter.get("/me/vouchers", protectedRoute, getUserWallet);
 
 // Health check endpoints (Liveness & Readiness Probes)
 rootRouter.get("/health/liveness", (req, res) => {
@@ -139,8 +146,8 @@ rootRouter.use("/checkout", checkoutReservationRouter);
 
 // Private routes
 rootRouter.use("/user", protectedRoute, userRouter);
-rootRouter.use("/cart", protectedRoute, noAdmin, cartRouter);
-rootRouter.use("/cart_items", protectedRoute, noAdmin, cartItemRouter);
+rootRouter.use("/cart", protectedRoute, customerOnly, cartRouter);
+rootRouter.use("/cart_items", protectedRoute, customerOnly, cartItemRouter);
 rootRouter.use("/favorites", protectedRoute, favoriteRouter);
 rootRouter.use("/order", optionalProtectedRoute, orderRouter);
 rootRouter.use("/order_items", protectedRoute, orderItemRouter);
@@ -154,6 +161,9 @@ rootRouter.use("/chat", customerCommunicationRouter);
 // Shipping domain routes
 rootRouter.use("/shipping", shippingRouter);
 rootRouter.use("/loyalty", loyaltyRouter);
+rootRouter.use("/collections", collectionsRouter);
+rootRouter.use("/journal", journalRouter);
+rootRouter.use("/support", supportInfoRouter);
 rootRouter.use("/support", supportTicketRouter);
 
 export default rootRouter;

@@ -1,9 +1,37 @@
-import React, { useState } from 'react';
-import { FAQS } from '../../../shared/data/storeInfo';
+import React, { useEffect, useState } from 'react';
+import { supportInfoApi } from '../../../shared/api';
 import { ChevronDown, HelpCircle } from 'lucide-react';
 
+interface FAQItem {
+  id: string;
+  question: string;
+  answer: string;
+  category: string;
+}
+
 export const FAQSection: React.FC = () => {
-  const [openFaqId, setOpenFaqId] = useState<string | null>(FAQS[0]?.id || null);
+  const [faqs, setFaqs] = useState<FAQItem[]>([]);
+  const [openFaqId, setOpenFaqId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    supportInfoApi
+      .getInfo()
+      .then((res: any) => {
+        if (!active) return;
+        const list = res?.data?.faqs || res?.faqs || [];
+        if (Array.isArray(list)) {
+          setFaqs(list);
+          setOpenFaqId(list[0]?.id || null);
+        }
+      })
+      .catch(() => {
+        if (active) setFaqs([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const toggleFaq = (id: string) => {
     setOpenFaqId(openFaqId === id ? null : id);
@@ -25,7 +53,7 @@ export const FAQSection: React.FC = () => {
       </div>
 
       <div className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
-        {FAQS.map((faq) => (
+        {faqs.map((faq) => (
           <div key={faq.id} className="py-5">
             <button
               onClick={() => toggleFaq(faq.id)}

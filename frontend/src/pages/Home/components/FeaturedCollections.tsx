@@ -1,11 +1,33 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { ThreeRibbonOrbs } from '../../../shared/threeui/ThreeRibbonOrbs';
-import { COLLECTIONS } from '../../../shared/data/collections';
+import { collectionsApi } from '../../../shared/api';
+import { Collection } from '../../../shared/types';
 
 export const FeaturedCollections: React.FC = () => {
-  const collection = COLLECTIONS[0]; // Noir Absolu
+  const [collection, setCollection] = useState<Collection | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    collectionsApi
+      .getCollections()
+      .then((res: any) => {
+        if (!active) return;
+        const list = Array.isArray(res?.data) ? res.data : res?.data?.collections || res?.collections || [];
+        if (Array.isArray(list) && list.length > 0) {
+          setCollection(list[0]);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!collection) {
+    return null;
+  }
 
   return (
     <section className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-b border-white/10">

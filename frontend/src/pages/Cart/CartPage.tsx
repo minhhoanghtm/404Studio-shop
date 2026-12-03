@@ -16,7 +16,7 @@ export const CartPage: React.FC = () => {
     clearCart,
     appliedCoupon,
     couponError,
-    applyCoupon,
+    applyServerVoucher,
     removeCoupon,
     getSubtotal,
     getDiscount,
@@ -129,7 +129,7 @@ export const CartPage: React.FC = () => {
               <CouponBox
                 appliedCoupon={appliedCoupon}
                 couponError={couponError}
-                onApplyCoupon={applyCoupon}
+                onApplyCoupon={applyServerVoucher}
                 onRemoveCoupon={removeCoupon}
               />
             </div>

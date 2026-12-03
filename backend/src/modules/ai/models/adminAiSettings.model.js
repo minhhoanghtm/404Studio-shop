@@ -4,22 +4,22 @@ const adminAiSettingsSchema = new mongoose.Schema(
   {
     defaultProvider: {
       type: String,
-      enum: ["auto", "gemini", "openai", "claude", "deepseek"],
+      enum: ["auto", "openrouter", "gemini", "openai", "claude", "deepseek"],
       default: "auto",
     },
     imageDefaultProvider: {
       type: String,
-      enum: ["auto", "comfyui", "cloudflare", "pollinations", "openai", "gemini", "flux"],
+      enum: ["auto", "comfyui", "cloudflare", "huggingface", "pollinations", "openai", "gemini", "flux"],
       default: "auto",
     },
     marketingDefaultProvider: {
       type: String,
-      enum: ["auto", "claude", "openai", "gemini"],
+      enum: ["auto", "openrouter", "claude", "openai", "gemini"],
       default: "auto",
     },
     analyticsDefaultProvider: {
       type: String,
-      enum: ["auto", "openai", "deepseek", "gemini"],
+      enum: ["auto", "openrouter", "openai", "deepseek", "gemini"],
       default: "auto",
     },
     fallbackEnabled: {

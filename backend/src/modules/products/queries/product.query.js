@@ -8,13 +8,19 @@ import semanticSearchService, {
 } from "../../ai/services/semanticSearch.service.js";
 import { triggerProductVectorSync } from "../../ai/queues/vectorSync.queue.js";
 import inventoryReservationService from "../../inventory/inventoryReservation.service.js";
+import Category from "../../categories/category.model.js";
+import {
+  PRODUCTS_MAX_PAGE_SIZE,
+  PRODUCTS_PAGE_SIZE,
+} from "../../../configs/product.config.js";
 import {
   formatProductStatsAndVariants,
   enrichProductsForResponse,
 } from "../productStats.service.js";
 
-export const getAllProducts = async (limit = 20) => {
-  const products = await productRepository.findRandomProducts({}, limit);
+export const getAllProducts = async (limit = PRODUCTS_PAGE_SIZE) => {
+  const safeLimit = Math.min(Math.max(Number(limit) || PRODUCTS_PAGE_SIZE, 1), PRODUCTS_MAX_PAGE_SIZE);
+  const products = await productRepository.findRandomProducts({}, safeLimit);
   if (!products || products.length === 0) {
     throw new AppError("Không tìm thấy sản phẩm nào", 404);
   }
@@ -101,7 +107,7 @@ export const searchProducts = async (filterQuery) => {
     search = "",
     keyword = "",
     page = 1,
-    limit = 10,
+    limit = PRODUCTS_PAGE_SIZE,
     category,
     minPrice,
     maxPrice,
@@ -109,6 +115,7 @@ export const searchProducts = async (filterQuery) => {
     sort = "default",
     semantic,
     includeInactive = false,
+    onlyInStock = false,
   } = filterQuery;
 
   const rawSearchTerm = (search || keyword).trim();
@@ -144,7 +151,23 @@ export const searchProducts = async (filterQuery) => {
   }
 
   if (category) {
-    query.category_id = { $in: category.split(",") };
+    const requestedCategories = category.split(",").map((value) => value.trim()).filter(Boolean);
+    const objectIds = requestedCategories.filter((value) => mongoose.Types.ObjectId.isValid(value));
+    const slugs = requestedCategories.filter((value) => !mongoose.Types.ObjectId.isValid(value));
+    const matchedCategories = slugs.length
+      ? await Category.find({
+          $or: [
+            { slug: { $in: slugs } },
+            { name: { $in: slugs.map((value) => new RegExp(`^${value}$`, "i")) } },
+          ],
+        }).select("_id").lean()
+      : [];
+    const categoryIds = [...objectIds, ...matchedCategories.map((item) => item._id)];
+    query.category_id = { $in: categoryIds };
+  }
+
+  if (onlyInStock === true || onlyInStock === "true") {
+    query.stock = { $gt: 0 };
   }
 
   if (effectiveMinPrice !== undefined || effectiveMaxPrice !== undefined) {
@@ -157,9 +180,8 @@ export const searchProducts = async (filterQuery) => {
     query.rating = { $gte: Number(rating) };
   }
 
-  const currentPage = Math.max(Number(page), 1);
-  const perPage = Math.max(Number(limit), 1);
-  const skip = (currentPage - 1) * perPage;
+  const requestedPage = Math.max(Number(page) || 1, 1);
+  const perPage = Math.min(Math.max(Number(limit) || PRODUCTS_PAGE_SIZE, 1), PRODUCTS_MAX_PAGE_SIZE);
 
   const sortOptions = {
     default: { createdAt: -1, _id: -1 },
@@ -171,10 +193,11 @@ export const searchProducts = async (filterQuery) => {
   };
   const sortOption = sortOptions[sort] || sortOptions.default;
 
-  let [products, total] = await Promise.all([
-    productRepository.findPaginated(query, sortOption, skip, perPage),
-    productRepository.countDocuments(query),
-  ]);
+  let total = await productRepository.countDocuments(query);
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
+  const currentPage = Math.min(requestedPage, totalPages);
+  const skip = (currentPage - 1) * perPage;
+  let products = await productRepository.findPaginated(query, sortOption, skip, perPage);
 
   let searchMode = "keyword";
   const useSemantic =
@@ -259,7 +282,7 @@ export const searchProducts = async (filterQuery) => {
       total,
       page: currentPage,
       limit: perPage,
-      totalPages: Math.ceil(total / perPage),
+      totalPages: Math.max(1, Math.ceil(total / perPage)),
     },
   };
 };

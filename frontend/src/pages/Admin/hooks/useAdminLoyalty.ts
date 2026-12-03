@@ -85,10 +85,22 @@ export function useAdminLoyalty(): UseAdminLoyaltyResult {
       }
 
       // 2. Fetch real orders and real customers from Backend APIs
-      const [ordersRes, customersRes] = await Promise.all([
+      // allSettled: a slow/failed endpoint must not discard the data from the other one
+      const [ordersSettled, customersSettled] = await Promise.allSettled([
         adminApi.getAllOrders({ limit: 1000 }),
         adminApi.getCustomers(),
       ]);
+      if (ordersSettled.status === 'rejected' && customersSettled.status === 'rejected') {
+        throw ordersSettled.reason;
+      }
+      if (ordersSettled.status === 'rejected') {
+        console.warn('[useAdminLoyalty] Orders request failed, using customers only:', ordersSettled.reason);
+      }
+      if (customersSettled.status === 'rejected') {
+        console.warn('[useAdminLoyalty] Customers request failed, deriving from orders only:', customersSettled.reason);
+      }
+      const ordersRes: any = ordersSettled.status === 'fulfilled' ? ordersSettled.value : null;
+      const customersRes: any = customersSettled.status === 'fulfilled' ? customersSettled.value : null;
 
       const rawOrders = ordersRes?.data?.items || ordersRes?.data || [];
       const ordersList: any[] = Array.isArray(rawOrders) ? rawOrders : [];

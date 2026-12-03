@@ -1,4 +1,5 @@
 import express from "express";
+import { acceptInterestBatch } from "./interest.service.js";
 import trackingController from "./tracking.controller.js";
 import {
   optionalProtectedRoute,
@@ -22,6 +23,7 @@ trackingRouter.post(
   "/",
   eventTrackingLimiter,
   optionalProtectedRoute,
+  (req, res, next) => Array.isArray(req.body) ? acceptInterestBatch(req, res, next) : next(),
   validate(trackEventSchema),
   trackingController.trackEvent
 );

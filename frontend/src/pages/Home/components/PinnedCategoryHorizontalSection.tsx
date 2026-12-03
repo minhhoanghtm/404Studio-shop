@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
-import { MaskHeading } from '../../../shared/motion';
+import './CategoryStairs.css';
 
 export interface CategoryHorizontalItem {
   id: string;
@@ -83,299 +83,185 @@ export const HORIZONTAL_CATEGORIES: CategoryHorizontalItem[] = [
 ];
 
 const PINNED_QUERY = '(min-width: 768px) and (prefers-reduced-motion: no-preference)';
+const LAST = HORIZONTAL_CATEGORIES.length - 1;
 
 export const PinnedCategoryHorizontalSection: React.FC = () => {
-  const sectionRef = useRef<HTMLElement>(null);
-  const trackViewportRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const cardRefs = useRef<Array<HTMLAnchorElement | null>>([]);
-  const endCardRef = useRef<HTMLAnchorElement>(null);
-  const parallaxRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const progressBarFillRef = useRef<HTMLDivElement>(null);
-  const refreshTimerRef = useRef<number | null>(null);
-
-  const [activeIndex, setActiveIndex] = useState(0);
-  const activeIndexRef = useRef(0);
-
-  const scheduleScrollTriggerRefresh = useCallback(() => {
-    if (typeof window === 'undefined') return;
-    if (!window.matchMedia?.(PINNED_QUERY).matches) return;
-    if (refreshTimerRef.current) {
-      window.clearTimeout(refreshTimerRef.current);
-    }
-    refreshTimerRef.current = window.setTimeout(() => {
-      const st = (window as any).ScrollTrigger;
-      if (st) {
-        st.sort?.();
-        st.refresh?.();
-      }
-    }, 120);
-  }, []);
+  const section = useRef<HTMLElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const cards = useRef<Array<HTMLAnchorElement | null>>([]);
+  const line = useRef<SVGPolylineElement>(null);
+  const dot = useRef<SVGCircleElement>(null);
+  const title = useRef<HTMLSpanElement>(null);
+  const description = useRef<HTMLParagraphElement>(null);
+  const refresh = useRef<(() => void) | null>(null);
+  const jump = useRef<((index: number) => void) | null>(null);
+  const active = useRef(0);
+  const [index, setIndex] = useState(0);
 
   useEffect(() => {
+    if (!section.current || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => {
+      document.body.toggleAttribute('data-category-stairs-at-launcher', entry.isIntersecting);
+    }, { rootMargin: '-82% 0px 0px 0px' });
+    observer.observe(section.current);
     return () => {
-      if (refreshTimerRef.current) {
-        window.clearTimeout(refreshTimerRef.current);
-      }
+      observer.disconnect();
+      document.body.removeAttribute('data-category-stairs-at-launcher');
     };
   }, []);
 
-  // GSAP matchMedia: Pinned Horizontal ScrollTrigger on Desktop (>=768px & no-preference),
-  // cleanly reverted & disabled on Mobile (<768px) or prefers-reduced-motion.
   useEffect(() => {
-    if (typeof window === 'undefined' || !sectionRef.current || !trackRef.current) return;
-
     let disposed = false;
-    let mmInstance: any = null;
-
-    void Promise.all([import('gsap'), import('gsap/ScrollTrigger')]).then(
-      ([gsapMod, stMod]) => {
-        if (disposed || !sectionRef.current || !trackRef.current) return;
-
-        const gsap = gsapMod.gsap || gsapMod.default;
-        const ScrollTrigger = stMod.ScrollTrigger || stMod.default;
-        gsap.registerPlugin(ScrollTrigger);
-        (window as any).ScrollTrigger = ScrollTrigger;
-
-        const mm = gsap.matchMedia();
-        mmInstance = mm;
-
-        mm.add(
-          PINNED_QUERY,
-          () => {
-            const section = sectionRef.current!;
-            const track = trackRef.current!;
-            const categoryCards = cardRefs.current.filter(Boolean) as HTMLAnchorElement[];
-            const focusCards = [...categoryCards, endCardRef.current].filter(Boolean) as HTMLAnchorElement[];
-            const parallaxEls = parallaxRefs.current.filter(Boolean) as HTMLDivElement[];
-
-            let cardCenters: number[] = [];
-            let maxTranslate = 0;
-            let vw = window.innerWidth;
-
-            const measureGeometry = () => {
-              vw = window.innerWidth;
-              maxTranslate = Math.max(0, track.scrollWidth - vw);
-              cardCenters = focusCards.map((card) => card.offsetLeft + card.offsetWidth * 0.5);
-            };
-
-            const applyCardTransforms = (progress: number) => {
-              const currentTrackX = -progress * maxTranslate;
-              const halfVw = vw * 0.5;
-              const falloff = Math.max(280, vw * 0.44);
-
-              let closestIdx = 0;
-              let minAbsDist = Infinity;
-
-              for (let i = 0; i < focusCards.length; i++) {
-                const centerInViewport = cardCenters[i] + currentTrackX;
-                const signedDelta = centerInViewport - halfVw;
-                const absDist = Math.abs(signedDelta);
-
-                if (absDist < minAbsDist) {
-                  minAbsDist = absDist;
-                  closestIdx = i;
-                }
-
-                const norm = Math.max(-1, Math.min(1, signedDelta / falloff));
-                // Smooth cosine curve: 1.0 at viewport center, 0.0 at outer edges
-                const focusWeight = Math.cos(norm * Math.PI * 0.5);
-                const scaleVal = 0.94 + 0.06 * focusWeight;
-                const opacityVal = 0.7 + 0.3 * focusWeight;
-
-                const cardEl = focusCards[i];
-                cardEl.style.transform = `scale3d(${scaleVal.toFixed(4)}, ${scaleVal.toFixed(4)}, 1)`;
-                cardEl.style.opacity = opacityVal.toFixed(3);
-
-                // Subtle ±6% horizontal parallax opposite to track motion
-                const parallaxEl = parallaxEls[i];
-                if (parallaxEl) {
-                  const shiftPct = -norm * 6;
-                  parallaxEl.style.transform = `translate3d(${shiftPct.toFixed(3)}%, 0, 0)`;
-                }
-              }
-
-              if (progressBarFillRef.current) {
-                progressBarFillRef.current.style.transform = `scaleX(${progress.toFixed(4)})`;
-              }
-
-              const categoryIndex = Math.min(closestIdx, HORIZONTAL_CATEGORIES.length - 1);
-              if (categoryIndex !== activeIndexRef.current) {
-                activeIndexRef.current = categoryIndex;
-                setActiveIndex(categoryIndex);
-              }
-            };
-
-            measureGeometry();
-            applyCardTransforms(0);
-
-            const tween = gsap.to(track, {
-              x: () => -Math.max(0, track.scrollWidth - window.innerWidth),
-              ease: 'none',
-              scrollTrigger: {
-                trigger: section,
-                start: 'top top',
-                end: () => '+=' + Math.max(0, track.scrollWidth - window.innerWidth),
-                pin: true,
-                scrub: 1,
-                anticipatePin: 1,
-                invalidateOnRefresh: true,
-                // This section appears before every other pinned section on Home.
-                // Higher positive refreshPriority sorts first (-refreshPriority * 1e6)
-                // so its pin spacing is included in every downstream ScrollTrigger.
-                refreshPriority: 10,
-                onRefreshInit: () => {
-                  gsap.set(track, { x: 0 });
-                },
-                onRefresh: (self: any) => {
-                  measureGeometry();
-                  applyCardTransforms(self.progress || 0);
-                },
-                onUpdate: (self: any) => {
-                  applyCardTransforms(self.progress);
-                },
-              },
+    let cleanup: (() => void) | undefined;
+    void Promise.all([import('gsap'), import('gsap/ScrollTrigger')]).then(([{ gsap }, { ScrollTrigger }]) => {
+      if (disposed || !section.current || !track.current) return;
+      gsap.registerPlugin(ScrollTrigger);
+      const root = section.current;
+      const rail = track.current;
+      const items = cards.current.filter((card): card is HTMLAnchorElement => Boolean(card));
+      const mm = gsap.matchMedia();
+      let frame = 0;
+      refresh.current = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => { ScrollTrigger.sort(); ScrollTrigger.refresh(); });
+      };
+      mm.add(PINNED_QUERY, () => {
+        let dx = 0;
+        let dy = 0;
+        const position = { step: 0 };
+        let reveal: gsap.core.Timeline | undefined;
+        let bounce: gsap.core.Tween | undefined;
+        const measure = () => {
+          dx = items[1].offsetLeft - items[0].offsetLeft;
+          dy = items[1].offsetTop - items[0].offsetTop;
+          const y = items[0].offsetHeight + 24;
+          line.current?.setAttribute('points', Array.from({ length: LAST + 1 }, (_, i) =>
+            i ? `${i * dx},${y + (i - 1) * dy} ${i * dx},${y + i * dy}` : `0,${y}`
+          ).join(' '));
+          dot.current?.setAttribute('cy', String(y));
+        };
+        const paint = () => {
+          const step = position.step;
+          const selected = Math.round(step);
+          gsap.set(rail, { x: -step * dx, y: -step * dy });
+          gsap.set(dot.current, { x: step * dx, y: step * dy });
+          items.forEach((item, i) => {
+            const distance = i - step;
+            const weight = Math.min(1, Math.abs(distance));
+            gsap.set(item, {
+              scale: 1 - weight * (distance < 0 ? 0.10 : 0.08),
+              opacity: 1 - weight * (distance < 0 ? 0.65 : 0.30),
             });
-
-            const onWinResize = () => {
-              scheduleScrollTriggerRefresh();
-            };
-            window.addEventListener('resize', onWinResize, { passive: true });
-
-            // Ensure downstream pinned/scrubbed sections recalculate after our pin-spacer mounts
-            ScrollTrigger.sort();
-            requestAnimationFrame(() => {
-              ScrollTrigger.refresh();
-            });
-
-            return () => {
-              window.removeEventListener('resize', onWinResize);
-              tween.scrollTrigger?.kill();
-              tween.kill();
-              focusCards.forEach((c) => {
-                c.style.transform = '';
-                c.style.opacity = '';
-              });
-              parallaxEls.forEach((p) => {
-                p.style.transform = '';
-              });
-              if (progressBarFillRef.current) {
-                progressBarFillRef.current.style.transform = 'scaleX(0)';
-              }
-            };
+          });
+          if (selected === active.current) return;
+          active.current = selected;
+          setIndex(selected);
+          bounce?.revert();
+          bounce = gsap.fromTo(items[selected], { y: -8 }, { y: 0, duration: 0.3 });
+          reveal?.kill();
+          reveal = gsap.timeline()
+            .to(title.current, { yPercent: -105, duration: 0.2 }, 0)
+            .to(description.current, { opacity: 0, duration: 0.2 }, 0)
+            .call(() => {
+              if (title.current) title.current.textContent = HORIZONTAL_CATEGORIES[selected].label;
+              if (description.current) description.current.textContent = `Khám phá danh mục ${HORIZONTAL_CATEGORIES[selected].label.toLocaleLowerCase('vi')}.`;
+            })
+            .fromTo(title.current, { yPercent: 105 }, { yPercent: 0, duration: 0.4, ease: 'power2.out' })
+            .to(description.current, { opacity: 1, duration: 0.4 }, '<');
+        };
+        measure();
+        const tween = gsap.to(position, {
+          step: LAST, ease: 'none', onUpdate: paint,
+          scrollTrigger: {
+            trigger: root, start: 'top top', end: () => '+=' + window.innerHeight * HORIZONTAL_CATEGORIES.length * 0.6,
+            pin: true, scrub: 0.25, anticipatePin: 1, refreshPriority: 10,
+            snap: { snapTo: 1 / LAST, duration: 0.45, delay: 0.08, ease: 'power2.inOut', inertia: false, directional: false },
+            onRefresh: () => { measure(); paint(); },
           },
-          sectionRef
-        );
-      }
-    );
-
-    return () => {
-      disposed = true;
-      mmInstance?.revert();
-    };
-  }, [scheduleScrollTriggerRefresh]);
-
-  // Natural horizontal scroll progress & counter handler for Mobile (<768px) and Reduced Motion
-  const handleNaturalHorizontalScroll = useCallback(() => {
-    const scroller = trackViewportRef.current;
-    if (!scroller) return;
-    if (window.matchMedia?.(PINNED_QUERY).matches) return;
-
-    const maxScroll = Math.max(1, scroller.scrollWidth - scroller.clientWidth);
-    const ratio = Math.max(0, Math.min(1, scroller.scrollLeft / maxScroll));
-
-    if (progressBarFillRef.current) {
-      progressBarFillRef.current.style.transform = `scaleX(${ratio.toFixed(4)})`;
-    }
-
-    const cards = cardRefs.current.filter(Boolean) as HTMLAnchorElement[];
-    if (cards.length > 0) {
-      const viewportMid = scroller.scrollLeft + scroller.clientWidth * 0.5;
-      let bestIdx = 0;
-      let bestDist = Infinity;
-      for (let i = 0; i < cards.length; i++) {
-        const cardMid = cards[i].offsetLeft + cards[i].offsetWidth * 0.5;
-        const d = Math.abs(cardMid - viewportMid);
-        if (d < bestDist) {
-          bestDist = d;
-          bestIdx = i;
-        }
-      }
-      if (bestIdx !== activeIndexRef.current) {
-        activeIndexRef.current = bestIdx;
-        setActiveIndex(bestIdx);
-      }
-    }
+        });
+        const trigger = tween.scrollTrigger!;
+        jump.current = (target) => {
+          const top = trigger.start + (trigger.end - trigger.start) * gsap.utils.clamp(0, LAST, target) / LAST;
+          const lenis = (window as unknown as { lenis?: { scrollTo?: (y: number, options: { duration: number }) => void } }).lenis;
+          if (lenis?.scrollTo) lenis.scrollTo(top, { duration: 0.45 });
+          else window.scrollTo({ top, behavior: 'smooth' });
+        };
+        const keydown = (event: KeyboardEvent) => {
+          if (!trigger.isActive || !['ArrowUp', 'ArrowDown'].includes(event.key) ||
+            (event.target as HTMLElement)?.closest('input, textarea, select, [contenteditable], [role="dialog"]')) return;
+          const target = active.current + (event.key === 'ArrowDown' ? 1 : -1);
+          if (target < 0 || target > LAST) return;
+          event.preventDefault();
+          jump.current?.(target);
+        };
+        window.addEventListener('keydown', keydown);
+        refresh.current?.();
+        return () => {
+          window.removeEventListener('keydown', keydown);
+          jump.current = null;
+          reveal?.revert();
+          bounce?.revert();
+          gsap.set([rail, ...items, dot.current, title.current, description.current], { clearProps: 'transform,opacity' });
+          active.current = 0;
+          setIndex(0);
+          if (title.current) title.current.textContent = HORIZONTAL_CATEGORIES[0].label;
+          if (description.current) description.current.textContent = 'Sáu phom dáng nền tảng cho tủ đồ thường nhật.';
+        };
+      }, root);
+      mm.add('(max-width: 767px) and (prefers-reduced-motion: no-preference)', () => {
+        items.forEach((item, i) => {
+          gsap.from(item, {
+            y: 20, opacity: 0, duration: 0.4, ease: 'power2.out',
+            scrollTrigger: { trigger: item, start: 'top 94%', once: true, onEnter: () => setIndex(i) },
+          });
+        });
+      }, root);
+      cleanup = () => { cancelAnimationFrame(frame); refresh.current = null; mm.revert(); };
+    });
+    return () => { disposed = true; cleanup?.(); };
   }, []);
-
-  const formattedCounter = String(activeIndex + 1).padStart(2, '0');
 
   return (
-    <section
-      ref={sectionRef}
-      data-testid="section-categories"
-      aria-label="Mua theo danh mục"
-      className="av-hcat-section relative w-full bg-[#FAF8F3] text-[#1A1A17]"
-    >
-      {/* Mobile / Reduced-Motion Header Block (Hidden in Pinned Desktop Mode where Intro lives inside Track) */}
-      <div className="av-hcat-mobile-header px-6 sm:px-8 mb-8">
-        <div className="section-header-copy space-y-2.5">
-          <MaskHeading
-            as="h2"
-            id="home-category-index-title-mobile"
-            lines={['Mua theo danh mục']}
-            className="section-title font-serif font-light text-[#1A1A17]"
-          />
-          <p className="section-subtitle font-sans text-[15px] text-[#6E685F] leading-[1.6] font-normal">
-            Sáu phom dáng nền tảng cho tủ đồ thường nhật.
-          </p>
+    <section ref={section} data-testid="section-categories" aria-labelledby="home-category-index-title"
+      className="av-stairs bg-[#FAF8F3] text-[#1A1A17]">
+      <div className="av-stairs-copy">
+        <h2 id="home-category-index-title" className="section-title font-serif font-light">Mua theo danh mục</h2>
+        <div className="av-stairs-mask" aria-hidden="true">
+          <span ref={title} className="block font-serif text-6xl">{HORIZONTAL_CATEGORIES[0].label}</span>
+        </div>
+        <p ref={description} className="section-subtitle">Sáu phom dáng nền tảng cho tủ đồ thường nhật.</p>
+        <div className="flex items-center gap-5">
+          <span data-testid="category-active-counter" className="text-xs tracking-widest tabular-nums">
+            {HORIZONTAL_CATEGORIES[index].num} / 06
+          </span>
+          <Link to="/products" className="text-sm underline underline-offset-4">Xem tất cả sản phẩm</Link>
         </div>
       </div>
-
-      {/* Horizontal Viewport / Natural Scroll Snap Wrapper on Mobile & Reduced Motion */}
-      <div
-        ref={trackViewportRef}
-        onScroll={handleNaturalHorizontalScroll}
-        className="av-hcat-viewport scrollbar-none"
-      >
-        <div
-          ref={trackRef}
-          data-testid="categories-horizontal-track"
-          className="av-hcat-track"
-        >
-          {/* Lead Intro Block — Shown inside Track on Pinned Desktop */}
-          <div className="av-hcat-intro">
-            <div className="space-y-4 pr-4">
-              <MaskHeading
-                as="h2"
-                id="home-category-index-title"
-                lines={['Mua theo danh mục']}
-                className="section-title font-serif font-light text-[#1A1A17]"
-              />
-              <p className="section-subtitle font-sans text-[15px] lg:text-base text-[#6E685F] leading-[1.65] font-normal">
-                Sáu phom dáng nền tảng cho tủ đồ thường nhật.
-              </p>
-            </div>
-          </div>
-
-          {/* 6 Category Cards (3:4 vertical portrait, ~70svh x ~28vw on desktop, ~75vw snap on mobile) */}
+      <div ref={track} className="av-stairs-track">
+        <svg className="av-stairs-line" aria-hidden="true">
+          <polyline ref={line} fill="none" stroke="#a59b8e" strokeWidth="1" />
+          <circle ref={dot} r="4" fill="#7b5f13" />
+        </svg>
           {HORIZONTAL_CATEGORIES.map((cat, idx) => (
             <Link
               key={cat.id}
               to={cat.href}
+              onClick={(event) => {
+                if (!jump.current || idx === active.current || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                jump.current(idx);
+              }}
               ref={(el) => {
-                cardRefs.current[idx] = el;
+                cards.current[idx] = el;
               }}
               data-testid={`category-card-${cat.id}`}
-              className="av-hcat-card av-cover-frame group focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1A1A17]"
+              style={{ "--step": idx } as React.CSSProperties}
+              className="av-stair-card av-hcat-card av-cover-frame group focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1A1A17]"
             >
               {/* Unified Cover Hover Zoom 1.08 Layer */}
               <div className="av-hcat-zoom-layer av-cover-media">
                 {/* Horizontal Counter-Parallax (±6%) Layer */}
                 <div
-                  ref={(el) => {
-                    parallaxRefs.current[idx] = el;
-                  }}
                   className="av-hcat-parallax-layer"
                 >
                   <picture className="contents">
@@ -392,7 +278,7 @@ export const PinnedCategoryHorizontalSection: React.FC = () => {
                       height={1120}
                       loading={idx === 0 ? 'eager' : 'lazy'}
                       decoding={idx === 0 ? 'sync' : 'async'}
-                      onLoad={scheduleScrollTriggerRefresh}
+                      onLoad={() => refresh.current?.()}
                       className="w-full h-full object-cover object-center select-none"
                     />
                   </picture>
@@ -430,53 +316,7 @@ export const PinnedCategoryHorizontalSection: React.FC = () => {
             </Link>
           ))}
 
-          {/* End Card: "Xem tất cả sản phẩm" */}
-          <Link
-            ref={endCardRef}
-            to="/products"
-            data-testid="category-card-view-all"
-            className="av-hcat-end-card av-cover-frame group focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1A1A17]"
-          >
-            <div className="p-7 sm:p-8 h-full flex flex-col justify-between bg-[#181715] text-[#FAF8F3] rounded-[6px] relative overflow-hidden">
-              <div className="flex items-center justify-between">
-                <span className="font-sans text-xs tracking-[0.18em] text-[#B8B1A6] uppercase">
-                  Atelier Vérité
-                </span>
-                <span className="w-10 h-10 rounded-full border border-white/25 flex items-center justify-center text-[#FAF8F3]">
-                  <ArrowUpRight className="av-cover-arrow w-4 h-4 stroke-[1.5]" />
-                </span>
-              </div>
 
-              <div className="space-y-3">
-                <span className="av-cover-caption font-serif font-light text-[clamp(1.85rem,2.4vw,2.45rem)] leading-[1.12] tracking-[-0.015em] text-[#FAF8F3] block">
-                  Xem tất cả sản phẩm
-                </span>
-                <p className="font-sans text-sm text-[#B8B1A6] leading-[1.6]">
-                  Khám phá trọn vẹn các thiết kế theo mùa.
-                </p>
-              </div>
-            </div>
-          </Link>
-        </div>
-      </div>
-
-      {/* Progress Hairline (0 -> 100%) + Active Counter ("01 / 06") */}
-      <div className="av-hcat-hud" aria-label="Tiến trình danh mục">
-        <span
-          data-testid="category-active-counter"
-          className="font-sans text-xs font-medium tracking-[0.2em] text-[#1A1A17] tabular-nums shrink-0"
-        >
-          {formattedCounter} / 06
-        </span>
-
-        <div className="w-40 sm:w-56 lg:w-72 h-[1.5px] bg-[#1A1A17]/15 overflow-hidden">
-          <div
-            ref={progressBarFillRef}
-            data-testid="category-progress-fill"
-            style={{ transform: 'scaleX(0)' }}
-            className="w-full h-full bg-[#1A1A17] origin-left will-change-transform"
-          />
-        </div>
       </div>
     </section>
   );

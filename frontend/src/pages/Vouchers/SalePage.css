@@ -1,0 +1,59 @@
+.av-sale-hang-tag {
+  position: relative;
+  margin: 7px 2px 0;
+  padding: 15px 10px 10px;
+  transform-origin: 50% 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+}
+.av-sale-hang-tag::before,
+.av-sale-hang-tag::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  pointer-events: none;
+}
+.av-sale-hang-tag::before {
+  top: 4px;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  transform: translateX(-50%);
+}
+.av-sale-hang-tag::after {
+  top: -15px;
+  width: 1px;
+  height: 22px;
+  background: var(--accent);
+  transform: rotate(12deg);
+  transform-origin: bottom;
+}
+.av-sale-page-digit { transform-origin: 50% 55%; }
+.av-sale-strike { position: relative; text-decoration: none; }
+.av-sale-strike::after {
+  content: ""; position: absolute; inset: 50% 0 auto;
+  height: 1px; background: currentColor; transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .av-sale-page-digit { animation: av-sale-flip 300ms ease-out; }
+  .av-sale-strike::after { animation: av-sale-strike 400ms ease-out; }
+  .av-sale-list-item { animation: av-sale-enter 280ms ease-out both; }
+  .av-sale-marquee-track { animation: av-sale-marquee 34s linear infinite; }
+  .av-sale-marquee:hover .av-sale-marquee-track { animation-play-state: paused; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .av-sale-product:hover .av-sale-hang-tag { animation: av-sale-swing 700ms ease-out; }
+  .av-sale-product .av-pcard-media-zoom { transition-duration: 1000ms; }
+  .av-sale-product:hover .av-pcard-media-zoom { transform: scale(1.06); transition-duration: 1200ms; }
+}
+@keyframes av-sale-flip { from { transform: perspective(300px) rotateX(-85deg); } }
+@keyframes av-sale-strike { from { transform: scaleX(0); } }
+@keyframes av-sale-enter { from { opacity: 0; transform: translateY(8px); } }
+@keyframes av-sale-marquee { to { transform: translateX(-50%); } }
+@keyframes av-sale-swing {
+  25% { transform: rotate(3deg); }
+  55% { transform: rotate(-1.5deg); }
+  77% { transform: rotate(.5deg); }
+}

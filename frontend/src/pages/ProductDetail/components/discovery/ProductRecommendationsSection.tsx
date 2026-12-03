@@ -4,7 +4,6 @@ import { ArrowRight, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { Product } from '@/shared/types';
 import { productsApi } from '@/shared/api';
 import { adaptBackendProduct } from '@/shared/utils/productAdapter';
-import { PRODUCTS } from '@/shared/data/products';
 import { ProductCard, ProductCardSkeleton } from '@/shared/components/ProductCard';
 import { useBehaviorTracking } from '@/shared/tracking/useBehaviorTracking';
 import { useConsentStore } from '@/shared/consent';
@@ -16,28 +15,6 @@ interface ProductRecommendationsSectionProps {
 const MAX_ITEMS = 10;
 const MIN_VISIBLE_ITEMS = 4;
 const API_TIMEOUT_MS = 800;
-
-function buildClientGuestFallback(currentProduct: Product): Product[] {
-  const curPrice = Number(currentProduct.price) || 0;
-  const candidates = PRODUCTS.filter(
-    (p) => p.id !== currentProduct.id && p.inStock !== false
-  );
-  const scored = candidates
-    .map((p) => {
-      let score = 0;
-      if (p.category === currentProduct.category) score += 3;
-      if (p.subCategory && p.subCategory === currentProduct.subCategory) score += 2;
-      if (curPrice > 0 && p.price > 0 && Math.abs(p.price - curPrice) / curPrice <= 0.4) {
-        score += 1.5;
-      }
-      score += (p.rating || 0) * 0.2 + Math.min((p.reviewCount || 0) / 50, 1);
-      return { p, score };
-    })
-    .sort((a, b) => b.score - a.score)
-    .slice(0, MAX_ITEMS)
-    .map((entry) => entry.p);
-  return scored;
-}
 
 export const ProductRecommendationsSection: React.FC<ProductRecommendationsSectionProps> = ({
   currentProduct,
@@ -155,12 +132,11 @@ export const ProductRecommendationsSection: React.FC<ProductRecommendationsSecti
             .filter((item: Product) => item?.id && item.id !== currentProduct.id && item.inStock !== false)
             .slice(0, MAX_ITEMS);
           if (active) {
-            setProducts(adapted.length >= MIN_VISIBLE_ITEMS ? adapted : buildClientGuestFallback(currentProduct));
+            setProducts(adapted.length >= MIN_VISIBLE_ITEMS ? adapted : []);
           }
         } catch {
           if (active) {
-            const local = buildClientGuestFallback(currentProduct);
-            setProducts(local.length >= MIN_VISIBLE_ITEMS ? local : []);
+            setProducts([]);
           }
         }
       } finally {

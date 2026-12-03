@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState, useEffect } from 'react';
+﻿import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Outlet, Navigate, useLocation } from 'react-router-dom';
 import { AnnouncementBar } from './shared/components/AnnouncementBar';
 import { Header } from './shared/components/Header';
@@ -71,10 +71,12 @@ const ResetPasswordPage = lazy(() => import('./pages/Auth').then(m => ({ default
 const OrderLookupPage = lazy(() => import('./pages/OrderLookup').then(m => ({ default: m.OrderLookupPage })));
 const PaymentResultPage = lazy(() => import('./pages/PaymentResult').then(m => ({ default: m.PaymentResultPage })));
 const VouchersPage = lazy(() => import('./pages/Vouchers').then(m => ({ default: m.VouchersPage })));
+const SalePage = lazy(() => import('./pages/Vouchers/SalePage').then(m => ({ default: m.SalePage })));
 const LookbooksPage = lazy(() => import('./pages/Lookbooks').then(m => ({ default: m.LookbooksPage })));
 const CreateReviewPage = lazy(() => import('./pages/Reviews').then(m => ({ default: m.CreateReviewPage })));
 
 // User Account & Auth Pages
+import { AdminShell } from './pages/Admin/AdminLayout';
 const AuthLayout = lazy(() => import('./shared/layouts/AuthLayout').then(m => ({ default: m.AuthLayout })));
 const LoginPage = lazy(() => import('./pages/Auth').then(m => ({ default: m.LoginPage })));
 const RegisterPage = lazy(() => import('./pages/Auth').then(m => ({ default: m.RegisterPage })));
@@ -172,7 +174,7 @@ const AdminPortalRouteWrapper: React.FC = () => {
     };
   }, []);
 
-  return <Outlet />;
+  return <AdminShell />;
 };
 
 // Main Storefront Layout Wrapper
@@ -458,6 +460,7 @@ const AppRoutes: React.FC = () => {
                 <Route path="payment/:id" element={<PaymentResultPage />} />
                 <Route path="payment-result" element={<PaymentResultPage />} />
                 <Route path="vouchers" element={<VouchersPage />} />
+                <Route path="sale" element={<SalePage />} />
                 <Route path="lookbooks" element={<LookbooksPage />} />
                 <Route path="reviews/create" element={<CreateReviewPage />} />
 

@@ -1,42 +1,75 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { COLLECTIONS } from '@/shared/data/collections';
-import { productsApi } from '@/shared/api';
+import { collectionsApi, productsApi } from '@/shared/api';
 import { adaptBackendProduct } from '@/shared/utils/productAdapter';
-import { Product } from '@/shared/types';
+import { Collection, Product } from '@/shared/types';
 import { ProductCard } from '@/shared/components/ProductCard';
 import { CoverImageFrame } from '@/shared/components/CoverImageFrame';
 import { ArrowLeft, Sparkles } from 'lucide-react';
 
 export const CollectionDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
-  const collection = COLLECTIONS.find((c) => c.slug === slug) || COLLECTIONS[0];
-
+  const [collection, setCollection] = useState<Collection | null>(null);
+  const [loading, setLoading] = useState(true);
   const [collectionProducts, setCollectionProducts] = useState<Product[]>([]);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
     async function load() {
       try {
-        const res = await productsApi.getProducts({ limit: 8 });
+        const res: any = await collectionsApi.getCollectionBySlug(slug || '');
         if (cancelled) return;
-        const rawList = Array.isArray(res.data)
-          ? res.data
-          : Array.isArray((res.data as any)?.products)
-          ? (res.data as any).products
-          : Array.isArray(res)
-          ? res
-          : [];
-        if (rawList.length > 0) {
+        const payload = res?.data?.collection || res?.data || res?.collection || null;
+        setCollection(payload);
+        const linkedProducts = payload?.products || res?.data?.products || res?.products || [];
+        if (Array.isArray(linkedProducts) && linkedProducts.length > 0) {
+          setCollectionProducts(linkedProducts.map(adaptBackendProduct));
+        } else {
+          const prodRes = await productsApi.getProducts({ limit: 8 });
+          if (cancelled) return;
+          const rawList = Array.isArray(prodRes.data)
+            ? prodRes.data
+            : Array.isArray((prodRes.data as any)?.products)
+            ? (prodRes.data as any).products
+            : Array.isArray(prodRes)
+            ? prodRes
+            : [];
           setCollectionProducts(rawList.map(adaptBackendProduct));
         }
-      } catch {}
+      } catch {
+        if (!cancelled) {
+          setCollection(null);
+          setCollectionProducts([]);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }
     void load();
     return () => {
       cancelled = true;
     };
   }, [slug]);
+
+  if (loading) {
+    return (
+      <div className="w-full min-h-screen bg-[var(--bg)] flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!collection) {
+    return (
+      <div className="w-full min-h-screen bg-[var(--bg)] text-[var(--text)] flex flex-col items-center justify-center px-4 text-center space-y-4">
+        <p className="text-sm text-[var(--text-muted)]">Không tìm thấy bộ sưu tập.</p>
+        <Link to="/collections" className="text-xs uppercase tracking-widest text-[var(--accent)] hover:underline">
+          Trở lại danh sách Runway
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-full overflow-x-hidden min-h-screen bg-[var(--bg)] text-[var(--text)]">

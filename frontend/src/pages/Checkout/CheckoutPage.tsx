@@ -19,6 +19,12 @@ import { CheckoutSummary } from './components/CheckoutSummary';
 import { ErrorState, LoadingState } from '@/shared/components/StatePanel';
 import { vi } from '@/shared/locales/vi/common';
 import { ArrowLeft, AlertTriangle, Trash2, Lock } from 'lucide-react';
+import {
+  clearPreferredVoucherCode,
+  getPreferredVoucherCode,
+  PREFERRED_VOUCHER_EVENT,
+  rememberPreferredVoucherCode,
+} from '@/shared/utils/voucherStorage';
 
 const CHECKOUT_STEPS = [
   { num: '01', label: 'Thông tin giao hàng', anchor: '#sec-co-customer' },
@@ -40,9 +46,44 @@ export const CheckoutPage: React.FC = () => {
   const [reservationError, setReservationError] = useState('');
 
   const [voucherCodeOverride, setVoucherCodeOverride] = useState<string | null>(null);
+  const [suggestedVoucherCode, setSuggestedVoucherCode] = useState<string>(() =>
+    getPreferredVoucherCode()
+  );
   const [voucherStatusText, setVoucherStatusText] = useState('');
   const [voucherErrorText, setVoucherErrorText] = useState('');
   const [voucherValidating, setVoucherValidating] = useState(false);
+
+  useEffect(() => {
+    const syncSuggested = () => {
+      setSuggestedVoucherCode(getPreferredVoucherCode());
+    };
+    window.addEventListener(PREFERRED_VOUCHER_EVENT, syncSuggested);
+    return () => window.removeEventListener(PREFERRED_VOUCHER_EVENT, syncSuggested);
+  }, []);
+
+  useEffect(() => {
+    if (suggestedVoucherCode || !user || user.role === 'admin') return;
+    let active = true;
+    void vouchersApi
+      .getMyVouchers('CLAIMED')
+      .then((res) => {
+        if (!active) return;
+        const list = Array.isArray(res?.data) ? res.data : [];
+        const validSaved = list.find((entry: any) => {
+          const v = entry?.voucherId;
+          if (!v?.code) return false;
+          const endTs = v.endDate ? new Date(v.endDate).getTime() : Infinity;
+          return endTs > Date.now() && v.status !== 'INACTIVE';
+        });
+        if (validSaved?.voucherId?.code) {
+          setSuggestedVoucherCode((prev) => prev || String(validSaved.voucherId.code).toUpperCase());
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [suggestedVoucherCode, user]);
 
   const [ghnEstimateFee, setGhnEstimateFee] = useState<number | null>(null);
   const [ghnLoading, setGhnLoading] = useState(false);
@@ -145,8 +186,19 @@ export const CheckoutPage: React.FC = () => {
         if (active && response.data) setQuote(response.data);
       })
       .catch((error) => {
-        if (active)
-          setQuoteError(error instanceof Error ? error.message : 'Không thể tính đơn hàng.');
+        if (!active) return;
+        if (input.voucher_code) {
+          setVoucherErrorText(
+            error instanceof Error
+              ? error.message
+              : 'Mã ưu đãi không còn hợp lệ cho đơn hàng này.'
+          );
+          setVoucherStatusText('');
+          setVoucherCodeOverride('');
+          removeCoupon();
+          return;
+        }
+        setQuoteError(error instanceof Error ? error.message : 'Không thể tính đơn hàng.');
       })
       .finally(() => {
         if (active) setQuoteLoading(false);
@@ -214,17 +266,26 @@ export const CheckoutPage: React.FC = () => {
   };
 
   const handleApplyVoucher = async (code: string) => {
+    const cleanCode = code.trim().toUpperCase();
+    if (!cleanCode) return;
     setVoucherValidating(true);
     setVoucherErrorText('');
     setVoucherStatusText('');
     try {
-      const res = await vouchersApi.applyVoucher(code, subtotal || 1000000);
+      const itemsPayload = checkoutItems.map((it) => ({
+        product_id: it.productId,
+        variant_id: it.variantId || null,
+        quantity: it.quantity,
+        price: it.price,
+      }));
+      const res = await vouchersApi.applyVoucher(cleanCode, subtotal, shipping, itemsPayload);
       const ok = res?.success !== false;
       if (!ok) {
         throw new Error(res?.message || 'Mã ưu đãi không hợp lệ.');
       }
-      setVoucherCodeOverride(code);
-      setVoucherStatusText(`Đã gửi yêu cầu xác thực mã ${code} tới máy chủ.`);
+      rememberPreferredVoucherCode(cleanCode, 'copied');
+      setVoucherCodeOverride(cleanCode);
+      setVoucherStatusText(`Đã áp dụng mã ${cleanCode}. Số tiền giảm đã được tính từ máy chủ.`);
     } catch (err: any) {
       setVoucherErrorText(
         err?.message || 'Mã ưu đãi không hợp lệ, đã hết hạn hoặc chưa đủ điều kiện áp dụng.'
@@ -238,6 +299,7 @@ export const CheckoutPage: React.FC = () => {
     setVoucherCodeOverride('');
     setVoucherStatusText('');
     setVoucherErrorText('');
+    clearPreferredVoucherCode();
     removeCoupon();
   };
 
@@ -506,6 +568,7 @@ export const CheckoutPage: React.FC = () => {
                 isProcessing={isProcessing}
                 onSubmit={handlePlaceOrder}
                 activeVoucherCode={effectiveVoucherCode || undefined}
+                suggestedVoucherCode={suggestedVoucherCode || undefined}
                 voucherStatusText={voucherStatusText}
                 voucherErrorText={voucherErrorText}
                 voucherValidating={voucherValidating}

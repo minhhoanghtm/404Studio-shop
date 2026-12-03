@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CartItem } from '../../../shared/types';
 import { formatCurrency } from '../../../shared/utils/formatters';
 import { vi } from '../../../shared/locales/vi/common';
@@ -16,6 +16,7 @@ interface CheckoutSummaryProps {
   isProcessing: boolean;
   onSubmit: (e: React.FormEvent) => void;
   activeVoucherCode?: string;
+  suggestedVoucherCode?: string;
   voucherStatusText?: string;
   voucherErrorText?: string;
   voucherValidating?: boolean;
@@ -33,6 +34,7 @@ export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({
   isProcessing,
   onSubmit,
   activeVoucherCode,
+  suggestedVoucherCode,
   voucherStatusText,
   voucherErrorText,
   voucherValidating = false,
@@ -43,7 +45,13 @@ export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({
   const [agreeDelivery, setAgreeDelivery] = useState(false);
   const [agreeMarketing, setAgreeMarketing] = useState(false);
   const [consentError, setConsentError] = useState('');
-  const [voucherInput, setVoucherInput] = useState('');
+  const [voucherInput, setVoucherInput] = useState(() => suggestedVoucherCode || '');
+
+  useEffect(() => {
+    if (!activeVoucherCode && suggestedVoucherCode) {
+      setVoucherInput((prev) => prev || suggestedVoucherCode);
+    }
+  }, [activeVoucherCode, suggestedVoucherCode]);
 
   const handleValidatedSubmit = (e: React.FormEvent) => {
     e.preventDefault();

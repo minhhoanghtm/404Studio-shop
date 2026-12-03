@@ -2,6 +2,9 @@ import { requireFeature } from "../../middlewares/featureGuard.middleware.js";
 import express from "express";
 import {
   getPublicVouchers,
+  getBestForCart,
+  unsaveVoucher,
+  getHomepagePublicVouchers,
   claimVoucher,
   getUserWallet,
   validateVoucher,
@@ -12,17 +15,55 @@ import {
   toggleVoucherStatus,
   getDashboardStats,
 } from "./voucher.controller.js";
-import { protectedRoute, adminOnly, noAdmin } from "../../middlewares/auth.middleware.js";
+import {
+  protectedRoute,
+  optionalProtectedRoute,
+  noAdmin,
+} from "../../middlewares/auth.middleware.js";
 import { authenticate, authorize } from "../../middlewares/rbac.middleware.js";
-import { claimRateLimiter } from "../../middlewares/rateLimit.middleware.js";
+import {
+  claimRateLimiter,
+  validateVoucherRateLimiter,
+} from "../../middlewares/rateLimit.middleware.js";
 
 const voucherRouter = express.Router();
 
 // Public / Client Voucher APIs
-voucherRouter.get("/", requireFeature("enableVoucher", "Tính năng mã giảm giá hiện đang tạm tắt"), getPublicVouchers);
-voucherRouter.post("/claim", requireFeature("enableVoucher", "Tính năng mã giảm giá hiện đang tạm tắt"), protectedRoute, noAdmin, claimRateLimiter, claimVoucher);
-voucherRouter.get("/wallet", requireFeature("enableVoucher", "Tính năng mã giảm giá hiện đang tạm tắt"), protectedRoute, getUserWallet);
-voucherRouter.post("/validate", requireFeature("enableVoucher", "Tính năng mã giảm giá hiện đang tạm tắt"), protectedRoute, validateVoucher);
+voucherRouter.get(
+  "/",
+  requireFeature("enableVoucher", "Tính năng mã giảm giá hiện đang tạm tắt"),
+  optionalProtectedRoute,
+  getPublicVouchers
+);
+voucherRouter.get(
+  "/public",
+  requireFeature("enableVoucher", "Tính năng mã giảm giá hiện đang tạm tắt"),
+  getHomepagePublicVouchers
+);
+voucherRouter.post(
+  "/claim",
+  requireFeature("enableVoucher", "Tính năng mã giảm giá hiện đang tạm tắt"),
+  protectedRoute,
+  noAdmin,
+  claimRateLimiter,
+  claimVoucher
+);
+voucherRouter.get("/best-for-cart", requireFeature("enableVoucher"), optionalProtectedRoute, validateVoucherRateLimiter, getBestForCart);
+voucherRouter.post("/:id/save", requireFeature("enableVoucher"), protectedRoute, noAdmin, claimRateLimiter, claimVoucher);
+voucherRouter.delete("/:id/save", requireFeature("enableVoucher"), protectedRoute, noAdmin, claimRateLimiter, unsaveVoucher);
+voucherRouter.get(
+  "/wallet",
+  requireFeature("enableVoucher", "Tính năng mã giảm giá hiện đang tạm tắt"),
+  protectedRoute,
+  getUserWallet
+);
+voucherRouter.post(
+  "/validate",
+  requireFeature("enableVoucher", "Tính năng mã giảm giá hiện đang tạm tắt"),
+  optionalProtectedRoute,
+  validateVoucherRateLimiter,
+  validateVoucher
+);
 
 // Admin Voucher APIs (protected by RBAC coupon:manage)
 voucherRouter.get("/admin/stats", authenticate, authorize("coupon:manage"), getDashboardStats);

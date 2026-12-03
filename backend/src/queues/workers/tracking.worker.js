@@ -1,6 +1,7 @@
 import { Worker } from "bullmq";
 import { getRedisConnection } from "../../configs/redis.js";
 import trackingService from "../../modules/tracking/tracking.service.js";
+import { processInterestBatch } from "../../modules/tracking/interest.service.js";
 
 export const initTrackingWorker = () => {
   const connection = getRedisConnection();
@@ -11,6 +12,7 @@ export const initTrackingWorker = () => {
       if (job.name === "processUserEvent") {
         await trackingService.processEvent(job.data);
       }
+      if (job.name === "processInterestBatch") await processInterestBatch(job.data);
     },
     { connection, concurrency: 5 }
   );

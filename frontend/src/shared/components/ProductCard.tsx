@@ -9,6 +9,7 @@ import { getAccessToken } from '../api/client';
 import { formatCurrency } from '../utils/formatters';
 import { useBehaviorTracking } from '../tracking/useBehaviorTracking';
 import { Skeleton } from './Skeleton';
+import { ProductDescriptionPreview } from './ProductDescriptionPreview';
 import {
   MAX_SCROLL_IMAGES,
   SCROLL_IMAGE_DIRECTION,
@@ -75,6 +76,7 @@ export interface ProductCardProps {
   onQuickView?: (product: Product) => void;
   scrollIndex?: number;
   enableScrollImages?: boolean;
+  salePriceTag?: React.ReactNode;
 }
 
 export const ProductCard: React.FC<ProductCardProps> = React.memo(({
@@ -86,6 +88,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   className = '',
   scrollIndex,
   enableScrollImages = true,
+  salePriceTag,
 }) => {
   const instanceId = useId();
   const cardRef = useRef<HTMLElement>(null);
@@ -104,6 +107,10 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   const [isHovered, setIsHovered] = useState(false);
   const [hasEverHovered, setHasEverHovered] = useState(false);
   const [isKeyboardActive, setIsKeyboardActive] = useState(false);
+  const [descriptionDismissed, setDescriptionDismissed] = useState(false);
+  const description = product.description?.trim();
+  const descriptionId = `${instanceId}-description`;
+  const showDescription = Boolean(description) && (isHovered || isKeyboardActive) && !descriptionDismissed;
   const [shouldLoadExtra, setShouldLoadExtra] = useState(false);
   const [selectedColorIndex, setSelectedColorIndex] = useState(0);
   const [colorPreviewImage, setColorPreviewImage] = useState<string | null>(null);
@@ -131,7 +138,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
 
   // Only load extra gallery images (2-3) once ~1 viewport away or on first hover/focus
   useEffect(() => {
-    if (shouldLoadExtra || typeof window === 'undefined') return;
+    if (!enableScrollImages || shouldLoadExtra || typeof window === 'undefined') return;
     const el = cardRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') {
       setShouldLoadExtra(true);
@@ -149,7 +156,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [shouldLoadExtra]);
+  }, [enableScrollImages, shouldLoadExtra]);
 
   // Listen to global active-card coordinator so another hovered card immediately stops this card
   useEffect(() => {
@@ -449,7 +456,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   const soldCount = Math.max(0, Number(product.soldCount || 0));
 
   const aspectClass = aspectRatio === 'square' ? 'aspect-square' : 'aspect-[3/4]';
-  const renderedSlides = !shouldLoadExtra
+  const renderedSlides = !shouldLoadExtra || (!enableScrollImages && !isHoverPaused)
     ? displayImages.slice(0, 1)
     : hasEverHovered || isKeyboardActive
     ? displayImages
@@ -461,6 +468,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
     <article
       ref={cardRef}
       tabIndex={0}
+      aria-describedby={showDescription ? descriptionId : undefined}
       aria-label={product.name}
       data-testid="product-card"
       data-scroll-images={isScrollEffectEnabled ? String(scrollImages.length) : '0'}
@@ -472,7 +480,10 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
         lastPointerTypeRef.current = e.pointerType || 'mouse';
       }}
       onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
+      onMouseLeave={() => {
+        handleMouseLeave();
+        setDescriptionDismissed(false);
+      }}
       onFocus={(e) => {
         if (e.currentTarget.matches(':focus-visible') || e.target !== e.currentTarget) {
           setShouldLoadExtra(true);
@@ -483,7 +494,11 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
           setIsKeyboardActive(false);
+          setDescriptionDismissed(false);
         }
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && showDescription) setDescriptionDismissed(true);
       }}
       className={`av-product-card group select-none ${
         isKeyboardActive ? 'av-pcard-kbd-active' : ''
@@ -715,7 +730,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
       </div>
 
       {/* Minimalist Info Stack Below Image: Exactly 3 Fixed Lines (+ touch swatches on mobile) */}
-      <div className="flex flex-col gap-1 min-w-0">
+      <div className={`flex flex-col gap-1 min-w-0 ${salePriceTag ? 'av-sale-hang-tag' : ''}`}>
         {/* Line 1: Title (max 1 line, truncated with ...) */}
         <Link
           to={`/products/${product.slug}`}
@@ -766,7 +781,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
         </p>
 
         {/* Line 3: Price (prominent current/sale price + small crossed-out original price) */}
-        <div className="flex items-baseline gap-2 min-w-0">
+        {salePriceTag ?? <div className="flex items-baseline gap-2 min-w-0">
           <span className="font-mono av-num-tabular text-[14px] font-semibold text-[var(--text-primary)]">
             {formatCurrency(product.price)}
           </span>
@@ -775,8 +790,11 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
               {formatCurrency(product.originalPrice!)}
             </span>
           )}
-        </div>
+        </div>}
       </div>
+      {showDescription && description && (
+        <ProductDescriptionPreview anchor={cardRef} description={description} id={descriptionId} />
+      )}
     </article>
   );
 });

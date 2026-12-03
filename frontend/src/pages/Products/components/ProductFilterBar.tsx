@@ -1,6 +1,6 @@
 import React from 'react';
 import { Category } from '../../../shared/types';
-import { SortOption } from '../hooks/useProductFilters';
+import { SortOption } from '../hooks/usePaginatedProducts';
 import { SlidersHorizontal, Check, Search, X } from 'lucide-react';
 import { vi } from '../../../shared/locales/vi/common';
 

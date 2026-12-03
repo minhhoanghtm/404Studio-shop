@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { PRODUCTS } from '@/shared/data/products';
-import { COLLECTIONS } from '@/shared/data/collections';
+import { PRODUCTS } from '@/test/fixtures/products';
+import { COLLECTIONS } from '@/test/fixtures/collections';
 
 describe('Catalog Data Integrity', () => {
   it('should have valid products with mandatory fields', () => {

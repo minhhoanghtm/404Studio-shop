@@ -82,6 +82,16 @@ const voucherSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    perUserLimit: {
+      type: Number,
+      default: 1,
+      min: [1, "Số lượt dùng tối đa mỗi khách hàng phải từ 1 trở lên"],
+    },
+    isPublic: {
+      type: Boolean,
+      default: true,
+      index: true,
+    },
     startDate: {
       type: Date,
       required: true,
@@ -107,6 +117,7 @@ const voucherSchema = new mongoose.Schema(
 
 // Compound indexes for optimization
 voucherSchema.index({ status: 1, isDeleted: 1, startDate: 1, endDate: 1 });
+voucherSchema.index({ isPublic: 1, status: 1, isDeleted: 1, startDate: 1, endDate: 1 });
 voucherSchema.index({ code: 1, isDeleted: 1 });
 
 const Voucher = mongoose.model("Voucher", voucherSchema);

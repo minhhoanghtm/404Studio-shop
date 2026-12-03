@@ -4,6 +4,7 @@ import { PublicVoucherItem, vouchersApi } from '@/shared/api';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
 import { useToastStore } from '@/shared/stores/useToastStore';
 import { rememberPreferredVoucherCode } from '@/shared/utils/voucherStorage';
+import { VoucherTicket } from '../../Vouchers/VoucherTicket';
 import { MagneticLink, MaskHeading } from '@/shared/motion';
 
 const COPY_FEEDBACK_MS = 1500;
@@ -358,7 +359,8 @@ export const CustomerVoucherSection: React.FC = () => {
                     hasEntered ? 'is-visible' : ''
                   }`}
                 >
-                  <article
+                  <VoucherTicket
+                    variant="home"
                     data-testid="voucher-ticket-card"
                     data-voucher-code={code}
                     className="av-voucher-ticket-lift h-full"
@@ -517,7 +519,7 @@ export const CustomerVoucherSection: React.FC = () => {
                         </div>
                       </div>
                     </div>
-                  </article>
+                  </VoucherTicket>
                 </div>
               );
             })}

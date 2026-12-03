@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { SALE_PAGE_CACHE } from "./salePage.service.js";
 import Campaign from "../campaigns/campaign.model.js";
 import CampaignProduct from "../campaigns/campaignProduct.model.js";
 import pricingService from "../campaigns/pricing.service.js";
@@ -56,6 +57,7 @@ class SaleService {
       const redis = getRedisConnection();
       if (redis) {
         await redis.del(SALES_ACTIVE_CACHE_KEY);
+        await redis.del(SALE_PAGE_CACHE);
       }
     } catch (err) {
       console.warn("[SaleService] Lỗi khi xóa Redis cache GET /sales/active:", err.message);
@@ -68,7 +70,7 @@ class SaleService {
    * Public: Lấy chương trình sale có hạn đang chạy (ưu tiên saleEndAt gần nhất),
    * kèm tối đa 8 sản phẩm và serverTime hiện tại (ISO).
    */
-  async getActiveSale(now = new Date()) {
+  async getActiveSale(now = new Date(), { catalog = false } = {}) {
     const currentNow = now instanceof Date ? now : new Date(now);
     const nowMs = currentNow.getTime();
     let redis = null;
@@ -79,7 +81,7 @@ class SaleService {
       redis = null;
     }
 
-    if (redis) {
+    if (redis && !catalog) {
       try {
         const cachedRaw = await redis.get(SALES_ACTIVE_CACHE_KEY);
         if (cachedRaw) {
@@ -128,6 +130,7 @@ class SaleService {
       .lean();
 
     let bestCampaignCandidate = null;
+    const campaignCatalog = [];
 
     if (Array.isArray(activeCampaigns) && activeCampaigns.length > 0) {
       const validCampaigns = activeCampaigns.filter((c) => {
@@ -166,6 +169,7 @@ class SaleService {
           for (const cp of matchingCps) {
             const prod = productMap.get(String(cp.product_id));
             if (!prod) continue;
+            if (catalog && Number(prod.stock) <= 0) continue;
             if (prod.stock !== undefined && prod.stock !== null && Number(prod.stock) <= 0) {
               continue;
             }
@@ -211,6 +215,10 @@ class SaleService {
           }
 
           if (validItems.length > 0) {
+            if (catalog) {
+              campaignCatalog.push(...validItems);
+              continue;
+            }
             bestCampaignCandidate = {
               campaign: formatCampaignMeta(camp, currentNow),
               products: validItems.slice(0, MAX_ACTIVE_SALE_PRODUCTS),
@@ -230,7 +238,7 @@ class SaleService {
       $or: [{ saleStock: null }, { saleStock: { $gt: 0 } }],
     })
       .sort({ saleEndAt: 1 })
-      .limit(32)
+      .limit(catalog ? 0 : 32)
       .select("name slug image displayProduct new_price price stock salePrice saleStartAt saleEndAt saleStock")
       .lean();
 
@@ -279,6 +287,16 @@ class SaleService {
         _endMs: endMs,
         _startMs: startMs,
       });
+    }
+
+    if (catalog) {
+      const items = [...campaignCatalog, ...validProductLevelItems]
+        .sort((a, b) => a.salePrice - b.salePrice || Date.parse(a.saleEndAt) - Date.parse(b.saleEndAt));
+      const unique = new Map();
+      for (const { _endMs, _startMs, ...item } of items) {
+        if (!unique.has(item.productId)) unique.set(item.productId, item);
+      }
+      return { products: [...unique.values()], serverTime: currentNow.toISOString() };
     }
 
     let selected = bestCampaignCandidate;

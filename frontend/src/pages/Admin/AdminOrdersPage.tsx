@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+﻿import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { AdminLayout } from './AdminLayout';
 import {
   ShoppingBag,
@@ -41,6 +41,19 @@ export const AdminOrdersPage: React.FC = () => {
   const [endDate, setEndDate] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+
+  // Pagination: scroll the admin content area back to the top when moving to another page
+  const isFirstPageRender = useRef(true);
+  useEffect(() => {
+    if (isFirstPageRender.current) {
+      isFirstPageRender.current = false;
+      return;
+    }
+    const container = document.querySelector<HTMLElement>('.admin-content-scrollbar');
+    if (container && typeof container.scrollTo === 'function') {
+      container.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+    }
+  }, [page]);
   const [totalPages, setTotalPages] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
 

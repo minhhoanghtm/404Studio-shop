@@ -4,12 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AUTOPLAY_MS,
   CustomerReviewsSection,
+  DESKTOP_ELLIPSE_RX_VW,
+  MAX_CARD_TILT_DEG,
+  MAX_RING_CARDS,
   MIN_RING_SLOTS,
+  MOBILE_ELLIPSE_RX_VW,
   PAUSE_MS,
   ROTATION_MS,
   buildRingItems,
-  computeCardDepthMetrics,
-  computeCylinderRadius,
+  computeEllipseCardFrame,
 } from '@/pages/Home/components/CustomerReviewsSection';
 
 const { getFeaturedReviewsMock } = vi.hoisted(() => ({
@@ -104,6 +107,8 @@ const MOCK_REVIEWS = [
 let ioCallback: ((entries: IntersectionObserverEntry[]) => void) | null = null;
 const originalMatchMedia = window.matchMedia;
 const originalIntersectionObserver = globalThis.IntersectionObserver;
+const originalInnerWidth = window.innerWidth;
+const originalInnerHeight = window.innerHeight;
 
 function triggerIntersection(isIntersecting: boolean) {
   act(() => {
@@ -121,24 +126,55 @@ function setDocumentHidden(hidden: boolean) {
   });
 }
 
-function mockReducedMotion(matches: boolean) {
+function configureEnvironment({
+  width = 1440,
+  height = 900,
+  reducedMotion = false,
+}: {
+  width?: number;
+  height?: number;
+  reducedMotion?: boolean;
+}) {
+  Object.defineProperty(window, 'innerWidth', {
+    writable: true,
+    configurable: true,
+    value: width,
+  });
+  Object.defineProperty(window, 'innerHeight', {
+    writable: true,
+    configurable: true,
+    value: height,
+  });
+
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
-    value: (query: string) => ({
-      matches: query.includes('prefers-reduced-motion') ? matches : false,
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    }),
+    value: (query: string) => {
+      let matches = false;
+      if (query === '(prefers-reduced-motion: reduce)') {
+        matches = reducedMotion;
+      } else if (query.includes('(min-width: 768px)') && query.includes('no-preference')) {
+        matches = width >= 768 && !reducedMotion;
+      } else if (query.includes('(max-width: 767px)')) {
+        matches = width < 768 || reducedMotion;
+      } else if (query.includes('(min-width: 768px)')) {
+        matches = width >= 768;
+      }
+      return {
+        matches,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      };
+    },
   });
 }
 
 async function renderLoadedSection() {
-  render(
+  const utils = render(
     <MemoryRouter>
       <CustomerReviewsSection />
     </MemoryRouter>
@@ -146,13 +182,15 @@ async function renderLoadedSection() {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);
   });
+  return utils;
 }
 
-describe('CustomerReviewsSection 3D Cylinder', () => {
+describe('CustomerReviewsSection Elliptical Orbit', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    window.scrollTo = vi.fn() as any;
     ioCallback = null;
-    mockReducedMotion(false);
+    configureEnvironment({ width: 1440, height: 900, reducedMotion: false });
     setDocumentHidden(false);
     getFeaturedReviewsMock.mockResolvedValue({ data: MOCK_REVIEWS });
 
@@ -171,11 +209,22 @@ describe('CustomerReviewsSection 3D Cylinder', () => {
 
   afterEach(() => {
     cleanup();
+    delete (window as any).lenis;
     vi.useRealTimers();
     vi.clearAllMocks();
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
       value: originalMatchMedia,
+    });
+    Object.defineProperty(window, 'innerWidth', {
+      writable: true,
+      configurable: true,
+      value: originalInnerWidth,
+    });
+    Object.defineProperty(window, 'innerHeight', {
+      writable: true,
+      configurable: true,
+      value: originalInnerHeight,
     });
     Object.defineProperty(document, 'hidden', {
       configurable: true,
@@ -193,171 +242,173 @@ describe('CustomerReviewsSection 3D Cylinder', () => {
     expect(screen.queryByTestId('section-customer-reviews')).not.toBeInTheDocument();
   });
 
-  it('computes 3D cylinder radius, repeats < 5 reviews to 6 slots, caps at 8, and shades depth smoothly', () => {
-    expect(computeCylinderRadius(320, 6, 40)).toBe(Math.round(160 / Math.tan(Math.PI / 6) + 40));
-
+  it('repeats < 8 reviews to minimum 8 slots, caps at 10, and computes exact ellipse depth/tilt geometry', () => {
     expect(buildRingItems(MOCK_REVIEWS.slice(0, 2))).toHaveLength(0);
-    const threeRepeated = buildRingItems(MOCK_REVIEWS.slice(0, 3));
-    expect(threeRepeated).toHaveLength(MIN_RING_SLOTS);
-    expect(threeRepeated.map((r) => r.logicalIndex)).toEqual([0, 1, 2, 0, 1, 2]);
 
-    const fourRepeated = buildRingItems(MOCK_REVIEWS.slice(0, 4));
-    expect(fourRepeated).toHaveLength(MIN_RING_SLOTS);
-    expect(fourRepeated.map((r) => r.logicalIndex)).toEqual([0, 1, 2, 3, 0, 1]);
+    const fiveRepeated = buildRingItems(MOCK_REVIEWS);
+    expect(fiveRepeated).toHaveLength(MIN_RING_SLOTS);
+    expect(fiveRepeated.map((r) => r.logicalIndex)).toEqual([0, 1, 2, 3, 4, 0, 1, 2]);
 
-    expect(buildRingItems(MOCK_REVIEWS)).toHaveLength(5);
+    const twelveReviews = Array.from({ length: 12 }, (_, idx) => ({
+      ...MOCK_REVIEWS[0],
+      _id: `rev-${idx}`,
+    }));
+    expect(buildRingItems(twelveReviews)).toHaveLength(MAX_RING_CARDS);
 
-    const frontDepth = computeCardDepthMetrics(0, 72, false);
-    expect(frontDepth.opacity).toBe(1);
-    expect(frontDepth.shadeOpacity).toBe(0);
-    expect(frontDepth.isInteractive).toBe(true);
+    const rx = 1440 * DESKTOP_ELLIPSE_RX_VW;
+    const vh = 900;
 
-    const rearDepth = computeCardDepthMetrics(180, 72, false);
-    expect(rearDepth.opacity).toBe(0.25);
-    expect(rearDepth.shadeOpacity).toBeCloseTo(0.52, 2);
-    expect(rearDepth.isInteractive).toBe(false);
+    // Front card at progress = 0: x = 0, d = 1, y = 0, scale = 1, opacity = 1, zIndex = 100, tilt = 0
+    const front = computeEllipseCardFrame(0, 8, 0, rx, vh);
+    expect(front.x).toBeCloseTo(0, 4);
+    expect(front.d).toBeCloseTo(1, 4);
+    expect(front.y).toBeCloseTo(0, 4);
+    expect(front.scale).toBeCloseTo(1, 4);
+    expect(front.opacity).toBeCloseTo(1, 4);
+    expect(front.zIndex).toBe(100);
+    expect(front.rotateYDeg).toBeCloseTo(0, 4);
+    expect(front.isFrontCandidate).toBe(true);
+
+    // Right-most card (slot 2 of 8 => θ = π/2): x = +rx, d = 0.5, scale = 0.775, tilt = -12deg
+    const rightExtreme = computeEllipseCardFrame(2, 8, 0, rx, vh);
+    expect(rightExtreme.x).toBeCloseTo(rx, 2);
+    expect(rightExtreme.d).toBeCloseTo(0.5, 4);
+    expect(rightExtreme.y).toBeCloseTo(-0.5 * 0.05 * vh, 2);
+    expect(rightExtreme.scale).toBeCloseTo(0.775, 4);
+    expect(rightExtreme.opacity).toBeCloseTo(0.625, 4);
+    expect(rightExtreme.zIndex).toBe(50);
+    expect(rightExtreme.rotateYDeg).toBeCloseTo(-MAX_CARD_TILT_DEG, 4);
+    expect(rightExtreme.isFrontCandidate).toBe(false);
+
+    // Back card (slot 4 of 8 => θ = π): x = 0, d = 0, y = -5vh, scale = 0.55, opacity = 0.25, zIndex = 0
+    const back = computeEllipseCardFrame(4, 8, 0, rx, vh);
+    expect(back.x).toBeCloseTo(0, 2);
+    expect(back.d).toBeCloseTo(0, 4);
+    expect(back.y).toBeCloseTo(-0.05 * vh, 2);
+    expect(back.scale).toBeCloseTo(0.55, 4);
+    expect(back.opacity).toBeCloseTo(0.25, 4);
+    expect(back.zIndex).toBe(0);
+    expect(back.isFrontCandidate).toBe(false);
+
+    // Scrolling down (progress 0 -> 1/8) brings right-side slot 1 into exact center & progress = 1 completes 1 full turn
+    const slot1AtStart = computeEllipseCardFrame(1, 8, 0, rx, vh);
+    expect(slot1AtStart.x).toBeGreaterThan(0);
+    const slot1AfterOneStep = computeEllipseCardFrame(1, 8, 1 / 8, rx, vh);
+    expect(slot1AfterOneStep.x).toBeCloseTo(0, 4);
+    expect(slot1AfterOneStep.d).toBeCloseTo(1, 4);
+
+    const slot0AfterFullTurn = computeEllipseCardFrame(0, 8, 1, rx, vh);
+    expect(slot0AfterFullTurn.x).toBeCloseTo(0, 4);
+    expect(slot0AfterFullTurn.d).toBeCloseTo(1, 4);
   });
 
-  it('renders 3D viewport/ring structure with no prev/next arrow buttons and progress dots', async () => {
-    await renderLoadedSection();
+  it('pins desktop section with GSAP ScrollTrigger, shows text only on front card, and cleans up on unmount', async () => {
+    const { unmount } = await renderLoadedSection();
 
     const stage = screen.getByTestId('reviews-carousel-stage');
-    const ring = screen.getByTestId('reviews-3d-ring');
-    expect(stage).toHaveClass('av-reviews-3d-viewport');
-    expect(ring).toHaveClass('av-reviews-3d-ring');
+    expect(stage).toHaveAttribute('data-pinned-mode', 'true');
+    expect(stage).toHaveAttribute('data-ring-count', '8');
+    expect(stage).toHaveAttribute('data-autoplay-active', 'false');
 
     const cards = screen.getAllByTestId('review-card');
-    expect(cards).toHaveLength(5);
-    for (const card of cards) {
-      expect(card).toHaveClass('av-reviews-3d-card');
+    expect(cards).toHaveLength(8);
+
+    const overlays = screen.getAllByTestId('review-card-overlay');
+    expect(overlays[0]).toHaveAttribute('data-visible', 'true');
+    expect(overlays[0]).toHaveClass('is-visible');
+    for (let i = 1; i < overlays.length; i += 1) {
+      expect(overlays[i]).toHaveAttribute('data-visible', 'false');
+      expect(overlays[i]).not.toHaveClass('is-visible');
     }
+
+    // 3 cards near center (slots 0, 1, 7) eager; remaining 5 lazy; all WebP with explicit dimensions
+    cards.forEach((card, idx) => {
+      const img = card.querySelector('img') as HTMLImageElement;
+      expect(img.getAttribute('src')).toContain('fm=webp');
+      const expectedLoading = idx === 0 || idx === 1 || idx === 7 ? 'eager' : 'lazy';
+      expect(img).toHaveAttribute('loading', expectedLoading);
+      expect(Number(img.getAttribute('width'))).toBeGreaterThan(0);
+      expect(Number(img.getAttribute('height'))).toBeGreaterThan(0);
+    });
 
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     const dots = screen.getAllByTestId('reviews-progress-dot');
     expect(dots).toHaveLength(MOCK_REVIEWS.length);
     expect(dots[0]).toHaveAttribute('data-active', 'true');
+
+    const stGlobal = (window as any).ScrollTrigger;
+    expect(stGlobal.getById('customer-reviews-orbit')).toBeTruthy();
+
+    // Clicking a side card on desktop smoothly scrolls via Lenis when available
+    const lenisScrollTo = vi.fn();
+    (window as any).lenis = { scrollTo: lenisScrollTo, isScrolling: false, reset: vi.fn() };
+    fireEvent.click(cards[1]);
+    expect(lenisScrollTo).toHaveBeenCalledTimes(1);
+
+    // ArrowRight also scrolls smoothly to next card snap position
+    const section = screen.getByTestId('section-customer-reviews');
+    fireEvent.keyDown(section, { key: 'ArrowRight' });
+    expect(lenisScrollTo).toHaveBeenCalledTimes(2);
+
+    unmount();
+    expect(stGlobal.getById('customer-reviews-orbit')).toBeFalsy();
   });
 
-  it('rotates one way every 4s (3.1s pause + 900ms rotation) only while in view and loops seamlessly', async () => {
+  it('uses unpinned 38vw ellipse on mobile (<768px) with 4s autoplay, pause on touch/hidden, and click navigation', async () => {
+    configureEnvironment({ width: 390, height: 844, reducedMotion: false });
     await renderLoadedSection();
-    const stage = screen.getByTestId('reviews-carousel-stage');
-    const ring = screen.getByTestId('reviews-3d-ring');
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(AUTOPLAY_MS * 2);
-    });
+    const stage = screen.getByTestId('reviews-carousel-stage');
+    expect(stage).toHaveAttribute('data-pinned-mode', 'false');
     expect(stage).toHaveAttribute('data-active-index', '0');
 
+    // Check 38vw ellipse x on slot 2 (θ = π/2 => x = 390 * 0.38 = 148.2px)
+    const cards = screen.getAllByTestId('review-card');
+    expect(cards[2].style.transform).toContain(`translate3d(${(390 * MOBILE_ELLIPSE_RX_VW).toFixed(2)}px`);
+
     triggerIntersection(true);
+    expect(stage).toHaveAttribute('data-autoplay-active', 'true');
 
-    // Pause 3100ms + Rotation 900ms = 4000ms per step
-    for (const expectedIdx of [1, 2, 3, 4, 0]) {
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(AUTOPLAY_MS);
-      });
-      expect(stage).toHaveAttribute('data-active-index', String(expectedIdx));
-    }
-
-    // Ring angle rotated monotonically by -360deg (one full forward revolution)
-    expect(ring.style.transform).toMatch(/rotateY\(-360(\.0+)?deg\)/);
-
-    // Out of view stops rotation
-    triggerIntersection(false);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(AUTOPLAY_MS * 2);
+      await vi.advanceTimersByTimeAsync(PAUSE_MS + ROTATION_MS + 50);
     });
-    expect(stage).toHaveAttribute('data-active-index', '0');
-  });
+    expect(stage).toHaveAttribute('data-active-slot', '1');
+    expect(stage).toHaveAttribute('data-active-index', '1');
 
-  it('pauses when document.hidden is true or hovered and resumes afterward', async () => {
-    await renderLoadedSection();
-    triggerIntersection(true);
-    const stage = screen.getByTestId('reviews-carousel-stage');
-
+    // Pauses when document is hidden
     setDocumentHidden(true);
     expect(stage).toHaveAttribute('data-autoplay-active', 'false');
     await act(async () => {
       await vi.advanceTimersByTimeAsync(AUTOPLAY_MS * 2);
     });
-    expect(stage).toHaveAttribute('data-active-index', '0');
+    expect(stage).toHaveAttribute('data-active-slot', '1');
 
+    // Clicking side slot 2 rotates it to center
     setDocumentHidden(false);
-    expect(stage).toHaveAttribute('data-autoplay-active', 'true');
+    fireEvent.click(cards[2]);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(PAUSE_MS + ROTATION_MS);
+      await vi.advanceTimersByTimeAsync(ROTATION_MS + 50);
     });
-    expect(stage).toHaveAttribute('data-active-index', '1');
+    expect(stage).toHaveAttribute('data-active-slot', '2');
+  });
 
-    fireEvent.mouseEnter(stage);
+  it('disables pinning and auto-rotation under prefers-reduced-motion while preserving ellipse layout and step navigation', async () => {
+    configureEnvironment({ width: 1440, height: 900, reducedMotion: true });
+    await renderLoadedSection();
+    triggerIntersection(true);
+
+    const stage = screen.getByTestId('reviews-carousel-stage');
+    expect(stage).toHaveAttribute('data-pinned-mode', 'false');
     expect(stage).toHaveAttribute('data-autoplay-active', 'false');
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(AUTOPLAY_MS * 2);
-    });
-    expect(stage).toHaveAttribute('data-active-index', '1');
-
-    fireEvent.mouseLeave(stage);
-    expect(stage).toHaveAttribute('data-autoplay-active', 'true');
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(PAUSE_MS + ROTATION_MS);
-    });
-    expect(stage).toHaveAttribute('data-active-index', '2');
-  });
-
-  it('rotates clicked side card to front and resets pause timer', async () => {
-    await renderLoadedSection();
-    triggerIntersection(true);
-    const stage = screen.getByTestId('reviews-carousel-stage');
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(2000);
-    });
-    expect(stage).toHaveAttribute('data-active-index', '0');
-
-    const sideCard = stage.querySelector('[data-slot-index="1"]') as HTMLElement;
-    fireEvent.click(sideCard);
-    expect(stage).toHaveAttribute('data-active-index', '1');
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(ROTATION_MS + 1500);
-    });
-    expect(stage).toHaveAttribute('data-active-index', '1');
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(PAUSE_MS);
-    });
-    expect(stage).toHaveAttribute('data-active-index', '2');
-  });
-
-  it('disables auto-rotation under prefers-reduced-motion and switches cards with fade class', async () => {
-    mockReducedMotion(true);
-    await renderLoadedSection();
-    triggerIntersection(true);
-    const stage = screen.getByTestId('reviews-carousel-stage');
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(AUTOPLAY_MS * 3);
     });
-    expect(stage).toHaveAttribute('data-active-index', '0');
-
-    const sideCard = stage.querySelector('[data-slot-index="1"]') as HTMLElement;
-    fireEvent.click(sideCard);
-    expect(stage).toHaveAttribute('data-active-index', '1');
-
-    const frontCard = stage.querySelector('[data-slot-index="0"]') as HTMLElement;
-    expect(frontCard.firstElementChild).toHaveClass('av-review-reduced-fade');
-  });
-
-  it('renders WebP images with eager front loading, lazy off-front loading, and explicit dimensions', async () => {
-    await renderLoadedSection();
+    expect(stage).toHaveAttribute('data-active-slot', '0');
 
     const cards = screen.getAllByTestId('review-card');
-    expect(cards).toHaveLength(5);
-    cards.forEach((card, idx) => {
-      const img = card.querySelector('img') as HTMLImageElement;
-      expect(img.getAttribute('src')).toContain('fm=webp');
-      expect(img).toHaveAttribute('loading', idx === 0 ? 'eager' : 'lazy');
-      expect(Number(img.getAttribute('width'))).toBeGreaterThan(0);
-      expect(Number(img.getAttribute('height'))).toBeGreaterThan(0);
-    });
+    fireEvent.click(cards[1]);
+    expect(stage).toHaveAttribute('data-active-slot', '1');
+    expect(stage).toHaveAttribute('data-active-index', '1');
   });
 });

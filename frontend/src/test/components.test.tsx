@@ -7,7 +7,7 @@ import { ProductCard } from '@/shared/components/ProductCard';
 import { Header } from '@/shared/components/Header';
 import { TablePagination } from '@/shared/components/TablePagination';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
-import { PRODUCTS } from '@/shared/data/products';
+import { PRODUCTS } from '@/test/fixtures/products';
 import { formatCurrency } from '@/shared/utils/formatters';
 
 describe('UI Components', () => {

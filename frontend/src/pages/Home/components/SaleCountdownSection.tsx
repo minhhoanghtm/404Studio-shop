@@ -540,7 +540,7 @@ export const SaleCountdownSection: React.FC = () => {
               {/* CTA */}
               <div>
                 <Link
-                  to="/products?sort=price-asc"
+                  to="/sale"
                   className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#FAF8F3] text-[#151412] text-xs font-mono uppercase tracking-[0.16em] font-semibold hover:bg-[#D6B067] transition-colors"
                 >
                   <span>Xem tất cả ưu đãi</span>

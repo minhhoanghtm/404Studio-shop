@@ -120,35 +120,6 @@ const MEGA_NAVIGATION: NavCategory[] = [
     },
   },
   {
-    id: 'accessories',
-    label: 'Phụ kiện',
-    href: '/products?category=accessories',
-    columns: [
-      {
-        heading: 'Đồ da & Túi xách',
-        items: [
-          { label: 'Túi da Box thủ công', href: '/products?q=' + encodeURIComponent('Túi') },
-          { label: 'Giày & Boots thủ công Ý', href: '/products?q=' + encodeURIComponent('Giày') },
-          { label: 'Phụ kiện hoàn thiện', href: '/products?category=accessories' },
-        ],
-      },
-      {
-        heading: 'Chế tác Chi tiết',
-        items: [
-          { label: 'Khăn lụa Habotai vẽ tay', href: '/products?category=accessories' },
-          { label: 'Trang sức kiến trúc tối giản', href: '/products?category=accessories' },
-        ],
-      },
-    ],
-    feature: {
-      eyebrow: 'MAROQUINERIE',
-      title: 'Da Bê Calfskin Toàn Bề Mặt Đánh Số',
-      href: '/products?category=accessories',
-      image: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&fm=webp&w=720&h=900&q=82',
-      alt: 'Túi da thủ công Atelier Vérité',
-    },
-  },
-  {
     id: 'collections',
     label: 'Bộ sưu tập',
     href: '/collections',
@@ -158,6 +129,7 @@ const MEGA_NAVIGATION: NavCategory[] = [
         items: [
           { label: 'Noir Absolu FW26', href: '/collections/noir-absolu' },
           { label: 'Tất cả Bộ sưu tập', href: '/collections' },
+          { label: 'Phụ kiện', href: '/products?category=accessories' },
           { label: 'Ấn phẩm Lookbook', href: '/lookbooks' },
         ],
       },
@@ -180,12 +152,12 @@ const MEGA_NAVIGATION: NavCategory[] = [
   {
     id: 'sale',
     label: 'Sale',
-    href: '/vouchers',
+    href: '/sale',
     columns: [
       {
         heading: 'Ưu đãi & Archive',
         items: [
-          { label: 'Kho Ưu đãi & Mã Đặc quyền', href: '/vouchers' },
+          { label: 'Sản phẩm đang giảm giá', href: '/sale' },
           { label: 'Thiết kế Archive Giá Ưu đãi', href: '/products?sort=price-asc' },
           { label: 'Đặc quyền Thành viên Haute Circle', href: '/account/loyalty' },
         ],
@@ -197,6 +169,27 @@ const MEGA_NAVIGATION: NavCategory[] = [
       href: '/vouchers',
       image: 'https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&fm=webp&w=720&h=900&q=82',
       alt: 'Archive Sale Atelier Vérité',
+    },
+  },
+  {
+    id: 'vouchers',
+    label: 'Voucher',
+    href: '/vouchers',
+    columns: [
+      {
+        heading: 'Ví ưu đãi',
+        items: [
+          { label: 'Tất cả voucher', href: '/vouchers' },
+          { label: 'Đặc quyền thành viên', href: '/account/loyalty' },
+        ],
+      },
+    ],
+    feature: {
+      eyebrow: 'ATELIER VÉRITÉ',
+      title: 'Ví ưu đãi',
+      href: '/vouchers',
+      image: 'https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&fm=webp&w=720&h=900&q=82',
+      alt: 'Bộ sưu tập Atelier Vérité',
     },
   },
   {
@@ -227,9 +220,9 @@ const POPULAR_SEARCHES = ['Áo khoác dạ', 'Váy lụa midi', 'Quần tây x�
 const FEATURED_CATEGORIES = [
   { label: 'Nam', href: '/products?category=men' },
   { label: 'Nữ', href: '/products?category=women' },
-  { label: 'Phụ kiện', href: '/products?category=accessories' },
   { label: 'Bộ sưu tập', href: '/collections' },
-  { label: 'Ưu đãi', href: '/vouchers' },
+  { label: 'Sale', href: '/sale' },
+  { label: 'Voucher', href: '/vouchers' },
 ];
 
 export const Header: React.FC = () => {
@@ -304,9 +297,7 @@ export const Header: React.FC = () => {
         }
       })
       .catch(() => {
-        void import('../data/products').then(({ PRODUCTS }) => {
-          if (active) setFeaturedProducts((prev) => (prev.length > 0 ? prev : PRODUCTS.slice(0, 4)));
-        });
+        if (active) setFeaturedProducts((prev) => prev);
       });
 
     const timer = window.setTimeout(() => searchInputRef.current?.focus(), 60);

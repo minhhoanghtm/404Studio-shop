@@ -3,6 +3,7 @@ import { getRedisConnection } from '../../configs/redis.js';
 import logger from '../../common/logger.js';
 import crypto from 'crypto';
 import Product from './product.model.js';
+import { PRODUCTS_PAGE_SIZE } from '../../configs/product.config.js';
 
 const LIST_TTL = 60 * 5;      // 5 minutes
 const DETAIL_TTL = 60 * 10;   // 10 minutes
@@ -13,7 +14,7 @@ function hashQuery(obj) {
 }
 
 /** Get paginated product list with optional filters */
-export async function getProductList({ page = 1, limit = 20, filter = {} }) {
+export async function getProductList({ page = 1, limit = PRODUCTS_PAGE_SIZE, filter = {} }) {
   const redis = getRedisConnection();
   const key = `product:list:${page}:${limit}:${hashQuery(filter)}`;
   const cached = await redis.get(key);

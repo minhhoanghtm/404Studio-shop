@@ -1,4 +1,4 @@
-import { Collection } from '../types';
+import { Collection } from '@/shared/types';
 
 export const COLLECTIONS: Collection[] = [
   {

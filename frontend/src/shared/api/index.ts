@@ -274,6 +274,25 @@ export const categoriesApi = {
   getCategoryById: (id: string) => api.get<ApiResponse<any>>(`/categories/${id}`),
 };
 
+export const collectionsApi = {
+  getCollections: () => api.get<ApiResponse<any[]>>('/collections'),
+  getCollectionBySlug: (slug: string) => api.get<ApiResponse<any>>(`/collections/${slug}`),
+};
+
+export const journalApi = {
+  getArticles: (category?: string) =>
+    api.get<ApiResponse<any[]>>(
+      category && category !== 'all'
+        ? `/journal?category=${encodeURIComponent(category)}`
+        : '/journal'
+    ),
+  getArticleBySlug: (slug: string) => api.get<ApiResponse<any>>(`/journal/${slug}`),
+};
+
+export const supportInfoApi = {
+  getInfo: () => api.get<ApiResponse<{ faqs: any[]; sizeChart: { women: any[]; men: any[] } }>>('/support/info'),
+};
+
 // ============================================================================
 // CART APIs
 // ============================================================================
@@ -329,6 +348,9 @@ export const paymentsApi = {
 // VOUCHERS APIs
 // ============================================================================
 export interface PublicVoucherItem {
+  categoryNames?: string[];
+  applicableProducts?: string[];
+  applicableCategories?: string[];
   _id: string;
   code: string;
   title?: string;

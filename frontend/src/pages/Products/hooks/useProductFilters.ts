@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Product, Category } from '../../../shared/types';
 import { productsApi } from '../../../shared/api';
 import { adaptBackendProduct } from '../../../shared/utils/productAdapter';
-import { PRODUCTS } from '../../../shared/data/products';
+import { PRODUCTS_PAGE_SIZE } from '../../../shared/config/product.config';
 
 export type SortOption = 'curated' | 'price-asc' | 'price-desc' | 'rating' | 'newest';
 
@@ -23,14 +23,14 @@ export const useProductFilters = () => {
   const [sortBy, setSortBy] = useState<SortOption>('curated');
   const [onlyInStock, setOnlyInStock] = useState<boolean>(false);
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const itemsPerPage = 8;
+  const itemsPerPage = PRODUCTS_PAGE_SIZE;
 
   useEffect(() => {
     let cancelled = false;
     async function loadProducts() {
       setIsLoading(true);
       try {
-        const res = await productsApi.getProducts({ limit: 100 });
+        const res = await productsApi.getProducts({ limit: PRODUCTS_PAGE_SIZE });
         if (cancelled) return;
         const rawList = Array.isArray(res.data)
           ? res.data
@@ -43,10 +43,10 @@ export const useProductFilters = () => {
           const adapted = rawList.map(adaptBackendProduct);
           setDbProducts(adapted);
         } else {
-          setDbProducts(PRODUCTS);
+          setDbProducts([]);
         }
       } catch {
-        if (!cancelled) setDbProducts(PRODUCTS);
+        if (!cancelled) setDbProducts([]);
       } finally {
         if (!cancelled) setIsLoading(false);
       }

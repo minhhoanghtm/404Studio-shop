@@ -379,6 +379,8 @@
 
 /* =========================================================================
    CUSTOMER REVIEWS CAROUSEL (SECTION 6 — "Khách hàng mặc Atelier")
+   Elliptical full-bleed orbit driven by GSAP ScrollTrigger on desktop,
+   auto-rotating + swipeable on mobile (<768px), static step on reduced-motion.
    Strictly transform & opacity animations only.
    ========================================================================= */
 
@@ -391,22 +393,25 @@
   }
 }
 
-@keyframes avReviewReducedFade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
 .av-reviews-viewport-section {
   height: calc(100svh - var(--header-h, 108px));
   min-height: calc(100svh - var(--header-h, 108px));
   max-height: calc(100svh - var(--header-h, 108px));
-  padding-top: clamp(20px, 4vh, 48px);
-  padding-bottom: clamp(14px, 2.2vh, 24px);
+  padding-top: clamp(14px, 2.5vh, 32px);
+  padding-bottom: clamp(44px, 6.5vh, 68px);
   scroll-margin-top: var(--header-h, 108px);
+  overflow-x: clip;
+  overflow-y: clip;
+}
+
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .av-reviews-viewport-section {
+    height: 100svh;
+    min-height: 100svh;
+    max-height: 100svh;
+    padding-top: clamp(20px, 3.2vh, 38px);
+    padding-bottom: clamp(54px, 7.2vh, 74px);
+  }
 }
 
 .av-review-progress-fill {
@@ -416,22 +421,22 @@
   animation-fill-mode: forwards;
 }
 
-.av-review-reduced-fade {
-  animation: avReviewReducedFade 280ms ease forwards;
-}
-
 .av-reviews-3d-viewport {
-  perspective: 1600px;
-  perspective-origin: 50% 40%;
-  overflow: visible;
+  width: 100%;
+  max-width: 100%;
+  perspective: 1400px;
+  perspective-origin: 50% 50%;
+  overflow-x: clip;
+  overflow-y: visible;
 }
 
 .av-reviews-3d-ring {
   position: relative;
   width: 100%;
   height: 100%;
-  transform-style: preserve-3d;
-  will-change: transform;
+  perspective: 1400px;
+  perspective-origin: 50% 50%;
+  overflow: visible;
 }
 
 .av-reviews-3d-card {
@@ -442,8 +447,116 @@
   overflow: hidden;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  background-color: #1b1917;
-  transform-style: flat;
+  background-color: #181715;
+  transform-origin: 50% 50%;
+  will-change: auto;
+  box-shadow: 0 18px 42px rgba(24, 23, 21, 0.16);
+}
+
+.av-reviews-3d-card .av-cover-media {
+  will-change: auto;
+}
+
+.av-review-card-overlay {
+  background: rgba(20, 18, 16, 0.92);
+  border-radius: 0 0 8px 8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@supports (backdrop-filter: blur(8px)) {
+  .av-review-card-overlay.is-visible {
+    background: rgba(20, 18, 16, 0.82);
+    backdrop-filter: blur(8px);
+  }
+}
+
+@media (hover: hover) {
+  .av-reviews-3d-viewport:hover {
+    outline: 1px solid #d7c6a3;
+    outline-offset: -1px;
+  }
+}
+
+.av-review-orbit-hint {
+  visibility: hidden;
+}
+
+.av-review-orbit-hint.is-entered {
+  visibility: visible;
+  animation: av-review-hint-out 500ms ease 4s forwards;
+}
+
+@keyframes av-review-hint-out {
+  to { opacity: 0; }
+}
+
+body[data-review-orbit-visible] button[aria-label="Mở Trợ lý Stylist AI"] {
+  visibility: hidden;
+}
+
+@media (hover: none), (prefers-reduced-motion: reduce) {
+  .av-review-orbit-hint { display: none; }
+}
+
+.av-review-card-overlay.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* =========================================================================
+   CUSTOMER VOUCHERS SECTION ("Ưu đãi dành cho bạn")
+    strictly transform & opacity animations only.
+   ========================================================================= */
+
+.av-voucher-card-enter {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  transition:
+    opacity 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--voucher-stagger, 0ms),
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--voucher-stagger, 0ms);
+}
+
+.av-voucher-card-enter.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.av-voucher-ticket-lift {
+  position: relative;
+  transform: translate3d(0, 0, 0);
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.av-voucher-ambient-shadow {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  box-shadow: 0 18px 38px rgba(26, 26, 23, 0.11);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.av-voucher-perf-dots {
+  transform: translate3d(0, 0, 0);
+  transition: transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .av-voucher-ticket-lift:hover {
+    transform: translate3d(0, -4px, 0);
+  }
+
+  .av-voucher-ticket-lift:hover .av-voucher-ambient-shadow {
+    opacity: 1;
+  }
+
+  .av-voucher-ticket-lift:hover .av-voucher-perf-dots {
+    transform: translate3d(0, -10px, 0);
+  }
 }
 
 /* =========================================================================
@@ -470,5 +583,16 @@
   .av-review-progress-fill {
     animation: none !important;
     transform: scaleX(1) !important;
+  }
+
+  .av-voucher-card-enter {
+    transform: none !important;
+    transition: opacity 320ms ease var(--voucher-stagger, 0ms) !important;
+  }
+
+  .av-voucher-ticket-lift,
+  .av-voucher-perf-dots {
+    transform: none !important;
+    transition: none !important;
   }
 }

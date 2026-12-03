@@ -1,13 +1,38 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { JOURNAL_ARTICLES } from '@/shared/data/journal';
+import { journalApi } from '@/shared/api';
+import { JournalArticle } from '@/shared/types';
 import { JournalCard } from './components/JournalCard';
 import { CoverImageFrame } from '@/shared/components/CoverImageFrame';
 import { ArrowRight, Sparkles } from 'lucide-react';
 
 export const JournalPage: React.FC = () => {
-  const featured = JOURNAL_ARTICLES[0];
-  const others = JOURNAL_ARTICLES.slice(1);
+  const [articles, setArticles] = useState<JournalArticle[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    journalApi
+      .getArticles()
+      .then((res: any) => {
+        if (!active) return;
+        const list = Array.isArray(res?.data) ? res.data : res?.data?.articles || res?.articles || [];
+        setArticles(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {
+        if (!active) return;
+        setArticles([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const featured = articles[0];
+  const others = articles.slice(1);
 
   return (
     <div className="w-full bg-[var(--bg)] text-[var(--text)] min-h-screen py-16 px-4 sm:px-6 lg:px-8">

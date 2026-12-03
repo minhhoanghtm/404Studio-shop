@@ -1,0 +1,196 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T14:37:00+07:00",
+  "title": "Design System: Atelier Vérité",
+  "extensions": {
+    "colorMeta": {
+      "ivory-ground": {
+        "role": "neutral",
+        "displayName": "Warm Ivory Ground",
+        "canonical": "#faf8f3",
+        "tonalRamp": ["#1a1a17", "#3d3b34", "#66625a", "#8f897d", "#c6bbae", "#e3ded2", "#f1ede4", "#faf8f3"]
+      },
+      "champagne-gold": {
+        "role": "primary",
+        "displayName": "Champagne Gold (Light AA)",
+        "canonical": "#7b5f13",
+        "tonalRamp": ["#2d2205", "#433208", "#543f0a", "#634b0d", "#7b5f13", "#a17e1e", "#d4af37", "#f0d478"]
+      },
+      "champagne-radiant": {
+        "role": "primary",
+        "displayName": "Radiant Champagne Gold (Dark)",
+        "canonical": "#d4af37",
+        "tonalRamp": ["#3b2e07", "#5c470f", "#8a6d1a", "#b8921f", "#d4af37", "#e5c158", "#f0d478", "#fef08a"]
+      },
+      "noir-ground": {
+        "role": "neutral",
+        "displayName": "Nocturnal Atelier Ground",
+        "canonical": "#0d0d12",
+        "tonalRamp": ["#060608", "#0d0d12", "#121217", "#181820", "#24242e", "#323240", "#948c87", "#f5eeeb"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Editorial Couture Display",
+        "purpose": "Hero statements and lookbook titles using Cormorant Garamond / Italiana / Cinzel."
+      },
+      "headline": {
+        "displayName": "Section Headline",
+        "purpose": "Storefront chapter headings and Admin portal page titles."
+      },
+      "title": {
+        "displayName": "Component & Card Title",
+        "purpose": "Product titles, analytics panels, and modal headers."
+      },
+      "body": {
+        "displayName": "Editorial & UI Body",
+        "purpose": "Vietnamese editorial descriptions, forms, and table cells in Plus Jakarta Sans."
+      },
+      "label": {
+        "displayName": "Archival Monospace Label",
+        "purpose": "Navigation links, VND prices, SKUs, dd/MM/yyyy dates, and status tags."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-subtle",
+        "value": "0 8px 24px rgba(0, 0, 0, 0.06)",
+        "purpose": "Ambient elevation for light-mode popovers and floating panels."
+      },
+      {
+        "name": "shadow-subtle-dark",
+        "value": "0 8px 24px rgba(0, 0, 0, 0.35)",
+        "purpose": "Ambient elevation for dark-mode popovers and floating panels."
+      },
+      {
+        "name": "admin-btn-elevation",
+        "value": "0 4px 14px -1px rgba(0, 0, 0, 0.14), 0 2px 5px -1px rgba(0, 0, 0, 0.08)",
+        "purpose": "Tactile elevation on borderless Admin primary action buttons."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 2px rgba(123, 95, 19, 0.35)",
+        "purpose": "Focus ring paired with 2px solid var(--accent) outline."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-luxury",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Primary decelerating curve for editorial entrances, hover lifts, and header chrome."
+      },
+      {
+        "name": "ease-editorial",
+        "value": "cubic-bezier(0.25, 0.46, 0.45, 0.94)",
+        "purpose": "Gentle glide for image zooms and lookbook transitions."
+      },
+      {
+        "name": "duration-chrome",
+        "value": "300ms",
+        "purpose": "Theme surface transitions and sticky header solid/transparent shifts."
+      }
+    ],
+    "breakpoints": [
+      { "name": "mobile", "value": "390px" },
+      { "name": "nav-compact", "value": "600px" },
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "nav-desktop", "value": "1000px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "admin-split", "value": "1120px" },
+      { "name": "desktop", "value": "1440px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Editorial CTA",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Sharp-cornered Deep Ink CTA transitioning to Champagne Gold on hover.",
+      "html": "<button class=\"ds-btn-primary\">KHÁM PHÁ BỘ SƯU TẬP →</button>",
+      "css": ".ds-btn-primary { min-height: 48px; padding: 0 28px; background: #1A1A17; color: #FAF8F3; border: 1px solid #1A1A17; border-radius: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; transition: background-color 220ms cubic-bezier(0.16, 1, 0.3, 1), border-color 220ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-primary:hover { background: #7B5F13; border-color: #7B5F13; color: #FFFFFF; } .ds-btn-primary:focus-visible { outline: 2px solid #7B5F13; outline-offset: 2px; } .ds-btn-primary:active { transform: translateY(1px) scale(0.985); }"
+    },
+    {
+      "name": "Admin Gold Action Button",
+      "kind": "button",
+      "refersTo": "button-gold-admin",
+      "description": "Elevated Champagne Gold primary action button for Admin operations.",
+      "html": "<button class=\"ds-admin-btn\">LƯU THAY ĐỔI</button>",
+      "css": ".ds-admin-btn { min-height: 38px; padding: 0 16px; background: #8A6D1A; color: #FFFFFF; border: 0; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; box-shadow: 0 4px 14px -1px rgba(0, 0, 0, 0.14), 0 2px 5px -1px rgba(0, 0, 0, 0.08); transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1), background-color 200ms ease; } .ds-admin-btn:hover { background: #634B0D; transform: translateY(-1.5px); box-shadow: 0 8px 24px -2px rgba(0, 0, 0, 0.22), 0 3px 8px -1px rgba(0, 0, 0, 0.12); } .ds-admin-btn:focus-visible { outline: 2px solid #8A6D1A; outline-offset: 2px; }"
+    },
+    {
+      "name": "Tokenized Text Input",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Accessible form input respecting Warm Ivory hairline borders and gold focus ring.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-label\" for=\"ds-email\">EMAIL LIÊN HỆ</label><input id=\"ds-email\" class=\"ds-input\" type=\"email\" placeholder=\"patron@atelierverite.com\" /></div>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; max-width: 340px; } .ds-label { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: #555555; } .ds-input { height: 40px; padding: 0 12px; background: #FFFFFF; color: #1A1A17; border: 1px solid #E3DED2; border-radius: 4px; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; transition: border-color 180ms ease, box-shadow 180ms ease; } .ds-input::placeholder { color: #666666; opacity: 1; } .ds-input:hover { border-color: #7B5F13; } .ds-input:focus-visible { border-color: #7B5F13; box-shadow: 0 0 0 2px rgba(123, 95, 19, 0.35); outline: 2px solid #7B5F13; outline-offset: 2px; }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "description": "High-contrast pill badge for order status and provenance tags.",
+      "html": "<div class=\"ds-badge-row\"><span class=\"ds-badge ds-badge-accent\">Runway FW26</span><span class=\"ds-badge ds-badge-success\">Đã giao</span></div>",
+      "css": ".ds-badge-row { display: flex; gap: 8px; flex-wrap: wrap; } .ds-badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 9999px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; border: 1px solid transparent; } .ds-badge-accent { background: rgba(123, 95, 19, 0.12); color: #7B5F13; border-color: rgba(123, 95, 19, 0.35); } .ds-badge-success { background: rgba(21, 128, 61, 0.12); color: #15803d; border-color: rgba(21, 128, 61, 0.3); }"
+    },
+    {
+      "name": "Editorial Product Card",
+      "kind": "card",
+      "refersTo": "card-editorial",
+      "description": "3:4 couture product showcase card with Warm Ivory mattes and hairline border.",
+      "html": "<article class=\"ds-card\"><div class=\"ds-card-media\"><span class=\"ds-card-tag\">Bản Giới Hạn</span></div><div class=\"ds-card-meta\"><span class=\"ds-card-cat\">Haute Couture · Paris</span><h3 class=\"ds-card-title\">Áo Khoác Dạ Kiến Trúc</h3><span class=\"ds-card-price\">58.500.000 ₫</span></div></article>",
+      "css": ".ds-card { width: 240px; display: flex; flex-direction: column; gap: 10px; font-family: 'Plus Jakarta Sans', sans-serif; } .ds-card-media { position: relative; aspect-ratio: 3 / 4; background: #F1EDE4; border: 1px solid #E3DED2; } .ds-card-tag { position: absolute; top: 10px; left: 10px; padding: 4px 8px; background: rgba(250, 248, 243, 0.94); border: 1px solid #E3DED2; color: #7B5F13; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; } .ds-card-meta { display: flex; flex-direction: column; gap: 3px; } .ds-card-cat { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; letter-spacing: 0.12em; text-transform: uppercase; color: #666666; } .ds-card-title { margin: 0; font-family: Georgia, serif; font-size: 18px; font-weight: 500; color: #1A1A17; } .ds-card-price { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; font-weight: 600; color: #1A1A17; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Sunlit Parisian Limestone Salon",
+    "overview": "Atelier Vérité balances architectural rigor with tactile warmth. Rather than defaulting to generic dark-mode SaaS patterns, the Storefront opens in sunlit Warm Ivory (#FAF8F3) anchored by Deep Ink (#1A1A17) typography, crisp 1px limestone hairlines (#E3DED2), and disciplined Champagne Gold (#7B5F13) accents calibrated for WCAG AA legibility. When transitioning to the back-office Admin Portal, the system adapts seamlessly across both a structured Warm Light (#F7F5EF / #8A6D1A) workspace and an evening Nocturnal Atelier (#0D0D12 / #181820 / #D4AF37) mode.",
+    "keyCharacteristics": [
+      "Hairline-First Structure: Editorial sections, lookbook frames, and admin panels separate cleanly with 1px hairline borders rather than heavy drop shadows.",
+      "Dual-Mode Theme Parity: Every color token maps semantically (--bg-page, --bg-card, --text-primary, --accent, --border) so Light and Dark modes preserve identical contrast floors.",
+      "Editorial-to-Operational Continuum: Persuasive storefront surfaces favor generous negative space, serif display headlines, and square/near-square framing; operational admin surfaces tighten density, elevate clickable actions, and guarantee tabular alignment."
+    ],
+    "rules": [
+      {
+        "name": "The Gold Scarcity Rule",
+        "body": "Champagne Gold occupies <= 10% of any viewport. Never flood large backgrounds with gold; reserve it for focal CTAs, active indicators, hairline highlights, and key pricing/provenance callouts.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dual-Gold Contrast Rule",
+        "body": "Never render #D4AF37 as small text or thin icons on #FAF8F3 or #FFFFFF, and never place #FFFFFF text on #D4AF37 fills. Light mode resolves text/fill gold tokens to #7B5F13 / #8A6D1A (paired with #FFFFFF on fills); dark mode uses #D4AF37 on #0D0D12/#181820 (paired with #121217 ink on fills).",
+        "section": "colors"
+      },
+      {
+        "name": "The Two-Family Region Rule",
+        "body": "Never mix Cormorant Garamond, Italiana, Cinzel, and Syne inside the same heading group or card. Pair at most one display/brand family with Plus Jakarta Sans (plus ui-monospace strictly for tabular numbers/micro-labels).",
+        "section": "typography"
+      },
+      {
+        "name": "The Editorial Balance Rule",
+        "body": "Apply text-wrap: balance to h1-h3 and text-wrap: pretty to paragraphs so Vietnamese multi-syllable headlines never leave single-word orphans.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Currency Rule",
+        "body": "Always render VND figures (58.500.000 ₫) and \"dd/MM/yyyy\" dates in monospace or tabular-nums so prices and ledger columns align vertically.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do route every color, border, surface, and focus state through CSS custom properties (--bg-page, --bg-card, --bg-alt, --border, --text-primary, --accent) so Light and Dark modes stay synchronized.",
+      "Do preserve Cormorant Garamond as the primary editorial display face and #FAF8F3 + #7B5F13 as the Storefront's daytime signature, keeping Italiana, Cinzel, and Syne selective.",
+      "Do protect .atelier-nav-over-hero white links over bright photography using a restrained top-edge scrim only when needed, while preserving the transparent-to-solid scroll transition.",
+      "Do keep 44x44px minimum hit areas on touch controls and >= 4.5:1 text contrast across every badge, placeholder, and dark-card whitelist.",
+      "Do label every chart series and order status with text/numbers alongside color."
+    ],
+    "donts": [
+      "Don't introduce generic purple/indigo SaaS gradients, neon glow halos on light backgrounds, hard-coded #D4AF37 small text on #FAF8F3/#FFFFFF, or #FFFFFF text on #D4AF37 fills.",
+      "Don't mix Cormorant Garamond, Italiana, Cinzel, and Syne together inside a single component or heading cluster.",
+      "Don't apply a full-frame dark overlay across hero photography when only the top navigation band needs contrast support.",
+      "Don't place unanchored emojis as UI icons; use lucide-react or crisp inline stroke SVGs matching 1.45-1.8 stroke weight.",
+      "Don't animate layout properties (width, height, top, left) or use transition: all on new editorial animations; stick to compositor transform, opacity, and autoAlpha with prefers-reduced-motion fallbacks.",
+      "Don't fabricate KPI counts, testimonials, stock numbers, or unverified mill/manufacturing provenance in storefronts, admin dashboards, or design boards."
+    ]
+  }
+}

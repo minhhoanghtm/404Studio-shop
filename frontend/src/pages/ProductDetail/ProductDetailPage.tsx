@@ -3,7 +3,6 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { productsApi } from '@/shared/api';
 import { adaptBackendProduct } from '@/shared/utils/productAdapter';
 import { Product, ProductVariant } from '@/shared/types';
-import { PRODUCTS } from '@/shared/data/products';
 import { useCartStore } from '@/shared/stores/useCartStore';
 import { useWishlistStore } from '@/shared/stores/useWishlistStore';
 import { useToastStore } from '@/shared/stores/useToastStore';
@@ -76,23 +75,11 @@ export const ProductDetailPage: React.FC = () => {
           setProduct(adapted);
           setSelectedSize(getInitialSelectedSize(adapted.variants[0]));
         } else {
-          const fallback = PRODUCTS.find((p) => p.slug === slug || p.id === slug);
-          if (fallback) {
-            setProduct(fallback);
-            setSelectedSize(getInitialSelectedSize(fallback.variants[0]));
-          } else {
-            setNotFound(true);
-          }
+          setNotFound(true);
         }
       } catch {
         if (!isCancelled) {
-          const fallback = PRODUCTS.find((p) => p.slug === slug || p.id === slug);
-          if (fallback) {
-            setProduct(fallback);
-            setSelectedSize(getInitialSelectedSize(fallback.variants[0]));
-          } else {
-            setNotFound(true);
-          }
+          setNotFound(true);
         }
       } finally {
         if (!isCancelled) setIsLoading(false);

@@ -1,235 +1,357 @@
-import React, { useState, useEffect } from 'react';
-import { Tag, Sparkles, Copy, Check, Clock, ShieldCheck, ArrowRight } from 'lucide-react';
-import { vouchersApi } from '@/shared/api';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowUpRight, Check, Clock, Copy } from 'lucide-react';
+import { vouchersApi, ordersApi, type PublicVoucherItem } from '@/shared/api';
+import { api } from '@/shared/api/client';
+import { useAuthStore } from '@/shared/stores/useAuthStore';
+import { useCartStore } from '@/shared/stores/useCartStore';
 import { useToastStore } from '@/shared/stores/useToastStore';
 import { formatCurrency } from '@/shared/utils/formatters';
+import { rememberPreferredVoucherCode } from '@/shared/utils/voucherStorage';
+import { VoucherBarcode, VoucherTicket } from './VoucherTicket';
 
-interface VoucherItem {
-  _id?: string;
-  id?: string;
-  code: string;
-  name?: string;
-  title?: string;
-  description?: string;
-  discountType?: 'percentage' | 'fixed';
-  discountValue?: number;
-  discountPercent?: number;
-  minOrderValue?: number;
-  maxDiscount?: number;
-  startDate?: string;
-  endDate?: string;
-  expiryDate?: string;
+type Filter = 'all' | 'freeship' | 'percent' | 'fixed' | 'ending' | 'mine';
+type WalletState = 'CLAIMED' | 'USED' | 'EXPIRED';
+type WalletEntry = { voucherId: PublicVoucherItem; status: WalletState };
+interface CartOffers {
+  best: { voucher: PublicVoucherItem; discount: number } | null;
+  near: { voucher: PublicVoucherItem; missing: number; minimum: number } | null;
+  featured: PublicVoucherItem | null;
+  eligible: Record<string, number>;
+  gaps: Record<string, number>;
+  subtotal: number;
 }
+const filters: [Filter, string][] = [['all', 'Tất cả'], ['freeship', 'Freeship'], ['percent', 'Giảm %'],
+  ['fixed', 'Giảm tiền'], ['ending', 'Sắp hết hạn'], ['mine', 'Của tôi']];
+const walletTabs: [WalletState, string][] = [['CLAIMED', 'Đã lưu'], ['USED', 'Đã dùng'], ['EXPIRED', 'Hết hạn']];
+const dates = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
+const plainButton = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded border border-[var(--border)] px-3 text-xs font-medium';
+const filledButton = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-contrast)]';
+const label = (voucher: PublicVoucherItem) => voucher.type === 'freeship' ? 'Freeship'
+  : voucher.type === 'percent' ? `${voucher.value}%` : formatCurrency(voucher.value ?? voucher.discountValue ?? 0);
+const message = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
 
-const FALLBACK_VOUCHERS: VoucherItem[] = [
-  {
-    id: 'v-1',
-    code: 'VANGUARD15',
-    title: 'Đặc Quyền Thành Viên Mới',
-    description: 'Ưu đãi 15% cho sản phẩm may đo đầu tiên khi gia nhập gia tộc Atelier Vérité.',
-    discountType: 'percentage',
-    discountPercent: 15,
-    minOrderValue: 0,
-    expiryDate: '31/12/2026',
-  },
-  {
-    id: 'v-2',
-    code: 'LUXE20',
-    title: 'Đặc Quyền Thượng Hạng Haute Circle',
-    description: 'Giảm 20% cho đơn hàng sưu tầm may đo thượng hạng từ 25.000.000 ₫.',
-    discountType: 'percentage',
-    discountPercent: 20,
-    minOrderValue: 25000000,
-    expiryDate: '31/12/2026',
-  },
-  {
-    id: 'v-3',
-    code: 'ATELIER5000K',
-    title: 'Đặc Ân Mùa Thu Đông 2026',
-    description: 'Giảm trực tiếp 5.000.000 ₫ cho các dòng áo khoác dạ len Cashmere Biella.',
-    discountType: 'fixed',
-    discountValue: 5000000,
-    minOrderValue: 40000000,
-    expiryDate: '30/11/2026',
-  },
-  {
-    id: 'v-4',
-    code: 'FREESHIPVIP',
-    title: 'Miễn Phí Vận Chuyển Hỏa Tốc',
-    description: 'Đặc quyền vận chuyển bằng xe chuyên dụng bọc nhung giao tận cửa trong 2 giờ.',
-    discountType: 'fixed',
-    discountValue: 150000,
-    minOrderValue: 10000000,
-    expiryDate: '31/12/2026',
-  },
-];
+export function VouchersPage() {
+  const navigate = useNavigate();
+  const authenticated = useAuthStore((state) => state.isAuthenticated);
+  const cart = useCartStore((state) => state.items);
+  const cartLines = useMemo(() => cart.map((item) => ({ product_id: item.productId, variant_id: item.variantId, quantity: item.quantity })), [cart]);
+  const addToast = useToastStore((state) => state.addToast);
+  const [items, setItems] = useState<PublicVoucherItem[]>([]);
+  const [wallet, setWallet] = useState<WalletEntry[]>([]);
+  const [offer, setOffer] = useState<CartOffers | null>(null);
+  const [catalogCount, setCatalogCount] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [tab, setTab] = useState<WalletState>('CLAIMED');
+  const [page, setPage] = useState(1);
+  const [revision, reload] = useState(0);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [copied, setCopied] = useState('');
+  const [saving, setSaving] = useState<string | null>(null);
+  const [input, setInput] = useState('');
+  const [validation, setValidation] = useState('');
+  const [validating, setValidating] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  const [countProgress, setCountProgress] = useState(0);
+  const grid = useRef<HTMLDivElement>(null);
+  const pendingFilter = useRef<number | undefined>(undefined);
+  const previousPositions = useRef(new Map<string, DOMRect>());
+  const [leaving, setLeaving] = useState(false);
 
-export const VouchersPage: React.FC = () => {
-  const [vouchers, setVouchers] = useState<VoucherItem[]>(FALLBACK_VOUCHERS);
-  const [copiedCode, setCopiedCode] = useState<string | null>(null);
-  const [savingId, setSavingId] = useState<string | null>(null);
-  const { addToast } = useToastStore();
+  useEffect(() => () => window.clearTimeout(pendingFilter.current), []);
+  useLayoutEffect(() => {
+    const before = previousPositions.current;
+    if (!before.size || status !== 'ready') return;
+    grid.current?.querySelectorAll<HTMLElement>('[data-ticket-id]').forEach((node) => {
+      const old = before.get(node.dataset.ticketId ?? '');
+      if (!old) return;
+      const next = node.getBoundingClientRect();
+      const x = old.left - next.left;
+      const y = old.top - next.top;
+      if (x || y) node.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: 'translate(0,0)' }],
+        { duration: 320, easing: 'ease-out' });
+    });
+    before.clear();
+  }, [items, status]);
 
   useEffect(() => {
-    const fetchVouchers = async () => {
-      try {
-        const res = await vouchersApi.getVouchers();
-        if (res?.data && Array.isArray(res.data) && res.data.length > 0) {
-          setVouchers(res.data);
-        }
-      } catch {
-        // Keep fallback vouchers
-      }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setCountProgress(1);
+      return;
+    }
+    let frame = 0;
+    let start = 0;
+    const tick = (time: number) => {
+      start ||= time;
+      const progress = Math.min(1, (time - start) / 450);
+      setCountProgress(progress);
+      if (progress < 1) frame = requestAnimationFrame(tick);
     };
-    fetchVouchers();
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
   }, []);
 
-  const handleCopyCode = (code: string) => {
+  useEffect(() => {
+    let active = true;
+    const query = new URLSearchParams({ page: String(page), limit: '12' });
+    if (filter === 'mine') query.set('scope', 'mine');
+    else if (filter === 'ending') query.set('sort', 'ending');
+    else if (filter !== 'all') query.set('type', filter);
+    api.get<{ data: PublicVoucherItem[]; pagination: { total: number } }>(`/vouchers?${query}`)
+      .then((response) => {
+        if (!active) return;
+        setItems((current) => page === 1 ? response.data : [...current, ...response.data.filter((row) =>
+          !current.some((old) => old._id === row._id))]);
+        setTotal(response.pagination.total);
+        if (filter === 'all') setCatalogCount(response.pagination.total);
+        setStatus('ready');
+      })
+      .catch(() => { if (active) setStatus('error'); });
+    return () => { active = false; };
+  }, [filter, page, revision]);
+
+  useEffect(() => {
+    let active = true;
+    if (authenticated) api.get<{ data: WalletEntry[] }>('/me/vouchers')
+      .then(({ data }) => { if (active) setWallet(data); })
+      .catch(() => { if (active) setWallet([]); });
+    else setWallet([]);
+    const query = new URLSearchParams({ items: JSON.stringify(cartLines) });
+    setOffer(null);
+    api.get<{ data: CartOffers }>(`/vouchers/best-for-cart?${query}`)
+      .then(({ data }) => { if (active) setOffer(data); })
+      .catch(() => { if (active) setOffer(null); });
+    return () => { active = false; };
+  }, [authenticated, cartLines, revision]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(''), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  const login = () => navigate('/login?redirect=%2Fvouchers');
+
+  async function copy(code: string) {
     try {
-      if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(code).catch(() => {});
-      }
+      await navigator.clipboard.writeText(code);
+      rememberPreferredVoucherCode(code, 'copied');
+      setCopied(code);
+      addToast(`Đã sao chép mã ${code}`, 'success');
     } catch {
-      // Ignore clipboard security errors in headless/restricted environments
+      addToast('Không sao chép được. Bạn có thể chọn và sao chép mã trên vé.', 'error');
     }
-    setCopiedCode(code);
-    addToast(`Đã sao chép mã ưu đãi: ${code}`, 'success');
-    setTimeout(() => setCopiedCode(null), 2500);
+  }
+
+  async function toggleSave(voucher: PublicVoucherItem, saved: boolean) {
+    if (!authenticated) { login(); return; }
+    setSaving(voucher._id);
+    try {
+      const url = `/vouchers/${encodeURIComponent(voucher._id)}/save`;
+      if (saved) await api.delete(url);
+      else await api.post(url, {});
+      addToast(saved ? 'Đã bỏ lưu voucher' : `Đã lưu mã ${voucher.code}`, 'success');
+      setPage(1);
+      reload((value) => value + 1);
+    } catch (error) {
+      addToast(message(error, 'Không cập nhật được ví ưu đãi.'), 'error');
+    } finally { setSaving(null); }
+  }
+
+  async function validate(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const code = input.trim();
+    if (!code || validating) return;
+    setValidation('');
+    setValidating(true);
+    try {
+      if (cartLines.length) {
+        const { data } = await ordersApi.quote({ items: cartLines, voucher_code: code });
+        setValidation(`Mã hợp lệ cho giỏ hàng. Bạn tiết kiệm ${formatCurrency(data?.discount ?? 0)}.`);
+      } else {
+        await vouchersApi.applyVoucher(code, 0);
+        setValidation('Mã hợp lệ. Thêm sản phẩm vào giỏ để kiểm tra mức tiết kiệm.');
+      }
+    } catch (error) { setValidation(message(error, 'Chưa kiểm tra được mã.')); }
+    finally { setValidating(false); }
+  }
+
+  const savedCount = wallet.filter((row) => row.status === 'CLAIMED').length;
+  const best = offer?.best;
+  const featured = best?.voucher ?? (!cartLines.length ? offer?.featured : null);
+  const showTicket = (voucher: PublicVoucherItem, state?: WalletState) => {
+    const id = voucher._id;
+    const saved = state === 'CLAIMED' || wallet.some((row) => row.voucherId._id === id && row.status === 'CLAIMED');
+    const end = Date.parse(voucher.endAt ?? voucher.endDate ?? '');
+    const expired = state === 'EXPIRED' || end <= now;
+    const inactive = expired || state === 'USED';
+    const left = voucher.remainingUses ?? voucher.remainingQuantity;
+    const cap = voucher.maxDiscountAmount ?? voucher.maxDiscount ?? 0;
+    const minimum = voucher.minOrder ?? voucher.minOrderValue ?? 0;
+    const used = voucher.usedCount ?? voucher.usedQuantity ?? 0;
+    const limit = voucher.totalQuantity ?? voucher.usageLimit ?? 0;
+    const missing = offer?.gaps?.[id] ?? 0;
+    const remaining = Math.max(0, Math.ceil((end - now) / 1000));
+    const countdown = `${Math.floor(remaining / 3600)}:${String(Math.floor(remaining / 60) % 60).padStart(2, '0')}:${String(remaining % 60).padStart(2, '0')}`;
+    return (
+      <VoucherTicket key={id || voucher.code} copying={copied === voucher.code} className={inactive ? 'opacity-75' : ''}>
+        <div className={`av-wallet-stub flex min-w-0 flex-col items-center justify-center gap-2 px-1.5 py-4 text-center ${voucher.type === 'fixed' ? 'av-wallet-stub-dark' : 'text-[var(--accent)]'}`}>
+          <span className="text-[10px] uppercase tracking-widest">{voucher.type === 'freeship' ? 'Vận chuyển' : 'Giảm giá'}</span>
+          <strong className="max-w-full break-words font-serif text-xl leading-tight sm:text-3xl">{label(voucher)}</strong>
+        </div>
+        <div className="min-w-0 space-y-2 p-3 sm:p-5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-[var(--accent)]">
+            {inactive ? (state === 'USED' ? 'ĐÃ DÙNG' : 'HẾT HẠN') : (
+              <>{saved && <span>Đã lưu</span>}{(offer?.eligible[id] ?? 0) > 0 && <span>Có thể dùng</span>}
+                {missing > 0 && <span>Chưa đủ điều kiện · Thiếu {formatCurrency(missing)}</span>}
+                {left !== undefined && left > 0 && left <= 10 && <span>Sắp hết · Còn {left} lượt</span>}</>
+            )}
+          </div>
+          <h3 className="font-serif text-xl leading-tight sm:text-2xl">{voucher.title || voucher.name || voucher.code}</h3>
+          {voucher.description && <p className="text-sm text-[var(--text-secondary)]">{voucher.description}</p>}
+          <p className="text-xs text-[var(--text-secondary)]">
+            {minimum > 0 ? `Đơn từ ${formatCurrency(minimum)}` : 'Không yêu cầu giá trị đơn tối thiểu'}
+            {cap > 0 && ` · Giảm tối đa ${formatCurrency(cap)}`}
+          </p>
+          {!!(voucher.categoryNames?.length || voucher.applicableCategories?.length || voucher.applicableProducts?.length) &&
+            <p className="text-xs text-[var(--text-secondary)]">Áp dụng cho {voucher.categoryNames?.join(', ') || 'sản phẩm và danh mục được chọn'}.</p>}
+          {Number.isFinite(end) && <p className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+            <Clock size={14} aria-hidden="true" />
+            <time dateTime={new Date(end).toISOString()}>{dates.format(end)}</time>
+            {!inactive && remaining < 86400 && <span className="font-semibold tabular-nums">· Còn {countdown}</span>}
+          </p>}
+          {limit > 0 && <div>
+            <p className="text-xs text-[var(--text-secondary)]">Đã dùng {Math.min(100, Math.round(used * 100 / limit))}%</p>
+            <progress className="h-1 w-full accent-[var(--accent)]" value={Math.min(used, limit)} max={limit} aria-label="Tỷ lệ voucher đã dùng" />
+          </div>}
+          <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2">
+            <div className="mr-auto min-w-0">
+              <code className="block break-all text-sm font-semibold">{voucher.code}</code>
+              <VoucherBarcode code={voucher.code} />
+            </div>
+            {!inactive && <button type="button" aria-label={`Sao chép mã ${voucher.code}`} onClick={() => void copy(voucher.code)} className={filledButton}>
+              {copied === voucher.code ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+              {copied === voucher.code ? 'Đã sao chép' : 'Sao chép'}
+            </button>}
+          </div>
+          {!inactive && <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={saving !== null} onClick={() => void toggleSave(voucher, saved)} className={plainButton}>
+              {saving === id ? 'Đang xử lý…' : saved ? 'Bỏ lưu' : 'Lưu vào ví'}
+            </button>
+            <Link to="/cart" onClick={() => rememberPreferredVoucherCode(voucher.code, 'copied')} className={plainButton}>Dùng ngay</Link>
+          </div>}
+        </div>
+      </VoucherTicket>
+    );
   };
 
-  const handleSaveToWallet = async (voucherId: string, code: string) => {
-    setSavingId(voucherId);
-    try {
-      await vouchersApi.saveVoucher(voucherId);
-      addToast(`Đã lưu mã ${code} vào ví voucher của quý khách!`, 'success');
-    } catch {
-      // Graceful local feedback
-      addToast(`Đã lưu mã ${code} vào danh mục đặc quyền của tài khoản.`, 'success');
-    } finally {
-      setSavingId(null);
+  const selectFilter = (selected: Filter) => {
+    if (selected === 'mine' && !authenticated) { login(); return; }
+    if (selected === filter) return;
+    window.clearTimeout(pendingFilter.current);
+    const switchFilter = () => {
+      setItems([]);
+      setStatus('loading');
+      setFilter(selected);
+      setPage(1);
+      setLeaving(false);
+    };
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !items.length) {
+      switchFilter();
+      return;
     }
+    previousPositions.current = new Map(Array.from(grid.current?.querySelectorAll<HTMLElement>('[data-ticket-id]') ?? [],
+      (node) => [node.dataset.ticketId ?? '', node.getBoundingClientRect()]));
+    setLeaving(true);
+    pendingFilter.current = window.setTimeout(switchFilter, 150);
   };
 
   return (
-    <div className="min-h-screen pt-32 pb-24 px-4 sm:px-6 lg:px-8 bg-[var(--bg)] text-[var(--text)]">
-      <div className="max-w-6xl mx-auto">
-        {/* Editorial Heading */}
-        <div className="text-center max-w-2xl mx-auto mb-16">
-          <span className="text-xs uppercase tracking-[0.3em] text-[var(--accent)] block mb-2 font-semibold">
-            Đặc Quyền Nghệ Thuật & Quà Tặng
-          </span>
-          <h1 className="font-serif text-3xl sm:text-5xl tracking-wide mb-4 text-[var(--text)]">
-            Phiếu Ưu Đãi Atelier
-          </h1>
-          <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed">
-            Khám phá những đặc quyền dành riêng cho khách hàng thượng lưu. Áp dụng mã ưu đãi khi thanh toán để hưởng chiết khấu trực tiếp trên các sản phẩm may đo độc bản.
-          </p>
-        </div>
-
-        {/* Voucher Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
-          {vouchers.map((voucher, idx) => {
-            const code = voucher.code;
-            const discountLabel =
-              voucher.discountType === 'percentage' || voucher.discountPercent
-                ? `Giảm ${voucher.discountPercent || voucher.discountValue}%`
-                : `Giảm ${formatCurrency(voucher.discountValue || 0)}`;
-
-            return (
-              <div
-                key={voucher._id || voucher.id || idx}
-                className="relative bg-[var(--surface)] border border-[var(--border)] p-6 sm:p-8 rounded-2xl shadow-xl flex flex-col justify-between group hover:border-[var(--accent)] transition-all duration-300"
-              >
-                {/* Decorative cutouts */}
-                <div className="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[var(--bg)] border-r border-[var(--border)]" />
-                <div className="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[var(--bg)] border-l border-[var(--border)]" />
-
-                <div>
-                  <div className="flex items-center justify-between gap-3 mb-4">
-                    <span className="px-3 py-1 bg-[var(--accent)]/10 border border-[var(--accent)]/30 text-[var(--accent)] text-xs uppercase tracking-widest font-mono font-semibold rounded">
-                      {discountLabel}
-                    </span>
-                    <span className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5 font-mono">
-                      <Clock className="w-3.5 h-3.5 text-[var(--accent)]" />
-                      <span>HSD: {voucher.expiryDate || '31/12/2026'}</span>
-                    </span>
-                  </div>
-
-                  <h3 className="font-serif text-xl sm:text-2xl tracking-wide mb-2 text-[var(--text)]">
-                    {voucher.title || voucher.name || voucher.code}
-                  </h3>
-                  <p className="text-xs text-[var(--text-muted)] leading-relaxed mb-6">
-                    {voucher.description || 'Áp dụng cho mọi sản phẩm may đo sẵn hoặc đặt hàng theo số đo riêng.'}
-                  </p>
-
-                  {voucher.minOrderValue && voucher.minOrderValue > 0 ? (
-                    <div className="text-[11px] text-[var(--text-muted)] mb-4 pb-4 border-b border-[var(--border)]">
-                      Điều kiện: Áp dụng cho đơn hàng từ{' '}
-                      <strong className="text-[var(--text)] font-mono">{formatCurrency(voucher.minOrderValue)}</strong>
-                    </div>
-                  ) : (
-                    <div className="text-[11px] text-[var(--text-muted)] mb-4 pb-4 border-b border-[var(--border)]">
-                      Điều kiện: Không giới hạn mức chi tiêu tối thiểu
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                  <div className="flex items-center gap-2 bg-[var(--bg-alt)] px-3.5 py-2 border border-dashed border-[var(--accent)]/60 rounded-lg">
-                    <Tag className="w-3.5 h-3.5 text-[var(--accent)]" />
-                    <span className="font-mono text-xs font-bold tracking-widest text-[var(--text)]">{code}</span>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleCopyCode(code)}
-                      className="px-4 py-2 border border-[var(--border)] bg-[var(--bg-alt)] hover:border-[var(--accent)] hover:text-[var(--accent)] text-xs uppercase tracking-wider transition-colors flex items-center gap-1.5 rounded-lg text-[var(--text)]"
-                    >
-                      {copiedCode === code ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                          <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Đã Chép</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>Sao Chép</span>
-                        </>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleSaveToWallet(voucher._id || voucher.id || code, code)}
-                      disabled={savingId === (voucher._id || voucher.id || code)}
-                      className="px-4 py-2 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 rounded-lg font-semibold shadow-md"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>Lưu Vào Ví</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Footer Guarantee */}
-        <div className="mt-16 p-6 border border-[var(--border)] bg-[var(--surface)] rounded-2xl shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
-            <ShieldCheck className="w-5 h-5 text-[var(--accent)] shrink-0" />
-            <span>Mỗi mã ưu đãi có thể sử dụng đồng thời với quyền lợi miễn phí vận chuyển cho đơn hàng đủ điều kiện.</span>
+    <main className="min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)]">
+      <div className="sr-only" aria-live="polite">{copied && `Đã sao chép mã ${copied}`}</div>
+      <header className="border-b border-[var(--border)] bg-[var(--bg-alt)]">
+        <div className="mx-auto grid max-w-7xl gap-8 px-5 py-10 sm:px-8 lg:grid-cols-[1.2fr_1fr] lg:items-center lg:py-14">
+          <div>
+            <h1 className="av-wallet-enter font-serif text-5xl leading-tight sm:text-7xl">Ví ưu đãi</h1>
+            <p className="mt-2 text-sm text-[var(--text-secondary)]">Tìm voucher phù hợp và kiểm tra mức tiết kiệm cho giỏ hàng.</p>
+            <dl className="mt-6 flex flex-wrap gap-x-6 gap-y-3">
+              {[
+                ['Voucher công khai', Math.round(catalogCount * countProgress)],
+                ['Đã lưu', authenticated ? Math.round(savedCount * countProgress) : '—'],
+                ['Có thể tiết kiệm', best ? formatCurrency(Math.round(best.discount * countProgress)) : '—'],
+              ].map(([name, value]) => <div key={name} className="flex flex-col-reverse">
+                <dt className="text-xs text-[var(--text-secondary)]">{name}</dt>
+                <dd className="font-serif text-2xl tabular-nums sm:text-3xl">{value}</dd>
+              </div>)}
+            </dl>
           </div>
-          <a
-            href="/products"
-            className="text-xs uppercase tracking-widest text-[var(--accent)] hover:underline flex items-center gap-1.5 shrink-0 font-medium"
-          >
-            <span>Duyệt sản phẩm áp dụng</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </a>
+          <form onSubmit={validate} className="rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-4 sm:p-5">
+            <label htmlFor="voucher-wallet-code" className="font-serif text-2xl">Nhập mã</label>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <input id="voucher-wallet-code" value={input} onChange={(event) => { setInput(event.target.value.toUpperCase()); setValidation(''); }}
+                aria-describedby="voucher-validation" maxLength={32} required placeholder="Mã voucher" className="min-h-11 min-w-0 flex-1 rounded border border-[var(--border)] bg-[var(--bg-page)] px-3 font-mono text-sm" />
+              <button type="submit" disabled={validating} className={filledButton}>{validating ? 'Đang kiểm tra…' : 'Kiểm tra'}</button>
+            </div>
+            <p id="voucher-validation" role="status" className="mt-2 text-sm text-[var(--text-secondary)]">{validation}</p>
+          </form>
         </div>
+      </header>
+      <div className="mx-auto max-w-7xl space-y-10 px-5 py-8 sm:px-8 sm:py-12">
+        {(featured || offer?.near) && <section aria-labelledby="voucher-featured">
+          <h2 id="voucher-featured" className="mb-3 font-serif text-3xl sm:text-4xl">{best ? 'Tiết kiệm nhất cho giỏ hàng của bạn' : featured ? 'Voucher nổi bật' : 'Voucher gần mở khóa'}</h2>
+          {best && <p className="mb-3 text-sm font-semibold text-[var(--accent)]">Tiết kiệm {formatCurrency(best.discount)} cho giỏ hiện tại</p>}
+          {featured && <div className="max-w-3xl">{showTicket(featured)}</div>}
+          {offer?.near && <div className="mt-4 max-w-3xl rounded-lg border border-[var(--border)] p-4">
+            <p className="text-sm">Mua thêm <strong>{formatCurrency(offer.near.missing)}</strong> để đủ mức đơn tối thiểu của mã <strong>{offer.near.voucher.code}</strong>.</p>
+            <progress className="mt-2 h-2 w-full accent-[var(--accent)]" aria-label="Tiến độ đạt đơn tối thiểu" value={offer.near.minimum - offer.near.missing} max={offer.near.minimum} />
+          </div>}
+        </section>}
+        <section aria-labelledby="voucher-catalog">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="voucher-catalog" className="font-serif text-3xl">Tất cả voucher</h2>
+            <Link to="/sale" className="inline-flex items-center gap-1 text-sm underline underline-offset-4">Sản phẩm đang sale <ArrowUpRight size={14} aria-hidden="true" /></Link>
+          </div>
+          <div aria-label="Loại voucher" role="group" className="mb-4 flex gap-2 overflow-x-auto pb-2">
+            {filters.map(([id, name]) => <button key={id} type="button" aria-pressed={filter === id} onClick={() => selectFilter(id)}
+              className={`min-h-11 shrink-0 rounded-full border px-4 text-sm ${filter === id ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)]' : 'border-[var(--border)] bg-[var(--bg-card)]'}`}>{name}</button>)}
+          </div>
+          {status === 'error' && <p role="alert">Chưa tải được voucher. <button type="button" className="min-h-11 underline" onClick={() => { setStatus('loading'); reload((value) => value + 1); }}>Thử lại</button></p>}
+          {status === 'ready' && !items.length && <div><p>Hiện chưa có ưu đãi phù hợp.</p><Link to="/products" className="mt-2 inline-block underline">Về cửa hàng</Link></div>}
+          <div ref={grid} className={`grid items-start gap-4 transition-opacity duration-150 lg:grid-cols-2 ${leaving ? 'opacity-0' : 'opacity-100'}`}>
+            {items.map((voucher, index) => <div key={voucher._id} data-ticket-id={voucher._id}>
+              <div className="av-wallet-enter" style={{ animationDelay: `${Math.min(index, 11) * 60}ms` }}>{showTicket(voucher)}</div>
+            </div>)}
+            {status === 'loading' && Array.from({ length: 2 }, (_, index) => <VoucherTicket key={index}>
+              <div className="av-wallet-stub min-h-44" /><div className="m-4 h-24 animate-pulse rounded bg-[var(--bg-alt)]" />
+            </VoucherTicket>)}
+          </div>
+          {items.length < total && <button type="button" disabled={status === 'loading'} className={`mt-4 ${plainButton}`} onClick={() => { setStatus('loading'); setPage((value) => value + 1); }}>Tải thêm voucher</button>}
+        </section>
+        {authenticated && <section aria-labelledby="voucher-wallet">
+          <h2 id="voucher-wallet" className="font-serif text-3xl">Ví của tôi</h2>
+          <div role="group" aria-label="Trạng thái voucher" className="my-3 flex flex-wrap gap-2">
+            {walletTabs.map(([id, name]) => <button key={id} type="button" onClick={() => setTab(id)} aria-pressed={tab === id} className={tab === id ? filledButton : plainButton}>{name}</button>)}
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">{wallet.filter((item) => item.status === tab).map((item) => showTicket(item.voucherId, item.status))}</div>
+          {!wallet.some((item) => item.status === tab) && <p className="text-sm text-[var(--text-secondary)]">Chưa có voucher trong mục này.</p>}
+        </section>}
+        <section aria-labelledby="voucher-guide" className="border-t border-[var(--border)] pt-5">
+          <h2 id="voucher-guide" className="font-serif text-3xl">Cách dùng voucher</h2>
+          <ol className="my-3 list-decimal space-y-1 pl-5 text-sm">
+            <li>Chọn voucher phù hợp với đơn hàng.</li><li>Sao chép hoặc lưu mã vào ví.</li>
+            <li>Nhập mã trong giỏ hàng và bấm Áp dụng.</li>
+          </ol>
+          <details className="rounded border border-[var(--border)] p-3">
+            <summary className="cursor-pointer text-sm font-semibold">Điều khoản sử dụng</summary>
+            <p className="mt-2 text-sm text-[var(--text-secondary)]">Mỗi mã có thời hạn, lượt dùng và điều kiện riêng trên vé. Khả năng kết hợp ưu đãi và số tiền giảm được kiểm tra lại khi thanh toán.</p>
+          </details>
+        </section>
       </div>
-    </div>
+    </main>
   );
-};
+}

@@ -3,7 +3,7 @@ import {
   adaptBackendProduct,
   rankProductsWithSignals,
 } from '../pages/Home/hooks/useHomeRecommendations';
-import { PRODUCTS } from '../shared/data/products';
+import { PRODUCTS } from './fixtures/products';
 import { useConsentStore } from '../shared/consent';
 import {
   sendBehaviorEvent,

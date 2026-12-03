@@ -34,7 +34,18 @@ export const createProductSchema = z.object({
     is_active: z.boolean().optional(),
     is_featured: z.boolean().optional(),
     weight: z.number().nonnegative().optional(),
+    salePrice: z.number().positive().nullable().optional(),
+    saleStartAt: z.union([z.string(), z.date()]).nullable().optional(),
+    saleEndAt: z.union([z.string(), z.date()]).nullable().optional(),
+    saleStock: z.number().int().nonnegative().nullable().optional(),
     variants: z.array(productVariantInputSchema).optional(),
+  }).superRefine((data, context) => {
+    if (data.salePrice !== undefined && data.salePrice !== null && data.salePrice >= data.new_price) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ["salePrice"], message: "Giá sale phải nhỏ hơn giá gốc" });
+    }
+    if (data.saleStartAt && data.saleEndAt && new Date(data.saleEndAt) <= new Date(data.saleStartAt)) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ["saleEndAt"], message: "Thời gian kết thúc sale phải lớn hơn thời gian bắt đầu" });
+    }
   }),
 });
 
@@ -60,7 +71,18 @@ export const updateProductSchema = z.object({
     is_active: z.boolean().optional(),
     is_featured: z.boolean().optional(),
     weight: z.number().nonnegative().optional(),
+    salePrice: z.number().positive().nullable().optional(),
+    saleStartAt: z.union([z.string(), z.date()]).nullable().optional(),
+    saleEndAt: z.union([z.string(), z.date()]).nullable().optional(),
+    saleStock: z.number().int().nonnegative().nullable().optional(),
     variants: z.array(productVariantInputSchema).optional(),
+  }).superRefine((data, context) => {
+    if (data.salePrice !== undefined && data.salePrice !== null && data.new_price !== undefined && data.salePrice >= data.new_price) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ["salePrice"], message: "Giá sale phải nhỏ hơn giá gốc" });
+    }
+    if (data.saleStartAt && data.saleEndAt && new Date(data.saleEndAt) <= new Date(data.saleStartAt)) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ["saleEndAt"], message: "Thời gian kết thúc sale phải lớn hơn thời gian bắt đầu" });
+    }
   }),
 });
 

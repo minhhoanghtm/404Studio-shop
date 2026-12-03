@@ -1,10 +1,29 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, Clock, Calendar, Compass } from 'lucide-react';
-import { JOURNAL_ARTICLES } from '../../../shared/data/journal';
+import { ArrowRight, BookOpen, Clock, Calendar } from 'lucide-react';
+import { journalApi } from '../../../shared/api';
+import { JournalArticle } from '../../../shared/types';
 
 export const FashionJournalSection: React.FC = () => {
-  const articles = JOURNAL_ARTICLES.slice(0, 3);
+  const [articles, setArticles] = useState<JournalArticle[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    journalApi
+      .getArticles()
+      .then((res: any) => {
+        if (!active) return;
+        const list = Array.isArray(res?.data) ? res.data : res?.data?.articles || res?.articles || [];
+        setArticles(Array.isArray(list) ? list.slice(0, 3) : []);
+      })
+      .catch(() => {
+        if (active) setArticles([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const featuredArticle = articles[0];
   const sideArticles = articles.slice(1);
 

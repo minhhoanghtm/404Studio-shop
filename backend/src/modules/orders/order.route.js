@@ -1,4 +1,4 @@
-import express from "express";
+﻿import express from "express";
 import {
   guestOrderLookup,
   createOrder,
@@ -24,7 +24,7 @@ import {
   deleteGuestOrder,
   payGuestOrder,
 } from "./order.controller.js";
-import { protectedRoute, adminOnly, noAdmin } from "../../middlewares/auth.middleware.js";
+import { protectedRoute, adminOnly, customerOnly } from "../../middlewares/auth.middleware.js";
 import { authenticate, authorize } from "../../middlewares/rbac.middleware.js";
 import { validateUpdateOrderStatus } from "./order.validator.js";
 
@@ -32,17 +32,17 @@ const orderRouter = express.Router();
 
 orderRouter.get("/guest-lookup", guestOrderLookup);
 orderRouter.post("/guest-lookup", guestOrderLookup);
-orderRouter.get("/", protectedRoute, noAdmin, getOrdersByUser);
-orderRouter.post("/quote", noAdmin, getCheckoutQuote);
-orderRouter.post("/", noAdmin, createOrder);
+orderRouter.get("/", protectedRoute, customerOnly, getOrdersByUser);
+orderRouter.post("/quote", customerOnly, getCheckoutQuote);
+orderRouter.post("/", customerOnly, createOrder);
 orderRouter.put("/guest/:id", updateGuestOrder);
 orderRouter.delete("/guest/:id", deleteGuestOrder);
 orderRouter.post("/guest/:id/payment", payGuestOrder);
-orderRouter.put("/:id", protectedRoute, noAdmin, updateOrder);
-orderRouter.delete("/:id", protectedRoute, noAdmin, deleteOrder);
-orderRouter.post("/payment", protectedRoute, noAdmin, paymentOrder);
-orderRouter.get("/payment/callback", noAdmin, paymentCallback);
-orderRouter.get("/:id/payment", protectedRoute, noAdmin, getOrderPayment);
+orderRouter.put("/:id", protectedRoute, customerOnly, updateOrder);
+orderRouter.delete("/:id", protectedRoute, customerOnly, deleteOrder);
+orderRouter.post("/payment", protectedRoute, customerOnly, paymentOrder);
+orderRouter.get("/payment/callback", customerOnly, paymentCallback);
+orderRouter.get("/:id/payment", protectedRoute, customerOnly, getOrderPayment);
 
 // Admin reports & operations (RBAC protected)
 orderRouter.get("/admin/kpi", authenticate, authorize("dashboard:view", "report:view"), kpi);

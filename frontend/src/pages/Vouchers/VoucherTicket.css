@@ -1,0 +1,69 @@
+.av-wallet-ticket {
+  --ticket-edge: var(--accent);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(80px, 25%) minmax(0, 1fr);
+  border: 1px solid color-mix(in srgb, var(--ticket-edge) 46%, var(--border));
+  border-radius: 14px;
+  background: var(--bg-card);
+  mask-image: radial-gradient(circle at left center, transparent 7px, #000 7.5px),
+    radial-gradient(circle at right center, transparent 7px, #000 7.5px);
+  mask-composite: intersect;
+}
+
+.av-wallet-stub {
+  border-inline-end: 1px dashed var(--border);
+  background: var(--bg-alt);
+}
+
+.av-wallet-stub-dark {
+  background: #211c16;
+  color: #fff5de;
+}
+
+.av-wallet-ticket[data-copying="true"] .av-wallet-stub {
+  animation: av-wallet-tear 500ms ease both;
+}
+
+@keyframes av-wallet-tear {
+  50% { transform: translate(-9px, 3px) rotate(-3deg); }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .av-wallet-ticket {
+    transition: transform 240ms ease;
+  }
+  .av-wallet-ticket:hover {
+    transform: perspective(900px) rotateY(var(--ticket-y, -1deg)) rotateX(var(--ticket-x, 1deg));
+  }
+  .av-wallet-ticket::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    border: 1px solid #d9b86c;
+    border-radius: inherit;
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+  }
+  .av-wallet-ticket:hover::after { animation: av-wallet-foil 900ms ease; }
+}
+
+@keyframes av-wallet-foil {
+  20% { opacity: .65; }
+  75% { clip-path: inset(0 0 0 0); }
+  100% { opacity: 0; clip-path: inset(0 0 0 100%); }
+}
+
+.av-wallet-enter {
+  animation: av-wallet-enter 320ms ease both;
+}
+
+@keyframes av-wallet-enter {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .av-wallet-ticket[data-copying="true"] .av-wallet-stub,
+  .av-wallet-enter { animation: none; }
+}

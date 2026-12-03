@@ -14,6 +14,14 @@ export const getActiveSale = async (req, res, next) => {
   }
 };
 
+export const getSaleCatalog = async (_req, res, next) => {
+  try {
+    return successResponse(res, await saleService.getActiveSale(new Date(), { catalog: true }));
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const listAdminSales = async (req, res, next) => {
   try {
     const data = await saleService.listAdminSales(req.query);

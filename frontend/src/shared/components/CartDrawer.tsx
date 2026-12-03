@@ -7,6 +7,7 @@ import { formatCurrency } from '../utils/formatters';
 import { vi } from '../locales/vi/common';
 import { useModal } from '../context/ModalContext';
 import { Z_INDEX } from '../config/zIndex';
+import { getPreferredVoucherCode, PREFERRED_VOUCHER_EVENT } from '../utils/voucherStorage';
 
 export const CartDrawer: React.FC = () => {
   const navigate = useNavigate();
@@ -18,7 +19,7 @@ export const CartDrawer: React.FC = () => {
     updateQuantity,
     appliedCoupon,
     couponError,
-    applyCoupon,
+    applyServerVoucher,
     removeCoupon,
     getSubtotal,
     getDiscount,
@@ -32,8 +33,22 @@ export const CartDrawer: React.FC = () => {
   const objectId = /^[a-f\d]{24}$/i;
   const invalidItems = items.filter((item) => !objectId.test(item.productId));
 
-  const [couponInput, setCouponInput] = useState('');
+  const [couponInput, setCouponInput] = useState(() => getPreferredVoucherCode());
   const [couponSuccessMessage, setCouponSuccessMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const syncVoucher = () => {
+      const preferred = getPreferredVoucherCode();
+      if (preferred && !appliedCoupon) {
+        setCouponInput(preferred);
+      }
+    };
+    if (isDrawerOpen) {
+      syncVoucher();
+    }
+    window.addEventListener(PREFERRED_VOUCHER_EVENT, syncVoucher);
+    return () => window.removeEventListener(PREFERRED_VOUCHER_EVENT, syncVoucher);
+  }, [isDrawerOpen, appliedCoupon]);
 
   // Animation & mounting states for smooth 350ms easeOutExpo entrance/exit
   const [isRendered, setIsRendered] = useState(false);
@@ -141,10 +156,10 @@ export const CartDrawer: React.FC = () => {
   const tax = getTax();
   const total = getTotal();
 
-  const handleApplyCoupon = (e: React.FormEvent) => {
+  const handleApplyCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!couponInput.trim()) return;
-    const success = applyCoupon(couponInput.trim());
+    const success = await applyServerVoucher(couponInput.trim());
     if (success) {
       setCouponSuccessMessage('Áp dụng mã ưu đãi thành công!');
       setCouponInput('');
@@ -371,7 +386,14 @@ export const CartDrawer: React.FC = () => {
             {/* Trạng thái mã ưu đãi */}
             {appliedCoupon && (
               <div className="flex items-center justify-between text-xs font-sans text-[var(--accent)] pt-0.5">
-                <span>Đặc quyền kích hoạt: {appliedCoupon.code} (-{appliedCoupon.discountPercentage}%)</span>
+                <span>
+                  Đặc quyền kích hoạt: {appliedCoupon.code}{' '}
+                  {appliedCoupon.discountPercentage > 0
+                    ? `(-${appliedCoupon.discountPercentage}%)`
+                    : appliedCoupon.discountAmount && appliedCoupon.discountAmount > 0
+                      ? `(-${formatCurrency(appliedCoupon.discountAmount)})`
+                      : ''}
+                </span>
                 <button
                   type="button"
                   onClick={handleRemoveCoupon}

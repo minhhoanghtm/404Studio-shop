@@ -1,11 +1,30 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen } from 'lucide-react';
-import { JOURNAL_ARTICLES } from '../../../shared/data/journal';
-import { formatDate } from '../../../shared/utils/formatters';
+import { ArrowRight } from 'lucide-react';
+import { journalApi } from '../../../shared/api';
+import { JournalArticle } from '../../../shared/types';
 
 export const JournalPreviewSection: React.FC = () => {
-  const articles = JOURNAL_ARTICLES.slice(0, 3);
+  const [articles, setArticles] = useState<JournalArticle[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    journalApi
+      .getArticles()
+      .then((res: any) => {
+        if (!active) return;
+        const list = Array.isArray(res?.data) ? res.data : res?.data?.articles || res?.articles || [];
+        setArticles(Array.isArray(list) ? list.slice(0, 3) : []);
+      })
+      .catch(() => {
+        if (active) setArticles([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (articles.length === 0) return null;
 
   return (
     <section className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">

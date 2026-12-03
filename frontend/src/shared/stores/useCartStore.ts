@@ -1,8 +1,9 @@
-import { create } from 'zustand';
+﻿import { create } from 'zustand';
 import { CartItem, Coupon } from '../types';
 import { useToastStore } from './useToastStore';
-import { cartApi, productsApi } from '../api';
+import { cartApi, productsApi, vouchersApi } from '../api';
 import { getAccessToken } from '../api/client';
+import { clearPreferredVoucherCode, rememberPreferredVoucherCode } from '../utils/voucherStorage';
 
 export const VALID_COUPONS: Record<string, Coupon> = {
   VANGUARD15: {
@@ -26,6 +27,18 @@ export const VALID_COUPONS: Record<string, Coupon> = {
 export const OBJECT_ID_REGEX = /^[a-f\d]{24}$/i;
 export const CART_STORAGE_KEY = 'atelier_cart_items';
 export const CART_STORAGE_VERSION = 2;
+
+const NON_CUSTOMER_ROLES_MSG = 'Tài khoản quản trị/nhân viên không thể mua hàng hoặc thêm vào giỏ hàng.';
+const isNonCustomerAccount = (): boolean => {
+  try {
+    const user = JSON.parse(localStorage.getItem('atelier_patron_auth') || '{}')?.state?.user;
+    if (!user) return false; // guest
+    const role = user.role;
+    return !!role && role !== 'customer' && role !== 'user';
+  } catch {
+    return false;
+  }
+};
 
 const customerScope = (): string | null => {
   if (typeof window === 'undefined' || !getAccessToken()) return null;
@@ -53,6 +66,7 @@ interface CartState {
   updateQuantity: (productId: string, selectedColor: string, selectedSize: string, quantity: number) => void;
   clearCart: () => void;
   applyCoupon: (code: string) => boolean;
+  applyServerVoucher: (code: string) => Promise<boolean>;
   removeCoupon: () => void;
 
   // Real backend sync & cleanup
@@ -143,6 +157,14 @@ export const useCartStore = create<CartState>((set, get) => ({
   },
 
   addItem: async (newItem) => {
+    if (isNonCustomerAccount()) {
+      useToastStore.getState().addToast({
+        type: 'error',
+        title: 'Không thể thêm vào giỏ',
+        message: NON_CUSTOMER_ROLES_MSG,
+      });
+      return false;
+    }
     // 1. Kiểm tra nghiêm ngặt mã sản phẩm từ Backend
     if (!newItem.productId || !OBJECT_ID_REGEX.test(newItem.productId)) {
       useToastStore.getState().addToast({
@@ -354,6 +376,7 @@ export const useCartStore = create<CartState>((set, get) => ({
   },
 
   clearCart: () => {
+    clearPreferredVoucherCode();
     if (customerScope()) { void get().validateCartWithBackend(); return; }
     saveCart([]);
     set({ items: [], appliedCoupon: null });
@@ -395,6 +418,62 @@ export const useCartStore = create<CartState>((set, get) => ({
     return true;
   },
 
+  applyServerVoucher: async (code: string) => {
+    const cleanCode = code.trim().toUpperCase();
+    if (!cleanCode) return false;
+
+    const subtotal = get().getSubtotal();
+    const backendShipping = subtotal >= 1000000 || subtotal === 0 ? 0 : 30000;
+    const itemsPayload = get().items.map((it) => ({
+      product_id: it.productId,
+      variant_id: it.variantId || null,
+      quantity: it.quantity,
+      price: it.price,
+    }));
+
+    try {
+      const res = await vouchersApi.applyVoucher(
+        cleanCode,
+        subtotal,
+        backendShipping,
+        itemsPayload
+      );
+      const data = res?.data;
+      if (!data) {
+        throw new Error(res?.message || 'Không thể kiểm tra mã ưu đãi.');
+      }
+
+      const mappedCoupon: Coupon = {
+        code: data.code,
+        discountPercentage: data.discountType === 'percentage' ? Number(data.discountValue) || 0 : 0,
+        discountAmount: Number(data.discountAmount) || 0,
+        voucherType: data.voucherType,
+        maxDiscountAmount: Number(data.maxDiscountAmount) || 0,
+        minimumSpend: Number(data.minOrderValue) || 0,
+        description: data.name || data.title || `Mã ưu đãi ${data.code}`,
+      };
+
+      rememberPreferredVoucherCode(data.code, 'copied');
+      set({ appliedCoupon: mappedCoupon, couponError: null });
+      useToastStore.getState().addToast({
+        type: 'success',
+        title: 'Đã áp dụng ưu đãi',
+        message: `${mappedCoupon.description} đã được kích hoạt.`,
+      });
+      return true;
+    } catch (err: any) {
+      const msg =
+        err?.message || 'Mã ưu đãi không hợp lệ, đã hết hạn hoặc chưa đủ điều kiện áp dụng.';
+      set({ couponError: msg });
+      useToastStore.getState().addToast({
+        type: 'error',
+        title: 'Không thể áp dụng mã',
+        message: msg,
+      });
+      return false;
+    }
+  },
+
   removeCoupon: () => set({ appliedCoupon: null, couponError: null }),
 
   getItemsCount: () => {
@@ -409,6 +488,18 @@ export const useCartStore = create<CartState>((set, get) => ({
     const { appliedCoupon } = get();
     if (!appliedCoupon) return 0;
     const subtotal = get().getSubtotal();
+    if (appliedCoupon.discountAmount !== undefined) {
+      if (appliedCoupon.voucherType === 'shipping') {
+        return Math.min(appliedCoupon.discountAmount, get().getShippingFee() || appliedCoupon.discountAmount);
+      }
+      if (appliedCoupon.discountPercentage > 0) {
+        const rawPct = Math.round((subtotal * appliedCoupon.discountPercentage) / 100);
+        return appliedCoupon.maxDiscountAmount && appliedCoupon.maxDiscountAmount > 0
+          ? Math.min(rawPct, appliedCoupon.maxDiscountAmount, subtotal)
+          : Math.min(rawPct, subtotal);
+      }
+      return Math.min(appliedCoupon.discountAmount, subtotal);
+    }
     return Math.round((subtotal * appliedCoupon.discountPercentage) / 100);
   },
 

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useWishlistStore } from '@/shared/stores/useWishlistStore';
 import { favoritesApi } from '@/shared/api';
-import { PRODUCTS } from '@/shared/data/products';
+import { PRODUCTS } from '@/test/fixtures/products';
 
 describe('useWishlistStore', () => {
   beforeEach(() => {

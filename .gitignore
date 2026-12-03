@@ -117,7 +117,7 @@ frontend/e2e/.auth/
 # Local UI and functional test recordings
 /videos/
 videos/
-
+reports/
 
 # ==========================================
 # IDE / OS / AGENT RUNTIMES

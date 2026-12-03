@@ -1,0 +1,82 @@
+.av-stairs {
+  position: relative;
+  isolation: isolate;
+  padding: 4rem 6vw;
+  overflow: clip;
+}
+
+body[data-category-stairs-at-launcher] button[aria-label="Mở Trợ lý Stylist AI"] {
+  visibility: hidden;
+}
+
+.av-stairs-copy {
+  display: grid;
+  gap: 1rem;
+  position: relative;
+  z-index: 2;
+}
+
+.av-stairs-mask,
+.av-stairs-line {
+  display: none;
+}
+
+.av-stairs .av-stair-card {
+  display: block;
+  position: relative;
+  width: min(70vw, 27rem);
+  height: auto;
+  aspect-ratio: 3 / 4;
+  margin: -24px 0 0;
+}
+
+.av-stairs .av-stair-card:first-of-type { margin-top: 2rem; }
+.av-stairs .av-stair-card:nth-of-type(even) { margin-left: auto; }
+
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .av-stairs {
+    --card-width: min(27vw, 48svh);
+    --step-x: calc(var(--card-width) + 3vw);
+    --step-y: 16vh;
+    height: 100svh;
+    padding: 0;
+  }
+
+  .av-stairs-copy {
+    position: absolute;
+    left: 6vw;
+    top: 49%;
+    transform: translateY(-50%);
+    width: 28vw;
+    background: #faf8f3;
+    box-shadow: 0 0 30px 18px #faf8f3;
+  }
+
+  .av-stairs-mask { display: block; overflow: hidden; }
+
+  .av-stairs-track {
+    position: absolute;
+    left: calc(63vw - var(--card-width) / 2);
+    top: calc(50% - var(--card-width) * 2 / 3);
+    will-change: transform;
+  }
+
+  .av-stairs-line {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: calc(var(--card-width) / 2);
+    width: 1px;
+    height: 1px;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .av-stairs .av-stair-card {
+    position: absolute;
+    left: calc(var(--step) * var(--step-x));
+    top: calc(var(--step) * var(--step-y));
+    width: var(--card-width);
+    margin: 0;
+  }
+}
