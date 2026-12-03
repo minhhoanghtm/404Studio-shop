@@ -56,6 +56,39 @@ test.describe('Phase 11 — Legal Compliance, Privacy & Cookie Consent Suite', (
     expect(consent).toContain('"analytics":false');
     expect(consent).toContain('"marketing":false');
 
+    // Stub /api/products for standalone frontend E2E (no backend server in this job)
+    const e2eProduct = {
+      _id: 'e2e-prod-1',
+      id: 'e2e-prod-1',
+      slug: 'e2e-trench-coat',
+      name: 'Áo Khoác Trench Noir E2E',
+      title: 'Áo Khoác Trench Noir E2E',
+      price: 12500000,
+      new_price: 12500000,
+      old_price: 15000000,
+      stock: 10,
+      is_active: true,
+      featuredImage: 'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=800',
+      images: ['https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=800'],
+      category_id: { _id: 'cat-1', name: 'Áo khoác', slug: 'ao-khoac' },
+      variants: [{ _id: 'v-1', id: 'v-1', colorName: 'Đen', colorHex: '#111111', sizes: ['S', 'M', 'L'], stock: 10, price: 12500000 }],
+    };
+    await page.route('**/api/products*', async (route) => {
+      const url = route.request().url();
+      if (url.includes('/e2e-trench-coat')) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: true, data: e2eProduct }),
+        });
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: { products: [e2eProduct], pagination: { page: 1, limit: 50, total: 1, totalPages: 1 } } }),
+      });
+    });
+
     // Navigate to products catalog and verify core shop functions work
     await page.goto('/products');
     await page.waitForSelector('h1', { timeout: 10000 });
