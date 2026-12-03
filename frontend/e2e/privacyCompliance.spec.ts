@@ -73,7 +73,7 @@ test.describe('Phase 11 — Legal Compliance, Privacy & Cookie Consent Suite', (
       category_id: { _id: 'cat-1', name: 'Áo khoác', slug: 'ao-khoac' },
       variants: [{ _id: 'v-1', id: 'v-1', colorName: 'Đen', colorHex: '#111111', sizes: ['S', 'M', 'L'], stock: 10, price: 12500000 }],
     };
-    await page.route('**/api/products*', async (route) => {
+    await page.route(/\/api\/products/, async (route) => {
       const url = route.request().url();
       if (url.includes('/e2e-trench-coat')) {
         return route.fulfill({
