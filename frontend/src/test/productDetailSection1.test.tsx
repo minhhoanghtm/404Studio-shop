@@ -230,6 +230,9 @@ describe('ProductDetail Section 1', () => {
     Object.defineProperty(viewport, 'clientWidth', { configurable: true, value: 1000 });
     Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 2200 });
 
+    let nowMs = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+
     // At start (0), wheeling UP should NOT prevent vertical scroll
     const wheelUpAtStart = new WheelEvent('wheel', { deltaY: -120, cancelable: true, bubbles: true });
     act(() => {
@@ -238,22 +241,19 @@ describe('ProductDetail Section 1', () => {
     expect(wheelUpAtStart.defaultPrevented).toBe(false);
     expect(viewport.hasAttribute('data-lenis-prevent')).toBe(false);
 
-    // Wheeling DOWN while room remains should prevent vertical scroll and mark data-lenis-prevent
-    const wheelDownMid = new WheelEvent('wheel', { deltaY: 300, cancelable: true, bubbles: true });
-    act(() => {
-      viewport.dispatchEvent(wheelDownMid);
-    });
-    expect(wheelDownMid.defaultPrevented).toBe(true);
-    expect(viewport.getAttribute('data-lenis-prevent')).toBe('true');
+    // Must scroll through all 5 slides before releasing vertical scroll
+    for (let step = 0; step < 4; step++) {
+      nowMs += 500;
+      const wheelStep = new WheelEvent('wheel', { deltaY: 300, cancelable: true, bubbles: true });
+      act(() => {
+        viewport.dispatchEvent(wheelStep);
+      });
+      expect(wheelStep.defaultPrevented).toBe(true);
+      expect(viewport.getAttribute('data-lenis-prevent')).toBe('true');
+    }
 
-    // Scroll remaining room to reach maxScroll (1200)
-    const wheelDownToEnd = new WheelEvent('wheel', { deltaY: 1000, cancelable: true, bubbles: true });
-    act(() => {
-      viewport.dispatchEvent(wheelDownToEnd);
-    });
-    expect(wheelDownToEnd.defaultPrevented).toBe(true);
-
-    // Now at END: further wheel DOWN must release page vertical scroll without getting stuck
+    // Now at END (last slide): fresh wheel DOWN releases page vertical scroll
+    nowMs += 500;
     const wheelDownPastEnd = new WheelEvent('wheel', { deltaY: 160, cancelable: true, bubbles: true });
     act(() => {
       viewport.dispatchEvent(wheelDownPastEnd);
@@ -262,6 +262,7 @@ describe('ProductDetail Section 1', () => {
     expect(viewport.hasAttribute('data-lenis-prevent')).toBe(false);
 
     // From end, wheeling UP consumes wheel again to slide back left
+    nowMs += 500;
     const wheelUpFromEnd = new WheelEvent('wheel', { deltaY: -200, cancelable: true, bubbles: true });
     act(() => {
       viewport.dispatchEvent(wheelUpFromEnd);

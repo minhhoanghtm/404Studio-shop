@@ -1832,8 +1832,13 @@ html.dark .av-pd-glass-sheen::before,
 
   .av-pd-gallery-viewport {
     height: 100%;
-    width: 100%;
+    width: calc(100% - clamp(424px, 38vw, 456px));
+    transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
     cursor: grab;
+  }
+
+  .av-pd-gallery-viewport.is-panel-docked {
+    width: calc(100% - 60px);
   }
 
   .av-pd-gallery-viewport.is-dragging {
@@ -1841,7 +1846,7 @@ html.dark .av-pd-glass-sheen::before,
   }
 
   .av-pd-gallery-track--multi {
-    padding-right: clamp(416px, calc(400px + 2.5vw), 444px);
+    padding-right: 40px;
   }
 
   .av-pd-slide--single {

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 import { Product, ProductVariant } from '@/shared/types';
 import { formatCurrency } from '@/shared/utils/formatters';
@@ -400,14 +400,36 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
     };
   }, [applyTrackVisuals, getMaxScroll, stopAnimationLoop]);
 
-  // Desktop non-passive wheel listener: horizontal lerp when room exists, natural page scroll at boundaries
+  // Desktop non-passive wheel listener: vertical wheel -> one slide per gesture step (throttled, lerp-animated).
+  // At the first/last slide the wheel is released so the page scrolls vertically; the release only happens after
+  // the current wheel gesture (incl. trackpad inertia) has settled, so the page never "jumps" past the gallery.
+  const wheelStateRef = useRef({ acc: 0, lastTs: 0, lastStepTs: 0, consumed: false });
   useEffect(() => {
     const vp = viewportRef.current;
     if (!vp) return;
 
+    const WHEEL_STEP_THRESHOLD = 40; // accumulated px needed to trigger one slide
+    const WHEEL_STEP_LOCK_MS = 420; // min time between two slide steps
+    const WHEEL_GESTURE_GAP_MS = 180; // pause that marks the end of a wheel gesture
+
+    const getSlideOffsets = (maxScroll: number): number[] => {
+      const total = displayedImages.length;
+      const lastOffset = slideRefs.current[total - 1]?.offsetLeft || 0;
+      if (lastOffset > 0) {
+        return Array.from({ length: total }, (_, i) =>
+          clampValue(slideRefs.current[i]?.offsetLeft ?? 0, 0, maxScroll)
+        );
+      }
+      const step = total > 1 ? maxScroll / (total - 1) : 0;
+      return Array.from({ length: total }, (_, i) => i * step);
+    };
+
     const handleWheel = (e: WheelEvent) => {
       if (typeof window !== 'undefined' && window.innerWidth < DESKTOP_BREAKPOINT_PX) return;
       if (lightboxOpen) return;
+      if (e.ctrlKey) return; // pinch-zoom
+      const targetEl = e.target as HTMLElement | null;
+      if (targetEl?.closest('.av-pd-glass-panel')) return;
 
       const maxScroll = getMaxScroll();
       if (maxScroll <= 1) {
@@ -415,15 +437,33 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
         return;
       }
 
-      const rawDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      let rawDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (e.deltaMode === 1) rawDelta *= 16;
+      else if (e.deltaMode === 2) rawDelta *= vp.clientHeight || 800;
       if (rawDelta === 0) return;
+
+      const now = performance.now();
+      const st = wheelStateRef.current;
+      const gestureActive = now - st.lastTs < WHEEL_GESTURE_GAP_MS;
+      if (!gestureActive) {
+        st.acc = 0;
+        st.consumed = false;
+      }
+      st.lastTs = now;
+      if (st.acc !== 0 && Math.sign(st.acc) !== Math.sign(rawDelta)) st.acc = 0;
 
       const currentTarget = targetXRef.current;
       const atStart = currentTarget <= 0.5;
       const atEnd = currentTarget >= maxScroll - 0.5;
 
       if ((rawDelta > 0 && atEnd) || (rawDelta < 0 && atStart)) {
-        // Release wheel so page & Lenis scroll vertically cleanly
+        if (st.consumed) {
+          // Same gesture that was driving the gallery: swallow the inertia tail
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        // Boundary reached by a fresh gesture: let the page (and Lenis) scroll vertically
         vp.removeAttribute('data-lenis-prevent');
         return;
       }
@@ -431,18 +471,40 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
       vp.setAttribute('data-lenis-prevent', 'true');
       e.preventDefault();
       e.stopPropagation();
+      st.consumed = true;
+      st.acc += rawDelta;
 
-      const nextTarget = clampValue(currentTarget + rawDelta, 0, maxScroll);
-      scrollToOffset(nextTarget, false);
+      if (Math.abs(st.acc) < WHEEL_STEP_THRESHOLD) return;
+      if (now - st.lastStepTs < WHEEL_STEP_LOCK_MS) return;
+
+      const dir = st.acc > 0 ? 1 : -1;
+      st.acc = 0;
+      st.lastStepTs = now;
+
+      const offsets = getSlideOffsets(maxScroll);
+      let nextTarget = currentTarget;
+      if (dir > 0) {
+        const nextOffset = offsets.find((o) => o > currentTarget + 2);
+        nextTarget = nextOffset ?? maxScroll;
+      } else {
+        for (let i = offsets.length - 1; i >= 0; i--) {
+          if (offsets[i] < currentTarget - 2) {
+            nextTarget = offsets[i];
+            break;
+          }
+        }
+        if (nextTarget === currentTarget) nextTarget = 0;
+      }
+      scrollToOffset(clampValue(nextTarget, 0, maxScroll), false);
     };
 
-    vp.addEventListener('wheel', handleWheel, { passive: false });
+    const host = heroRef.current || vp;
+    host.addEventListener('wheel', handleWheel, { passive: false });
     return () => {
       vp.removeAttribute('data-lenis-prevent');
-      vp.removeEventListener('wheel', handleWheel);
+      (heroRef.current || vp).removeEventListener('wheel', handleWheel);
     };
-  }, [getMaxScroll, lightboxOpen, scrollToOffset]);
-
+  }, [displayedImages.length, getMaxScroll, lightboxOpen, scrollToOffset]);
   // Mobile native scroll counter + progress bar sync
   useEffect(() => {
     const vp = viewportRef.current;
@@ -638,8 +700,8 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
         onPointerCancel={endDrag}
         aria-label={`Thư viện ảnh ${product.name}, dùng cuộn chuột hoặc phím mũi tên để xem ảnh`}
         className={`av-pd-gallery-viewport focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)] ${
-          isDragging ? 'is-dragging' : ''
-        } ${cursorVisible ? 'is-cursor-active' : ''}`}
+          activeIndex >= 1 && !isPanelHovered ? 'is-panel-docked' : ''
+        } ${isDragging ? 'is-dragging' : ''} ${cursorVisible ? 'is-cursor-active' : ''}`}
       >
         {/* Optional fading-out track during color variant switch */}
         {exitingImages && (
