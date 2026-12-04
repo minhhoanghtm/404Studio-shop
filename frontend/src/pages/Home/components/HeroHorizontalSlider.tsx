@@ -85,6 +85,7 @@ export const HeroHorizontalSlider: React.FC = () => {
   // Idle loading & load-gate for slides 2-3 (never crossfade into an unloaded image)
   const [idleReady, setIdleReady] = useState(false);
   const [loadedSlides, setLoadedSlides] = useState<Record<number, boolean>>({ 0: true });
+  const [failedSlides, setFailedSlides] = useState<Record<number, boolean>>({});
   const [pendingNext, setPendingNext] = useState(false);
 
   // Pause triggers: tab hidden, out of viewport, desktop hover, reduced-motion
@@ -280,8 +281,6 @@ export const HeroHorizontalSlider: React.FC = () => {
       className={`av-hero-root editorial-dark-section relative w-full h-[100svh] min-h-[640px] overflow-hidden bg-[#181715] select-none flex items-end ${
         isPaused ? 'is-paused' : ''
       } ${reducedMotion ? 'is-reduced-motion' : ''}`}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
     >
       {/* Background Ken Burns Crossfade Layers (no manual controls, infinite 1-way loop) */}
       <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none">
@@ -325,29 +324,67 @@ export const HeroHorizontalSlider: React.FC = () => {
                   height={1350}
                   type="image/webp"
                 />
-                <img
-                  src={slide.desktopImage}
-                  alt={slide.alt}
-                  width={1920}
-                  height={1152}
-                  decoding={idx === 0 ? 'sync' : 'async'}
-                  fetchPriority={idx === 0 ? 'high' : 'low'}
-                  loading={idx === 0 ? 'eager' : 'lazy'}
-                  onLoad={() => markSlideLoaded(idx)}
-                  ref={(imgEl) => {
-                    if (imgEl && imgEl.complete && imgEl.naturalWidth > 0) {
+                {failedSlides[idx] ? (
+                  <div
+                    className="absolute inset-0 bg-[#181715]"
+                    style={{
+                      backgroundImage:
+                        'radial-gradient(ellipse 68% 60% at 72% 38%, rgba(212, 175, 55, 0.16) 0%, rgba(56, 48, 38, 0.42) 45%, rgba(18, 17, 15, 0.98) 100%)',
+                    }}
+                  >
+                    <div
+                      className="hidden sm:flex absolute right-10 lg:right-16 top-1/2 -translate-y-1/2 w-[300px] lg:w-[360px] aspect-[3/4] border border-[#D4AF37]/25 bg-[#201E1A]/80 p-6 flex-col justify-between"
+                      aria-hidden="true"
+                    >
+                      <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.22em] text-[#D4AF37]/75">
+                        <span>ARCHIVE NO. 0{idx + 1}</span>
+                        <span>HAUTE COUTURE</span>
+                      </div>
+                      <div className="flex-1 flex items-center justify-center">
+                        <div className="text-center space-y-2">
+                          <span className="font-serif italic text-5xl lg:text-6xl tracking-[0.14em] text-[#FAF8F3]/20 block">
+                            AV
+                          </span>
+                          <span className="font-mono text-[9px] uppercase tracking-[0.3em] text-[#D4AF37]/50 block">
+                            ATELIER VÉRITÉ
+                          </span>
+                        </div>
+                      </div>
+                      <div className="border-t border-[#D4AF37]/20 pt-3 flex items-center justify-between text-[9px] font-mono uppercase tracking-[0.18em] text-[#FAF8F3]/45">
+                        <span>PARIS · SAIGON</span>
+                        <span>AW26</span>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <img
+                    src={slide.desktopImage}
+                    alt={slide.alt}
+                    width={1920}
+                    height={1152}
+                    decoding={idx === 0 ? 'sync' : 'async'}
+                    fetchPriority={idx === 0 ? 'high' : 'low'}
+                    loading={idx === 0 ? 'eager' : 'lazy'}
+                    onLoad={() => markSlideLoaded(idx)}
+                    onError={() => {
+                      setFailedSlides((prev) => ({ ...prev, [idx]: true }));
                       markSlideLoaded(idx);
-                    }
-                  }}
-                  style={{ transformOrigin: slide.transformOrigin }}
-                  className={`av-hero-slide-img ${
-                    isVisible
-                      ? isInitialFirstLoad && !reducedMotion
-                        ? `av-hero-init-settle ${kbClass}`
-                        : kbClass
-                      : ''
-                  }`}
-                />
+                    }}
+                    ref={(imgEl) => {
+                      if (imgEl && imgEl.complete && imgEl.naturalWidth > 0) {
+                        markSlideLoaded(idx);
+                      }
+                    }}
+                    style={{ transformOrigin: slide.transformOrigin }}
+                    className={`av-hero-slide-img ${
+                      isVisible
+                        ? isInitialFirstLoad && !reducedMotion
+                          ? `av-hero-init-settle ${kbClass}`
+                          : kbClass
+                        : ''
+                    }`}
+                  />
+                )}
               </picture>
             </div>
           );
@@ -370,8 +407,8 @@ export const HeroHorizontalSlider: React.FC = () => {
         }}
       />
 
-      {/* Bottom-Left Editorial Copy Block (clear of Stylist AI button at bottom-right) */}
-      <div className="relative z-20 w-full max-w-[1360px] mx-auto px-6 sm:px-8 lg:px-12 pb-24 sm:pb-20 lg:pb-24 pr-20 sm:pr-24">
+      {/* Bottom-Left Editorial Copy Block (clear of compact consent dock & Stylist AI) */}
+      <div className="relative z-20 w-full max-w-[1360px] mx-auto px-6 sm:px-8 lg:px-12 pb-44 sm:pb-36 lg:pb-32 pr-16 sm:pr-24">
         <div
           key={`hero-copy-${currentTextSlide.id}-${textIndex}`}
           data-testid="hero-copy-block"
@@ -405,7 +442,11 @@ export const HeroHorizontalSlider: React.FC = () => {
             {currentTextSlide.subtitle}
           </p>
 
-          <div className="av-hero-cta pt-1 sm:pt-2">
+          <div
+            className="av-hero-cta pt-1 sm:pt-2 inline-block"
+            onMouseEnter={handleMouseEnter}
+            onMouseLeave={handleMouseLeave}
+          >
             <MagneticLink to={currentTextSlide.cta.href} variant="solid-light">
               <span>{currentTextSlide.cta.label}</span>
               <ArrowUpRight className="w-4 h-4 stroke-[1.5]" />

@@ -117,7 +117,7 @@ describe('Homepage Section 1 — Ken Burns Auto-Crossfade Hero', () => {
     expect(hero).toHaveAttribute('data-active-slide', '2');
   });
 
-  it('pauses on desktop hover and resumes cleanly on mouse leave', () => {
+  it('keeps animating on background hover and pauses only when hovering the CTA button', () => {
     render(
       <MemoryRouter>
         <HeroHorizontalSlider />
@@ -128,10 +128,14 @@ describe('Homepage Section 1 — Ken Burns Auto-Crossfade Hero', () => {
     expect(hero).toHaveAttribute('data-paused', 'false');
 
     fireEvent.mouseEnter(hero);
+    expect(hero).toHaveAttribute('data-paused', 'false');
+
+    const ctaLink = screen.getByRole('link');
+    fireEvent.mouseEnter(ctaLink);
     expect(hero).toHaveAttribute('data-paused', 'true');
     expect(hero.className).toContain('is-paused');
 
-    fireEvent.mouseLeave(hero);
+    fireEvent.mouseLeave(ctaLink);
     expect(hero).toHaveAttribute('data-paused', 'false');
   });
 
