@@ -264,21 +264,12 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
       }
     }
     const fallback = unique[0] || product.featuredImage || '';
-    const cropPresets = [
-      { objectPosition: '50% 20%', cropScale: 1.0 },
-      { objectPosition: '50% 56%', cropScale: 1.15 },
-      { objectPosition: '30% 34%', cropScale: 1.22 },
-      { objectPosition: '70% 42%', cropScale: 1.16 },
-      { objectPosition: '50% 72%', cropScale: 1.24 },
-    ];
-
     return [0, 1, 2, 3, 4].map((slot) => {
       const src = unique[slot % Math.max(1, unique.length)] || fallback;
-      const isReused = slot >= unique.length;
       return {
         src,
-        objectPosition: isReused ? cropPresets[slot].objectPosition : '50% 22%',
-        cropScale: isReused ? cropPresets[slot].cropScale : 1.0,
+        objectPosition: '50% 50%',
+        cropScale: 1.0,
       };
     });
   }, [galleryImages, product.featuredImage]);
