@@ -37,7 +37,17 @@ function encryptSecret(plainText) {
 export const adminAiChatController = async (req, res, next) => {
   try {
     const { message, conversationId, mode, provider, context, attachments } = req.body;
-    if (!message || typeof message !== "string" || !message.trim()) {
+    const cleanAttachments = Array.isArray(attachments)
+      ? attachments.filter((item) => typeof item === "string" && item.trim())
+      : [];
+    const effectiveMessage =
+      typeof message === "string" && message.trim()
+        ? message.trim()
+        : cleanAttachments.length > 0
+          ? "Phân tích hình ảnh đính kèm và hỗ trợ theo yêu cầu."
+          : "";
+
+    if (!effectiveMessage) {
       return res.status(400).json({
         success: false,
         message: "Nội dung câu hỏi không được để trống",
@@ -55,8 +65,8 @@ export const adminAiChatController = async (req, res, next) => {
     const publicBaseUrl = process.env.PUBLIC_BASE_URL?.replace(/\/$/, "") || `${req.protocol}://${req.get("host")}`;
 
     const responseData = await adminAiAgentService.processAdminChat(
-      message.trim(),
-      { conversationId, mode, provider: provider || "auto", context, attachments, publicBaseUrl },
+      effectiveMessage,
+      { conversationId, mode, provider: provider || "auto", context, attachments: cleanAttachments, publicBaseUrl },
       authContext
     );
 

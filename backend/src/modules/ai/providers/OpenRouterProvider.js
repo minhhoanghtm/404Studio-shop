@@ -1,4 +1,5 @@
 import BaseAIProvider, { AI_CAPABILITIES, PROVIDER_STATUS, classifyProviderFailure } from "./BaseAIProvider.js";
+import { resolveVisionImages } from "./visionImageHelper.js";
 
 const API_ROOT = "https://openrouter.ai/api/v1";
 
@@ -101,8 +102,9 @@ export class OpenRouterProvider extends BaseAIProvider {
   }
 
   async analyzeVision({ imageUrls = [], prompt, model = null }) {
+    const resolvedImages = await resolveVisionImages(imageUrls);
     const content = [{ type: "text", text: prompt || "Phân tích hình ảnh cho chiến dịch quảng cáo." }];
-    for (const url of imageUrls) content.push({ type: "image_url", image_url: { url } });
+    for (const img of resolvedImages) content.push({ type: "image_url", image_url: { url: img.dataUrl } });
     const result = await this.chat({
       messages: [{ role: "user", content }],
       model: model || this.chatModel,

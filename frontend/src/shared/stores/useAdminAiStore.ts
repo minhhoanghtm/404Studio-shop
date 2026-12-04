@@ -116,6 +116,7 @@ export const useAdminAiStore = create<AdminAiStoreState>((set, get) => ({
     const userMsg: AdminAiMessage = {
       role: 'user',
       content: content.trim() || (currentAttachments.length > 0 ? 'Phân tích hình ảnh đã tải lên' : ''),
+      attachments: currentAttachments,
       createdAt: new Date().toISOString(),
     };
 

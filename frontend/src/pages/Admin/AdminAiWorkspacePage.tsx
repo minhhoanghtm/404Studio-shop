@@ -25,6 +25,7 @@ import {
   Key,
   Check,
   Zap,
+  X,
 } from 'lucide-react';
 import { useAdminAiStore } from '@/shared/stores/useAdminAiStore';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
@@ -37,6 +38,7 @@ import {
   AdminAiProductListCard,
 } from '@/shared/components/adminAi/cards/AdminAiCards';
 import { SafeMarkdown } from '@/shared/components/adminAi/SafeMarkdown';
+import { ErrorState, LoadingState } from '@/shared/components/StatePanel';
 import CreativeStudioEditor from './components/CreativeStudioEditor';
 
 export const AdminAiWorkspacePage: React.FC = () => {
@@ -71,6 +73,9 @@ export const AdminAiWorkspacePage: React.FC = () => {
     setMode,
     activeProvider,
     setActiveProvider,
+    attachments = [],
+    addAttachment,
+    removeAttachment,
     settingsData,
     loadSettings,
     testConnection,
@@ -79,6 +84,29 @@ export const AdminAiWorkspacePage: React.FC = () => {
 
   const [input, setInput] = useState('');
   const [conversationsList, setConversationsList] = useState<any[]>([]);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [chatUploadError, setChatUploadError] = useState('');
+  const chatFileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleChatImageFiles = async (files: FileList | File[]) => {
+    const fileArray = Array.from(files).filter((f) => f.type.startsWith('image/'));
+    if (fileArray.length === 0) return;
+    setChatUploadError('');
+    setIsUploadingImage(true);
+    try {
+      for (const file of fileArray.slice(0, 4)) {
+        const res = await adminAiApi.uploadImageReference(file);
+        if (res?.data?.url) {
+          addAttachment(res.data.url);
+        }
+      }
+    } catch (err: any) {
+      setChatUploadError(err?.message || 'Không thể tải lên hình ảnh.');
+    } finally {
+      setIsUploadingImage(false);
+      if (chatFileInputRef.current) chatFileInputRef.current.value = '';
+    }
+  };
 
   // BI Data State
   const [biPeriod, setBiPeriod] = useState('this_month');
@@ -102,6 +130,9 @@ export const AdminAiWorkspacePage: React.FC = () => {
   // Creative Studio State
   const [designs, setDesigns] = useState<AdminDesignProject[]>([]);
   const [activeDesign, setActiveDesign] = useState<any>(null);
+  const [isCreativeLoading, setIsCreativeLoading] = useState(true);
+  const [creativeLoadError, setCreativeLoadError] = useState(false);
+  const creativeLoadRequest = useRef(0);
   const [designPrompt, setDesignPrompt] = useState('');
   const [selectedLayerId, setSelectedLayerId] = useState<string>('text-title');
   const [isGeneratingPoster, setIsGeneratingPoster] = useState(false);
@@ -253,14 +284,20 @@ export const AdminAiWorkspacePage: React.FC = () => {
 
   // Fetch Designs when tab is creative
   useEffect(() => {
-    if (activeTab === 'creative') {
-      loadCreativeStudio();
-    }
+    if (activeTab !== 'creative') return;
+    void loadCreativeStudio();
+    return () => {
+      creativeLoadRequest.current += 1;
+    };
   }, [activeTab]);
 
   const loadCreativeStudio = async () => {
+    const request = ++creativeLoadRequest.current;
+    setIsCreativeLoading(true);
+    setCreativeLoadError(false);
     try {
       const res = await adminAiApi.getDesigns();
+      if (request !== creativeLoadRequest.current) return;
       const requestedId = new URLSearchParams(window.location.search).get('designId');
       if (res?.data && res.data.length > 0) {
         setDesigns(res.data);
@@ -346,7 +383,9 @@ export const AdminAiWorkspacePage: React.FC = () => {
         setActiveDesign(defaultPoster);
       }
     } catch {
-      // Handled
+      if (request === creativeLoadRequest.current) setCreativeLoadError(true);
+    } finally {
+      if (request === creativeLoadRequest.current) setIsCreativeLoading(false);
     }
   };
 
@@ -406,7 +445,7 @@ export const AdminAiWorkspacePage: React.FC = () => {
     >
       <div className={activeTab === 'creative' || activeTab === 'chat' ? 'h-full flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden' : 'space-y-6'}>
         {/* Navigation Tabs Bar */}
-        <div className="shrink-0 flex items-center gap-2.5 overflow-x-auto pb-3 border-b border-[var(--border)] font-sans text-xs w-full">
+        <div className="shrink-0 flex flex-wrap 2xl:flex-nowrap items-center gap-2 pb-3 border-b border-[var(--border)] font-sans text-xs w-full">
           {[
             { id: 'chat', label: 'Trò Chuyện & Điều Hành', icon: MessageSquare, adminOnly: false },
             { id: 'analytics', label: 'Business Intelligence & Doanh Thu', icon: TrendingUp, adminOnly: false },
@@ -429,7 +468,7 @@ export const AdminAiWorkspacePage: React.FC = () => {
                     url.searchParams.set('tab', tab.id);
                     window.history.replaceState(null, '', url.toString());
                   }}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-mono uppercase tracking-wider whitespace-nowrap transition-all duration-200 cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-[6px] text-[11px] font-mono uppercase tracking-wider whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer ${
                     isActive
                       ? 'admin-tab-active'
                       : 'admin-tab-inactive'
@@ -508,9 +547,22 @@ export const AdminAiWorkspacePage: React.FC = () => {
                     msg.cardType === 'poster_preview' &&
                     (msg.cardData?.generationType === 'AI_GENERATED_IMAGE' || msg.cardData?.responseMode === 'IMAGE_ONLY');
                   const showTextBubble = msg.role === 'user' || (!isImageOnly && Boolean(msg.content?.trim()));
+                  const msgAttachments = Array.isArray(msg.attachments) ? msg.attachments : [];
 
                   return (
                     <div key={idx} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
+                      {msgAttachments.length > 0 && (
+                        <div className={`flex flex-wrap gap-2 mb-1.5 max-w-[85%] ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                          {msgAttachments.map((imgUrl, imgIdx) => (
+                            <img
+                              key={`${imgUrl}-${imgIdx}`}
+                              src={imgUrl}
+                              alt={`Ảnh đính kèm ${imgIdx + 1}`}
+                              className="w-24 h-24 object-cover rounded-xl border border-[var(--border)] shadow-sm bg-[var(--surface)]"
+                            />
+                          ))}
+                        </div>
+                      )}
                       {showTextBubble && (
                         <div
                           className={`max-w-[85%] p-3.5 rounded-2xl leading-relaxed whitespace-pre-wrap ${
@@ -546,33 +598,90 @@ export const AdminAiWorkspacePage: React.FC = () => {
 
               {/* Input Area */}
               <div className="shrink-0 mt-3 pt-2.5 border-t border-[var(--border)] space-y-2">
+                {chatUploadError && (
+                  <p className="text-[11px] text-red-500">{chatUploadError}</p>
+                )}
+                {attachments.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 pb-1">
+                    {attachments.map((url, idx) => (
+                      <div key={`${url}-${idx}`} className="relative group">
+                        <img
+                          src={url}
+                          alt={`Ảnh đã chọn ${idx + 1}`}
+                          className="w-14 h-14 object-cover rounded-lg border border-[var(--border)] bg-[var(--surface)]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeAttachment(idx)}
+                          aria-label={`Xóa ảnh ${idx + 1}`}
+                          className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black/80 text-white flex items-center justify-center hover:bg-red-600 transition-colors cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div className="flex items-center gap-2">
+                  <input
+                    ref={chatFileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/avif"
+                    multiple
+                    className="hidden"
+                    aria-label="Chọn ảnh gửi cho AI"
+                    onChange={(e) => {
+                      if (e.target.files?.length) {
+                        void handleChatImageFiles(e.target.files);
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={isUploadingImage || isLoading}
+                    onClick={() => chatFileInputRef.current?.click()}
+                    title="Đính kèm ảnh để AI đọc và thực hiện yêu cầu"
+                    aria-label="Đính kèm ảnh"
+                    className="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors cursor-pointer disabled:opacity-40 shrink-0"
+                  >
+                    {isUploadingImage ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImageIcon className="w-4 h-4" />}
+                  </button>
                   <input
                     type="text"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
+                    onPaste={(e) => {
+                      const items = e.clipboardData?.files;
+                      if (items && items.length > 0) {
+                        const hasImage = Array.from(items).some((f) => f.type.startsWith('image/'));
+                        if (hasImage) {
+                          e.preventDefault();
+                          void handleChatImageFiles(items);
+                        }
+                      }
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault();
-                        if (input.trim()) {
+                        if (input.trim() || attachments.length > 0) {
                           sendMessage(input.trim());
                           setInput('');
                         }
                       }
                     }}
-                    placeholder="Nhập yêu cầu: 'Thống kê doanh thu tháng này', 'Sản phẩm bán chậm', 'Thiết kế poster Black Friday'..."
+                    placeholder="Nhập yêu cầu: đính kèm ảnh hoặc hỏi Copilot thực hiện tác vụ..."
                     className="flex-1 bg-[var(--surface)] border border-[var(--border)] focus:border-[var(--accent)] rounded-xl px-3.5 py-2.5 text-xs text-[var(--text)] outline-none transition-colors"
                   />
                   <button
                     type="button"
-                    disabled={!input.trim() || isLoading}
+                    disabled={(!input.trim() && attachments.length === 0) || isLoading || isUploadingImage}
                     onClick={() => {
-                      if (input.trim()) {
+                      if (input.trim() || attachments.length > 0) {
                         sendMessage(input.trim());
                         setInput('');
                       }
                     }}
-                    className="px-4 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40 shadow-sm shrink-0"
+                    className="px-4 py-2.5 rounded-[6px] bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40 shadow-sm shrink-0"
                   >
                     <Send className="w-4 h-4" />
                     <span>Gửi</span>
@@ -666,12 +775,24 @@ export const AdminAiWorkspacePage: React.FC = () => {
         {/* TAB 3: CREATIVE STUDIO (POSTER & BANNER DESIGNER) */}
         {activeTab === 'creative' && (
           <div className="flex-1 min-h-0 flex flex-col">
-            <CreativeStudioEditor
-              design={activeDesign}
-              onChange={setActiveDesign}
-              onSave={handleSaveDesign}
-              onAiEdit={handleStudioAiEdit}
-            />
+            {creativeLoadError && (
+              <ErrorState
+                title="Không thể tải thiết kế"
+                message="Danh sách thiết kế chưa tải được. Quý khách có thể thử lại."
+                onRetry={() => void loadCreativeStudio()}
+              />
+            )}
+            {isCreativeLoading && !activeDesign && (
+              <LoadingState label="Đang tải thiết kế..." />
+            )}
+            {(activeDesign || (!isCreativeLoading && !creativeLoadError)) && (
+              <CreativeStudioEditor
+                design={activeDesign}
+                onChange={setActiveDesign}
+                onSave={handleSaveDesign}
+                onAiEdit={handleStudioAiEdit}
+              />
+            )}
           </div>
         )}
 

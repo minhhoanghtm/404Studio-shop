@@ -1,4 +1,5 @@
 import BaseAIProvider, { AI_CAPABILITIES, PROVIDER_STATUS, classifyProviderFailure } from "./BaseAIProvider.js";
+import { resolveVisionImages } from "./visionImageHelper.js";
 
 export class GeminiProvider extends BaseAIProvider {
   constructor(apiKey = null) {
@@ -206,13 +207,20 @@ export class GeminiProvider extends BaseAIProvider {
   }
 
   async analyzeVision({ imageUrls = [], prompt, model = "gemini-2.0-flash-001" }) {
+    const resolvedImages = await resolveVisionImages(imageUrls);
     const directKey = this.getApiKey();
     if (directKey) {
       const parts = [{ text: prompt || "Phân tích hình ảnh này cho mục đích thiết kế thời trang và quảng cáo." }];
-      for (const url of imageUrls) {
-        parts.push({
-          fileData: { fileUri: url, mimeType: "image/jpeg" },
-        });
+      for (const img of resolvedImages) {
+        if (img.base64) {
+          parts.push({
+            inlineData: { mimeType: img.mimeType, data: img.base64 },
+          });
+        } else {
+          parts.push({
+            fileData: { fileUri: img.dataUrl, mimeType: img.mimeType },
+          });
+        }
       }
 
       const res = await fetch(
@@ -244,8 +252,8 @@ export class GeminiProvider extends BaseAIProvider {
     if (!orKey) throw new Error("GEMINI_NOT_CONFIGURED: Thiếu API key cho Vision");
 
     const contentParts = [{ type: "text", text: prompt || "Phân tích hình ảnh này." }];
-    for (const url of imageUrls) {
-      contentParts.push({ type: "image_url", image_url: { url } });
+    for (const img of resolvedImages) {
+      contentParts.push({ type: "image_url", image_url: { url: img.dataUrl } });
     }
 
     const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {

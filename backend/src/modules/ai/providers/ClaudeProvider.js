@@ -1,4 +1,5 @@
 import BaseAIProvider, { AI_CAPABILITIES, PROVIDER_STATUS, classifyProviderFailure } from "./BaseAIProvider.js";
+import { resolveVisionImages } from "./visionImageHelper.js";
 
 export class ClaudeProvider extends BaseAIProvider {
   constructor(apiKey = null) {
@@ -195,9 +196,10 @@ export class ClaudeProvider extends BaseAIProvider {
     const orKey = this.getOpenRouterKey();
     if (!orKey) throw new Error("CLAUDE_NOT_CONFIGURED: Thiếu API key cho Claude Vision");
 
+    const resolvedImages = await resolveVisionImages(imageUrls);
     const contentParts = [{ type: "text", text: prompt || "Phân tích hình ảnh này cho mục đích tiếp thị thời trang." }];
-    for (const url of imageUrls) {
-      contentParts.push({ type: "image_url", image_url: { url } });
+    for (const img of resolvedImages) {
+      contentParts.push({ type: "image_url", image_url: { url: img.dataUrl } });
     }
 
     const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {

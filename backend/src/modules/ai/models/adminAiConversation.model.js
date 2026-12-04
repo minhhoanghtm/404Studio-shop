@@ -11,6 +11,10 @@ const messageSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    attachments: {
+      type: [String],
+      default: [],
+    },
     toolCalls: [
       {
         id: String,

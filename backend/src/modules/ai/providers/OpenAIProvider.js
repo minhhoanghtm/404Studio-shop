@@ -1,4 +1,5 @@
 import BaseAIProvider, { AI_CAPABILITIES, PROVIDER_STATUS } from "./BaseAIProvider.js";
+import { resolveVisionImages } from "./visionImageHelper.js";
 
 export class OpenAIProvider extends BaseAIProvider {
   constructor(apiKey = null) {
@@ -127,11 +128,12 @@ export class OpenAIProvider extends BaseAIProvider {
     const key = this.getApiKey();
     if (!key) throw new Error("OPENAI_NOT_CONFIGURED: Thiếu OPENAI_API_KEY");
 
+    const resolvedImages = await resolveVisionImages(imageUrls);
     const contentParts = [{ type: "text", text: prompt || "Phân tích hình ảnh này cho mục đích thiết kế thời trang và quảng cáo." }];
-    for (const url of imageUrls) {
+    for (const img of resolvedImages) {
       contentParts.push({
         type: "image_url",
-        image_url: { url },
+        image_url: { url: img.dataUrl },
       });
     }
 

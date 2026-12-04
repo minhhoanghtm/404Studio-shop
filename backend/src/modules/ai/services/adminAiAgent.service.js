@@ -746,9 +746,29 @@ export class AdminAiAgentService {
     const history = conv.messages
       .map((item) => ({ role: item.role, content: item.content }))
       .filter((item) => item.content);
-    conv.messages.push({ role: "user", content: message });
+    conv.messages.push({ role: "user", content: message, attachments });
 
-    const planning = await this.createLivePlan(history, message, mode, provider, authContext);
+    const toolExecutions = [];
+    let plannerMessage = message;
+    if (attachments.length) {
+      try {
+        const visionProvider = await aiRouter.resolveProvider({ requestedProvider: provider, taskType: "vision", requiredCapability: "VISION" });
+        const result = await visionProvider.analyzeVision({ imageUrls: attachments, prompt: message });
+        toolExecutions.push({ id: `vision_${Date.now()}`, toolName: "analyze_vision", args: { attachmentCount: attachments.length }, result });
+        if (result?.analysis) {
+          plannerMessage = `${message}\n\n[Đính kèm ${attachments.length} ảnh — Kết quả đọc ảnh]:\n${result.analysis}`;
+        }
+      } catch (visionErr) {
+        toolExecutions.push({
+          id: `vision_${Date.now()}`,
+          toolName: "analyze_vision",
+          args: { attachmentCount: attachments.length },
+          result: { error: visionErr?.message || "Không thể đọc ảnh đính kèm." },
+        });
+      }
+    }
+
+    const planning = await this.createLivePlan(history, plannerMessage, mode, provider, authContext);
     const plan = planning.plan || {};
     const allowedTools = new Set([
       "get_revenue_summary", "compare_revenue", "get_revenue_trend", "get_sales_statistics", "get_top_selling_products",
@@ -756,13 +776,7 @@ export class AdminAiAgentService {
       "get_customer_statistics", "get_profit_summary", "search_admin_products",
       "prepare_voucher", "prepare_banner_publication", "prepare_campaign", "prepare_promotion", "prepare_product_description",
     ]);
-    const toolExecutions = [];
 
-    if (attachments.length) {
-      const visionProvider = await aiRouter.resolveProvider({ requestedProvider: provider, taskType: "vision", requiredCapability: "VISION" });
-      const result = await visionProvider.analyzeVision({ imageUrls: attachments, prompt: message });
-      toolExecutions.push({ id: `vision_${Date.now()}`, toolName: "analyze_vision", args: { attachmentCount: attachments.length }, result });
-    }
     for (const call of Array.isArray(plan.toolCalls) ? plan.toolCalls.slice(0, 3) : []) {
       if (!allowedTools.has(call?.name)) continue;
       if (["prepare_voucher", "prepare_banner_publication", "prepare_campaign", "prepare_promotion", "prepare_product_description"].includes(call.name) && toolExecutions.some((entry) => entry.result?.requiresConfirmation)) continue;

@@ -4,6 +4,7 @@ export interface AdminAiMessage {
   _id?: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
+  attachments?: string[];
   toolCalls?: Array<{
     id: string;
     name: string;
