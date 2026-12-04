@@ -105,6 +105,7 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [slideRatios, setSlideRatios] = useState<Record<string, number>>({});
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [isDragging, setIsDragging] = useState(false);
   const [cursorVisible, setCursorVisible] = useState(false);
 
@@ -659,11 +660,9 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
   };
 
   const handleImageLoad = (src: string, e: React.SyntheticEvent<HTMLImageElement>) => {
-    // Keep mobile slides at fixed 3:4 aspect-ratio to prevent post-load CLS
-    if (typeof window !== 'undefined' && window.innerWidth < DESKTOP_BREAKPOINT_PX) return;
     const img = e.currentTarget;
     if (!img.naturalWidth || !img.naturalHeight) return;
-    const rawRatio = clampValue(img.naturalWidth / img.naturalHeight, 0.55, 1.5);
+    const rawRatio = img.naturalWidth / img.naturalHeight;
     setSlideRatios((prev) => {
       if (prev[src] && Math.abs(prev[src] - rawRatio) < 0.01) return prev;
       return { ...prev, [src]: rawRatio };
@@ -768,18 +767,36 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
                     aria-label={`Phóng to ảnh ${idx + 1} của ${product.name}`}
                     className="block w-full h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                   >
-                    <img
-                      src={src}
-                      alt={`${product.name} - góc ${idx + 1}`}
-                      width={900}
-                      height={1200}
-                      loading={isFirst ? 'eager' : 'lazy'}
-                      decoding={isFirst ? 'sync' : 'async'}
-                      fetchPriority={isFirst ? 'high' : 'auto'}
-                      draggable={false}
-                      onLoad={(e) => handleImageLoad(src, e)}
-                      className={`av-pd-slide-img ${animateEntry && isFirst ? 'av-pd-first-img-enter' : ''}`}
-                    />
+                    {!src || failedImages[src] ? (
+                      <div
+                        role="img"
+                        aria-label={`${product.name} - góc ${idx + 1}`}
+                        className="w-full h-full flex flex-col items-center justify-center bg-[var(--bg-alt)] border border-[var(--border)] text-[var(--text-secondary)] p-6 text-center select-none"
+                      >
+                        <div className="w-12 h-12 rounded-full border border-[var(--border)] bg-[var(--bg-card)] flex items-center justify-center mb-3">
+                          <span className="font-serif text-sm tracking-widest text-[var(--accent)] font-semibold">
+                            AV
+                          </span>
+                        </div>
+                        <span className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-[var(--text-muted)] line-clamp-2 max-w-[20ch]">
+                          {product.name}
+                        </span>
+                      </div>
+                    ) : (
+                      <img
+                        src={src}
+                        alt={`${product.name} - góc ${idx + 1}`}
+                        width={900}
+                        height={1200}
+                        loading={isFirst ? 'eager' : 'lazy'}
+                        decoding={isFirst ? 'sync' : 'async'}
+                        fetchPriority={isFirst ? 'high' : 'auto'}
+                        draggable={false}
+                        onLoad={(e) => handleImageLoad(src, e)}
+                        onError={() => setFailedImages((prev) => ({ ...prev, [src]: true }))}
+                        className={`av-pd-slide-img ${animateEntry && isFirst ? 'av-pd-first-img-enter' : ''}`}
+                      />
+                    )}
                   </button>
                 </div>
               );
@@ -793,7 +810,7 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
           data-gallery-control="true"
           onMouseEnter={() => setCursorVisible(false)}
           onMouseLeave={() => setCursorVisible(true)}
-          className="av-pd-progress-pill hidden md:flex items-center gap-3 absolute left-5 bottom-5 z-10 px-3.5 py-2 rounded-full"
+          className="av-pd-progress-pill hidden md:flex items-center gap-3 absolute left-5 bottom-5 z-10 px-3.5 py-2 rounded-[2px]"
         >
           <span
             data-testid="pd-gallery-counter"
