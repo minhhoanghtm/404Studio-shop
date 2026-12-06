@@ -23,12 +23,12 @@ class ProductFacade {
     return await deleteProduct(id);
   }
 
-  async deductStock(items, session = null) {
-    return await deductStock(items, session);
+  async deductStock(items, session = null, meta = {}) {
+    return await deductStock(items, session, meta);
   }
 
-  async restoreStock(items, session = null) {
-    return await restoreStock(items, session);
+  async restoreStock(items, session = null, meta = {}) {
+    return await restoreStock(items, session, meta);
   }
 
   // Queries & Variant Management (both under queries/product.query.js)

@@ -1,6 +1,8 @@
 import multer from "multer";
 import { Product } from "./product.model.js";
 import Category from "../categories/category.model.js";
+import SizeChart from "../sizeCharts/sizeChart.model.js";
+import { exportProductsToOneRowWorkbookBuffer } from "../../services/import/definitions/productImport.definition.js";
 import {
   exportProductsToExcelBuffer,
   generateProductTemplateExcelBuffer,
@@ -88,9 +90,10 @@ export const exportProductsExcel = async (req, res, next) => {
       }
     }
 
-    const [products, categories] = await Promise.all([
+    const [products, categories, sizeCharts] = await Promise.all([
       Product.find(filter).populate("variants").lean(),
       Category.find({}).lean(),
+      SizeChart.find({}).select("_id code").lean(),
     ]);
 
     if (!products || products.length === 0) {
@@ -100,14 +103,20 @@ export const exportProductsExcel = async (req, res, next) => {
       });
     }
 
-    // Limit export to 500 products with embedded images per file to protect memory
+    // Limit export to 500 products per file to protect memory
     const limitedProducts = products.slice(0, 500);
 
-    const buffer = await exportProductsToExcelBuffer({
-      products: limitedProducts,
-      categories,
-      includeImages,
-    });
+    const buffer = req.body?.format === "legacy"
+      ? await exportProductsToExcelBuffer({
+          products: limitedProducts,
+          categories,
+          includeImages,
+        })
+      : await exportProductsToOneRowWorkbookBuffer({
+          products: limitedProducts,
+          categories,
+          sizeCharts,
+        });
 
     const dateStr = new Date().toISOString().split("T")[0];
     const filename = `danh-sach-san-pham-${dateStr}.xlsx`;

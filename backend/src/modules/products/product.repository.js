@@ -43,7 +43,9 @@ class ProductRepository {
 
   async findByIdWithVariants(id, options = {}) {
     const { session, lean = true } = options;
-    let q = Product.findById(id).populate("variants");
+    let q = Product.findById(id)
+      .populate({ path: "variants", options: { sort: { isDefault: -1, position: 1 } } })
+      .populate("sizeChartId");
     if (session) q = q.session(session);
     if (lean) q = q.lean();
     return await q;
@@ -51,7 +53,9 @@ class ProductRepository {
 
   async findOneWithVariants(query, options = {}) {
     const { session, lean = true } = options;
-    let q = Product.findOne(query).populate("variants");
+    let q = Product.findOne(query)
+      .populate({ path: "variants", options: { sort: { isDefault: -1, position: 1 } } })
+      .populate("sizeChartId");
     if (session) q = q.session(session);
     if (lean) q = q.lean();
     return await q;
@@ -73,7 +77,7 @@ class ProductRepository {
     return await Product.create(productData);
   }
 
-  async findByIdAndUpdate(id, updateData, options = { new: true }) {
+  async findByIdAndUpdate(id, updateData, options = { returnDocument: 'after' }) {
     return await Product.findByIdAndUpdate(id, updateData, options);
   }
 
@@ -116,7 +120,30 @@ class ProductRepository {
     return await q;
   }
 
-  async findVariantByIdAndUpdate(id, updateData, options = { new: true }) {
+  async findVariantByIdAndUpdate(id, updateData, options = { returnDocument: 'after' }) {
+    if (
+      Array.isArray(updateData?.sizes) ||
+      Array.isArray(updateData?.$set?.sizes) ||
+      updateData?.$push?.sizes
+    ) {
+      const existing = await ProductVariant.findById(id);
+      if (!existing) return null;
+      if (Array.isArray(updateData?.sizes)) {
+        Object.assign(existing, updateData);
+        return await existing.save();
+      }
+      if (Array.isArray(updateData?.$set?.sizes)) {
+        Object.assign(existing, updateData.$set);
+        return await existing.save();
+      }
+      if (updateData?.$push?.sizes) {
+        const toPush = Array.isArray(updateData.$push.sizes?.$each)
+          ? updateData.$push.sizes.$each
+          : [updateData.$push.sizes];
+        existing.sizes = [...(existing.sizes || []), ...toPush];
+        return await existing.save();
+      }
+    }
     return await ProductVariant.findByIdAndUpdate(id, updateData, options);
   }
 
