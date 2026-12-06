@@ -2,3 +2,4 @@ export const PRODUCTS_PAGE_SIZE = 50;
 export const PRODUCTS_MAX_PAGE_SIZE = 60;
 export const HOME_NEW_ARRIVALS_LIMIT = 20;
 export const HOME_NEW_ARRIVALS_CACHE_TTL_SECONDS = 5 * 60;
+export const LOW_STOCK_THRESHOLD = 5;
