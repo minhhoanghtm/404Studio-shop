@@ -3,6 +3,8 @@ import authRouter from "../modules/auth/auth.route.js";
 import userRouter from "../modules/users/user.route.js";
 import categoryRouter from "../modules/categories/category.route.js";
 import { productRouter, productVariantRouter } from "../modules/products/product.route.js";
+import { sizeChartRouter, adminSizeChartRouter } from "../modules/sizeCharts/sizeChart.route.js";
+import importRouter from "../services/import/import.route.js";
 import reviewRouter, { adminReviewRouter } from "../modules/reviews/review.route.js";
 import { cartRouter, cartItemRouter } from "../modules/carts/cart.route.js";
 import { orderRouter, orderItemRouter } from "../modules/orders/order.route.js";
@@ -34,7 +36,7 @@ import experimentRouter from "../modules/recommendations/experiments/experiment.
 import aiRouter from "../modules/ai/ai.route.js";
 import internalAiRouter from "../modules/ai/internalAi.route.js";
 import adminAiRouter from "../modules/ai/adminAi.route.js";
-import inventoryRouter, { checkoutReservationRouter } from "../modules/inventory/inventory.route.js";
+import inventoryRouter, { adminInventoryRouter, checkoutReservationRouter } from "../modules/inventory/inventory.route.js";
 import loyaltyRouter from "../modules/loyalty/loyalty.route.js";
 import supportTicketRouter from "../modules/support/supportTicket.route.js";
 import {
@@ -113,6 +115,13 @@ rootRouter.use("/auth", authGlobalLimiter, authRouter);
 rootRouter.use("/categories", categoryRouter);
 rootRouter.use("/products", productRouter);
 rootRouter.use("/product_variants", productVariantRouter);
+rootRouter.use("/size-charts", sizeChartRouter);
+rootRouter.use("/admin/size-charts", adminSizeChartRouter);
+rootRouter.use("/admin/import", importRouter);
+rootRouter.use("/admin/products/import", (req, res, next) => {
+  req.url = `/products${req.url === "/" ? "" : req.url}`;
+  return importRouter(req, res, next);
+});
 rootRouter.use("/reviews", reviewRouter);
 rootRouter.use("/upload", uploadRouter);
 rootRouter.use("/settings", websiteSettingsRouter);
@@ -142,6 +151,7 @@ rootRouter.use("/ai/admin", adminAiRouter);
 // Not mounted behind the public /ai route. It is HMAC-authenticated service traffic only.
 rootRouter.use("/internal/ai", internalAiRouter);
 rootRouter.use("/inventory", inventoryRouter);
+rootRouter.use("/admin/inventory", adminInventoryRouter);
 rootRouter.use("/checkout", checkoutReservationRouter);
 
 // Private routes

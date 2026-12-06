@@ -119,6 +119,8 @@ const orderSchema = new mongoose.Schema(
 
 orderSchema.index({ user_id: 1, createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: -1 });
+orderSchema.index({ status: 1, payment_method: 1, payment_status: 1 });
+orderSchema.index({ is_guest: 1, guest_email: 1, createdAt: -1 });
 orderSchema.index({ payment_status: 1 });
 orderSchema.index({ transaction_id: 1 });
 orderSchema.index(
@@ -161,6 +163,16 @@ const orderItemSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "product_variants",
       index: true,
+    },
+    size: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    color_name: {
+      type: String,
+      default: "",
+      trim: true,
     },
     quantity: {
       type: Number,

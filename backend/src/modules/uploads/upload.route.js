@@ -2,6 +2,7 @@ import express from "express";
 import multer from "multer";
 import { uploadBatchImages, uploadSingleImage } from "./upload.controller.js";
 import { protectedRoute } from "../../middlewares/auth.middleware.js";
+import { uploadLimiter } from "../../middlewares/rateLimiter.middleware.js";
 
 const router = express.Router();
 
@@ -48,7 +49,7 @@ const handleBatchUpload = (req, res, next) => {
   upload.array("images", 12)(req, res, (err) => handleUploadError(err, res, next));
 };
 
-router.post("/", protectedRoute, handleSingleUpload, uploadSingleImage);
-router.post("/batch", protectedRoute, handleBatchUpload, uploadBatchImages);
+router.post("/", protectedRoute, uploadLimiter, handleSingleUpload, uploadSingleImage);
+router.post("/batch", protectedRoute, uploadLimiter, handleBatchUpload, uploadBatchImages);
 
 export default router;

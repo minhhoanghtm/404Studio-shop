@@ -5,7 +5,37 @@ import Product from "../products/product.model.js";
 
 class CategoryService {
   async getAllCategories() {
-    return await categoryRepository.findAll();
+    const [categories, stats] = await Promise.all([
+      categoryRepository.findAll(),
+      Product.aggregate([
+        { $match: { category_id: { $ne: null } } },
+        {
+          $group: {
+            _id: "$category_id",
+            productCount: { $sum: 1 },
+            totalStock: {
+              $sum: { $ifNull: ["$totalStock", { $ifNull: ["$stock", 0] }] },
+            },
+          },
+        },
+      ]),
+    ]);
+
+    const statMap = new Map(
+      stats.map((s) => [
+        String(s._id),
+        { productCount: Number(s.productCount || 0), totalStock: Number(s.totalStock || 0) },
+      ])
+    );
+
+    return categories.map((cat) => {
+      const s = statMap.get(String(cat._id)) || { productCount: 0, totalStock: 0 };
+      return {
+        ...cat,
+        productCount: s.productCount,
+        totalStock: s.totalStock,
+      };
+    });
   }
 
   async getCategoryById(id) {
@@ -48,10 +78,21 @@ class CategoryService {
   }
 
   async deleteCategory(id) {
-    // Check if category has any products
-    const hasProducts = await Product.findOne({ category_id: id }).select("_id").lean();
-    if (hasProducts) {
-      throw new AppError("Không thể xóa danh mục này vì vẫn còn sản phẩm thuộc danh mục", 400);
+    // Block delete if category still has products with remaining stock > 0
+    const products = await Product.find({ category_id: id })
+      .select("totalStock stock")
+      .lean();
+    if (products.length > 0) {
+      const totalStock = products.reduce(
+        (sum, p) => sum + Number(p.totalStock ?? p.stock ?? 0),
+        0
+      );
+      if (totalStock > 0) {
+        throw new AppError(
+          `Không thể xóa danh mục này vì vẫn còn ${products.length} sản phẩm (tổng tồn kho ${totalStock})`,
+          400
+        );
+      }
     }
 
     const deleted = await categoryRepository.findByIdAndDelete(id);

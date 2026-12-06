@@ -119,15 +119,16 @@ export const getAllOrders = async ({ page = 1, limit = 10, status, search, start
   }
 
   if (search) {
+    const trimmedSearch = String(search).trim().slice(0, 120);
+    const escapedSearch = trimmedSearch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const orConditions = [
-      { "shipping_address.full_name": { $regex: search, $options: "i" } },
-      { "shipping_address.phone": { $regex: search, $options: "i" } },
+      { "shipping_address.full_name": { $regex: escapedSearch, $options: "i" } },
+      { "shipping_address.phone": { $regex: escapedSearch, $options: "i" } },
     ];
 
-    if (mongoose.Types.ObjectId.isValid(search)) {
-      orConditions.push({ _id: new mongoose.Types.ObjectId(search) });
+    if (mongoose.Types.ObjectId.isValid(trimmedSearch)) {
+      orConditions.push({ _id: new mongoose.Types.ObjectId(trimmedSearch) });
     } else {
-      const escapedSearch = search.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
       orConditions.push({
         $expr: {
           $regexMatch: {
@@ -141,19 +142,21 @@ export const getAllOrders = async ({ page = 1, limit = 10, status, search, start
     query.$or = orConditions;
   }
 
-  const skip = (page - 1) * limit;
+  const safePage = Math.max(1, Number(page) || 1);
+  const safeLimit = Math.min(Math.max(1, Number(limit) || 10), 100);
+  const skip = (safePage - 1) * safeLimit;
   const [orders, total] = await Promise.all([
-    orderRepository.find(query, { createdAt: -1 }, skip, limit),
+    orderRepository.find(query, { createdAt: -1 }, skip, safeLimit),
     orderRepository.countDocuments(query),
   ]);
 
   return {
     items: orders,
     pagination: {
-      page,
-      limit,
+      page: safePage,
+      limit: safeLimit,
       total,
-      totalPages: Math.ceil(total / limit),
+      totalPages: Math.ceil(total / safeLimit),
     }
   };
 };

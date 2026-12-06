@@ -14,7 +14,7 @@ class CartRepository {
     return await Cart.findById(id);
   }
 
-  async updateCart(id, updateData, options = { new: true }) {
+  async updateCart(id, updateData, options = { returnDocument: 'after' }) {
     return await Cart.findByIdAndUpdate(id, updateData, options);
   }
 
@@ -49,7 +49,7 @@ class CartRepository {
     return await CartItem.create(itemData);
   }
 
-  async updateItem(id, updateData, options = { new: true }) {
+  async updateItem(id, updateData, options = { returnDocument: 'after' }) {
     return await CartItem.findByIdAndUpdate(id, updateData, options);
   }
 

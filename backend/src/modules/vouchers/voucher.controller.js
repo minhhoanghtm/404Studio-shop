@@ -119,6 +119,15 @@ export const getBestForCart = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
+export const getEligibleProducts = async (req, res, next) => {
+  try {
+    const data = await voucherService.getEligibleProducts(req.params.id);
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const validateVoucher = async (req, res, next) => {
   try {
     const userId = req.user?.userId || null;

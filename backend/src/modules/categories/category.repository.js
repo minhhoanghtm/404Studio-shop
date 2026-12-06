@@ -17,7 +17,7 @@ class CategoryRepository {
     return await Category.create(categoryData);
   }
 
-  async findByIdAndUpdate(id, updateData, options = { new: true }) {
+  async findByIdAndUpdate(id, updateData, options = { returnDocument: "after" }) {
     return await Category.findByIdAndUpdate(id, updateData, options);
   }
 

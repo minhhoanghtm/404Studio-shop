@@ -25,7 +25,7 @@ export const restoreOrderStock = async (order, session = null) => {
 
   const orderItems = await OrderItem.find({ order_id: order._id }).session(session);
   if (orderItems && orderItems.length > 0) {
-    await productFacade.restoreStock(orderItems, session);
+    await productFacade.restoreStock(orderItems, session, { orderId: order._id });
 
     // Hoàn lại suất Flash Sale và giải phóng hạn mức mua
     for (const item of orderItems) {

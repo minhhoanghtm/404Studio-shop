@@ -84,3 +84,12 @@ export const reopenConversation = async (req, res, next) => {
     next(error);
   }
 };
+
+export const markConversationRead = async (req, res, next) => {
+  try {
+    const data = await conversationService.markConversationReadByAdmin(req.params.id);
+    return successResponse(res, data, "Conversation marked as read");
+  } catch (error) {
+    next(error);
+  }
+};

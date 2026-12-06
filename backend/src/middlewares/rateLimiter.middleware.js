@@ -84,6 +84,13 @@ export const refreshLimiter = createLimiter(
   "Quá nhiều yêu cầu làm mới phiên. Vui lòng thử lại sau.",
 );
 
+/** /upload and /upload/batch — 120 req / 15 min per IP (each batch may carry 12 images up to 8MB; protects memory/CPU of image processing) */
+export const uploadLimiter = createLimiter(
+  15 * 60 * 1000,
+  120,
+  "Bạn tải ảnh lên quá nhiều lần. Vui lòng thử lại sau ít phút."
+);
+
 /** Áp cho toàn bộ /auth — 100 req / 15 min (lưới an toàn chống DDoS) */
 export const authGlobalLimiter = createLimiter(
   15 * 60 * 1000,

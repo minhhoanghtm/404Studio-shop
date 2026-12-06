@@ -11,7 +11,7 @@ import dotenv from "dotenv";
 import pricingService from "../../campaigns/pricing.service.js";
 import CampaignProduct from "../../campaigns/campaignProduct.model.js";
 import CampaignPurchase from "../../campaigns/campaignPurchase.model.js";
-import { Product } from "../../products/product.model.js";
+import { Product, ProductVariant } from "../../products/product.model.js";
 import inventoryReservationService from "../../inventory/inventoryReservation.service.js";
 import InventoryReservation from "../../inventory/inventoryReservation.model.js";
 import crypto from "crypto";
@@ -32,6 +32,7 @@ dotenv.config();
 async function resolveAndReserveOrderItemPrice({
   product,
   productObjectId,
+  variantDoc = null,
   variantId,
   qty,
   clientPrice,
@@ -40,9 +41,15 @@ async function resolveAndReserveOrderItemPrice({
   activeCampaignsBundle,
   session = null,
 }) {
+  const resolvedVariant =
+    variantDoc ||
+    (variantId && mongoose.isValidObjectId(variantId)
+      ? await ProductVariant.findById(variantId).session(session).lean()
+      : null);
+
   const priceInfo = await pricingService.resolvePrice(
     product,
-    variantId,
+    resolvedVariant || variantId,
     now,
     userId,
     activeCampaignsBundle,
@@ -92,7 +99,7 @@ async function resolveAndReserveOrderItemPrice({
       }
     }
 
-    const updateOpts = session ? { session, new: true } : { new: true };
+    const updateOpts = session ? { session, returnDocument: 'after' } : { returnDocument: 'after' };
     const hasQuotaLimit =
       priceInfo.cpConfig.quota !== null && priceInfo.cpConfig.quota !== undefined;
 
@@ -139,7 +146,7 @@ async function resolveAndReserveOrderItemPrice({
     }
   } else if (priceInfo.isSale && priceInfo.saleSource === "product") {
     if (product.saleStock !== null && product.saleStock !== undefined) {
-      const updateOpts = session ? { session, new: true } : { new: true };
+      const updateOpts = session ? { session, returnDocument: 'after' } : { returnDocument: 'after' };
       const deductedProductSale = await Product.findOneAndUpdate(
         { _id: productObjectId, saleStock: { $gte: qty } },
         { $inc: { saleStock: -qty } },
@@ -424,10 +431,13 @@ const createOrderUnlocked = async (userId, orderData, idempotencyMeta = {}) => {
             product_slug: product.slug,
             product_image:
               product.image ||
+              product.thumbnail ||
               (product.displayProduct && product.displayProduct[0]),
             quantity: item.quantity,
             price: priceToUse,
             variant_id: variantId,
+            size: String(item.size || item.selectedSize || "").trim().toUpperCase(),
+            color_name: item.color || item.selectedColor || "",
             campaign_id: resolved.appliedCampaignId,
             campaign_name: resolved.appliedCampaignName,
             original_price: resolved.originalPrice,
@@ -469,13 +479,15 @@ const createOrderUnlocked = async (userId, orderData, idempotencyMeta = {}) => {
 
       const finalTotalPrice = Math.max(0, subtotal + shippingFee - discountAmount);
 
+      const preOrderId = new mongoose.Types.ObjectId();
       if (orderItems.length > 0) {
-        await productFacade.deductStock(orderItems, session);
+        await productFacade.deductStock(orderItems, session, { orderId: preOrderId, actorId: userId });
       }
 
       const orderArray = await orderRepository.create(
         [
           {
+            _id: preOrderId,
             user_id: userId || null,
             is_guest: !userId,
             guest_email: orderData.email || orderData.guest_email || null,
@@ -505,7 +517,7 @@ const createOrderUnlocked = async (userId, orderData, idempotencyMeta = {}) => {
         const consumedReservation = await InventoryReservation.findOneAndUpdate(
           resFilter,
           { $set: { status: "COMPLETED", orderId: createdOrder._id, completedAt: new Date() } },
-          { session, new: true },
+          { session, returnDocument: 'after' },
         );
         if (!consumedReservation) {
           throw new AppError("Phiên giữ hàng đã được sử dụng hoặc không còn hiệu lực", 409);
@@ -794,10 +806,13 @@ export const createOrderWithoutTransaction = async (userId, orderData, guest = {
           product_slug: product.slug,
           product_image:
             product.image ||
+            product.thumbnail ||
             (product.displayProduct && product.displayProduct[0]),
           quantity: item.quantity,
           price: priceToUse,
           variant_id: variantId,
+          size: String(item.size || item.selectedSize || "").trim().toUpperCase(),
+          color_name: item.color || item.selectedColor || "",
           campaign_id: resolved.appliedCampaignId,
           campaign_name: resolved.appliedCampaignName,
           original_price: resolved.originalPrice,
@@ -837,12 +852,14 @@ export const createOrderWithoutTransaction = async (userId, orderData, guest = {
 
     const finalTotalPrice = Math.max(0, subtotal + shippingFee - discountAmount);
 
+    const preOrderId = new mongoose.Types.ObjectId();
     if (orderItems.length > 0) {
-      await productFacade.deductStock(orderItems);
+      await productFacade.deductStock(orderItems, null, { orderId: preOrderId, actorId: userId });
       stockDeducted = true;
     }
 
     order = await orderRepository.create({
+      _id: preOrderId,
       user_id: userId || null,
       is_guest: !userId,
       guest_email: orderData.email || orderData.guest_email || null,

@@ -53,19 +53,43 @@ class CartService {
     if (!product) {
       throw new AppError("Sản phẩm không tồn tại", 404);
     }
-    const variants = await ProductVariant.find({ product_id, is_active: { $ne: false } }).select('_id color size').lean();
+    const variants = await ProductVariant.find({ product_id, is_active: { $ne: false } }).lean();
     const equal = (left, right) => String(left || '').trim().toLocaleLowerCase('vi-VN') === String(right || '').trim().toLocaleLowerCase('vi-VN');
+    const normalizedSize = String(size || '').trim().toUpperCase();
+    let selectedVariant = null;
+
     if (variant_id) {
-      const selected = variants.find((entry) => String(entry._id) === String(variant_id));
-      if (!selected || (color && !equal(selected.color, color)) || (size && !equal(selected.size, size))) throw new AppError("Phiên bản sản phẩm không hợp lệ", 400);
+      selectedVariant = variants.find((entry) => String(entry._id) === String(variant_id));
+      if (!selectedVariant) throw new AppError("Phiên bản sản phẩm không hợp lệ", 400);
+      const vColor = selectedVariant.colorName || selectedVariant.color;
+      if (color && !equal(vColor, color)) throw new AppError("Phiên bản màu không hợp lệ", 400);
+      if (Array.isArray(selectedVariant.sizes) && selectedVariant.sizes.length > 0) {
+        if (normalizedSize && !selectedVariant.sizes.some((s) => equal(s.size, normalizedSize))) {
+          throw new AppError("Kích cỡ không hợp lệ cho mẫu đã chọn", 400);
+        }
+      } else if (size && !equal(selectedVariant.size, size)) {
+        throw new AppError("Phiên bản sản phẩm không hợp lệ", 400);
+      }
     } else if (variants.length) {
-      const matches = variants.filter((entry) => color && size && equal(entry.color, color) && equal(entry.size, size));
-      if (matches.length !== 1) throw new AppError("Vui lòng chọn màu và kích cỡ hợp lệ", 400);
-      variant_id = matches[0]._id;
+      const byColor = variants.filter((entry) => {
+        const vColor = entry.colorName || entry.color;
+        if (color && !equal(vColor, color)) return false;
+        if (Array.isArray(entry.sizes) && entry.sizes.length > 0) {
+          return !normalizedSize || entry.sizes.some((s) => equal(s.size, normalizedSize));
+        }
+        return !size || equal(entry.size, size);
+      });
+      if (byColor.length !== 1) throw new AppError("Vui lòng chọn màu và kích cỡ hợp lệ", 400);
+      selectedVariant = byColor[0];
+      variant_id = selectedVariant._id;
     }
 
+    const resolvedSize =
+      normalizedSize ||
+      (selectedVariant?.sizes?.length === 1 ? selectedVariant.sizes[0].size : selectedVariant?.size || "");
+
     // Check real-time stock taking into account active Redis reservations
-    const availableStock = await inventoryReservationService.getAvailableStock(product_id, variant_id);
+    const availableStock = await inventoryReservationService.getAvailableStock(product_id, variant_id, resolvedSize);
     if (availableStock < Number(quantity)) {
       throw new AppError(
         availableStock <= 0
@@ -77,32 +101,48 @@ class CartService {
 
     const priceInfo = await pricingService.resolvePrice(
       product,
-      variant_id,
+      selectedVariant || variant_id,
       new Date(),
       userId,
       null,
       Number(quantity)
     );
-    const verifiedPrice = priceInfo?.finalPrice ?? product.new_price ?? 0;
+    const verifiedPrice = priceInfo?.finalPrice ?? selectedVariant?.price ?? product.new_price ?? 0;
 
     // 1. Get or create cart in 1 query
     const cart = await Cart.findOneAndUpdate(
       { user_id: userId },
       { $setOnInsert: { total_items: 0, total_price: 0 } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     const cartId = cart._id;
     const normalizedVariantId = variant_id || null;
+    const colorName = selectedVariant?.colorName || selectedVariant?.color || color || "";
+    const imageUrl = selectedVariant?.images?.[0]?.url || selectedVariant?.image_url || product.thumbnail || product.displayProduct?.[0] || "";
 
     // Limit the accumulated quantity atomically, including concurrent additions.
-    const key = { cart_id: cartId, product_id, variant_id: normalizedVariantId };
-    const increment = () => CartItem.findOneAndUpdate({ ...key, quantity: { $lte: Math.min(availableStock, 1000) - Number(quantity) } }, { $inc: { quantity: Number(quantity) }, $set: { price: verifiedPrice } }, { returnDocument: "after", runValidators: true });
+    const key = { cart_id: cartId, product_id, variant_id: normalizedVariantId, size: resolvedSize };
+    const increment = () => CartItem.findOneAndUpdate(
+      { ...key, quantity: { $lte: Math.min(availableStock, 1000) - Number(quantity) } },
+      { $inc: { quantity: Number(quantity) }, $set: { price: verifiedPrice, color_name: colorName, image_url: imageUrl } },
+      { returnDocument: "after", runValidators: true }
+    );
     let updated = await increment();
     if (!updated) {
       if (await CartItem.exists(key)) throw new AppError("Số lượng vượt quá tồn kho khả dụng", 400);
-      try { updated = await CartItem.create({ ...key, quantity: Number(quantity), price: verifiedPrice }); }
-      catch (error) { if (error.code !== 11000) throw error; updated = await increment(); }
+      try {
+        updated = await CartItem.create({
+          ...key,
+          color_name: colorName,
+          image_url: imageUrl,
+          quantity: Number(quantity),
+          price: verifiedPrice,
+        });
+      } catch (error) {
+        if (error.code !== 11000) throw error;
+        updated = await increment();
+      }
       if (!updated) throw new AppError("Số lượng vượt quá tồn kho khả dụng", 400);
     }
 
@@ -220,7 +260,7 @@ class CartService {
     const updatedCart = await Cart.findByIdAndUpdate(
       cartId,
       { total_items: totalItemsCount, total_price: totalPrice },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     return {

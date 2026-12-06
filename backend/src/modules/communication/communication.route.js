@@ -9,6 +9,7 @@ import {
   getCustomerConversations,
   getMyAssignedConversations,
   getUnassignedConversations,
+  markConversationRead,
   reopenConversation,
   transferConversation,
 } from "./conversations/conversation.controller.js";
@@ -32,6 +33,7 @@ adminCommunicationRouter.post("/conversations/:id/assign", assignConversation);
 adminCommunicationRouter.post("/conversations/:id/transfer", transferConversation);
 adminCommunicationRouter.post("/conversations/:id/close", closeConversation);
 adminCommunicationRouter.post("/conversations/:id/reopen", reopenConversation);
+adminCommunicationRouter.post("/conversations/:id/read", markConversationRead);
 adminCommunicationRouter.get("/messages/:conversationId", getAdminMessages);
 adminCommunicationRouter.post("/support/send", sendAdminSupportMessage);
 

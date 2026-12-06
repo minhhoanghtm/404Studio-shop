@@ -1,3 +1,5 @@
+import { logAiFailure } from "../modules/ai/services/aiFailureLog.js";
+
 export const errorHandler = (err, req, res, next) => {
   // Delegate to built-in Express error handler if response headers were already sent
   // (Prevents ERR_HTTP_HEADERS_SENT process crashes on streaming/closed sockets)
@@ -8,7 +10,11 @@ export const errorHandler = (err, req, res, next) => {
   err.statusCode = err.statusCode || 500;
   err.status = err.status || "error";
 
-  console.error("🔥 ERROR DETECTED:", err);
+  if (req.originalUrl?.startsWith("/api/admin/ai")) {
+    logAiFailure("http-error", err);
+  } else {
+    console.error("🔥 ERROR DETECTED:", err);
+  }
 
   // Mongoose duplicate key error
   if (err.code === 11000) {

@@ -195,11 +195,17 @@ class InventoryReservationService {
   /**
    * Query real-time available stock factoring in Redis active reservations.
    */
-  async getAvailableStock(productId, variantId = null) {
+  async getAvailableStock(productId, variantId = null, size = null) {
     let dbStock = 0;
     if (variantId && mongoose.isValidObjectId(variantId)) {
-      const variant = await ProductVariant.findById(variantId).select("stock").lean();
-      dbStock = Number(variant?.stock || 0);
+      const variant = await ProductVariant.findById(variantId).select("stock sizes").lean();
+      if (variant && Array.isArray(variant.sizes) && variant.sizes.length > 0 && size) {
+        const target = String(size).trim().toUpperCase();
+        const found = variant.sizes.find((s) => String(s.size).trim().toUpperCase() === target);
+        dbStock = Number(found?.stock || 0);
+      } else {
+        dbStock = Number(variant?.stock || 0);
+      }
     } else if (productId && mongoose.isValidObjectId(productId)) {
       const product = await Product.findById(productId).select("stock").lean();
       dbStock = Number(product?.stock || 0);

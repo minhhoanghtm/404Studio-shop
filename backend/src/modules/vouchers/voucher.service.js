@@ -914,6 +914,112 @@ class VoucherService {
   }
 
   /**
+   * Public: Return up to 8 in-stock products eligible for the given voucher,
+   * prioritized by best-selling, with server-computed priceAfterVoucher.
+   */
+  async getEligibleProducts(voucherId) {
+    if (!voucherId || !mongoose.Types.ObjectId.isValid(voucherId)) {
+      throw new AppError("Voucher không tồn tại", 404);
+    }
+
+    const cacheKey = `voucher:eligible:${voucherId}`;
+    const redis = getRedisConnection();
+    if (redis && redis.status === "ready") {
+      try {
+        const cached = await redis.get(cacheKey);
+        if (cached) return JSON.parse(cached);
+      } catch {
+        // Fallback to DB if Redis read fails
+      }
+    }
+
+    const voucher = await voucherRepository.findOne({
+      _id: voucherId,
+      isDeleted: false,
+    });
+    if (!voucher) {
+      throw new AppError("Voucher không tồn tại", 404);
+    }
+
+    const dto = normalizeVoucherDto(voucher);
+    const nowMs = Date.now();
+    const endMs = dto.endAt ? new Date(dto.endAt).getTime() : Infinity;
+
+    if (!dto.active) {
+      return { voucherId: String(dto._id), eligible: false, reason: "INACTIVE", products: [] };
+    }
+    if (Number.isFinite(endMs) && endMs <= nowMs) {
+      return { voucherId: String(dto._id), eligible: false, reason: "EXPIRED", products: [] };
+    }
+    if (dto.usageLimit > 0 && dto.remainingUses <= 0) {
+      return { voucherId: String(dto._id), eligible: false, reason: "EXHAUSTED", products: [] };
+    }
+
+    const productFilter = {
+      is_active: true,
+      stock: { $gt: 0 },
+    };
+    if (Array.isArray(voucher.applicableProducts) && voucher.applicableProducts.length > 0) {
+      productFilter._id = { $in: voucher.applicableProducts };
+    }
+    if (Array.isArray(voucher.applicableCategories) && voucher.applicableCategories.length > 0) {
+      productFilter.category_id = { $in: voucher.applicableCategories };
+    }
+
+    const rawProducts = await Product.find(productFilter)
+      .sort({ soldCount: -1, sold: -1, createdAt: -1 })
+      .limit(8)
+      .populate("category_id", "name slug")
+      .lean();
+
+    if (!Array.isArray(rawProducts) || rawProducts.length === 0) {
+      return { voucherId: String(dto._id), eligible: false, reason: "NO_PRODUCTS", products: [] };
+    }
+
+    const products = rawProducts.map((p) => {
+      const basePrice = Math.max(0, Number(p.new_price ?? p.old_price ?? 0));
+      let voucherDiscount = 0;
+      if (dto.type === "percent") {
+        const rawDiscount = Math.round((basePrice * dto.value) / 100);
+        voucherDiscount = dto.maxDiscount > 0 ? Math.min(rawDiscount, dto.maxDiscount) : rawDiscount;
+      } else if (dto.type === "fixed") {
+        voucherDiscount = Math.min(basePrice, dto.value);
+      }
+      const priceAfterVoucher = Math.max(0, basePrice - voucherDiscount);
+      return {
+        ...p,
+        voucherDiscount,
+        priceAfterVoucher,
+      };
+    });
+
+    const payload = {
+      voucherId: String(dto._id),
+      eligible: true,
+      reason: null,
+      voucher: {
+        _id: dto._id,
+        code: dto.code,
+        type: dto.type,
+        value: dto.value,
+        maxDiscount: dto.maxDiscount,
+        minOrder: dto.minOrder,
+      },
+      products,
+    };
+
+    if (redis && redis.status === "ready") {
+      try {
+        await redis.set(cacheKey, JSON.stringify(payload), "EX", 60);
+      } catch {
+        // Ignore cache write error
+      }
+    }
+
+    return payload;
+  }
+
+  /**
    * Core/Checkout: Validate voucher for application
    */
   async validateVoucher(userId, code, subtotal, items = [], shippingFee = 0, options = {}) {
