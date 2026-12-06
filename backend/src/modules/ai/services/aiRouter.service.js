@@ -2,6 +2,7 @@ import providerRegistry from "../providers/ProviderRegistry.js";
 import { AI_CAPABILITIES, PROVIDER_STATUS } from "../providers/BaseAIProvider.js";
 import AdminAiSettings from "../models/adminAiSettings.model.js";
 import usageCostTracker from "./usageCostTracker.service.js";
+import { logAiFailure } from "./aiFailureLog.js";
 
 export class AIRouter {
   getImageRoutingPolicy() {
@@ -160,13 +161,14 @@ export class AIRouter {
 
   async getImageCandidates({ requestedProvider = "auto" } = {}) {
     const policy = this.getImageRoutingPolicy();
-    const freePriority = ["comfyui", "cloudflare", "huggingface", "pollinations"];
+    const freePriority = ["cloudflare", "huggingface", "comfyui", "pollinations"];
     const paidPriority = ["openai", "gemini", "flux"];
     const requested = requestedProvider === "premium_paid" ? paidPriority : requestedProvider === "auto" ? freePriority : [requestedProvider];
     const priority = requestedProvider === "auto" && policy.allowPaidFallback ? [...freePriority, ...paidPriority] : requested;
     const candidates = [];
     let blockedByBudgetCount = 0;
     for (const id of priority) {
+      if ((this.failedImageProviders?.get(id) || 0) > Date.now()) continue;
       const provider = providerRegistry.getProvider(id);
       if (!provider || !provider.hasCapability(AI_CAPABILITIES.IMAGE_GENERATION)) continue;
       if (!this.isImageProviderAllowed(provider, policy)) {
@@ -270,7 +272,7 @@ export class AIRouter {
     // request on gateway models known to be unavailable or out of credit.
     const priority =
       requiredCapability === AI_CAPABILITIES.IMAGE_GENERATION
-        ? ["comfyui", "cloudflare", "huggingface", "pollinations", "openai", "gemini", "flux"]
+        ? ["cloudflare", "huggingface", "comfyui", "pollinations", "openai", "gemini", "flux"]
         : ["openrouter", "gemini", "openai", "claude", "deepseek"];
 
     for (const pid of priority) {
@@ -421,7 +423,11 @@ export class AIRouter {
         return { ...result, primaryProvider: candidates[0].id, actualProvider: provider.id, fallbackUsed: index > 0, latencyMs, routingMode: policy.mode };
       } catch (error) {
         lastError = error;
-        console.warn(`[AIRouter] Free-first image provider ${provider.id} failed: ${error.message}`);
+        logAiFailure("image-provider", error, provider.id);
+        if (["INVALID_KEY", "PERMISSION_DENIED"].includes(error?.code)) {
+          this.failedImageProviders ??= new Map();
+          this.failedImageProviders.set(provider.id, Date.now() + 5 * 60_000);
+        }
         if (!settings.fallbackEnabled) break;
       }
     }

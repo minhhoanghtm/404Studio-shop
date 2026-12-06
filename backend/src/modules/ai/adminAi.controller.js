@@ -6,6 +6,7 @@ import { validateDesignAssets } from "./designAssetPolicy.js";
 import campaignService from "../campaigns/campaign.service.js";
 import AdminAiAuditLog from "./models/adminAiAuditLog.model.js";
 import AdminAiSettings from "./models/adminAiSettings.model.js";
+import { logAiFailure } from "./services/aiFailureLog.js";
 import providerRegistry from "./providers/ProviderRegistry.js";
 import aiRouter from "./services/aiRouter.service.js";
 import usageCostTracker from "./services/usageCostTracker.service.js";
@@ -76,6 +77,7 @@ export const adminAiChatController = async (req, res, next) => {
       data: responseData,
     });
   } catch (error) {
+    logAiFailure("chat", error);
     next(error);
   }
 };
@@ -426,6 +428,24 @@ export const getAdminAiSettingsController = async (req, res, next) => {
   }
 };
 
+// Chat and Creative can show image readiness without requiring a Settings DB read.
+export const getAdminAiImageProviderStatusController = (req, res) => {
+  const cloudflare = providerRegistry.getProvider("cloudflare");
+  const configured = Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN);
+  const allowedByPolicy = Boolean(cloudflare && aiRouter.isImageProviderAllowed(cloudflare, aiRouter.getImageRoutingPolicy()));
+  const ready = configured && allowedByPolicy;
+  res.status(200).json({
+    success: true,
+    data: {
+      provider: "cloudflare",
+      configured,
+      allowedByPolicy,
+      ready,
+      status: !configured ? "NOT_CONFIGURED" : !allowedByPolicy ? "BUDGET_BLOCKED" : "CONFIGURED_UNVERIFIED",
+    },
+  });
+};
+
 export const updateAdminAiSettingsController = async (req, res, next) => {
   try {
     const {
@@ -610,6 +630,7 @@ export const generateAdminAiImageController = async (req, res, next) => {
       data: posterResult,
     });
   } catch (error) {
+    logAiFailure("direct-image-endpoint", error);
     next(error);
   }
 };

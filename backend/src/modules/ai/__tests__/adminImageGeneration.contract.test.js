@@ -117,6 +117,18 @@ describe("Admin AI Image Generation, Validation, Cache & Image-Only Contract", (
     ).rejects.toThrow(/INVALID_IMAGE_PAYLOAD/);
   });
 
+  it("persists a Cloudflare-style data URI as a valid raster asset", async () => {
+    const png = await sharp({ create: { width: 16, height: 16, channels: 3, background: "#d4af37" } }).png().toBuffer();
+    const persisted = await validateAndPersistGeneratedImage({
+      rawImage: { url: `data:image/jpeg;base64,${png.toString("base64")}` },
+      jobId: "JOB_UNIT_DATA_URI",
+      publicBaseUrl: "https://assets.atelier.local",
+    });
+    expect(persisted.mimeType).toBe("image/png");
+    expect(persisted.imageUrl).toContain(persisted.storageKey);
+    fs.unlinkSync(path.resolve(process.cwd(), persisted.storageKey));
+  });
+
   it("returns full provider audit matrix classifying missing keys, offline local ComfyUI, budget blocks & OpenRouter", async () => {
     const router = new AIRouter();
     const matrix = await router.getImageProviderAuditMatrix();

@@ -6,6 +6,7 @@ import {
 } from '../types/index.js';
 import {
   classifyProviderError,
+  clipHistoryWindow,
   LlmConfig,
   ProviderFailureCode,
 } from './IntentPlanner.js';
@@ -427,10 +428,7 @@ export async function generateDynamicResponse(
     policySources: ctx.policySources || null,
   };
 
-  const recentHistory = ctx.history.slice(-6).map((m) => ({
-    role: m.role === 'assistant' ? 'assistant' : 'user',
-    content: m.content,
-  }));
+  const recentHistory = clipHistoryWindow(ctx.history);
 
   try {
     const res = await fetch(`${llmConfig.baseUrl}/chat/completions`, {

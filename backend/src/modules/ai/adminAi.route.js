@@ -26,6 +26,7 @@ import {
   getAdminBusinessAnalyticsController,
   exportAdminReportController,
   getAdminAiSettingsController,
+  getAdminAiImageProviderStatusController,
   updateAdminAiSettingsController,
   testAiProviderConnectionController,
   getAdminAiUsageController,
@@ -126,6 +127,7 @@ adminAiRouter.get("/export-report", authenticate, authorize("dashboard:view", "r
 adminAiRouter.get("/reports/export", authenticate, authorize("dashboard:view", "report:view"), exportAdminReportController);
 
 // 7. Multi-Provider AI Configuration & Health (Admin Only)
+adminAiRouter.get("/image-provider-status", getAdminAiImageProviderStatusController);
 adminAiRouter.get("/settings", adminOnly, getAdminAiSettingsController);
 adminAiRouter.put("/settings", adminOnly, updateAdminAiSettingsController);
 adminAiRouter.post("/settings/test-connection", adminOnly, testAiProviderConnectionController);

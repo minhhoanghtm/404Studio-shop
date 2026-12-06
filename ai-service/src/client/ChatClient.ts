@@ -475,9 +475,13 @@ export class ChatClient {
       quickReplies = [{ label: 'Chuyển sang nhân viên', action: 'switch_to_staff' }];
     } else if (intent === 'POLICY_LOOKUP') {
       if (this.options.ragAdvisor) {
-        const rag = await this.options.ragAdvisor.retrieveContext(userText);
-        if (rag.sources.length > 0) {
-          policySources = rag.sources;
+        try {
+          const rag = await this.options.ragAdvisor.retrieveContext(userText);
+          if (rag.sources.length > 0) {
+            policySources = rag.sources;
+          }
+        } catch {
+          // Degrade cleanly to verified backend policy lookup / canonical policy fallback
         }
       }
       if (policySources.length === 0 && registry) {

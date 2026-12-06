@@ -36,6 +36,27 @@ export interface SemanticPlan {
   fallbackDetail?: string;
 }
 
+export function clipHistoryWindow(
+  history: ChatMessage[] = [],
+  maxMessages = 8,
+  maxChars = 4000
+): Array<{ role: 'user' | 'assistant'; content: string }> {
+  const selected: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+  let charCount = 0;
+  for (let i = history.length - 1; i >= 0 && selected.length < maxMessages; i--) {
+    const m = history[i];
+    if (!m?.content) continue;
+    const clipped = String(m.content).slice(0, 1200);
+    if (charCount + clipped.length > maxChars && selected.length > 0) break;
+    selected.unshift({
+      role: m.role === 'assistant' ? 'assistant' : 'user',
+      content: clipped,
+    });
+    charCount += clipped.length;
+  }
+  return selected;
+}
+
 export const VALID_INTENTS: ReadonlySet<CustomerIntent> = new Set([
   'SEARCH_PRODUCT',
   'PRODUCT_DETAILS',
@@ -786,10 +807,7 @@ export async function planIntentWithLlm(params: {
     `Current conversation state: ${JSON.stringify(stateSummary)}`,
   ].join('\n');
 
-  const recentHistory = history.slice(-6).map((m) => ({
-    role: m.role === 'assistant' ? 'assistant' : 'user',
-    content: m.content,
-  }));
+  const recentHistory = clipHistoryWindow(history);
 
   try {
     const res = await fetch(`${llmConfig.baseUrl}/chat/completions`, {

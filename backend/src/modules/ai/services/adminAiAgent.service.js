@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import axios from "axios";
 import mongoose from "mongoose";
+import { logAiFailure } from "./aiFailureLog.js";
 import AdminAiAuditLog from "../models/adminAiAuditLog.model.js";
 import AdminAiConversation from "../models/adminAiConversation.model.js";
 import AdminDesignProject from "../models/adminDesignProject.model.js";
@@ -721,19 +722,25 @@ export class AdminAiAgentService {
       "Only prepare a voucher, banner or campaign draft when the user explicitly supplies the required details; missing details require clarification. These actions require confirmation.",
       `User request: ${message}`,
     ].join("\\n");
-    const result = await aiRouter.executeChatWithFallback({
-      messages: [{ role: "system", content: plannerPrompt }, ...history.slice(-10), { role: "user", content: message }],
-      requestedProvider: provider,
-      mode,
-      authContext,
-    });
-    const match = String(result.message || "").match(/\{[\s\S]*\}/);
-    if (!match) throw new Error("AI_PROVIDER_INVALID_PLAN: Provider did not return a structured plan");
-    try {
-      return { plan: JSON.parse(match[0]), result };
-    } catch {
-      throw new Error("AI_PROVIDER_INVALID_PLAN: Provider returned invalid structured output");
+    const messages = [{ role: "system", content: plannerPrompt }, ...history.slice(-10), { role: "user", content: message }];
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const result = await aiRouter.executeChatWithFallback({
+        messages,
+        requestedProvider: attempt === 0 ? provider : "openai",
+        mode,
+        authContext,
+      });
+      const match = String(result.message || "").match(/\{[\s\S]*\}/);
+      if (match) {
+        try {
+          const plan = JSON.parse(match[0]);
+          if (plan && typeof plan.intent === "string") return { plan, result };
+        } catch { /* Try the alternate configured chat provider. */ }
+      }
     }
+    const error = new Error("AI_PROVIDER_INVALID_PLAN: Providers did not return a structured plan");
+    error.code = "AI_PROVIDER_INVALID_PLAN";
+    throw error;
   }
 
   async processAdminChat(message, { conversationId, mode = "auto", provider = "auto", context = {}, attachments = [], publicBaseUrl = null } = {}, authContext = {}) {
@@ -768,7 +775,34 @@ export class AdminAiAgentService {
       }
     }
 
-    const planning = await this.createLivePlan(history, plannerMessage, mode, provider, authContext);
+    let planning;
+    try {
+      planning = await this.createLivePlan(history, plannerMessage, mode, provider, authContext);
+    } catch (planErr) {
+      logAiFailure("create-live-plan", planErr, provider);
+      const lower = String(message || "").toLowerCase();
+      const looksLikePoster =
+        mode === "creative" ||
+        mode === "image_gen" ||
+        lower.includes("poster") ||
+        lower.includes("banner") ||
+        lower.includes("tạo ảnh") ||
+        lower.includes("thiết kế ảnh");
+      if (!looksLikePoster) {
+        const err = new Error(planErr?.message || "Không thể lập kế hoạch xử lý yêu cầu AI.");
+        err.statusCode = planErr?.statusCode || 502;
+        err.isOperational = true;
+        throw err;
+      }
+      planning = {
+        plan: {
+          intent: "POSTER_GENERATION",
+          toolCalls: [],
+          creativeBrief: { mode: "IMAGE_GENERATION", visualDirection: message, preset: lower.includes("banner") ? "website_hero" : "instagram_portrait" },
+        },
+        result: { provider: provider || "auto", model: "fallback-planner", latencyMs: 0, fallbackUsed: true },
+      };
+    }
     const plan = planning.plan || {};
     const allowedTools = new Set([
       "get_revenue_summary", "compare_revenue", "get_revenue_trend", "get_sales_statistics", "get_top_selling_products",
@@ -837,7 +871,7 @@ export class AdminAiAgentService {
           cardData: imgData,
           actionProposal: null,
         });
-        await conv.save();
+        await conv.save().catch((saveErr) => logAiFailure("conv-save-poster", saveErr, providerUsed));
         return {
           conversationId: conv._id,
           title: conv.title,
@@ -879,7 +913,7 @@ export class AdminAiAgentService {
         cardData: imgData,
         actionProposal: null,
       });
-      await conv.save();
+      await conv.save().catch((saveErr) => logAiFailure("conv-save-poster-error", saveErr, requestedImageMode));
       return {
         conversationId: conv._id,
         title: conv.title,

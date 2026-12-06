@@ -196,7 +196,7 @@ export class OpenAIProvider extends BaseAIProvider {
         Authorization: `Bearer ${key}`,
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(90000),
+      signal: AbortSignal.timeout(120000),
     });
 
     if (!res.ok) {

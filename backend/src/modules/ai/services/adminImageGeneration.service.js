@@ -4,6 +4,7 @@ import path from "path";
 import crypto from "crypto";
 import sharp from "sharp";
 import aiRouter from "./aiRouter.service.js";
+import { logAiFailure } from "./aiFailureLog.js";
 import AdminDesignProject from "../models/adminDesignProject.model.js";
 import AdminImageJob from "../models/adminImageJob.model.js";
 import Product from "../../products/product.model.js";
@@ -145,6 +146,7 @@ export async function validateAndPersistGeneratedImage({ rawImage, jobId, public
   const filePath = path.join(DESIGNS_DIR, fileName);
   const storageKey = `uploads/designs/${fileName}`;
 
+  await fsp.mkdir(DESIGNS_DIR, { recursive: true });
   await fsp.writeFile(filePath, buffer);
   const sha256 = crypto.createHash("sha256").update(buffer).digest("hex");
   const baseUrl = resolvePublicBaseUrl(publicBaseUrl);
@@ -421,9 +423,10 @@ export class AdminImageGenerationService {
           promptParams,
         };
       } catch (err) {
+        logAiFailure("poster-pipeline", err, requestedProvider);
         job.status = "FAILED";
         job.errorReason = err.message;
-        await job.save();
+        await job.save().catch((saveErr) => logAiFailure("poster-job-save", saveErr, requestedProvider));
 
         const providerAudit = await aiRouter.getImageProviderAuditMatrix().catch(() => []);
         return {

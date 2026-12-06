@@ -73,9 +73,13 @@ export class HuggingFaceProvider extends BaseAIProvider {
           parameters: { width, height, num_inference_steps: 4 },
           options: { wait_for_model: true, use_cache: false },
         }),
-        signal: AbortSignal.timeout(Number(process.env.AI_REQUEST_TIMEOUT_MS) || 90_000),
+        signal: AbortSignal.timeout(Math.min(Number(process.env.AI_HF_TIMEOUT_MS) || 15_000, 30_000)),
       });
-      if (!response.ok) throw new Error(`Hugging Face HTTP ${response.status}`);
+      if (!response.ok) {
+        const httpErr = new Error(`Hugging Face HTTP ${response.status}`);
+        if (response.status === 401 || response.status === 403) httpErr.code = "PERMISSION_DENIED";
+        throw httpErr;
+      }
       const contentType = String(response.headers.get("content-type") || "image/png").toLowerCase();
       if (!contentType.startsWith("image/")) throw new Error("Hugging Face returned a non-image response");
       const buffer = Buffer.from(await response.arrayBuffer());

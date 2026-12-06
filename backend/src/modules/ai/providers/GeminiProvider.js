@@ -298,7 +298,7 @@ export class GeminiProvider extends BaseAIProvider {
           instances: [{ prompt }],
           parameters: { sampleCount: Math.min(n, 4), aspectRatio },
         }),
-        signal: AbortSignal.timeout(90000),
+        signal: AbortSignal.timeout(120000),
       }
     );
     if (!res.ok) {

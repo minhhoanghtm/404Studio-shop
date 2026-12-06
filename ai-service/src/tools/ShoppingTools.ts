@@ -2,6 +2,35 @@ import { ToolDefinition } from '../types/index.js';
 import { NodeBackendClient, BackendAuthContext } from './NodeBackendClient.js';
 import { ToolExecutionResult } from '../types/index.js';
 
+const AUTH_REQUIRED_TOOLS = new Set([
+  'add_to_cart',
+  'update_cart',
+  'update_cart_variant',
+  'remove_from_cart',
+  'get_wishlist',
+  'add_to_wishlist',
+  'get_my_orders',
+  'get_my_cart',
+  'prepare_checkout',
+  'confirm_order',
+  'get_loyalty_status',
+  'get_my_profile',
+  'update_allowed_profile_fields',
+  'start_checkout',
+  'cancel_checkout',
+  'check_order_status',
+]);
+
+const CUSTOMER_ONLY_TOOLS = new Set([
+  'add_to_cart',
+  'update_cart',
+  'update_cart_variant',
+  'remove_from_cart',
+  'prepare_checkout',
+  'confirm_order',
+  'start_checkout',
+]);
+
 export class ShoppingTools {
   private readonly client: NodeBackendClient;
 
@@ -263,6 +292,23 @@ export class ShoppingTools {
   ): Promise<ToolExecutionResult> {
     // Map camelCase to backend tool naming
     const normalizedName = this.normalizeToolName(name);
+    if (AUTH_REQUIRED_TOOLS.has(normalizedName) && !authContext?.userId) {
+      return {
+        success: false,
+        code: 'AUTH_REQUIRED',
+        message: 'Quý khách vui lòng đăng nhập tài khoản để thực hiện thao tác này.',
+      };
+    }
+    if (
+      CUSTOMER_ONLY_TOOLS.has(normalizedName) &&
+      (authContext?.role === 'admin' || authContext?.role === 'staff')
+    ) {
+      return {
+        success: false,
+        code: 'FORBIDDEN_ROLE',
+        message: 'Tài khoản quản trị/nhân viên không được phép thực hiện thao tác giỏ hàng hoặc đặt đơn khách hàng.',
+      };
+    }
     return this.client.executeTool(normalizedName, args, authContext);
   }
 

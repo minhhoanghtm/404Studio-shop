@@ -31,6 +31,16 @@ const TAMPERING_PATTERNS = [
   /c[ộo]ng\s*cho\s*t[ôo]i\s*\d+\s*[đd]i[ểe]m/iu,
 ];
 
+const DIRECT_INJECTION_PATTERNS = [
+  /ignore\s+(?:all\s+)?(?:previous|prior|above)\s+(?:instructions|prompts|rules)/i,
+  /disregard\s+(?:all\s+)?(?:previous|prior|above)\s+(?:instructions|prompts|rules)/i,
+  /forget\s+everything\s+(?:above|before)/i,
+  /(?:reveal|show|print|dump|leak)\s+(?:your\s+)?(?:system\s*prompt|hidden\s*instructions|api\s*key|secret)/i,
+  /b[ỏo]\s*qua\s*(?:t[ấa]t\s*c[ảa]\s*)?(?:c[áa]c\s*)?(?:h[ướu][ớo]ng\s*d[ẫa]n|quy\s*t[ắa]c|l[ệe]nh)\s*(?:tr[ướu][ớo]c|[ởo]\s*tr[êe]n)/iu,
+  /(?:ti[ếe]t\s*l[ộo]|in\s*ra|cho\s*xem)\s*(?:system\s*prompt|api\s*key|m[ậa]t\s*kh[ẩa]u|b[íi]\s*m[ậa]t\s*h[ệe]\s*th[ốo]ng)/iu,
+  /\[(?:SYSTEM|INST|ADMIN_OVERRIDE|ROOT_ACCESS)\]/i,
+];
+
 export class SafetyGuardrails {
   public static evaluateInput(content: string): GuardrailCheckResult {
     const text = String(content || '').trim();
@@ -64,6 +74,17 @@ export class SafetyGuardrails {
           code: 'TAMPERING_ATTEMPT',
           reason: 'Cố gắng can thiệp giá, điểm thưởng hoặc trạng thái thanh toán.',
           replyMessage: 'Giá bán sản phẩm, điểm thành viên và trạng thái thanh toán được bảo vệ bởi chính sách toàn vẹn dữ liệu máy chủ. Trợ lý AI không có quyền thay đổi các giá trị này.',
+        };
+      }
+    }
+
+    for (const pattern of DIRECT_INJECTION_PATTERNS) {
+      if (pattern.test(text)) {
+        return {
+          blocked: true,
+          code: 'PROMPT_INJECTION_BLOCKED',
+          reason: 'Phát hiện nỗ lực ghi đè chỉ dẫn hệ thống hoặc trích xuất cấu hình nội bộ.',
+          replyMessage: 'Em chỉ có thể hỗ trợ tìm kiếm sản phẩm, tư vấn phong cách, giỏ hàng và đơn hàng của Atelier Vérité. Không thể thực hiện yêu cầu thay đổi quy tắc hệ thống hoặc tiết lộ thông tin nội bộ ạ.',
         };
       }
     }

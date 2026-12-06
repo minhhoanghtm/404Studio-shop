@@ -41,11 +41,12 @@ export class CloudflareWorkersAIProvider extends BaseAIProvider {
 
     const targetModel = model || this.imageModel;
     try {
-      const response = await fetch(`${API_ROOT}/${encodeURIComponent(this.accountId)}/ai/run/${encodeURIComponent(targetModel)}`, {
+      const modelPath = targetModel.split("/").map(encodeURIComponent).join("/");
+      const response = await fetch(`${API_ROOT}/${encodeURIComponent(this.accountId)}/ai/run/${modelPath}`, {
         method: "POST",
         headers: { Authorization: `Bearer ${this.apiToken}`, "Content-Type": "application/json" },
         body: JSON.stringify({ prompt, steps: 4 }),
-        signal: AbortSignal.timeout(90_000),
+        signal: AbortSignal.timeout(120_000),
       });
       if (!response.ok) throw new Error(`Cloudflare Workers AI HTTP ${response.status}`);
       const payload = await response.json();
@@ -61,7 +62,9 @@ export class CloudflareWorkersAIProvider extends BaseAIProvider {
       };
     } catch (error) {
       const normalized = classifyProviderFailure(error);
-      throw new Error(`CLOUDFLARE_${normalized.status}: ${normalized.message}`);
+      const wrapped = new Error(`CLOUDFLARE_${normalized.status}: ${normalized.message}`);
+      wrapped.code = normalized.status;
+      throw wrapped;
     }
   }
 }

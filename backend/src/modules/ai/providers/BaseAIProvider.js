@@ -21,6 +21,7 @@ export const PROVIDER_STATUS = Object.freeze({
   NOT_CONFIGURED: "NOT_CONFIGURED",
   MISSING_API_KEY: "MISSING_API_KEY",
   INVALID_KEY: "INVALID_KEY",
+  PERMISSION_DENIED: "PERMISSION_DENIED",
   RATE_LIMITED: "RATE_LIMITED",
   QUOTA_EXCEEDED: "QUOTA_EXCEEDED",
   BUDGET_BLOCKED: "BUDGET_BLOCKED",
@@ -41,6 +42,7 @@ export function classifyProviderFailure(error) {
   if (/\b402\b|insufficient credits|billing|required payment/i.test(detail)) return { status: PROVIDER_STATUS.BILLING_REQUIRED, message: "Provider billing or credits are required." };
   if (/\b429\b|rate limit|quota/i.test(detail)) return { status: PROVIDER_STATUS.RATE_LIMITED, message: "Provider rate limit or quota was reached." };
   if (/\b401\b|invalid.*key|authentication/i.test(detail)) return { status: PROVIDER_STATUS.INVALID_KEY, message: "Provider rejected the configured credential." };
+  if (/\b403\b|permission denied|forbidden/i.test(detail)) return { status: PROVIDER_STATUS.PERMISSION_DENIED, message: "Provider account lacks permission for this image model." };
   if (/timeout|abort/i.test(detail)) return { status: PROVIDER_STATUS.TIMEOUT, message: "Provider request timed out." };
   if (/fetch failed|ECONN|ENOTFOUND|network/i.test(detail)) return { status: PROVIDER_STATUS.NETWORK_ERROR, message: "Network connection to the provider failed." };
   return { status: PROVIDER_STATUS.UNAVAILABLE, message: "Provider is currently unavailable." };
