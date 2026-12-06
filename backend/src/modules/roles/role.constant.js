@@ -36,6 +36,12 @@ export const PERMISSIONS = {
 
   // Financial & Tracking Reports
   REPORT_VIEW: "report:view",
+
+  // Inventory & Stock Receipts
+  INVENTORY_VIEW: "inventory:view",
+  INVENTORY_IMPORT: "inventory:import",
+  INVENTORY_CONFIRM: "inventory:confirm",
+  INVENTORY_CANCEL: "inventory:cancel",
 };
 
 export const ALL_PERMISSIONS = Object.values(PERMISSIONS);
@@ -97,11 +103,21 @@ export const PERMISSION_GROUPS = [
       { key: PERMISSIONS.ROLE_MANAGE, label: "Quản Trị Vai Trò & Phân Quyền", description: "Cấu hình role, cấp/chặn quyền overrides và xem audit logs" },
     ],
   },
+  {
+    group: "Quản Lý Kho & Nhập Hàng",
+    items: [
+      { key: PERMISSIONS.INVENTORY_VIEW, label: "Xem Kho & Sổ Biến Động", description: "Xem phiếu nhập kho, nhà cung cấp, giá vốn và sổ biến động kho" },
+      { key: PERMISSIONS.INVENTORY_IMPORT, label: "Tạo & Import Phiếu Nhập", description: "Tạo phiếu nhập thủ công hoặc import phiếu nháp từ Excel" },
+      { key: PERMISSIONS.INVENTORY_CONFIRM, label: "Xác Nhận Nhập Kho", description: "Xác nhận phiếu nhập để cộng tồn kho và tính giá vốn bình quân" },
+      { key: PERMISSIONS.INVENTORY_CANCEL, label: "Hủy Phiếu & Điều Chỉnh Kho", description: "Hủy phiếu nhập kho và điều chỉnh tồn kho thủ công" },
+    ],
+  },
 ];
 
 export const SYSTEM_ROLES = {
   ADMIN: "admin",
   MANAGER: "manager",
+  STOCKKEEPER: "stockkeeper",
   STAFF: "staff",
   CUSTOMER: "customer",
   GUEST: "guest",
@@ -128,6 +144,17 @@ export const DEFAULT_ROLE_PERMISSIONS = {
     PERMISSIONS.CHAT_REPLY,
     PERMISSIONS.COUPON_MANAGE,
     PERMISSIONS.CONTENT_MANAGE,
+    PERMISSIONS.INVENTORY_VIEW,
+    PERMISSIONS.INVENTORY_IMPORT,
+    PERMISSIONS.INVENTORY_CONFIRM,
+  ],
+  [SYSTEM_ROLES.STOCKKEEPER]: [
+    PERMISSIONS.DASHBOARD_VIEW,
+    PERMISSIONS.PRODUCT_VIEW,
+    PERMISSIONS.INVENTORY_VIEW,
+    PERMISSIONS.INVENTORY_IMPORT,
+    PERMISSIONS.INVENTORY_CONFIRM,
+    PERMISSIONS.INVENTORY_CANCEL,
   ],
   [SYSTEM_ROLES.STAFF]: [
     PERMISSIONS.DASHBOARD_VIEW,
