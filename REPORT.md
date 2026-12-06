@@ -1,4 +1,41 @@
-# FINAL EXECUTION & SYSTEM VERIFICATION REPORT
+# OVERNIGHT AUTONOMOUS DEVELOPMENT & SHUTDOWN SAFETY REPORT
+**Project**: ATELIER VÉRITÉ / 404Studio
+**Timestamp**: 2026-12-04 (+07:00)
+**Branch**: `main` (HEAD `20f4372`, uncommitted working tree)
+**Execution Status**: COMPLETED IMPLEMENTATION & TESTS · **SHUTDOWN SKIPPED (SAFETY GATE NOT MET)**
+
+---
+
+## 1. Safety Conditions Evaluation (Before Auto-Shutdown)
+
+| # | Điều kiện | Trạng thái | Bằng chứng & Lý do xác minh thực tế |
+|---|---|---|---|
+| **1** | Hoàn thành các phase triển khai & kiểm thử khả thi | **PASS** | Hoàn tất Priorities 1–5 + Continuation Sprint (`A11Y-UI-01`, `DS-TOK-01`, `SEO-META-01`, `PERF-BND-01`, `INFRA-01`, `QA-REG-01`, `UX-08B`, `UX-05`, `UX-10`, `BUG-007..011`):<br>• `npm run lint`: **PASS** (`check:ports` 0 vi phạm, `oxlint` 402 file / 0 lỗi, `eslint` backend 0 lỗi).<br>• `tsc --noEmit` + `vite build`: **PASS** (`5.41s`–`9.07s`, `Admin` chunks `<=131 kB`, `pageErrors: []`).<br>• Frontend Vitest (`--maxWorkers=3`): **PASS 49/49 files (315/315 tests)** (`72.60s`).<br>• AI Service Vitest + build: **PASS 3/3 files (40/40 tests)**.<br>• Backend mocked Jest (12 suites): **PASS 12/12 suites (88/88 tests)**. (Full `npm run test:backend` DB/Redis E2E bị chặn do thiếu `APP_ENV=qa` MongoDB + Redis live — `BUG-004`). |
+| **2** | Tạo đầy đủ báo cáo và video kiểm thử | **PASS** | • Báo cáo đầy đủ: `REPORT.md`, `ai-planning/OVERNIGHT_FINAL_REPORT.md`, `ai-planning/{PROGRESS,TASK_BACKLOG,DECISIONS,BUG_TRACKER,QA_REPORT}.md`.<br>• Ảnh kiểm chứng 3 viewport (`1440px`, `768px`, `390px`) trên 8 bề mặt: `tmp/qa-after-4/` (`overflow: false`).<br>• Video kiểm thử Chromium traversal + `Ctrl+K` quick-search: `tmp/qa-videos/page@9ea9bc3f40ae249669d71e5ff35a6650.webm`. |
+| **3** | Commit và push Git thành công hoặc ghi nhận blocker | **BLOCKER RECORDED** | **Chưa commit/push** (`DEC-009`): working tree có chỉnh sửa chưa commit từ trước phiên của người dùng lẫn với thay đổi trong phiên trên các file dùng chung (`App.tsx`, `Header.tsx`, `ProductsPage.tsx`, `usePaginatedProducts.ts`, `AccountDashboardPage.tsx`, `AdminDashboardPage.tsx`, `AdminAiWorkspacePage.tsx`, `README.md`, `DESIGN.md`, `rateLimiter.middleware.js`, `upload.route.js`, `client.ts`). Theo quy tắc an toàn Section X và `.agents/rules/404studio-project-rules.md`, không tự ý gộp commit hoặc `git push origin/main` khi chưa phân tách / chưa có phê duyệt. |
+| **4** | Xác minh không còn tiến trình build/test đang chạy | **PASS** | `manage_task: list` xác nhận `0` background task đang chạy; không còn tiến trình `vite build`, `jest`, `vitest`, hoặc `playwright` nào hoạt động. |
+| **5** | Bảo đảm mọi file đã được lưu | **PASS** | Toàn bộ file mã nguồn và tài liệu trong workspace đã được ghi đầy đủ xuống đĩa và kiểm tra `git diff --check` (`exit 0`). |
+| **6** | Không có thao tác ghi dữ liệu quan trọng đang diễn ra | **PASS** | Không kết nối hay ghi dữ liệu vào database production/QA; các test DB/Redis chạy ở chế độ mock cô lập. |
+| **7** | Không có công việc chưa lưu hoặc ứng dụng khác có nguy cơ mất dữ liệu | **UNVERIFIABLE / AT RISK** | Workspace hiện còn toàn bộ các thay đổi chưa commit của cả người dùng lẫn phiên làm việc (do Condition 3 bị chặn chưa push), đồng thời các tiến trình desktop/agent host bên ngoài vẫn đang chạy và agent không thể kiểm tra buffer chưa lưu bên trong các cửa sổ GUI của người dùng trên Windows. |
+| **8** | Cập nhật trạng thái cuối cùng trong `REPORT.md` | **PASS** | Đã cập nhật trạng thái kiểm chứng, blocker và quyết định shutdown bên dưới trước khi kết thúc phiên. |
+
+---
+
+## 2. Auto-Shutdown Command & Execution Decision
+
+```powershell
+# Lệnh dự kiến (KHÔNG TỰ ĐỘNG THỰC THI DO KHÔNG ĐỦ ĐIỀU KIỆN AN TOÀN):
+# shutdown.exe /s /t 60 /c "AI Agent da hoan thanh cong viec. May se tu dong tat sau 60 giay."
+```
+
+- **Trạng thái thực thi**: **BỎ QUA (`SKIPPED`)** theo quy tắc *"Không shutdown nếu phát hiện nguy cơ mất dữ liệu chưa lưu"* và *"Nếu không thể xác minh điều kiện an toàn, ghi rõ vào báo cáo và bỏ qua shutdown"*.
+- **Lý do**:
+  1. Condition 3 ghi nhận **Git commit/push blocker** (nhiều file dùng chung chỉnh sửa sẵn chưa commit từ trước của người dùng, không thể push tự động an toàn).
+  2. Condition 7 không thể xác minh chắc chắn `0` nguy cơ mất dữ liệu chưa lưu đối với code chưa commit trong workspace và trạng thái các ứng dụng GUI khác của bạn trên desktop.
+
+---
+
+# FINAL EXECUTION & SYSTEM VERIFICATION REPORT (Archive — 2026-12-03)
 **Project**: ATELIER VÉRITÉ / 404Studio — Luxury E-Commerce Platform  
 **Timestamp**: 03/12/2026 — 02:48:00 (+07:00)  
 **Branch**: `main` (HEAD `9355b8a`)  

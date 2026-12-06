@@ -253,6 +253,22 @@ Atelier Vérité is **flat and hairline-layered by default**, introducing elevat
 - **Focus & Scroll Safety**: Global `:focus-visible` (`outline: 2px solid var(--accent) !important; outline-offset: 2px !important`), modal height bounded to `calc(100dvh - 32px)` with internal `.modal-dialog-body` scrolling, and sticky header offsets so focused inputs/buttons are never obscured.
 - **Reduced Motion**: Global `@media (prefers-reduced-motion: reduce)` reduces CSS animation/transition durations to `0.01ms` and resets `scroll-behavior: auto`. React components respect `useReducedMotion()` (Motion package), GSAP workflows wrap responsive/reduced states in `gsap.matchMedia()`, and WebGL heroes (`ThreeUIHero`, `ThreeClothStudy`) degrade gracefully to static Warm Ivory / Champagne radial gradients.
 
+## Adoption in the storefront and workspace
+
+Use the existing theme scopes in `frontend/src/index.css` and `frontend/src/admin-theme.css`. Warm Ivory and Deep Ink are the storefront defaults. The admin inherits the same semantic roles at a denser rhythm. Reserve Champagne Gold for a primary action, a selected state, or focus. Use the paired `--accent-contrast` on gold fills.
+
+| Need | Existing pattern | Adoption rule |
+|---|---|---|
+| Surfaces, text and status | `--bg-page`, `--bg-card`, `--bg-alt`, `--border`, `--text-primary`, `--text-secondary`, `--text-muted`, `--status-*` | Use semantic variables in both themes. Audit every normal text pairing against 4.5:1. Treat fixed Ink editorial surfaces as intentional and verify foreground contrast in both theme settings. |
+| Hierarchy | Cormorant Garamond and Plus Jakarta Sans | Use the serif for the editorial headline and the sans for actions, forms and descriptive text. Keep mono for short metadata and tabular data. |
+| Rhythm | Existing 4, 8, 12, 16, 24, 32, 48 and 72px steps | Use 16px mobile gutters and increase with existing breakpoints. Group form labels and fields closely. Reserve larger breaks for separate tasks or editorial sections. |
+| Actions and status | `AdminActionButton`, `StatusBadge`, `AtelierPrimitives`, existing storefront actions | Reuse the matching component by intent. Use visible focus, a 44px touch target where practical, and a textual label or accessible name. |
+| Loading, empty, error | `LoadingState`, `EmptyState`, `ErrorState` in `StatePanel.tsx` | Reserve an empty state for a successful request with no data. Show a contextual error and retry where recovery can be repeated safely, preserving filters and user input. |
+| Overlays | `ModalProvider`, `useModal`, `ModalPortal` | For a modal dialog, move focus into it, keep keyboard focus in the active panel, support Escape, and return focus on close. Use a non-modal region for disclosures that do not need protected focus. |
+| Motion | Existing compositor transforms and reduced-motion rules | Use short feedback on actions and reserve larger movement for editorial moments. Keep state understandable with motion reduced and verify focus and content before animation completes. |
+
+Apply this contract first to catalog recovery and mobile navigation. Next migrate verified account and dashboard state gaps. For creative controls, review actual editor actions at 390, 768 and 1440px before extracting shared primitives. The design system remains in the current CSS and component library.
+
 ## Do's and Don'ts
 
 ### Do:
