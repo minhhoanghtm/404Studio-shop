@@ -4,7 +4,7 @@ import { journalApi } from '@/shared/api';
 import { JournalArticle } from '@/shared/types';
 import { JournalCard } from './components/JournalCard';
 import { CoverImageFrame } from '@/shared/components/CoverImageFrame';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 export const JournalPage: React.FC = () => {
   const [articles, setArticles] = useState<JournalArticle[]>([]);
@@ -35,20 +35,8 @@ export const JournalPage: React.FC = () => {
   const others = articles.slice(1);
 
   return (
-    <div className="w-full bg-[var(--bg)] text-[var(--text)] min-h-screen py-16 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-16">
-        {/* Editorial Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[var(--accent)]/30 text-[var(--accent)] bg-[var(--accent)]/10 text-[10px] uppercase tracking-widest">
-            <Sparkles className="w-3 h-3" /> Tạp chí & Khảo luận Thời trang
-          </div>
-          <h1 className="font-display text-4xl sm:text-6xl text-[var(--text)] tracking-wide">
-            Tạp chí Atelier Vérité
-          </h1>
-          <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed font-sans font-light">
-            Những khảo cứu chuyên sâu về vật lý sợi dệt, hành trình viếng thăm các xưởng dệt bậc thầy khắp châu Âu và ghi chép giám tuyển từ Giám đốc Sáng tạo.
-          </p>
-        </div>
+    <div className="w-full bg-[var(--bg)] text-[var(--text)] min-h-screen py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-12">
 
         {/* Featured First Article */}
         {featured && (

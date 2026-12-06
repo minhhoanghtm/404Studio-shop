@@ -1,7 +1,7 @@
 .av-stairs {
   position: relative;
   isolation: isolate;
-  padding: 4rem 6vw;
+  padding: 2.5rem 6vw;
   overflow: clip;
 }
 
@@ -24,21 +24,21 @@ body[data-category-stairs-at-launcher] button[aria-label="Mở Trợ lý Stylist
 .av-stairs .av-stair-card {
   display: block;
   position: relative;
-  width: min(70vw, 27rem);
+  width: min(56vw, 17rem);
   height: auto;
   aspect-ratio: 3 / 4;
-  margin: -24px 0 0;
+  margin: -16px 0 0;
 }
 
-.av-stairs .av-stair-card:first-of-type { margin-top: 2rem; }
+.av-stairs .av-stair-card:first-of-type { margin-top: 1.25rem; }
 .av-stairs .av-stair-card:nth-of-type(even) { margin-left: auto; }
 
 @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
   .av-stairs {
-    --card-width: min(27vw, 48svh);
-    --step-x: calc(var(--card-width) + 3vw);
-    --step-y: 16vh;
-    height: 100svh;
+    --card-width: clamp(190px, min(20vw, 34svh), 320px);
+    --step-x: calc(var(--card-width) + 2.5vw);
+    --step-y: 9vh;
+    height: clamp(500px, 72svh, 660px);
     padding: 0;
   }
 
@@ -47,7 +47,7 @@ body[data-category-stairs-at-launcher] button[aria-label="Mở Trợ lý Stylist
     left: 6vw;
     top: 49%;
     transform: translateY(-50%);
-    width: 28vw;
+    width: 25vw;
     background: #faf8f3;
     box-shadow: 0 0 30px 18px #faf8f3;
   }
@@ -56,7 +56,7 @@ body[data-category-stairs-at-launcher] button[aria-label="Mở Trợ lý Stylist
 
   .av-stairs-track {
     position: absolute;
-    left: calc(63vw - var(--card-width) / 2);
+    left: 35vw;
     top: calc(50% - var(--card-width) * 2 / 3);
     will-change: transform;
   }
@@ -79,4 +79,20 @@ body[data-category-stairs-at-launcher] button[aria-label="Mở Trợ lý Stylist
     width: var(--card-width);
     margin: 0;
   }
+
+  .av-stairs .av-stair-view-all {
+    position: absolute;
+    left: calc(var(--step) * var(--step-x));
+    top: calc((var(--step) - 1) * var(--step-y));
+    height: calc(var(--card-width) * 4 / 3);
+    display: flex;
+    align-items: center;
+    margin: 0;
+  }
+}
+
+.av-stair-view-all {
+  margin-top: 1.75rem;
+  display: flex;
+  justify-content: center;
 }

@@ -23,21 +23,8 @@ export const ContactPage: React.FC = () => {
   };
 
   return (
-    <div className="w-full bg-[var(--bg)] text-[var(--text)] min-h-screen py-16 px-4 sm:px-6 lg:px-8 pt-28">
-      <div className="max-w-7xl mx-auto space-y-16">
-        {/* Header */}
-        <div className="text-center space-y-4 max-w-2xl mx-auto">
-          <span className="text-[10px] font-mono uppercase tracking-widest text-[var(--accent)]">
-            DỊCH VỤ CONCIERGE & HẸN SALON
-          </span>
-          <h1 className="font-serif text-4xl sm:text-5xl text-[var(--text)] tracking-wide font-medium">
-            Liên Hệ Maison Atelier
-          </h1>
-          <p className="text-xs sm:text-sm text-[var(--text-muted)] font-sans font-light leading-relaxed">
-            Dịch vụ chăm sóc riêng biệt cho khách hàng danh dự, các buổi hẹn thử đồ riêng tư tại Paris, Tokyo và TP. Hồ Chí Minh.
-          </p>
-        </div>
-
+    <div className="w-full bg-[var(--bg)] text-[var(--text)] min-h-screen py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-12">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
           {/* Left Column: Salon Hubs */}
           <div className="lg:col-span-5 space-y-6">

@@ -478,7 +478,7 @@ export const SaleCountdownSection: React.FC = () => {
         }`}
     >
       <div className="av-sale-section-inner">
-        <div className="w-full max-w-[1360px] mx-auto px-5 sm:px-8 lg:px-12 py-12 lg:py-16">
+        <div className="w-full max-w-[1360px] mx-auto px-5 sm:px-8 lg:px-12 py-10 lg:py-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
             {/* LEFT (~35% = 4 cols): Serif Title, 1-line description, 4-box Countdown, CTA */}
             <div className="lg:col-span-4 space-y-[clamp(14px,2.2vh,26px)]">

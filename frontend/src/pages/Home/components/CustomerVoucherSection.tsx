@@ -262,7 +262,7 @@ export const CustomerVoucherSection: React.FC = () => {
       id="home-vouchers"
       data-testid="section-home-vouchers"
       aria-labelledby="home-vouchers-heading"
-      className="w-full py-9 sm:py-10 lg:py-11 min-h-[55svh] bg-[#F2EDE2] text-[#1A1A17] border-y border-[#E3DCCD] flex flex-col justify-center"
+      className="w-full py-8 sm:py-10 bg-[#F2EDE2] text-[#1A1A17] border-y border-[#E3DCCD] flex flex-col justify-center"
     >
       <div className="w-full max-w-[1360px] mx-auto px-6 sm:px-8 lg:px-12">
         {/* 1-Line Header: Serif Title + Short Description + Link on same row */}

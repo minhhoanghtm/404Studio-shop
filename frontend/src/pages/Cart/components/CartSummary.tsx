@@ -21,21 +21,26 @@ export const CartSummary: React.FC<CartSummaryProps> = ({
   onProceedToCheckout,
 }) => {
   return (
-    <div className="p-8 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-6 shadow-xl sticky top-28">
-      <h3 className="font-display text-xl text-[var(--text)] tracking-wide border-b border-[var(--border)] pb-4 font-medium uppercase">
-        Tóm tắt danh mục sở hữu
-      </h3>
+    <div className="p-6 sm:p-8 rounded-[2px] bg-[var(--bg-card)] border border-[var(--border)] space-y-6 sticky top-28">
+      <div className="border-b border-[var(--border)] pb-4 space-y-1">
+        <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent)] block">
+          ĐỐI SOÁT TẠM TÍNH
+        </span>
+        <h3 className="font-serif text-2xl text-[var(--text-primary)] tracking-tight font-normal">
+          Tóm tắt đơn hàng
+        </h3>
+      </div>
 
-      <div className="space-y-3 text-xs font-sans text-[var(--text-muted)]">
+      <div className="space-y-3 text-xs font-sans text-[var(--text-secondary)]">
         <div className="flex justify-between">
           <span>{vi.cart.subtotal}</span>
-          <span className="font-mono text-[var(--text)]">{formatCurrency(subtotal)}</span>
+          <span className="font-mono av-num-tabular text-[var(--text-primary)]">{formatCurrency(subtotal)}</span>
         </div>
 
         {discount > 0 && (
           <div className="flex justify-between text-[var(--accent)] font-semibold">
             <span>{vi.cart.courtesyDiscount}</span>
-            <span className="font-mono">-{formatCurrency(discount)}</span>
+            <span className="font-mono av-num-tabular">-{formatCurrency(discount)}</span>
           </div>
         )}
 
@@ -44,25 +49,26 @@ export const CartSummary: React.FC<CartSummaryProps> = ({
             <Truck className="w-3.5 h-3.5 text-[var(--accent)]" />
             {vi.cart.shipping}
           </span>
-          <span className="font-mono text-[var(--text)]">
+          <span className="font-mono av-num-tabular text-[var(--text-primary)]">
             {shipping === 0 ? vi.cart.complimentary : formatCurrency(shipping)}
           </span>
         </div>
 
         <div className="flex justify-between">
           <span>{vi.cart.tax}</span>
-          <span className="font-mono text-[var(--text)]">{formatCurrency(tax)}</span>
+          <span className="font-mono av-num-tabular text-[var(--text-primary)]">{formatCurrency(tax)}</span>
         </div>
 
-        <div className="flex justify-between text-base font-semibold text-[var(--text)] pt-4 border-t border-[var(--border)]">
-          <span className="font-display tracking-wide uppercase">{vi.cart.total}</span>
-          <span className="font-mono text-[var(--accent)] font-bold">{formatCurrency(total)}</span>
+        <div className="flex justify-between items-baseline text-base font-semibold text-[var(--text-primary)] pt-4 border-t border-[var(--border)]">
+          <span className="font-serif text-lg tracking-normal font-medium">{vi.cart.total}</span>
+          <span className="font-mono av-num-tabular text-lg text-[var(--accent)] font-bold">{formatCurrency(total)}</span>
         </div>
       </div>
 
       <button
+        type="button"
         onClick={onProceedToCheckout}
-        className="w-full py-4 px-6 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-semibold text-xs uppercase tracking-widest rounded-xl transition-all flex items-center justify-center gap-2 shadow-xl hover:scale-[1.01]"
+        className="w-full min-h-[48px] py-3.5 px-6 bg-[var(--inverse-bg)] hover:bg-[var(--accent)] text-[var(--inverse-text)] hover:text-[var(--accent-contrast)] font-mono font-semibold text-xs uppercase tracking-[0.16em] rounded-[2px] transition-colors flex items-center justify-center gap-2 cursor-pointer"
       >
         <span>{vi.cart.checkoutCta}</span>
         <ArrowRight className="w-4 h-4" />

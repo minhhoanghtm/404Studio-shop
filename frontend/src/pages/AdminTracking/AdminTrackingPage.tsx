@@ -569,19 +569,6 @@ export const AdminTrackingPage: React.FC = () => {
             />
           </div>
         </div>
-
-        {/* Privacy & Legal Compliance Banner */}
-        <div className="p-4 rounded-sm bg-[var(--bg-card)] border border-[var(--border)] flex items-center justify-between text-xs text-[var(--text-muted)] shadow-sm">
-          <div className="flex items-center gap-2.5">
-            <ShieldCheck className="w-4 h-4 text-[var(--accent)] shrink-0" />
-            <span>
-              Mọi dữ liệu phân tích đều được tổng hợp và xử lý tuân thủ Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15.
-            </span>
-          </div>
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--accent)] hidden md:inline-block">
-            Maison Atelier Privacy Standard
-          </span>
-        </div>
       </div>
     </AdminLayout>
   );

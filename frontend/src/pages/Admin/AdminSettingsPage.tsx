@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { adminApi } from '@/shared/api';
 import { useToastStore } from '@/shared/stores/useToastStore';
+import { useWebsiteSettingsStore } from '@/shared/stores/useWebsiteSettingsStore';
 import { StatusToggle } from '@/shared/components';
 
 type SettingTabId = 'commerce' | 'reviews' | 'maintenance' | 'brand' | 'seo';
@@ -20,7 +21,7 @@ export const AdminSettingsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<SettingTabId>('commerce');
 
   // General Brand & Concierge Info
-  const [siteName, setSiteName] = useState('404 STUDIO');
+  const [siteName, setSiteName] = useState('ATELIER VÉRITÉ');
   const [siteDescription, setSiteDescription] = useState('Thương hiệu thời trang may đo độc bản');
   const [hotline, setHotline] = useState('1900 404 000');
   const [email, setEmail] = useState('atelier@404studio.vn');
@@ -43,9 +44,9 @@ export const AdminSettingsPage: React.FC = () => {
   const [maintenanceUntil, setMaintenanceUntil] = useState('');
 
   // SEO & Metadata
-  const [metaTitle, setMetaTitle] = useState('404 STUDIO — Thời Trang May Đo Độc Bản');
-  const [metaDescription, setMetaDescription] = useState('Khám phá các tuyệt tác thời trang may đo cao cấp tại 404 STUDIO.');
-  const [metaKeywords, setMetaKeywords] = useState('thời trang cao cấp, may đo độc bản, 404 studio, haute couture');
+  const [metaTitle, setMetaTitle] = useState('ATELIER VÉRITÉ — Thời Trang May Đo Độc Bản');
+  const [metaDescription, setMetaDescription] = useState('Khám phá các tuyệt tác thời trang may đo cao cấp tại ATELIER VÉRITÉ.');
+  const [metaKeywords, setMetaKeywords] = useState('thời trang cao cấp, may đo độc bản, atelier verite, haute couture');
 
   // UI status
   const [isLoading, setIsLoading] = useState(true);
@@ -128,6 +129,7 @@ export const AdminSettingsPage: React.FC = () => {
 
     try {
       const res = await adminApi.updateSettings(payload);
+      await useWebsiteSettingsStore.getState().fetchSettings();
       if (res?.success || res?.data) {
         addToast('Đã lưu cấu hình hệ thống thành công!', 'success');
       } else {
@@ -317,6 +319,18 @@ export const AdminSettingsPage: React.FC = () => {
                       required
                       className="w-full px-3 py-2 bg-[var(--input-bg)] border border-[var(--border)] focus:border-[var(--accent)] focus:outline-none text-[var(--text-primary)] font-medium rounded-sm"
                     />
+                    <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+                      <span>Đồng bộ trực tiếp với tên thương hiệu hiển thị trên website.</span>
+                      {siteName.trim().toUpperCase() !== 'ATELIER VÉRITÉ' && (
+                        <button
+                          type="button"
+                          onClick={() => setSiteName('ATELIER VÉRITÉ')}
+                          className="text-[var(--accent)] hover:underline font-mono shrink-0 cursor-pointer"
+                        >
+                          Dùng ATELIER VÉRITÉ
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <div>

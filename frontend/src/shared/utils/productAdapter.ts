@@ -117,6 +117,11 @@ export function adaptBackendProduct(raw: any): Product {
     images: string[];
     sku?: string;
     price?: number;
+    salePrice?: number | null;
+    saleStartAt?: string | null;
+    saleEndAt?: string | null;
+    isDefault?: boolean;
+    oldPrice?: number;
     sizes: Array<{
       size: string;
       inStock: boolean;
@@ -146,9 +151,14 @@ export function adaptBackendProduct(raw: any): Product {
       const variantSku = typeof v.sku === 'string' && v.sku.trim() ? v.sku.trim() : undefined;
       const variantPrice =
         typeof v.price === 'number' && v.price > 0 ? Number(v.price) : undefined;
+      const variantSalePrice =
+        typeof v.salePrice === 'number' && v.salePrice > 0 ? Number(v.salePrice) : null;
+      const variantSaleStartAt = v.saleStartAt ? String(v.saleStartAt) : null;
+      const variantSaleEndAt = v.saleEndAt ? String(v.saleEndAt) : null;
+      const variantIsDefault = Boolean(v.isDefault);
 
       // Support already-grouped variant entries that provide `v.sizes` directly
-      if (Array.isArray(v.sizes) && v.size === undefined) {
+      if (Array.isArray(v.sizes) && v.sizes.length > 0) {
         if (!variantsByColor.has(color)) {
           const mergedImages = dedupeNormalizedImages([
             imageUrl,
@@ -162,6 +172,11 @@ export function adaptBackendProduct(raw: any): Product {
             images: mergedImages,
             sku: variantSku,
             price: variantPrice,
+            salePrice: variantSalePrice,
+            saleStartAt: variantSaleStartAt,
+            saleEndAt: variantSaleEndAt,
+            isDefault: variantIsDefault,
+            oldPrice: variantPrice,
             sizes: [],
           });
         }
@@ -234,15 +249,22 @@ export function adaptBackendProduct(raw: any): Product {
 
   let variants: ProductVariant[] = [];
   if (variantsByColor.size > 0) {
-    variants = Array.from(variantsByColor.values()).map((g) => ({
-      id: g.id,
-      colorName: g.colorName,
-      colorHex: g.colorHex,
-      images: dedupeNormalizedImages(g.images),
-      sku: g.sku,
-      price: g.price,
-      sizes: g.sizes,
-    }));
+    variants = Array.from(variantsByColor.values())
+      .map((g) => ({
+        id: g.id,
+        colorName: g.colorName,
+        colorHex: g.colorHex,
+        images: dedupeNormalizedImages(g.images),
+        sku: g.sku,
+        price: g.price,
+        salePrice: g.salePrice ?? null,
+        saleStartAt: g.saleStartAt ?? null,
+        saleEndAt: g.saleEndAt ?? null,
+        isDefault: Boolean(g.isDefault),
+        oldPrice: g.oldPrice,
+        sizes: g.sizes,
+      }))
+      .sort((a, b) => (a.isDefault === b.isDefault ? 0 : a.isDefault ? -1 : 1));
   } else if (Array.isArray(raw.colors) && raw.colors.length > 0) {
     const rawSizes =
       Array.isArray(raw.sizes) && raw.sizes.length > 0
@@ -358,6 +380,22 @@ export function adaptBackendProduct(raw: any): Product {
     subtitle: raw.description ? String(raw.description).slice(0, 100) : 'Bộ sưu tập Haute Couture Atelier Vérité',
     price,
     originalPrice,
+    code: typeof raw.code === 'string' && raw.code.trim() ? raw.code.trim() : undefined,
+    productType:
+      raw.productType === 'single' || raw.productType === 'multi'
+        ? raw.productType
+        : variants.length <= 1
+        ? 'single'
+        : 'multi',
+    priceMin: typeof raw.priceMin === 'number' ? raw.priceMin : price,
+    priceMax: typeof raw.priceMax === 'number' ? raw.priceMax : price,
+    hasSale: Boolean(raw.hasSale || (originalPrice && originalPrice > price)),
+    maxDiscountPercent:
+      typeof raw.maxDiscountPercent === 'number'
+        ? raw.maxDiscountPercent
+        : originalPrice && originalPrice > price
+        ? Math.round(((originalPrice - price) / originalPrice) * 100)
+        : undefined,
     discountPercent:
       originalPrice && originalPrice > price
         ? Math.round(((originalPrice - price) / originalPrice) * 100)
@@ -367,20 +405,31 @@ export function adaptBackendProduct(raw: any): Product {
     category,
     subCategory: raw.subCategory || 'Thời trang thiết kế',
     badge: raw.badge || (raw.is_featured ? 'Tuyển chọn' : raw.is_new || raw.isNewArrival ? 'Mới' : undefined),
-    description: raw.description || 'Chế tác thủ công từ các chất liệu cao cấp tuyển chọn theo tiêu chuẩn nghệ thuật Paris.',
-    details: [
-      'Phom dáng kiến trúc may đo chuẩn mực',
-      'Chất liệu cao cấp thoáng mát, tôn dáng',
-      'Hoàn thiện tỉ mỉ từng đường kim mũi chỉ',
-      'Định danh y phục thương quyền Atelier',
-    ],
-    composition: '100% Chất liệu cao cấp chuẩn Atelier',
-    origin: 'Chế tác tại Atelier Vérité',
-    careInstructions: [
-      'Giặt tay nhẹ nhàng hoặc giặt khô chuyên nghiệp',
-      'Là hơi nước ở nhiệt độ thích hợp',
-      'Bảo quản nơi khô thoáng, tránh ánh nắng trực tiếp',
-    ],
+    description:
+      raw.shortDescription ||
+      raw.description ||
+      'Chế tác thủ công từ các chất liệu cao cấp tuyển chọn theo tiêu chuẩn nghệ thuật Paris.',
+    details:
+      Array.isArray(raw.craftDetails) && raw.craftDetails.length > 0
+        ? raw.craftDetails
+        : Array.isArray(raw.details) && raw.details.length > 0
+        ? raw.details
+        : [],
+    fitDescription: typeof raw.fitDescription === 'string' ? raw.fitDescription.trim() : undefined,
+    material: typeof raw.material === 'string' ? raw.material.trim() : undefined,
+    composition: typeof raw.composition === 'string' ? raw.composition.trim() : '',
+    origin: typeof raw.origin === 'string' ? raw.origin.trim() : '',
+    careInstructions: Array.isArray(raw.careInstructions)
+      ? raw.careInstructions
+      : typeof raw.careInstructions === 'string' && raw.careInstructions.trim()
+      ? raw.careInstructions
+          .split(/\r?\n|[;|]/)
+          .map((s: string) => s.trim())
+          .filter(Boolean)
+      : [],
+    returnPolicy: typeof raw.returnPolicy === 'string' ? raw.returnPolicy.trim() : undefined,
+    sizeGuideTip: typeof raw.sizeGuideTip === 'string' ? raw.sizeGuideTip.trim() : undefined,
+    sizeChartId: raw.sizeChartId || undefined,
     variants,
     galleryImages: Array.from(new Set(displayImages.filter(Boolean))),
     images: Array.from(new Set(displayImages.filter(Boolean))).slice(0, 4),
@@ -392,7 +441,9 @@ export function adaptBackendProduct(raw: any): Product {
         : variants.find((v) => v.sku)?.sku || `AV-${id.slice(-6).toUpperCase()}`,
     soldCount,
     stockCount:
-      typeof raw.available_stock === 'number'
+      typeof raw.totalStock === 'number'
+        ? raw.totalStock
+        : typeof raw.available_stock === 'number'
         ? raw.available_stock
         : typeof raw.stock === 'number'
         ? raw.stock

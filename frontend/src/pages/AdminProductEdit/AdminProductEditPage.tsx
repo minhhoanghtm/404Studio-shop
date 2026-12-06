@@ -27,29 +27,76 @@ export const AdminProductEditPage: React.FC = () => {
         const data = res?.data?.data || res?.data || (res as any);
 
         if (data) {
-          // Map backend variants to frontend format
-          const mappedVariants: ProductVariantItem[] = Array.isArray(data.variants)
-            ? data.variants.map((v: any) => ({
-                id: v._id || v.id,
-                _id: v._id || v.id,
-                product_id: v.product_id,
-                color: v.color || '',
-                size: v.size || 'M',
-                stock: Number(v.stock || 0),
-                image_url: v.image_url || data.displayProduct?.[0] || 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=600&q=80',
-                price: data.new_price || data.price,
-                sku: `${data.slug || 'sp'}-${(v.color || 'var').substring(0, 3).toUpperCase()}-${v.size || 'FS'}`,
-                is_active: true,
-              }))
-            : [];
+          // Map backend variants (supports grouped sizes[] and legacy flat rows) to frontend format
+          const mappedVariants: ProductVariantItem[] = [];
+          if (Array.isArray(data.variants)) {
+            for (const v of data.variants) {
+              const vColor = v.colorName || v.color || 'Tiêu chuẩn';
+              const vHex = v.colorHex || v.color_code;
+              const storedUrls: string[] = Array.isArray(v.images)
+                ? v.images.map((image: { url?: string } | string) => typeof image === 'string' ? image : image.url).filter(Boolean)
+                : [];
+              const imageUrls = storedUrls.length ? storedUrls : v.image_url ? [v.image_url] : [];
+              const vImg = imageUrls[0] ?? '';
+              if (Array.isArray(v.sizes) && v.sizes.length > 0) {
+                for (const s of v.sizes) {
+                  mappedVariants.push({
+                    id: v._id || v.id,
+                    _id: v._id || v.id,
+                    product_id: v.product_id,
+                    color: vColor,
+                    color_code: vHex,
+                    size: s.size || 'FREE',
+                    stock: Number(s.stock ?? 0),
+                    image_url: vImg,
+                    imageUrls,
+                    price: v.price ?? undefined,
+                    salePrice: v.salePrice ?? null,
+                    isDefault: Boolean(v.isDefault),
+                    sku: s.sku || v.sku,
+                    is_active: v.is_active !== false,
+                  });
+                }
+              } else {
+                mappedVariants.push({
+                  id: v._id || v.id,
+                  _id: v._id || v.id,
+                  product_id: v.product_id,
+                  color: vColor,
+                  color_code: vHex,
+                  size: v.size || 'M',
+                  stock: Number(v.stock || 0),
+                  image_url: vImg,
+                  imageUrls,
+                  price: v.price ?? undefined,
+                  sku: `${data.slug || 'sp'}-${vColor.substring(0, 3).toUpperCase()}-${v.size || 'FS'}`,
+                  is_active: v.is_active !== false,
+                });
+              }
+            }
+          }
 
           setInitialData({
             id: data._id || data.id,
             _id: data._id || data.id,
             name: data.name || '',
             slug: data.slug || '',
+            code: data.code || '',
             category_id: typeof data.category_id === 'object' ? data.category_id._id : data.category_id || '',
+            sizeChartId: data.sizeChartId && typeof data.sizeChartId === 'object' ? data.sizeChartId._id : data.sizeChartId || '',
             description: data.description || '',
+            fitDescription: data.fitDescription || '',
+            material: data.material || '',
+            composition: data.composition || '',
+            origin: data.origin || '',
+            craftDetails: Array.isArray(data.craftDetails) ? data.craftDetails : [],
+            careInstructions: Array.isArray(data.careInstructions)
+              ? data.careInstructions
+              : typeof data.careInstructions === 'string' && data.careInstructions.trim()
+              ? data.careInstructions.split(/\r?\n|\|/).map((s: string) => s.trim()).filter(Boolean)
+              : [],
+            returnPolicy: data.returnPolicy || '',
+            sizeGuideTip: data.sizeGuideTip || '',
             old_price: Number(data.old_price || data.oldPrice || data.price || 0),
             new_price: Number(data.new_price || data.price || 0),
             stock: Number(data.stock || 0),
@@ -88,11 +135,26 @@ export const AdminProductEditPage: React.FC = () => {
         displayProduct: values.displayProduct,
         is_active: values.is_active,
         is_featured: values.is_featured,
+        sizeChartId: values.sizeChartId ?? null,
+        fitDescription: values.fitDescription,
+        material: values.material,
+        composition: values.composition,
+        origin: values.origin,
+        craftDetails: values.craftDetails,
+        careInstructions: Array.isArray(values.careInstructions)
+          ? values.careInstructions.join('\n')
+          : values.careInstructions || '',
+        returnPolicy: values.returnPolicy,
+        sizeGuideTip: values.sizeGuideTip,
         variants: values.variants.map((v) => ({
           color: v.color,
-          size: v.size,
-          stock: v.stock,
+          color_code: v.color_code,
+          sizes: v.sizes?.map(({ size, stock, sku }) => ({ size: size.trim(), stock, sku })),
+          is_active: v.is_active,
           image_url: v.image_url,
+          imageUrls: v.imageUrls,
+          price: v.price,
+          salePrice: v.salePrice,
         })),
       };
 

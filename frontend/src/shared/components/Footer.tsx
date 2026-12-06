@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useConsentStore } from '../consent';
+import { useWebsiteSettingsStore } from '../stores/useWebsiteSettingsStore';
 import { MagneticButton } from '../motion';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -9,6 +10,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const Footer: React.FC = () => {
   const [currency, setCurrency] = useState('VND (₫)');
   const openPreferences = useConsentStore((state) => state.openPreferences);
+  const brandName = (useWebsiteSettingsStore((state) => state.siteName) || 'ATELIER VÉRITÉ').toUpperCase();
 
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterConsent, setNewsletterConsent] = useState(false);
@@ -54,9 +56,9 @@ export const Footer: React.FC = () => {
             <Link
               to="/"
               className="inline-block font-serif font-light text-2xl sm:text-3xl tracking-[0.14em] text-[#FAF8F3] hover:text-[#C2A878] transition-colors"
-              aria-label="Trang chủ Atelier Vérité"
+              aria-label={`Trang chủ ${brandName}`}
             >
-              ATELIER VÉRITÉ
+              {brandName}
             </Link>
             <p className="font-sans text-[15px] lg:text-base text-[#B8B1A6] leading-[1.6] font-normal max-w-md">
               May đo kiến trúc cho đời sống thường nhật.

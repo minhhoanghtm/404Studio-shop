@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Product, Category } from '../../../shared/types';
+import { Product } from '../../../shared/types';
 import { productsApi } from '../../../shared/api';
 import { adaptBackendProduct } from '../../../shared/utils/productAdapter';
 import { PRODUCTS_PAGE_SIZE } from '../../../shared/config/product.config';
@@ -14,16 +14,18 @@ const parsePage = (value: string | null) => Math.max(1, Number.parseInt(value ||
 
 export const usePaginatedProducts = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const categoryParam = searchParams.get('category') as Category | null;
+  const categoryParam = searchParams.get('category');
   const queryParam = searchParams.get('q') || '';
   const sortParam = searchParams.get('sort') as SortOption | null;
   const currentPage = parsePage(searchParams.get('page'));
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [totalCount, setTotalCount] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const listTopRef = useRef<HTMLDivElement>(null);
-  const [selectedCategory, setSelectedCategory] = useState<Category | 'all'>(categoryParam || 'all');
+  const [selectedCategory, setSelectedCategory] = useState<string>(categoryParam || 'all');
   const [selectedSubCategory, setSelectedSubCategoryState] = useState<string | null>(searchParams.get('subcategory'));
   const [searchQuery, setSearchQueryState] = useState(queryParam);
   const [sortBy, setSortByState] = useState<SortOption>(sortParam && API_SORT[sortParam] ? sortParam : 'curated');
@@ -40,6 +42,7 @@ export const usePaginatedProducts = () => {
     let cancelled = false;
     const timer = window.setTimeout(() => {
       setIsLoading(true);
+      setLoadError(false);
       productsApi.getProducts({
         page: currentPage, limit: PRODUCTS_PAGE_SIZE,
         category: selectedCategory === 'all' ? undefined : selectedCategory,
@@ -58,10 +61,11 @@ export const usePaginatedProducts = () => {
         setProducts([]);
         setTotalCount(0);
         setTotalPages(1);
+        setLoadError(true);
       }).finally(() => { if (!cancelled) setIsLoading(false); });
     }, searchQuery ? 250 : 0);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [currentPage, selectedCategory, searchQuery, sortBy, onlyInStock]);
+  }, [currentPage, selectedCategory, searchQuery, sortBy, onlyInStock, loadAttempt]);
 
   useEffect(() => { setSelectedCategory(categoryParam || 'all'); setSearchQueryState(queryParam); }, [categoryParam, queryParam]);
   const availableSubCategories = useMemo(() => Array.from(new Set(products.map((item) => item.subCategory).filter(Boolean))), [products]);
@@ -69,7 +73,7 @@ export const usePaginatedProducts = () => {
 
   return {
     selectedCategory,
-    handleSelectCategory: (category: Category | 'all') => { setSelectedCategory(category); setSelectedSubCategoryState(null); updateUrl({ category: category === 'all' ? null : category, subcategory: null }); },
+    handleSelectCategory: (category: string) => { setSelectedCategory(category); setSelectedSubCategoryState(null); updateUrl({ category: category === 'all' ? null : category, subcategory: null }); },
     selectedSubCategory,
     setSelectedSubCategory: (value: string | null) => { setSelectedSubCategoryState(value); updateUrl({ subcategory: value }); },
     searchQuery,
@@ -91,6 +95,12 @@ export const usePaginatedProducts = () => {
       else window.scrollTo({ top: 0, behavior: immediate ? 'instant' : 'smooth' });
     },
     totalPages, totalCount, availableSubCategories, paginatedProducts: visibleProducts, isLoading, listTopRef,
+    loadError,
+    retryLoad: () => {
+      setIsLoading(true);
+      setLoadError(false);
+      setLoadAttempt((attempt) => attempt + 1);
+    },
     resetFilters: () => { setSelectedCategory('all'); setSelectedSubCategoryState(null); setSearchQueryState(''); setSortByState('curated'); setOnlyInStockState(false); setSearchParams({}, { replace: true }); },
   };
 };

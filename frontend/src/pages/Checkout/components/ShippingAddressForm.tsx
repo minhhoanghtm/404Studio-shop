@@ -137,6 +137,7 @@ export const ShippingAddressForm: React.FC<ShippingAddressFormProps> = ({
             value={formData.firstName}
             onChange={onChange}
             required
+            placeholder="Nguyễn"
             className={inputCls}
           />
         </div>
@@ -152,6 +153,7 @@ export const ShippingAddressForm: React.FC<ShippingAddressFormProps> = ({
             value={formData.lastName}
             onChange={onChange}
             required
+            placeholder="Minh Anh"
             className={inputCls}
           />
         </div>
@@ -167,6 +169,7 @@ export const ShippingAddressForm: React.FC<ShippingAddressFormProps> = ({
             value={formData.email}
             onChange={onChange}
             required
+            placeholder="patron@verite-atelier.com"
             className={inputCls}
           />
         </div>

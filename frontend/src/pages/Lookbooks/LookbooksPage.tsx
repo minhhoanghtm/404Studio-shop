@@ -127,21 +127,8 @@ export const LookbooksPage: React.FC = () => {
   }, []);
 
   return (
-    <div className="min-h-screen pt-32 pb-24 px-4 sm:px-6 lg:px-8 bg-[var(--bg)] text-[var(--text)]">
+    <div className="min-h-screen py-12 pb-20 px-4 sm:px-6 lg:px-8 bg-[var(--bg)] text-[var(--text)]">
       <div className="max-w-7xl mx-auto">
-        {/* Editorial Heading */}
-        <div className="text-center max-w-2xl mx-auto mb-16">
-          <span className="text-xs uppercase tracking-[0.3em] text-[var(--accent)] block mb-2">
-            Thị Giác Sàn Diễn & Nghệ Thuật
-          </span>
-          <h1 className="font-serif text-3xl sm:text-5xl tracking-wide mb-4 text-[var(--text)]">
-            Lookbook Nghệ Thuật
-          </h1>
-          <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed">
-            Những thước phim tĩnh ghi lại hơi thở của hình khối và chất liệu. Trải nghiệm nghệ thuật phối đồ Haute Couture qua các chuyên khảo thị giác độc quyền.
-          </p>
-        </div>
-
         {/* Lookbook List */}
         <div className="space-y-20">
           {lookbooks.map((lb, index) => (

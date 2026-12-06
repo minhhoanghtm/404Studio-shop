@@ -21,7 +21,7 @@ export const QuickSearchModal: React.FC = () => {
     clearRecentSearches,
   } = useSearchStore();
 
-  const { overlayZIndex, contentZIndex } = useModal({
+  const { overlayZIndex, contentZIndex, isTop } = useModal({
     id: 'quick-search-modal',
     isOpen,
     onClose: closeSearch,
@@ -56,23 +56,42 @@ export const QuickSearchModal: React.FC = () => {
 
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const { trackSearch } = useBehaviorTracking();
 
-  // Focus input on open & listen to Cmd+K shortcut
+  // Focus input on open & listen to Cmd+K / Tab trap
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
         useSearchStore.getState().openSearch();
+        return;
       }
-      if (e.key === 'Escape' && isOpen) {
+      if (!isOpen || !isTop) return;
+      if (e.key === 'Escape') {
         closeSearch();
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, closeSearch]);
+  }, [isOpen, isTop, closeSearch]);
 
   useEffect(() => {
     if (isOpen) {
@@ -130,7 +149,8 @@ export const QuickSearchModal: React.FC = () => {
 
         {/* Modal Dialog */}
         <div
-          className="relative w-full max-w-2xl bg-[var(--surface)] text-[var(--text)] rounded-2xl border border-[var(--border)] shadow-2xl overflow-hidden max-h-[calc(100dvh-32px)] flex flex-col box-border"
+          ref={dialogRef}
+          className="relative w-full max-w-2xl bg-[var(--surface)] text-[var(--text)] rounded-[2px] border border-[var(--border)] shadow-2xl overflow-hidden max-h-[calc(100dvh-32px)] flex flex-col box-border"
           style={{ zIndex: contentZIndex }}
         >
           {/* Search Input Bar */}
@@ -139,7 +159,7 @@ export const QuickSearchModal: React.FC = () => {
             className="relative flex items-center gap-3 px-5 py-3.5 border-b border-[var(--border)] shrink-0 bg-[var(--surface)] box-border"
           >
             {/* Input Box Wrapper */}
-            <div className="relative flex-1 flex items-center h-11 px-3.5 rounded-xl bg-[var(--bg-alt)]/70 border border-[var(--border)] focus-within:border-[var(--accent)] focus-within:shadow-[0_0_0_1px_var(--accent)] transition-[border-color,box-shadow] duration-150 box-border">
+            <div className="relative flex-1 flex items-center h-11 px-3.5 rounded-[2px] bg-[var(--bg-alt)]/70 border border-[var(--border)] focus-within:border-[var(--accent)] focus-within:shadow-[0_0_0_1px_var(--accent)] transition-[border-color,box-shadow] duration-150 box-border">
               <Search className="w-4 h-4 text-[var(--accent)] mr-2.5 flex-shrink-0" />
               <input
                 ref={inputRef}
@@ -147,6 +167,7 @@ export const QuickSearchModal: React.FC = () => {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={vi.search.placeholder}
+                aria-label="Từ khóa tìm kiếm sản phẩm"
                 className="w-full h-full bg-transparent text-sm sm:text-base text-[var(--text)] placeholder:text-[var(--text-muted)] border-none outline-none focus:outline-none focus:ring-0 font-sans box-border"
               />
               {query && (

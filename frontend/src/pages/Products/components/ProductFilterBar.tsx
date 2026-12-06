@@ -5,8 +5,6 @@ import { SlidersHorizontal, Check, Search, X } from 'lucide-react';
 import { vi } from '../../../shared/locales/vi/common';
 
 interface ProductFilterBarProps {
-  selectedCategory: Category | 'all';
-  onSelectCategory: (category: Category | 'all') => void;
   selectedSubCategory: string | null;
   onSelectSubCategory: (subCategory: string | null) => void;
   availableSubCategories: string[];
@@ -20,8 +18,6 @@ interface ProductFilterBarProps {
 }
 
 export const ProductFilterBar: React.FC<ProductFilterBarProps> = ({
-  selectedCategory,
-  onSelectCategory,
   selectedSubCategory,
   onSelectSubCategory,
   availableSubCategories,
@@ -33,33 +29,8 @@ export const ProductFilterBar: React.FC<ProductFilterBarProps> = ({
   onToggleInStock,
   totalCount,
 }) => {
-  const categories: { label: string; value: Category | 'all' }[] = [
-    { label: vi.catalog.all, value: 'all' },
-    { label: vi.nav.women, value: 'women' },
-    { label: vi.nav.men, value: 'men' },
-    { label: vi.nav.accessories, value: 'accessories' },
-    { label: vi.nav.couture, value: 'couture' },
-  ];
-
   return (
     <div className="w-full space-y-5 pb-7 border-b border-[var(--border)]">
-      {/* Category Tabs */}
-      <div className="flex items-center justify-start sm:justify-center overflow-x-auto no-scrollbar gap-2 sm:gap-3 pb-4 border-b border-[var(--border)]">
-        {categories.map((cat) => (
-          <button
-            key={cat.value}
-            type="button"
-            onClick={() => onSelectCategory(cat.value)}
-            className={`min-h-[44px] px-5 py-2 rounded-full font-mono text-[11px] tracking-[0.14em] uppercase transition-all whitespace-nowrap border ${
-              selectedCategory === cat.value
-                ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)] font-semibold shadow-sm'
-                : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border)] hover:border-[var(--accent)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            {cat.label}
-          </button>
-        ))}
-      </div>
 
       {/* Silhouette Subcategory Pills */}
       {availableSubCategories.length > 0 && (
@@ -103,15 +74,15 @@ export const ProductFilterBar: React.FC<ProductFilterBarProps> = ({
           </span>
 
           {/* Keyword Search Field */}
-          <div className="relative flex-1 sm:flex-initial sm:min-w-[260px]">
+          <div className="relative w-full sm:w-auto sm:min-w-[260px]">
             <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Tìm tên, chất liệu, phom dáng..."
+              placeholder="Tìm kiếm sản phẩm..."
               aria-label="Tìm kiếm trong danh mục"
-              className="w-full min-h-[44px] pl-9 pr-9 py-2 text-xs bg-[var(--bg-card)] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
+              className="w-full min-h-[44px] pl-9 pr-9 py-2 rounded-[2px] text-xs bg-[var(--bg-card)] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
             />
             {searchQuery && (
               <button

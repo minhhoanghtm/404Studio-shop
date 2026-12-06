@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import { useAdminAiStore } from '@/shared/stores/useAdminAiStore';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
-import { adminAiApi, AdminDesignProject } from '@/shared/api/adminAiApi';
+import { adminAiApi, AdminDesignProject, AdminAiImageProviderStatus } from '@/shared/api/adminAiApi';
 import {
   AdminAiKpiCard,
   AdminAiChartCard,
@@ -83,6 +83,7 @@ export const AdminAiWorkspacePage: React.FC = () => {
   } = useAdminAiStore();
 
   const [input, setInput] = useState('');
+  const [imageProviderStatus, setImageProviderStatus] = useState<AdminAiImageProviderStatus | null>(null);
   const [conversationsList, setConversationsList] = useState<any[]>([]);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [chatUploadError, setChatUploadError] = useState('');
@@ -165,6 +166,14 @@ export const AdminAiWorkspacePage: React.FC = () => {
   });
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [settingsSavedSuccess, setSettingsSavedSuccess] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    adminAiApi.getImageProviderStatus()
+      .then((response) => { if (active) setImageProviderStatus(response.data ?? null); })
+      .catch(() => { if (active) setImageProviderStatus(null); });
+    return () => { active = false; };
+  }, []);
 
   // Fetch settings on tab change
   useEffect(() => {
@@ -533,7 +542,18 @@ export const AdminAiWorkspacePage: React.FC = () => {
 
               <div className="shrink-0 pt-2.5 mt-2 border-t border-[var(--border)] text-[10px] text-[var(--text-muted)] font-mono flex items-center justify-between">
                 <span>AI Core</span>
-                <span className="text-[var(--text-muted)] font-bold">Kiểm tra nhà cung cấp trong Cấu Hình</span>
+                <span className="text-[var(--text-muted)] font-bold">
+                  {imageProviderStatus?.ready ||
+                  imageProviderStatus?.status === 'CONNECTED' ||
+                  imageProviderStatus?.status === 'AVAILABLE' ||
+                  imageProviderStatus?.status === 'CONFIGURED_UNVERIFIED'
+                    ? 'Cloudflare Workers AI · Sẵn sàng'
+                    : imageProviderStatus?.status === 'BUDGET_BLOCKED'
+                      ? 'Cloudflare bị chặn bởi ngân sách'
+                      : imageProviderStatus?.status === 'NOT_CONFIGURED'
+                        ? 'Cloudflare chưa cấu hình'
+                        : 'Đang kiểm tra nhà cung cấp...'}
+                </span>
               </div>
             </div>
 
@@ -1060,7 +1080,7 @@ export const AdminAiWorkspacePage: React.FC = () => {
                     onChange={(e) => setSettingsForm((prev: any) => ({ ...prev, imageDefaultProvider: e.target.value }))}
                     className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-lg p-2.5 text-[var(--text)] outline-none"
                   >
-                    <option value="auto">Auto Free (ưu tiên Local → Cloudflare → Pollinations)</option>
+                    <option value="auto">Tự động (ưu tiên Cloudflare Workers AI)</option>
                     <option value="comfyui">Local AI (ComfyUI)</option>
                     <option value="cloudflare">Cloudflare Workers AI (FLUX.1 Schnell)</option>
                     <option value="pollinations">Pollinations AI</option>

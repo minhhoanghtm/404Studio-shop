@@ -484,20 +484,20 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
   return (
     <div className="h-full flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
       {/* 1. Editor Top Toolbar */}
-      <div className="shrink-0 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 py-2 text-xs shadow-xs">
+      <div className="shrink-0 flex flex-wrap items-center gap-1.5 sm:gap-2 rounded-[6px] border border-[var(--border)] bg-[var(--bg-card)] px-3 py-2 text-xs">
         <input
           value={design.name}
           onChange={(event) => commit({ ...design, name: event.target.value })}
-          className="min-w-44 flex-1 bg-transparent font-semibold outline-none text-[var(--text)]"
+          className="min-w-36 flex-1 bg-transparent font-semibold outline-none text-[var(--text)]"
           aria-label="Tên thiết kế"
         />
-        <span className="text-[var(--text-muted)] font-mono text-[11px]">{width} × {height}</span>
-        <div className="h-4 w-px bg-[var(--border)] mx-1" />
+        <span className="text-[var(--text-muted)] font-mono text-[11px] shrink-0">{width} × {height}</span>
+        <div className="h-4 w-px bg-[var(--border)] mx-0.5 hidden sm:block" />
         <button onClick={undo} disabled={!history.length} title="Undo (Ctrl+Z)" className="studio-button"><Undo2 size={14} /></button>
         <button onClick={redo} disabled={!future.length} title="Redo (Ctrl+Shift+Z)" className="studio-button"><Redo2 size={14} /></button>
-        <div className="h-4 w-px bg-[var(--border)] mx-1" />
+        <div className="h-4 w-px bg-[var(--border)] mx-0.5 hidden sm:block" />
         <button onClick={handleFit} className="studio-button" title="Fit màn hình">Fit</button>
-        <select value={zoom} onChange={(event) => setZoom(Number(event.target.value))} className="studio-select text-xs">
+        <select value={zoom} onChange={(event) => setZoom(Number(event.target.value))} className="studio-select text-xs" aria-label="Tỷ lệ thu phóng">
           <option value={0.25}>25%</option>
           <option value={0.32}>32%</option>
           <option value={0.38}>38%</option>
@@ -506,20 +506,22 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
           <option value={0.82}>82%</option>
           <option value={1}>100%</option>
         </select>
-        <div className="h-4 w-px bg-[var(--border)] mx-1" />
+        <div className="h-4 w-px bg-[var(--border)] mx-0.5 hidden sm:block" />
         <button
           onClick={async () => { setIsSaving(true); try { await persist(design); } catch { /* Error is shown inline. */ } finally { setIsSaving(false); } }}
-          className="studio-button bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[#9E7B15] font-semibold"
+          className="studio-button bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[var(--color-accent-hover)] font-semibold"
         >
           <Save size={14} />{isSaving ? 'Đang lưu' : 'Lưu'}
         </button>
-        <button onClick={() => exportImage('png')} className="studio-button"><Download size={14} />PNG</button>
-        <button onClick={() => exportImage('jpeg')} className="studio-button">JPG</button>
-        <button onClick={() => exportImage('webp')} className="studio-button">WebP</button>
-        <button onClick={exportSvg} className="studio-button">SVG</button>
-        <button onClick={exportJson} className="studio-button">JSON</button>
-        <input ref={importInputRef} type="file" accept="application/json,.json" onChange={importJson} className="hidden" aria-label="Chọn JSON để nhập" />
-        <button onClick={() => importInputRef.current?.click()} className="studio-button">Nhập JSON</button>
+        <div className="inline-flex flex-wrap items-center gap-1 pl-1.5 border-l border-[var(--border)]" role="group" aria-label="Xuất và nhập thiết kế">
+          <button onClick={() => exportImage('png')} className="studio-button"><Download size={14} />PNG</button>
+          <button onClick={() => exportImage('jpeg')} className="studio-button">JPG</button>
+          <button onClick={() => exportImage('webp')} className="studio-button">WebP</button>
+          <button onClick={exportSvg} className="studio-button">SVG</button>
+          <button onClick={exportJson} className="studio-button">JSON</button>
+          <input ref={importInputRef} type="file" accept="application/json,.json" onChange={importJson} className="hidden" aria-label="Chọn JSON để nhập" />
+          <button onClick={() => importInputRef.current?.click()} className="studio-button">Nhập JSON</button>
+        </div>
       </div>
 
       {exportError && (
@@ -529,10 +531,10 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
       {importError && <p role="alert" className="shrink-0 text-xs text-amber-600 dark:text-amber-300 px-1">{importError}</p>}
       {pendingImport && <div role="status" className="shrink-0 flex flex-wrap items-center gap-2 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-2 text-xs"><span>Sẵn sàng nhập “{pendingImport.name}” · {pendingImport.width} × {pendingImport.height} · {pendingImport.layers.length} layer. Thiết kế hiện tại chưa thay đổi.</span><button onClick={() => { commit(pendingImport); setPendingImport(null); }} className="studio-button">Áp dụng JSON</button><button onClick={() => setPendingImport(null)} className="studio-button">Hủy</button></div>}
 
-      {/* 2. 3-Column Workspace Grid */}
-      <div className="flex-1 min-h-0 grid gap-2.5 grid-cols-1 lg:grid-cols-[190px_minmax(0,1fr)_310px] xl:grid-cols-[210px_minmax(0,1fr)_330px] overflow-hidden">
+      {/* 2. 3-Column Workspace Grid (Canvas first & scrollable on <=1023px, 3-col 1-page fit on desktop) */}
+      <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden grid gap-2.5 grid-cols-1 lg:grid-cols-[190px_minmax(0,1fr)_310px] xl:grid-cols-[210px_minmax(0,1fr)_330px] admin-content-scrollbar">
         {/* Left Aside: Toolbox */}
-        <aside className="h-full min-h-0 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-3 space-y-2 text-xs overflow-y-auto admin-content-scrollbar flex flex-col justify-start">
+        <aside className="order-2 lg:order-1 lg:h-full min-h-0 rounded-[6px] border border-[var(--border)] bg-[var(--bg-card)] p-3 space-y-2 text-xs lg:overflow-y-auto admin-content-scrollbar flex flex-col justify-start">
           <p className="studio-label">Thêm vào thiết kế</p>
           <button onClick={() => addLayer('text')} className="studio-tool"><Type size={14} />Văn bản</button>
           <button onClick={() => addLayer('shape')} className="studio-tool"><Plus size={14} />Hình khối</button>
@@ -619,7 +621,7 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
 
         {/* Center Section: Canvas Viewport */}
         <section
-          className="h-full min-h-0 min-w-0 rounded-xl border border-[var(--border)] bg-[#e8e6e1] dark:bg-[#242522] overflow-auto p-4 flex items-center justify-center relative admin-content-scrollbar"
+          className="order-1 lg:order-2 min-h-[380px] sm:min-h-[460px] lg:min-h-0 lg:h-full min-w-0 rounded-[6px] border border-[var(--border)] bg-[#e8e6e1] dark:bg-[#242522] overflow-auto p-4 flex items-center justify-center relative admin-content-scrollbar"
           style={{ backgroundImage: 'radial-gradient(rgba(0,0,0,.12) 1px, transparent 1px)', backgroundSize: '16px 16px' }}
         >
           <div className="shadow-2xl my-auto transition-transform duration-150" style={{ width: width * zoom, maxWidth: '100%' }}>
@@ -656,7 +658,7 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
         </section>
 
         {/* Right Aside: Layers & Inspector & AI */}
-        <aside className="h-full min-h-0 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] flex flex-col overflow-hidden shadow-xs">
+        <aside className="order-3 lg:h-full min-h-0 rounded-[6px] border border-[var(--border)] bg-[var(--bg-card)] flex flex-col overflow-hidden">
           {/* Layers Header */}
           <div className="shrink-0 p-2.5 px-3 border-b border-[var(--border)] flex items-center justify-between bg-[var(--surface)]/40">
             <p className="studio-label flex items-center gap-1.5"><Layers size={14} />Layers ({design.layers.length})</p>

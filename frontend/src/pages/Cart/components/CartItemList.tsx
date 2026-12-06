@@ -24,10 +24,10 @@ export const CartItemList: React.FC<CartItemListProps> = ({
           className="py-6 first:pt-0 flex flex-col sm:flex-row gap-6 items-start sm:items-center justify-between"
         >
           {/* Thumbnail & Title */}
-          <div className="flex gap-4 items-center min-w-0">
+          <div className="flex gap-4 items-center w-full min-w-0 flex-1">
             <Link
               to={`/products/${item.productSlug}`}
-              className="w-24 h-32 rounded-xl overflow-hidden bg-[var(--bg-alt)] border border-[var(--border)] flex-shrink-0"
+              className="w-24 aspect-[3/4] rounded-[2px] overflow-hidden bg-[var(--bg-alt)] border border-[var(--border)] flex-shrink-0"
             >
               <AtelierImage
                 src={item.image}
@@ -36,10 +36,10 @@ export const CartItemList: React.FC<CartItemListProps> = ({
               />
             </Link>
 
-            <div className="space-y-1">
+            <div className="space-y-1.5 min-w-0 flex-1">
               <Link
                 to={`/products/${item.productSlug}`}
-                className="font-display text-lg sm:text-xl text-[var(--text)] hover:text-[var(--accent)] transition-colors"
+                className="font-serif text-lg sm:text-xl text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors block break-words line-clamp-2"
               >
                 {item.name}
               </Link>
@@ -63,8 +63,9 @@ export const CartItemList: React.FC<CartItemListProps> = ({
           {/* Controls: Quantity, Line Price & Remove */}
           <div className="flex items-center justify-between sm:justify-end gap-6 w-full sm:w-auto">
             {/* Quantity Stepper */}
-            <div className="flex items-center border border-[var(--border)] rounded-lg bg-[var(--bg-alt)]">
+            <div className="flex items-center border border-[var(--border)] rounded-[2px] bg-[var(--bg-card)]">
               <button
+                type="button"
                 onClick={() =>
                   onUpdateQuantity(
                     item.productId,
@@ -73,13 +74,14 @@ export const CartItemList: React.FC<CartItemListProps> = ({
                     item.quantity - 1
                   )
                 }
-                className="p-2 text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
+                className="min-w-[36px] min-h-[36px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
                 aria-label="Giảm số lượng"
               >
                 <Minus className="w-3.5 h-3.5" />
               </button>
-              <span className="px-3 text-xs font-mono text-[var(--text)]">{item.quantity}</span>
+              <span className="px-3 text-xs font-mono av-num-tabular text-[var(--text-primary)]">{item.quantity}</span>
               <button
+                type="button"
                 onClick={() =>
                   onUpdateQuantity(
                     item.productId,
@@ -88,7 +90,7 @@ export const CartItemList: React.FC<CartItemListProps> = ({
                     item.quantity + 1
                   )
                 }
-                className="p-2 text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
+                className="min-w-[36px] min-h-[36px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
                 aria-label="Tăng số lượng"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -97,11 +99,11 @@ export const CartItemList: React.FC<CartItemListProps> = ({
 
             {/* Line Price in VND */}
             <div className="text-right min-w-[120px] hidden sm:block">
-              <span className="font-mono text-base text-[var(--accent)] font-semibold">
+              <span className="font-mono av-num-tabular text-base text-[var(--text-primary)] font-semibold">
                 {formatCurrency(item.price * item.quantity)}
               </span>
               {item.quantity > 1 && (
-                <span className="block text-[11px] text-[var(--text-muted)] font-mono">
+                <span className="block text-[11px] text-[var(--text-muted)] font-mono av-num-tabular">
                   {formatCurrency(item.price)} / chiếc
                 </span>
               )}
@@ -109,8 +111,9 @@ export const CartItemList: React.FC<CartItemListProps> = ({
 
             {/* Remove Action */}
             <button
+              type="button"
               onClick={() => onRemoveItem(item.productId, item.selectedColor, item.selectedSize)}
-              className="text-[var(--text-muted)] hover:text-red-500 p-2 transition-colors rounded-lg hover:bg-[var(--bg-alt)]"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--status-error)] transition-colors rounded-[2px] hover:bg-[var(--bg-alt)] cursor-pointer"
               aria-label="Xóa sản phẩm khỏi túi"
             >
               <Trash2 className="w-4 h-4" />

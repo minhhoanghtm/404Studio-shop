@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Save, ArrowLeft, Plus, Image as ImageIcon, Tag, CheckCircle2, AlertCircle } from 'lucide-react';
 import { AdminProductFormValues, CategoryOption, ProductVariantItem } from '../../AdminProducts/types';
 import { VariantTable } from './VariantTable';
+import { SearchableProductSelect } from './SearchableProductSelect';
 import { categoriesApi } from '@/shared/api';
 import { formatCurrency } from '@/shared/utils/formatters';
 import { StatusToggle } from '@/shared/components';
@@ -32,17 +33,27 @@ export const ProductForm: React.FC<ProductFormProps> = ({
   const [weight, setWeight] = useState(initialValues?.weight || 0.5);
   const [isActive, setIsActive] = useState(initialValues?.is_active ?? true);
   const [isFeatured, setIsFeatured] = useState(initialValues?.is_featured ?? false);
+  const [sizeChartId, setSizeChartId] = useState(initialValues?.sizeChartId || '');
+  const [sizeCharts, setSizeCharts] = useState<Array<{ _id: string; code: string; name: string }>>([]);
+  const [fitDescription, setFitDescription] = useState(initialValues?.fitDescription || '');
+  const [material, setMaterial] = useState(initialValues?.material || '');
+  const [composition, setComposition] = useState(initialValues?.composition || '');
+  const [origin, setOrigin] = useState(initialValues?.origin || '');
+  const [craftDetailsText, setCraftDetailsText] = useState((initialValues?.craftDetails || []).join('\n'));
+  const [careInstructionsText, setCareInstructionsText] = useState((initialValues?.careInstructions || []).join('\n'));
+  const [returnPolicy, setReturnPolicy] = useState(initialValues?.returnPolicy || '');
+  const [sizeGuideTip, setSizeGuideTip] = useState(initialValues?.sizeGuideTip || '');
 
   // Images
   const [displayProduct, setDisplayProduct] = useState<string[]>(
     initialValues?.displayProduct && initialValues.displayProduct.length > 0
       ? initialValues.displayProduct
-      : ['https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=800&q=80']
+      : []
   );
   const [imageItems, setImageItems] = useState<ManagedImageItem[]>(() =>
     (initialValues?.displayProduct && initialValues.displayProduct.length > 0
       ? initialValues.displayProduct
-      : ['https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=800&q=80']
+      : []
     ).map((url) => ({ url, focalPoint: { x: 50, y: 50 } }))
   );
   const [newImageUrl, setNewImageUrl] = useState('');
@@ -53,36 +64,24 @@ export const ProductForm: React.FC<ProductFormProps> = ({
   };
 
   // Variants & Inventory
-  const [variants, setVariants] = useState<ProductVariantItem[]>(
-    initialValues?.variants || [
-      {
-        color: 'Đen (Noir)',
-        size: 'S',
-        stock: 10,
-        image_url: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=600&q=80',
-        price: initialValues?.new_price || 42000000,
-      },
-      {
-        color: 'Đen (Noir)',
-        size: 'M',
-        stock: 15,
-        image_url: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=600&q=80',
-        price: initialValues?.new_price || 42000000,
-      },
-      {
-        color: 'Trắng (Ivory)',
-        size: 'M',
-        stock: 20,
-        image_url: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=600&q=80',
-        price: initialValues?.new_price || 42000000,
-      },
-    ]
-  );
+  const [variants, setVariants] = useState<ProductVariantItem[]>([]);
 
   // Categories list
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    import('@/shared/api/client').then(({ api }) => {
+      api
+        .get('/size-charts')
+        .then((res: any) => {
+          const list = res?.data ?? res ?? [];
+          if (Array.isArray(list)) setSizeCharts(list);
+        })
+        .catch(() => {});
+    });
+  }, []);
 
   // The edit page fetches asynchronously; keep local fields aligned if its source changes.
   useEffect(() => {
@@ -95,20 +94,42 @@ export const ProductForm: React.FC<ProductFormProps> = ({
     setWeight(initialValues.weight ?? 0.5);
     setIsActive(initialValues.is_active ?? true);
     setIsFeatured(initialValues.is_featured ?? false);
-    if (initialValues.displayProduct?.length) setDisplayProduct(initialValues.displayProduct);
-    if (initialValues.variants) setVariants(initialValues.variants);
+    setSizeChartId(initialValues.sizeChartId || '');
+    setFitDescription(initialValues.fitDescription || '');
+    setMaterial(initialValues.material || '');
+    setComposition(initialValues.composition || '');
+    setOrigin(initialValues.origin || '');
+    setCraftDetailsText((initialValues.craftDetails || []).join('\n'));
+    setCareInstructionsText((initialValues.careInstructions || []).join('\n'));
+    setReturnPolicy(initialValues.returnPolicy || '');
+    setSizeGuideTip(initialValues.sizeGuideTip || '');
+    const nextDisplayProduct = initialValues.displayProduct || [];
+    setDisplayProduct(nextDisplayProduct);
+    setImageItems(nextDisplayProduct.map((url) => ({ url, focalPoint: { x: 50, y: 50 } })));
+    if (initialValues.variants) {
+      const grouped = new Map<string, ProductVariantItem>();
+      for (const variant of initialValues.variants) {
+        const key = variant.color.trim().toLowerCase();
+        const size = { rowId: crypto.randomUUID(), size: variant.size, stock: variant.stock, sku: variant.sku };
+        const urls = variant.imageUrls ?? (variant.image_url ? [variant.image_url] : []);
+        const existing = grouped.get(key);
+        if (existing) {
+          existing.sizes?.push(size);
+          existing.imageUrls = [...new Set([...existing.imageUrls ?? [], ...urls])];
+          if (existing.price !== variant.price) existing.requiresSharedPrice = true;
+        } else {
+          grouped.set(key, { ...variant, formRowId: crypto.randomUUID(), sizes: [size], imageUrls: urls });
+        }
+      }
+      setVariants([...grouped.values()]);
+    }
   }, [initialValues]);
 
   // Compute Total Stock automatically: TotalStock = SUM(VariantStock)
   const totalStock = variants.length > 0
-    ? variants.reduce((sum, v) => sum + (Number(v.stock) || 0), 0)
+    ? variants.reduce((sum, v) => sum + (v.sizes?.reduce((total, size) => total + size.stock, 0) ?? v.stock), 0)
     : Number(initialValues?.stock) || 0;
 
-  const categoryName = categories.find((category) => (category._id || category.id) === categoryId)?.name?.toLowerCase() || '';
-  const categorySizes = categoryName.includes('giày') ? ['36', '37', '38', '39', '40', '41', '42', '43', '44', '45']
-    : categoryName.includes('jean') || categoryName.includes('kaki') ? ['28', '29', '30', '31', '32', '33', '34', '35', '36']
-    : categoryName.includes('phụ kiện') || categoryName.includes('accessor') ? ['Free Size']
-    : ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 
   // Load real categories from backend
   useEffect(() => {
@@ -181,13 +202,34 @@ export const ProductForm: React.FC<ProductFormProps> = ({
     }
 
     // Validate variants
+    if (!isEdit && variants.length === 0) {
+      setErrorMessage('Vui lòng thêm ít nhất một biến thể trước khi lưu sản phẩm mới.');
+      return;
+    }
     if (variants.length > 0) {
       for (const v of variants) {
         if (!v.color.trim()) {
           setErrorMessage('Tất cả các biến thể phải có thông tin màu sắc.');
           return;
         }
-        if (v.stock < 0 || isNaN(v.stock)) {
+        const sizes = v.sizes ?? [];
+        if (!sizes.length || sizes.some((entry) => !entry.size.trim())) {
+          setErrorMessage(`Vui lòng nhập ít nhất một kích cỡ hợp lệ cho mẫu ${v.color}.`);
+          return;
+        }
+        if (new Set(sizes.map((entry) => entry.size.trim().toUpperCase())).size !== sizes.length) {
+          setErrorMessage(`Mẫu ${v.color} có kích cỡ bị trùng.`);
+          return;
+        }
+        if (v.requiresSharedPrice) {
+          setErrorMessage(`Các kích cỡ cũ của mẫu ${v.color} có đơn giá khác nhau. Vui lòng nhập đơn giá chung.`);
+          return;
+        }
+        if (v.price != null && (!Number.isFinite(v.price) || v.price < 0 || v.price >= oldPrice)) {
+          setErrorMessage(`Đơn giá của mẫu ${v.color} phải từ 0 và thấp hơn giá niêm yết gốc.`);
+          return;
+        }
+        if (sizes.some((entry) => !Number.isInteger(entry.stock) || entry.stock < 0 || entry.stock > 1_000_000)) {
           setErrorMessage(`Số lượng tồn kho của biến thể ${v.color} không hợp lệ.`);
           return;
         }
@@ -196,9 +238,9 @@ export const ProductForm: React.FC<ProductFormProps> = ({
       // Check duplicate color + size
       const pairSet = new Set<string>();
       for (const v of variants) {
-        const key = `${v.color.trim().toLowerCase()}_${v.size.trim().toLowerCase()}`;
+        const key = v.color.trim().toLowerCase();
         if (pairSet.has(key)) {
-          setErrorMessage(`Tổ hợp Màu "${v.color}" và Cỡ "${v.size}" bị trùng lặp. Mỗi biến thể phải là một tổ hợp duy nhất.`);
+          setErrorMessage(`Mẫu "${v.color}" bị trùng.`);
           return;
         }
         pairSet.add(key);
@@ -206,11 +248,11 @@ export const ProductForm: React.FC<ProductFormProps> = ({
     }
 
     // Prepare payload conforming 100% to backend schema
-    const primaryImage = displayProduct[0] || 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=800&q=80';
+    const primaryImage = displayProduct[0] || '';
     const sanitizedVariants = variants.map((v) => ({
       ...v,
       stock: Math.max(0, Math.floor(v.stock)),
-      image_url: v.image_url || primaryImage,
+      image_url: v.imageUrls ? (v.imageUrls[0] ?? '') : v.image_url || primaryImage,
     }));
 
     const formValues: AdminProductFormValues = {
@@ -229,6 +271,21 @@ export const ProductForm: React.FC<ProductFormProps> = ({
       is_featured: isFeatured,
       displayProduct,
       variants: sanitizedVariants,
+      sizeChartId: sizeChartId || undefined,
+      fitDescription: fitDescription.trim() || undefined,
+      material: material.trim() || undefined,
+      composition: composition.trim() || undefined,
+      origin: origin.trim() || undefined,
+      craftDetails: craftDetailsText
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+      careInstructions: careInstructionsText
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+      returnPolicy: returnPolicy.trim() || undefined,
+      sizeGuideTip: sizeGuideTip.trim() || undefined,
     };
 
     try {
@@ -305,21 +362,19 @@ export const ProductForm: React.FC<ProductFormProps> = ({
 
           {/* Category Dropdown */}
           <div className="space-y-1.5">
-            <label className="text-xs text-platinum-light font-medium block">
+            <label id="product-category-label" htmlFor="product-category" className="text-xs text-platinum-light font-medium block">
               Danh Mục Phân Loại <span className="text-red-400">*</span>
             </label>
-            <select
+            <SearchableProductSelect
+              id="product-category"
               value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
+              onChange={setCategoryId}
               disabled={categoriesLoading}
-              className="w-full px-3 py-2.5 text-xs bg-noir-950 border border-white/10 rounded-sm text-white focus:border-champagne focus:outline-none"
-            >
-              {categories.map((cat) => (
-                <option key={cat._id || cat.id} value={cat._id || cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
+              options={categories.flatMap((cat) => {
+                const value = cat._id || cat.id;
+                return value ? [{ value, label: cat.name }] : [];
+              })}
+            />
           </div>
 
           {/* Pricing: Old Price (MSRP) & New Price (Selling) */}
@@ -461,14 +516,114 @@ export const ProductForm: React.FC<ProductFormProps> = ({
         </div>
       </div>
 
+      {/* Detail Content & Size Chart Section */}
+      <div className="p-6 bg-noir-900 border border-white/10 rounded-sm space-y-4">
+        <div className="flex items-center gap-2 pb-3 border-b border-white/10">
+          <Tag className="w-4 h-4 text-champagne" />
+          <h3 className="text-xs uppercase tracking-wider text-white font-semibold">
+            3. Thông Tin Chế Tác, Chất Liệu &amp; Bảng Size
+          </h3>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <label className="space-y-1">
+            <span className="text-[10px] uppercase font-mono text-platinum-dark">Mã sản phẩm (code)</span>
+            <input
+              type="text"
+              value={initialValues?.code ?? ''}
+              readOnly
+              placeholder="Tự tạo khi lưu"
+              className="w-full px-3 py-2 bg-noir-950 border border-white/10 rounded-sm text-white"
+            />
+          </label>
+          <div className="space-y-1">
+            <label id="product-size-chart-label" htmlFor="product-size-chart" className="text-[10px] uppercase font-mono text-platinum-dark">Bảng size</label>
+            <SearchableProductSelect
+              id="product-size-chart"
+              value={sizeChartId}
+              onChange={setSizeChartId}
+              options={[
+                { value: '', label: 'Mặc định' },
+                ...sizeCharts.map((chart) => ({ value: chart._id, label: `${chart.code} — ${chart.name}` })),
+              ]}
+            />
+          </div>
+          <label className="space-y-1">
+            <span className="text-[10px] uppercase font-mono text-platinum-dark">Xuất xứ</span>
+            <input
+              type="text"
+              value={origin}
+              onChange={(e) => setOrigin(e.target.value)}
+              placeholder="VD: Việt Nam / Paris Atelier"
+              className="w-full px-3 py-2 bg-noir-950 border border-white/10 rounded-sm text-white"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="text-[10px] uppercase font-mono text-platinum-dark">Chất liệu chính</span>
+            <input
+              type="text"
+              value={material}
+              onChange={(e) => setMaterial(e.target.value)}
+              placeholder="VD: Len Cashmere"
+              className="w-full px-3 py-2 bg-noir-950 border border-white/10 rounded-sm text-white"
+            />
+          </label>
+          <label className="space-y-1 md:col-span-2">
+            <span className="text-[10px] uppercase font-mono text-platinum-dark">Thành phần chi tiết</span>
+            <input
+              type="text"
+              value={composition}
+              onChange={(e) => setComposition(e.target.value)}
+              placeholder="VD: 80% Wool, 20% Silk"
+              className="w-full px-3 py-2 bg-noir-950 border border-white/10 rounded-sm text-white"
+            />
+          </label>
+          <label className="space-y-1 md:col-span-3">
+            <span className="text-[10px] uppercase font-mono text-platinum-dark">Mô tả phom dáng (fitDescription)</span>
+            <input
+              type="text"
+              value={fitDescription}
+              onChange={(e) => setFitDescription(e.target.value)}
+              placeholder="Phom dáng suông nhẹ, tôn vai..."
+              className="w-full px-3 py-2 bg-noir-950 border border-white/10 rounded-sm text-white"
+            />
+          </label>
+          <label className="space-y-1 md:col-span-1">
+            <span className="text-[10px] uppercase font-mono text-platinum-dark">Chi tiết chế tác (mỗi dòng 1 ý)</span>
+            <textarea
+              rows={3}
+              value={craftDetailsText}
+              onChange={(e) => setCraftDetailsText(e.target.value)}
+              className="w-full px-3 py-2 bg-noir-950 border border-white/10 rounded-sm text-white"
+            />
+          </label>
+          <label className="space-y-1 md:col-span-1">
+            <span className="text-[10px] uppercase font-mono text-platinum-dark">Hướng dẫn bảo quản (mỗi dòng 1 ý)</span>
+            <textarea
+              rows={3}
+              value={careInstructionsText}
+              onChange={(e) => setCareInstructionsText(e.target.value)}
+              className="w-full px-3 py-2 bg-noir-950 border border-white/10 rounded-sm text-white"
+            />
+          </label>
+          <label className="space-y-1 md:col-span-1">
+            <span className="text-[10px] uppercase font-mono text-platinum-dark">Gợi ý chọn size / Đổi trả riêng</span>
+            <textarea
+              rows={3}
+              value={sizeGuideTip}
+              onChange={(e) => setSizeGuideTip(e.target.value)}
+              placeholder="Gợi ý chọn size..."
+              className="w-full px-3 py-2 bg-noir-950 border border-white/10 rounded-sm text-white"
+            />
+          </label>
+        </div>
+      </div>
+
       {/* Multi-Variant & Inventory Management Section */}
       <VariantTable
         variants={variants}
         onChange={setVariants}
         basePrice={newPrice}
         productSlug={initialValues?.slug || name}
-        allowedSizes={categorySizes}
-        defaultImageUrl={displayProduct[0]}
       />
 
       {/* Total Stock Summary & Final Confirmation Card */}

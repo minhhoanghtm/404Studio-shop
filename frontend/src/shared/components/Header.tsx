@@ -23,6 +23,7 @@ import { useWishlistStore } from '../stores/useWishlistStore';
 import { useThemeStore } from '../stores/useThemeStore';
 import { useAuth } from '../hooks/useAuth';
 import { useToastStore } from '../stores/useToastStore';
+import { useWebsiteSettingsStore } from '../stores/useWebsiteSettingsStore';
 import { useModal, ModalPortal } from '../context/ModalContext';
 import { Z_INDEX } from '../config/zIndex';
 import { productsApi } from '../api';
@@ -239,6 +240,7 @@ export const Header: React.FC = () => {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const headerWrapperRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const mobileCloseButtonRef = useRef<HTMLButtonElement>(null);
   const closeTimerRef = useRef<number | null>(null);
 
   const location = useLocation();
@@ -254,14 +256,41 @@ export const Header: React.FC = () => {
   const { theme, toggleTheme } = useThemeStore();
   const { currency, language, setCurrency, setLanguage } = useLocaleCurrencyStore();
   const { trackSearch } = useBehaviorTracking();
+  const brandName = (useWebsiteSettingsStore((state) => state.siteName) || 'ATELIER VÉRITÉ').toUpperCase();
 
   const isHome = location.pathname === '/';
 
-  const { contentZIndex: mobileZIndex } = useModal({
+  const { contentZIndex: mobileZIndex, isTop: isMobileMenuTop } = useModal({
     id: 'header-mobile-menu',
     isOpen: mobileOpen,
     onClose: () => setMobileOpen(false),
   });
+
+  useEffect(() => {
+    if (!mobileOpen || !isMobileMenuTop) return;
+    const frame = window.requestAnimationFrame(() => {
+      mobileCloseButtonRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [mobileOpen, isMobileMenuTop]);
+
+  const handleMobileMenuKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Tab' || !isMobileMenuTop) return;
+    const controls = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>('a[href], button, select, [tabindex]')
+    ).filter((element) => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0);
+    const first = controls[0];
+    const last = controls.at(-1);
+    if (!first || !last) return;
+
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
 
   useEffect(() => {
     const update = () => setScrolled(window.scrollY > 80);
@@ -432,9 +461,9 @@ export const Header: React.FC = () => {
             className={`justify-self-start font-serif tracking-[0.14em] text-lg sm:text-[21px] leading-none whitespace-nowrap transition-colors ${
               isSolid ? 'text-[var(--text-primary)]' : 'text-[#FAF8F3]'
             }`}
-            aria-label="Trang chủ Atelier Vérité"
+            aria-label={`Trang chủ ${brandName}`}
           >
-            ATELIER VÉRITÉ
+            {brandName}
           </Link>
 
           {/* Desktop 6-Item Main Navigation + Mega Menu Trigger */}
@@ -662,7 +691,7 @@ export const Header: React.FC = () => {
               onClick={() => setMobileOpen(true)}
               aria-label="Mở bảng điều hướng"
               aria-expanded={mobileOpen}
-              className={`lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-[4px] transition-colors cursor-pointer ${navToneClass}`}
+              className={`lg:hidden min-w-[44px] min-h-[44px] mr-0.5 inline-flex items-center justify-center rounded-[2px] transition-colors cursor-pointer ${navToneClass}`}
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -851,6 +880,7 @@ export const Header: React.FC = () => {
             role="dialog"
             aria-modal="true"
             aria-label="Menu điều hướng"
+            onKeyDown={handleMobileMenuKeyDown}
             style={{ zIndex: mobileZIndex + 1 }}
             className="fixed top-0 bottom-0 left-0 w-[min(88vw,380px)] bg-[var(--bg-page)] text-[var(--text-primary)] border-r border-[var(--border)] shadow-2xl flex flex-col animate-[drawerSlideLeft_300ms_cubic-bezier(0.22,1,0.36,1)_forwards]"
           >
@@ -860,9 +890,10 @@ export const Header: React.FC = () => {
                 onClick={() => setMobileOpen(false)}
                 className="font-serif tracking-[0.12em] text-base text-[var(--text-primary)]"
               >
-                ATELIER VÉRITÉ
+                {brandName}
               </Link>
               <button
+                ref={mobileCloseButtonRef}
                 type="button"
                 onClick={() => setMobileOpen(false)}
                 aria-label="Đóng menu"

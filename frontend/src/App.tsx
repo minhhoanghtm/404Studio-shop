@@ -1,9 +1,10 @@
-﻿import React, { Suspense, lazy, useState, useEffect } from 'react';
+﻿import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import { BrowserRouter, Routes, Route, Outlet, Navigate, useLocation } from 'react-router-dom';
 import { AnnouncementBar } from './shared/components/AnnouncementBar';
 import { Header } from './shared/components/Header';
 import { ToastContainer } from './shared/components/ToastContainer';
 import { ScrollToTop } from './shared/components/ScrollToTop';
+import { RouteMetaUpdater } from './shared/seo/RouteMetaUpdater';
 const Footer = lazy(() =>
   import('./shared/components/Footer').then((m) => ({ default: m.Footer }))
 );
@@ -75,38 +76,38 @@ const SalePage = lazy(() => import('./pages/Vouchers/SalePage').then(m => ({ def
 const LookbooksPage = lazy(() => import('./pages/Lookbooks').then(m => ({ default: m.LookbooksPage })));
 const CreateReviewPage = lazy(() => import('./pages/Reviews').then(m => ({ default: m.CreateReviewPage })));
 
-// User Account & Auth Pages
+// Admin Portal Pages (direct module paths enable per-route chunk splitting instead of a monolithic barrel chunk)
 import { AdminShell } from './pages/Admin/AdminLayout';
 const AuthLayout = lazy(() => import('./shared/layouts/AuthLayout').then(m => ({ default: m.AuthLayout })));
 const LoginPage = lazy(() => import('./pages/Auth').then(m => ({ default: m.LoginPage })));
 const RegisterPage = lazy(() => import('./pages/Auth').then(m => ({ default: m.RegisterPage })));
 const ForgotPasswordPage = lazy(() => import('./pages/Auth').then(m => ({ default: m.ForgotPasswordPage })));
 const ResetPasswordTokenPage = lazy(() => import('./pages/Auth').then(m => ({ default: m.ResetPasswordTokenPage })));
-const AccountDashboardPage = lazy(() => import('./pages/Account').then(m => ({ default: m.AccountDashboardPage })));
-const AccountOrdersPage = lazy(() => import('./pages/Account').then(m => ({ default: m.AccountOrdersPage })));
-const AccountOrderDetailPage = lazy(() => import('./pages/Account').then(m => ({ default: m.AccountOrderDetailPage })));
-const AccountAddressesPage = lazy(() => import('./pages/Account').then(m => ({ default: m.AccountAddressesPage })));
-const AccountSettingsPage = lazy(() => import('./pages/Account').then(m => ({ default: m.AccountSettingsPage })));
-const MyCouponsPage = lazy(() => import('./pages/Account').then(m => ({ default: m.MyCouponsPage })));
-const AccountLoyaltyPage = lazy(() => import('./pages/Account').then(m => ({ default: m.AccountLoyaltyPage })));
+const AccountDashboardPage = lazy(() => import('./pages/Account/AccountDashboardPage').then(m => ({ default: m.AccountDashboardPage })));
+const AccountOrdersPage = lazy(() => import('./pages/Account/AccountOrdersPage').then(m => ({ default: m.AccountOrdersPage })));
+const AccountOrderDetailPage = lazy(() => import('./pages/Account/AccountOrderDetailPage').then(m => ({ default: m.AccountOrderDetailPage })));
+const AccountAddressesPage = lazy(() => import('./pages/Account/AccountAddressesPage').then(m => ({ default: m.AccountAddressesPage })));
+const AccountSettingsPage = lazy(() => import('./pages/Account/AccountSettingsPage').then(m => ({ default: m.AccountSettingsPage })));
+const MyCouponsPage = lazy(() => import('./pages/Account/MyCouponsPage').then(m => ({ default: m.MyCouponsPage })));
+const AccountLoyaltyPage = lazy(() => import('./pages/Account/AccountLoyaltyPage').then(m => ({ default: m.AccountLoyaltyPage })));
 
-// Admin Portal Pages
-const AdminDashboardPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminDashboardPage })));
+const AdminDashboardPage = lazy(() => import('./pages/Admin/AdminDashboardPage').then(m => ({ default: m.AdminDashboardPage })));
 const AdminProductsPage = lazy(() => import('./pages/AdminProducts').then(m => ({ default: m.AdminProductsPage })));
 const AdminProductCreatePage = lazy(() => import('./pages/AdminProductCreate').then(m => ({ default: m.AdminProductCreatePage })));
 const AdminProductEditPage = lazy(() => import('./pages/AdminProductEdit').then(m => ({ default: m.AdminProductEditPage })));
-const AdminCategoriesPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminCategoriesPage })));
-const AdminOrdersPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminOrdersPage })));
-const AdminCustomersPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminCustomersPage })));
-const AdminCouponsPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminCouponsPage })));
-const AdminSettingsPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminSettingsPage })));
-const AdminChatPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminChatPage })));
-const AdminLoyaltyPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminLoyaltyPage })));
-const AdminLoyaltyCustomersPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminLoyaltyCustomersPage })));
-const AdminLoyaltyTransactionsPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminLoyaltyTransactionsPage })));
-const AdminLoyaltySettingsPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminLoyaltySettingsPage })));
-const AdminAiWorkspacePage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminAiWorkspacePage })));
-const AdminReviewsPage = lazy(() => import('./pages/Admin').then(m => ({ default: m.AdminReviewsPage })));
+const AdminCategoriesPage = lazy(() => import('./pages/Admin/AdminCategoriesPage').then(m => ({ default: m.AdminCategoriesPage })));
+const AdminSizeChartsPage = lazy(() => import('./pages/Admin/AdminSizeChartsPage').then(m => ({ default: m.AdminSizeChartsPage })));
+const AdminOrdersPage = lazy(() => import('./pages/Admin/AdminOrdersPage').then(m => ({ default: m.AdminOrdersPage })));
+const AdminCustomersPage = lazy(() => import('./pages/Admin/AdminCustomersPage').then(m => ({ default: m.AdminCustomersPage })));
+const AdminCouponsPage = lazy(() => import('./pages/Admin/AdminCouponsPage').then(m => ({ default: m.AdminCouponsPage })));
+const AdminSettingsPage = lazy(() => import('./pages/Admin/AdminSettingsPage').then(m => ({ default: m.AdminSettingsPage })));
+const AdminChatPage = lazy(() => import('./pages/Admin/AdminChatPage').then(m => ({ default: m.AdminChatPage })));
+const AdminLoyaltyPage = lazy(() => import('./pages/Admin/AdminLoyaltyPage').then(m => ({ default: m.AdminLoyaltyPage })));
+const AdminLoyaltyCustomersPage = lazy(() => import('./pages/Admin/AdminLoyaltyCustomersPage').then(m => ({ default: m.AdminLoyaltyCustomersPage })));
+const AdminLoyaltyTransactionsPage = lazy(() => import('./pages/Admin/AdminLoyaltyTransactionsPage').then(m => ({ default: m.AdminLoyaltyTransactionsPage })));
+const AdminLoyaltySettingsPage = lazy(() => import('./pages/Admin/AdminLoyaltySettingsPage').then(m => ({ default: m.AdminLoyaltySettingsPage })));
+const AdminAiWorkspacePage = lazy(() => import('./pages/Admin/AdminAiWorkspacePage').then(m => ({ default: m.AdminAiWorkspacePage })));
+const AdminReviewsPage = lazy(() => import('./pages/Admin/AdminReviewsPage').then(m => ({ default: m.AdminReviewsPage })));
 
 // Admin Enterprise Policy Management Pages
 const AdminPoliciesPage = lazy(() => import('./pages/AdminPolicies').then(m => ({ default: m.AdminPoliciesPage })));
@@ -185,11 +186,39 @@ const RootLayout: React.FC = () => {
   const location = useLocation();
   const isHomeRoute = location.pathname === '/';
   const isProductDetailRoute = /^\/products\/[^/]+\/?$/.test(location.pathname);
+  const isCheckoutRoute = location.pathname.startsWith('/checkout');
+  const isCartOrAccountRoute =
+    location.pathname.startsWith('/cart') || location.pathname.startsWith('/account') || location.pathname.startsWith('/orders');
   const isCartDrawerOpen = useCartStore((s) => s.isDrawerOpen);
   const isSearchOpen = useSearchStore((s) => s.isOpen);
   const validateCartWithBackend = useCartStore((s) => s.validateCartWithBackend);
   const refreshWishlist = useWishlistStore((s) => s.refreshWishlist);
   const isHeaderVisible = useHeaderScroll();
+  const chromeRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const el = chromeRef.current;
+    const sync = () => {
+      root.setAttribute('data-header-hidden', isHeaderVisible ? 'false' : 'true');
+      const h = el ? Math.round(el.getBoundingClientRect().height) : 108;
+      root.style.setProperty('--header-visible-h', isHeaderVisible ? `${h}px` : '0px');
+    };
+    sync();
+    if (!el || typeof ResizeObserver === 'undefined') {
+      return () => {
+        root.removeAttribute('data-header-hidden');
+        root.style.removeProperty('--header-visible-h');
+      };
+    }
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.removeAttribute('data-header-hidden');
+      root.style.removeProperty('--header-visible-h');
+    };
+  }, [isHeaderVisible]);
 
   const { maintenanceMode } = useWebsiteSettingsStore();
   const { user, isAuthenticated } = useAuthStore();
@@ -258,6 +287,12 @@ const RootLayout: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--text)] selection:bg-[var(--accent)]/30 selection:text-[var(--text)] relative transition-colors duration-300">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[2000] focus:px-4 focus:py-2.5 focus:bg-[var(--inverse-bg)] focus:text-[var(--inverse-text)] focus:border focus:border-[var(--accent)] focus:font-mono focus:text-xs focus:uppercase focus:tracking-widest focus:rounded-[2px]"
+      >
+        Chuyển tới nội dung chính
+      </a>
       {/* Admin Notice Banner when maintenance is active */}
       {maintenanceMode && isAdmin && (
         <div className="bg-amber-600 dark:bg-amber-700 text-white px-4 py-2 text-xs font-mono flex flex-wrap items-center justify-between gap-2 shadow-md z-[9999] relative">
@@ -278,11 +313,11 @@ const RootLayout: React.FC = () => {
 
       <PageTransitionCurtain />
 
-      <div className={`site-chrome ${isHeaderVisible ? 'site-chrome-visible' : 'site-chrome-hidden'}${isProductDetailRoute ? ' site-chrome-product-detail' : ''}`}>
+      <div ref={chromeRef} className={`site-chrome ${isHeaderVisible ? 'site-chrome-visible' : 'site-chrome-hidden'}${isProductDetailRoute ? ' site-chrome-product-detail' : ''}`}>
         <AnnouncementBar />
         <Header />
       </div>
-      <main className={`site-main flex-1 flex flex-col ${isHomeRoute ? 'site-main-home' : 'site-main-standard'}`}>
+      <main id="main-content" tabIndex={-1} className={`site-main flex-1 flex flex-col outline-none ${isHomeRoute ? 'site-main-home' : 'site-main-standard'}`}>
         <AnimatedOutlet />
       </main>
       {isFooterReady ? (
@@ -309,21 +344,23 @@ const RootLayout: React.FC = () => {
         </Suspense>
       )}
 
-      {/* Stylist AI Assistant Floating Action Button */}
-      <button
-        onClick={() => setIsAiOpen(true)}
-        style={{ zIndex: Z_INDEX.sticky }}
-        className={`fixed right-6 bottom-6 min-h-[40px] px-4 py-2.5 bg-[var(--surface)]/95 border border-[var(--border)] hover:border-[var(--accent)] text-[var(--accent)] rounded-full shadow-2xl backdrop-blur-md flex items-center gap-2 group transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[var(--accent)] ${
-          isFooterNear ? '-translate-y-20 scale-90 sm:scale-95' : 'translate-y-0'
-        }`}
-        title="Trợ lý Stylist AI Maison"
-        aria-label="Mở Trợ lý Stylist AI"
-      >
-        <Sparkles className="w-4 h-4 text-[var(--accent)] group-hover:rotate-12 transition-transform" />
-        <span className="text-xs uppercase tracking-widest font-serif font-medium hidden sm:inline-block text-[var(--text)]">
-          Stylist AI
-        </span>
-      </button>
+      {/* Stylist AI Assistant Floating Action Button (kept clear of Checkout conversion flow) */}
+      {!isCheckoutRoute && (
+        <button
+          onClick={() => setIsAiOpen(true)}
+          style={{ zIndex: Z_INDEX.sticky }}
+          className={`fixed right-4 sm:right-6 bottom-5 sm:bottom-6 min-h-[40px] px-3.5 sm:px-4 py-2 bg-[var(--bg-card)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--accent)] rounded-full shadow-[0_8px_24px_rgba(26,26,23,0.14)] flex items-center gap-2 group transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[var(--accent)] ${
+            isFooterNear ? '-translate-y-14 sm:-translate-y-16 scale-95' : 'translate-y-0'
+          }`}
+          title="Trợ lý Stylist AI Maison"
+          aria-label="Mở Trợ lý Stylist AI"
+        >
+          <Sparkles className="w-4 h-4 text-[var(--accent)] group-hover:rotate-12 transition-transform" />
+          <span className="text-xs uppercase tracking-widest font-serif font-medium hidden 2xl:inline-block text-[var(--text)]">
+            Stylist AI
+          </span>
+        </button>
+      )}
 
       {isAiOpen && (
         <Suspense fallback={null}>
@@ -359,7 +396,7 @@ const AppInitializer: React.FC<{ children: React.ReactNode }> = ({ children }) =
     };
     window.addEventListener('auth:forbidden', handleForbidden);
 
-    // Global 503 Maintenance Listener
+    // The API client emits this only for an explicit maintenance response.
     const handleMaintenance = (e: any) => {
       const detail = e.detail;
       useWebsiteSettingsStore.getState().setMaintenanceState(
@@ -562,6 +599,14 @@ const AppRoutes: React.FC = () => {
                   element={
                     <Suspense fallback={<PageLoadingFallback />}>
                       <AdminCategoriesPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="size-charts"
+                  element={
+                    <Suspense fallback={<PageLoadingFallback />}>
+                      <AdminSizeChartsPage />
                     </Suspense>
                   }
                 />
@@ -811,6 +856,7 @@ const AppRoutes: React.FC = () => {
 export function App() {
   return (
     <BrowserRouter>
+      <RouteMetaUpdater />
       <ConsentProvider>
         <ModalProvider>
           <AppInitializer>

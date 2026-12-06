@@ -88,14 +88,15 @@ export const CouponBox: React.FC<CouponBoxProps> = ({
             data-testid="cart-voucher-input"
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            placeholder={vi.cart.couponPlaceholder}
-            className="w-full pl-9 pr-3 py-2.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-lg text-xs text-[var(--text)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] outline-none font-mono uppercase"
+            placeholder="Nhập mã ưu đãi..."
+            aria-label="Mã ưu đãi giỏ hàng"
+            className="w-full min-h-[44px] pl-9 pr-3 py-2 bg-[var(--input-bg)] border border-[var(--border)] rounded-[2px] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] outline-none font-mono uppercase"
           />
         </div>
         <button
           type="submit"
           disabled={isApplying || !code.trim()}
-          className="px-5 py-2.5 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] text-xs font-semibold uppercase tracking-wider rounded-lg transition-colors disabled:opacity-50"
+          className="min-h-[44px] px-5 py-2 bg-[var(--inverse-bg)] hover:bg-[var(--accent)] text-[var(--inverse-text)] hover:text-[var(--accent-contrast)] text-xs font-mono font-semibold uppercase tracking-[0.14em] rounded-[2px] transition-colors disabled:bg-[var(--bg-alt)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border)] disabled:cursor-not-allowed cursor-pointer shrink-0"
         >
           {isApplying ? 'Đang kiểm...' : vi.cart.apply}
         </button>

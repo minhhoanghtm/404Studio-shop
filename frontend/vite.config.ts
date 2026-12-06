@@ -73,21 +73,26 @@ export default defineConfig(({ mode, command }) => {
       rollupOptions: {
         output: {
           manualChunks(id: string) {
-            if (id.includes('node_modules')) {
-              if (id.includes('lucide-react')) {
-                return 'vendor-icons';
-              }
-              if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/react-router-dom/')) {
+            const norm = id.replace(/\\/g, '/');
+            if (norm.includes('/node_modules/')) {
+              if (
+                norm.includes('/react/') ||
+                norm.includes('/react-dom/') ||
+                norm.includes('/react-router') ||
+                norm.includes('/scheduler/') ||
+                norm.includes('/use-sync-external-store/') ||
+                norm.includes('/zustand/')
+              ) {
                 return 'vendor-react';
               }
-              if (id.includes('motion')) {
+              if (norm.includes('/lucide-react/')) {
+                return 'vendor-icons';
+              }
+              if (norm.includes('/motion/') || norm.includes('/framer-motion/')) {
                 return 'vendor-motion';
               }
-              if (id.includes('socket.io-client')) {
+              if (norm.includes('/socket.io-client/') || norm.includes('/engine.io-client/')) {
                 return 'vendor-socket';
-              }
-              if (id.includes('zustand')) {
-                return 'vendor-state';
               }
             }
           },

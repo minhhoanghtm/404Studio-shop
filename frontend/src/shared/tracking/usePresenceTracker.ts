@@ -3,17 +3,13 @@ import { useLocation } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useToastStore } from '../stores/useToastStore';
+import { IDLE_THRESHOLD_SECONDS } from './presenceDisplay';
+export { IDLE_THRESHOLD_SECONDS } from './presenceDisplay';
 
 export type PresenceStatus = 'active' | 'idle' | 'away' | 'background';
 
 const VISITOR_ID_KEY = 'visitorId';
 const ANON_ID_KEY = 'atelier_anon_id';
-
-/**
- * Ngưỡng thời gian không tương tác chuột/phím để tính là "Treo" (Idle/Away):
- * 3 phút = 180 giây
- */
-export const IDLE_THRESHOLD_SECONDS = 180;
 
 /**
  * Lấy hoặc tạo mới visitorId ngẫu nhiên chuẩn UUID v4 lưu trong localStorage

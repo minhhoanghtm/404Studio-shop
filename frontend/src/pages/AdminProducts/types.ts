@@ -1,4 +1,5 @@
 export interface ProductVariantItem {
+  formRowId?: string;
   id?: string;
   _id?: string;
   product_id?: string;
@@ -6,9 +7,14 @@ export interface ProductVariantItem {
   color_code?: string;
   color_key?: string;
   size: string;
+  sizes?: Array<{ rowId: string; size: string; stock: number; sku?: string }>;
+  requiresSharedPrice?: boolean;
   stock: number;
   image_url: string;
+  imageUrls?: string[];
   price?: number; // Optional UI display / override
+  salePrice?: number | null;
+  isDefault?: boolean;
   sku?: string;   // Virtual SKU display
   is_active?: boolean;
   position?: number;
@@ -30,6 +36,17 @@ export interface AdminProductFormValues {
   is_featured: boolean;
   displayProduct: string[];
   variants: ProductVariantItem[];
+  code?: string;
+  shortDescription?: string;
+  craftDetails?: string[];
+  fitDescription?: string;
+  material?: string;
+  composition?: string;
+  origin?: string;
+  careInstructions?: string[];
+  returnPolicy?: string;
+  sizeGuideTip?: string;
+  sizeChartId?: string;
 }
 
 export interface CategoryOption {

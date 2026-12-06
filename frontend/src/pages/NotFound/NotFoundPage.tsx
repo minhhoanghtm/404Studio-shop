@@ -19,17 +19,17 @@ export const NotFoundPage: React.FC = () => {
           Tọa độ lưu trữ quý khách vừa truy cập không tương thích với bất kỳ y phục, bộ sưu tập runway hay bài khảo luận nào hiện có tại Maison.
         </p>
 
-        <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">
+        <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
           <Link
             to="/"
-            className="w-full sm:w-auto px-8 py-3.5 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold text-xs uppercase tracking-widest transition-colors flex items-center justify-center gap-2 rounded-lg shadow-md"
+            className="w-full sm:w-auto min-h-[44px] px-6 py-3 bg-[var(--inverse-bg)] hover:bg-[var(--accent)] text-[var(--inverse-text)] hover:text-[var(--accent-contrast)] font-mono font-semibold text-xs uppercase tracking-[0.14em] transition-colors flex items-center justify-center gap-2 rounded-[2px] whitespace-nowrap"
           >
             <span>Trở về Trang chủ</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-4 h-4 shrink-0" />
           </Link>
           <Link
             to="/products"
-            className="w-full sm:w-auto px-8 py-3.5 border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] text-xs uppercase tracking-widest font-medium transition-colors rounded-lg shadow-sm"
+            className="w-full sm:w-auto min-h-[44px] px-6 py-3 border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--accent)] text-xs font-mono uppercase tracking-[0.14em] font-medium transition-colors flex items-center justify-center rounded-[2px] whitespace-nowrap"
           >
             Khám phá sản phẩm
           </Link>

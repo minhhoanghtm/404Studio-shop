@@ -53,7 +53,7 @@ export const CartPage: React.FC = () => {
           <div>
             <Link
               to="/products"
-              className="inline-flex items-center gap-2 px-8 py-4 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold text-xs uppercase tracking-widest transition-colors shadow-lg"
+              className="inline-flex items-center gap-2 px-8 py-4 rounded-[2px] bg-[var(--inverse-bg)] hover:bg-[var(--accent)] text-[var(--inverse-text)] hover:text-[var(--accent-contrast)] font-mono font-semibold text-xs uppercase tracking-[0.16em] transition-colors"
             >
               <span>{vi.cart.discoverCta}</span>
               <ArrowRight className="w-4 h-4" />
@@ -65,25 +65,26 @@ export const CartPage: React.FC = () => {
   }
 
   return (
-    <div className="w-full bg-[var(--bg)] text-[var(--text)] min-h-screen py-16 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-12">
+    <div className="w-full bg-[var(--bg-page)] text-[var(--text-primary)] min-h-screen pt-10 sm:pt-14 pb-28 lg:pb-16 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-10">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between border-b border-[var(--border)] pb-6 gap-4">
-          <div>
-            <span className="text-[10px] font-sans font-semibold tracking-widest text-[var(--accent)] uppercase block mb-1">
-              Danh mục sản phẩm tuyển chọn
+          <div className="space-y-1.5">
+            <span className="text-[10.5px] font-mono tracking-[0.18em] text-[var(--accent)] uppercase block">
+              01 / TÚI MUA SẮM · ATELIER VÉRITÉ
             </span>
-            <h1 className="font-display text-3xl sm:text-5xl text-[var(--text)] tracking-wide">
+            <h1 className="font-serif text-3xl sm:text-5xl text-[var(--text-primary)] font-normal tracking-tight leading-[1.06]">
               {vi.cart.title}
             </h1>
           </div>
-          <div className="flex items-center gap-4 text-xs">
-            <span className="font-mono text-[var(--text-muted)]">
+          <div className="flex items-center gap-5 text-xs">
+            <span className="font-mono av-num-tabular text-[var(--text-muted)] uppercase tracking-[0.12em]">
               {count} sản phẩm
             </span>
             <button
+              type="button"
               onClick={clearCart}
-              className="text-[var(--text-muted)] hover:text-red-500 underline transition-colors"
+              className="min-h-[36px] text-[var(--text-muted)] hover:text-[var(--status-error)] underline underline-offset-4 transition-colors cursor-pointer"
             >
               {vi.cart.clearBag}
             </button>
@@ -122,8 +123,8 @@ export const CartPage: React.FC = () => {
               onRemoveItem={removeItem}
             />
 
-            <div className="p-6 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-sm space-y-2">
-              <span className="text-[10px] font-mono tracking-widest uppercase text-[var(--accent)] block font-semibold">
+            <div className="p-6 rounded-[2px] bg-[var(--bg-card)] border border-[var(--border)] space-y-2.5">
+              <span className="text-[10.5px] font-mono tracking-[0.16em] uppercase text-[var(--accent)] block font-semibold">
                 Mã ưu đãi đặc quyền Patron
               </span>
               <CouponBox

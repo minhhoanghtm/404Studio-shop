@@ -19,6 +19,11 @@ export interface ProductVariant {
   images: string[];
   sku?: string;
   price?: number;
+  salePrice?: number | null;
+  saleStartAt?: string | null;
+  saleEndAt?: string | null;
+  isDefault?: boolean;
+  oldPrice?: number;
 }
 
 export interface ProductReview {
@@ -46,6 +51,26 @@ export interface Product {
   composition: string;
   origin: string;
   careInstructions: string[] | string;
+  code?: string;
+  productType?: 'single' | 'multi';
+  priceMin?: number;
+  priceMax?: number;
+  hasSale?: boolean;
+  maxDiscountPercent?: number;
+  fitDescription?: string;
+  material?: string;
+  returnPolicy?: string;
+  sizeGuideTip?: string;
+  sizeChartId?:
+    | string
+    | {
+        _id?: string;
+        code?: string;
+        name?: string;
+        unit?: string;
+        rows?: Array<Record<string, unknown>>;
+        notes?: string;
+      };
   variants: ProductVariant[];
   sizes?: string[];
   featuredImage: string;

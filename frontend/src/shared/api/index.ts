@@ -403,6 +403,15 @@ export const vouchersApi = {
       status ? `/vouchers/wallet?status=${encodeURIComponent(status)}` : '/vouchers/wallet'
     ),
   saveVoucher: (voucherId: string) => api.post<ApiResponse<any>>('/vouchers/claim', { voucherId }),
+  getEligibleProducts: (voucherId: string) =>
+    api.get<
+      ApiResponse<{
+        voucherId: string;
+        eligible: boolean;
+        reason: string | null;
+        products: Array<any & { voucherDiscount?: number; priceAfterVoucher?: number }>;
+      }>
+    >(`/vouchers/${encodeURIComponent(voucherId)}/eligible-products`),
   applyVoucher: (
     code: string,
     subtotal: number,

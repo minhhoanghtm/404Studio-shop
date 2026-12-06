@@ -165,7 +165,17 @@ export interface AdminAiSettingsData {
   };
 }
 
+export interface AdminAiImageProviderStatus {
+  provider: 'cloudflare';
+  configured: boolean;
+  allowedByPolicy: boolean;
+  ready?: boolean;
+  status: 'NOT_CONFIGURED' | 'BUDGET_BLOCKED' | 'CONFIGURED_UNVERIFIED' | 'CONNECTED' | 'AVAILABLE';
+}
+
 export const adminAiApi = {
+  getImageProviderStatus: () =>
+    api.get<ApiResponse<AdminAiImageProviderStatus>>('/admin/ai/image-provider-status'),
   getBusinessAnalytics: (period: string, range?: { startDate: string; endDate: string }) => {
     const query = new URLSearchParams({ period, ...(range || {}) });
     return api.get<ApiResponse<{ summary: any; trend: any; inventory: any; lowStock: any; customers: any; topProducts: any; slowProducts: any; campaignPerformance: any }>>(`/admin/ai/analytics?${query}`);
@@ -182,7 +192,7 @@ export const adminAiApi = {
       cardData: any;
       actionProposal: any;
       toolCalls: any[];
-    }>>('/admin/ai/chat', payload),
+    }>>('/admin/ai/chat', payload, { timeoutMs: 120_000 }),
 
   confirmAction: (payload: { actionId: string; confirmationToken: string; payload: any; actionType: string }) =>
     api.post<ApiResponse<{
@@ -216,7 +226,7 @@ export const adminAiApi = {
     api.post<ApiResponse<{ valid: boolean }>>('/admin/ai/designs/validate', project),
 
   applyDesignOperations: (payload: { designId: string; request: string; selectedLayerId?: string; provider?: string }) =>
-    api.post<ApiResponse<{ design: AdminDesignProject; operations: any[]; applied: string[] }>>('/admin/ai/designs/operations', payload),
+    api.post<ApiResponse<{ design: AdminDesignProject; operations: any[]; applied: string[] }>>('/admin/ai/designs/operations', payload, { timeoutMs: 120_000 }),
 
   getBrandKit: () =>
     api.get<ApiResponse<any>>('/admin/ai/brand-kit'),
@@ -256,7 +266,7 @@ export const adminAiApi = {
     width?: number;
     height?: number;
     conversationId?: string | null;
-  }) => api.post<ApiResponse<any>>('/admin/ai/images/generate', payload),
+  }) => api.post<ApiResponse<any>>('/admin/ai/images/generate', payload, { timeoutMs: 120_000 }),
 
   uploadImageReference: async (file: File) => {
     const formData = new FormData();
@@ -268,5 +278,5 @@ export const adminAiApi = {
   },
 
   analyzeVision: (payload: { imageUrls: string[]; prompt?: string; provider?: string }) =>
-    api.post<ApiResponse<any>>('/admin/ai/vision/analyze', payload),
+    api.post<ApiResponse<any>>('/admin/ai/vision/analyze', payload, { timeoutMs: 120_000 }),
 };

@@ -181,15 +181,27 @@ export const ProductDetailPage: React.FC = () => {
     }
     if (!isAvailable) return false;
 
-    const sizeToUse = selectedSize || 'F';
+    const sizeToUse = selectedSize || 'FREE';
     const matchedSizeObj = activeVariant.sizes.find((s) => s.size === sizeToUse);
+    const now = Date.now();
+    const variantSaleActive =
+      typeof activeVariant.salePrice === 'number' &&
+      activeVariant.salePrice > 0 &&
+      activeVariant.salePrice < (activeVariant.price ?? product.price) &&
+      (!activeVariant.saleStartAt || new Date(activeVariant.saleStartAt).getTime() <= now) &&
+      (!activeVariant.saleEndAt || new Date(activeVariant.saleEndAt).getTime() >= now);
+    const effectivePrice = variantSaleActive
+      ? Number(activeVariant.salePrice)
+      : activeVariant.price && activeVariant.price > 0
+      ? activeVariant.price
+      : product.price;
 
     const added = await addItem({
       productId: product.id,
       variantId: matchedSizeObj?.variantId || activeVariant.id,
       productSlug: product.slug,
       name: product.name,
-      price: product.price,
+      price: effectivePrice,
       quantity,
       selectedColor: activeVariant.colorName,
       selectedColorHex: activeVariant.colorHex,
@@ -320,7 +332,7 @@ export const ProductDetailPage: React.FC = () => {
   if (notFound || !product) {
     return (
       <div className="w-full bg-[var(--bg-page)] text-[var(--text-primary)] min-h-[75vh] flex items-center justify-center py-20 px-4">
-        <div className="max-w-md w-full text-center space-y-6 border border-[var(--border)] bg-[var(--bg-card)] p-8 shadow-sm rounded-[12px]">
+        <div className="max-w-md w-full text-center space-y-6 border border-[var(--border)] bg-[var(--bg-card)] p-8 shadow-sm rounded-[2px]">
           <div className="w-14 h-14 mx-auto rounded-full border border-dashed border-[var(--accent)]/40 flex items-center justify-center text-[var(--accent)]">
             <AlertCircle className="w-6 h-6" />
           </div>
@@ -328,7 +340,7 @@ export const ProductDetailPage: React.FC = () => {
             <span className="text-[10px] font-mono uppercase tracking-widest text-[var(--accent)] font-semibold">
               Mã sản phẩm: {slug}
             </span>
-            <h1 className="font-serif text-2xl text-[var(--text-primary)]">
+            <h1 className="font-serif text-2xl text-[var(--text-primary)] font-normal">
               Thiết Kế Không Khả Dụng
             </h1>
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed font-light">
@@ -338,7 +350,7 @@ export const ProductDetailPage: React.FC = () => {
           <div className="pt-2">
             <Link
               to="/products"
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-[6px] bg-[var(--text-primary)] text-[var(--bg-page)] text-xs font-medium uppercase tracking-[0.2em] hover:opacity-90 transition-opacity"
+              className="inline-flex min-h-[44px] items-center gap-2 px-6 py-3 rounded-[2px] bg-[var(--inverse-bg)] text-[var(--inverse-text)] hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] text-xs font-mono font-semibold uppercase tracking-[0.16em] transition-colors"
             >
               <ShoppingBag className="w-4 h-4" /> Khám Phá Danh Mục Sản Phẩm
             </Link>

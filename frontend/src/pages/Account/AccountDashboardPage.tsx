@@ -5,10 +5,11 @@ import { useAuthStore } from '../../shared/stores/useAuthStore';
 import { useLoyalty } from '../../shared/hooks/useLoyalty';
 import { ArrowRight, Sparkles, MapPin, ShieldCheck, Award } from 'lucide-react';
 import { formatCurrency } from '../../shared/utils/formatters';
+import { EmptyState, ErrorState, LoadingState } from '@/shared/components/StatePanel';
 
 export const AccountDashboardPage: React.FC = () => {
   const { user, orders } = useAuthStore();
-  const { profile } = useLoyalty();
+  const { profile, isLoading, error, refetch } = useLoyalty();
   const recentOrder = orders[0];
   const currentTier = profile?.currentTier;
   const nextTier = profile?.nextTier;
@@ -19,49 +20,60 @@ export const AccountDashboardPage: React.FC = () => {
     <AccountLayout>
       <div className="space-y-8">
         <div>
-          <span className="text-[10px] font-mono uppercase tracking-ultra text-[var(--accent)]">
+          <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-[var(--accent)] block mb-1">
             TỔNG QUAN HỒ SƠ PATRON
           </span>
-          <h2 className="font-display text-2xl sm:text-3xl text-[var(--text)] tracking-wide">
-            Đặc quyền Thành viên & Tổng quan
+          <h2 className="font-serif text-2xl sm:text-3xl text-[var(--text-primary)] font-normal">
+            Đặc quyền Thành viên &amp; Tổng quan
           </h2>
         </div>
 
-        {/* Tier Status Card */}
-        <div className="p-6 rounded-xl bg-[var(--surface)] border border-[var(--accent)]/40 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Award className="w-5 h-5 text-[var(--accent)]" />
-              <h4 className="font-display text-lg text-[var(--text)]">
-                Cấp Hạng Thành Viên: <span className="text-[var(--accent)] font-bold">{currentTier?.nameVi || 'Đồng I'}</span>
-              </h4>
-              <span className="text-xs font-mono text-[var(--accent)] bg-[var(--accent)]/10 px-2.5 py-0.5 rounded-full border border-[var(--accent)]/30">
-                {qualifyingPoints.toLocaleString('vi-VN')} điểm
-              </span>
+        {isLoading ? (
+          <LoadingState label="Đang tải hạng thành viên..." />
+        ) : error ? (
+          <ErrorState
+            title="Không thể tải hạng thành viên"
+            message="Hạng và điểm hiện tại chưa được xác nhận. Quý khách có thể thử lại."
+            onRetry={() => void refetch()}
+          />
+        ) : currentTier ? (
+          <div className="p-5 sm:p-6 rounded-[2px] bg-[var(--bg-page)] border border-[var(--accent)]/40 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Award className="w-5 h-5 text-[var(--accent)] shrink-0" />
+                <h4 className="font-display text-lg text-[var(--text)]">
+                  Cấp Hạng Thành Viên: <span className="text-[var(--accent)] font-bold">{currentTier.nameVi}</span>
+                </h4>
+                <span className="text-xs font-mono text-[var(--accent)] bg-[var(--accent)]/10 px-2.5 py-0.5 rounded-[2px] border border-[var(--accent)]/30 whitespace-nowrap shrink-0">
+                  {qualifyingPoints.toLocaleString('vi-VN')} điểm
+                </span>
+              </div>
+              <p className="text-xs text-[var(--text-muted)] font-sans">
+                {nextTier ? (
+                  <span>
+                    Bạn đang ở nhóm <strong className="text-[var(--text)]">{currentTier.nameVi}</strong>. Cần thêm{' '}
+                    <strong className="text-[var(--accent)] font-mono">{pointsToNextTier.toLocaleString('vi-VN')} điểm</strong> nữa để thăng hạng lên{' '}
+                    <strong className="text-[var(--text)]">{nextTier.nameVi}</strong>.
+                  </span>
+                ) : (
+                  <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                    Quý khách đã đạt cấp hạng cao nhất.
+                  </span>
+                )}
+              </p>
             </div>
-            <p className="text-xs text-[var(--text-muted)] font-sans">
-              {nextTier ? (
-                <span>
-                  Bạn đang ở nhóm <strong className="text-[var(--text)]">{currentTier?.nameEn}</strong>. Cần thêm{' '}
-                  <strong className="text-[var(--accent)] font-mono">{pointsToNextTier.toLocaleString('vi-VN')} điểm</strong> nữa để thăng hạng lên{' '}
-                  <strong className="text-[var(--text)]">{nextTier.nameVi}</strong>.
-                </span>
-              ) : (
-                <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                  Quý khách đang sở hữu cấp hạng vinh dự tối thượng Kim Cương III của Maison.
-                </span>
-              )}
-            </p>
+            <Link
+              to="/account/loyalty"
+              className="min-h-[40px] text-[11px] font-mono uppercase tracking-[0.12em] text-[var(--inverse-text)] bg-[var(--inverse-bg)] hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] px-4 py-2 rounded-[2px] self-start md:self-auto inline-flex items-center gap-2 transition-colors font-semibold shrink-0"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Xem sổ cái &amp; đặc quyền</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
-          <Link
-            to="/account/loyalty"
-            className="text-xs font-mono text-[var(--accent)] hover:text-[var(--accent-contrast)] bg-[var(--accent)]/10 hover:bg-[var(--accent)] px-3.5 py-2 rounded-full border border-[var(--accent)]/30 self-start sm:self-auto flex items-center gap-1.5 transition-colors font-medium"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Xem chi tiết sổ cái điểm & đặc quyền</span>
-            <ArrowRight className="w-3 h-3" />
-          </Link>
-        </div>
+        ) : (
+          <EmptyState title="Chưa có thông tin hạng thành viên" />
+        )}
 
         {/* Recent Order Preview */}
         <div className="space-y-4">
@@ -77,14 +89,14 @@ export const AccountDashboardPage: React.FC = () => {
           </div>
 
           {recentOrder ? (
-            <div className="p-6 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-sm space-y-4">
+            <div className="p-5 sm:p-6 rounded-[2px] bg-[var(--bg-page)] border border-[var(--border)] space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[var(--border)] pb-4 text-xs font-sans gap-2">
                 <div>
                   <span className="font-mono text-[var(--accent)] font-bold">{recentOrder.orderNumber}</span>
                   <span className="text-[var(--text-muted)] ml-3">{recentOrder.date}</span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono text-[10px] uppercase border border-emerald-500/20">
+                  <span className="px-2.5 py-1 rounded-[2px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-mono text-[10px] uppercase border border-emerald-500/20 whitespace-nowrap">
                     {recentOrder.status === 'delivered'
                       ? 'Đã giao thành công'
                       : recentOrder.status === 'processing'
@@ -126,7 +138,7 @@ export const AccountDashboardPage: React.FC = () => {
               </div>
             </div>
           ) : (
-            <div className="p-8 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-center text-xs text-[var(--text-muted)]">
+            <div className="p-8 rounded-[2px] bg-[var(--bg-page)] border border-[var(--border)] text-center text-xs text-[var(--text-muted)]">
               Quý khách chưa có đơn hàng nào được ghi nhận.
             </div>
           )}
@@ -136,16 +148,16 @@ export const AccountDashboardPage: React.FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
           <Link
             to="/account/addresses"
-            className="p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)]/50 transition-colors flex items-center justify-between group shadow-sm"
+            className="p-5 rounded-[2px] bg-[var(--bg-page)] border border-[var(--border)] hover:border-[var(--accent)] transition-colors flex items-center justify-between group"
           >
             <div className="flex items-center gap-3">
-              <MapPin className="w-5 h-5 text-[var(--accent)]" />
+              <MapPin className="w-5 h-5 text-[var(--accent)] shrink-0" />
               <div>
-                <h5 className="font-display text-sm text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
+                <h5 className="font-serif text-base text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors">
                   Sổ địa chỉ giao hàng
                 </h5>
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  {user?.addresses.length || 0} địa chỉ giao hàng găng tay trắng
+                  {user?.addresses.length || 0} địa chỉ giao nhận lưu trữ
                 </p>
               </div>
             </div>
@@ -154,12 +166,12 @@ export const AccountDashboardPage: React.FC = () => {
 
           <Link
             to="/account/settings"
-            className="p-5 rounded-xl bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)]/50 transition-colors flex items-center justify-between group shadow-sm"
+            className="p-5 rounded-[2px] bg-[var(--bg-page)] border border-[var(--border)] hover:border-[var(--accent)] transition-colors flex items-center justify-between group"
           >
             <div className="flex items-center gap-3">
-              <ShieldCheck className="w-5 h-5 text-[var(--accent)]" />
+              <ShieldCheck className="w-5 h-5 text-[var(--accent)] shrink-0" />
               <div>
-                <h5 className="font-display text-sm text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
+                <h5 className="font-serif text-base text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors">
                   Cài đặt bảo mật & Hồ sơ
                 </h5>
                 <p className="text-[11px] text-[var(--text-muted)]">

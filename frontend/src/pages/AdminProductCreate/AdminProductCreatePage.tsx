@@ -24,11 +24,26 @@ export const AdminProductCreatePage: React.FC = () => {
         displayProduct: values.displayProduct,
         is_active: values.is_active,
         is_featured: values.is_featured,
+        sizeChartId: values.sizeChartId,
+        fitDescription: values.fitDescription,
+        material: values.material,
+        composition: values.composition,
+        origin: values.origin,
+        craftDetails: values.craftDetails,
+        careInstructions: Array.isArray(values.careInstructions)
+          ? values.careInstructions.join('\n')
+          : values.careInstructions || '',
+        returnPolicy: values.returnPolicy,
+        sizeGuideTip: values.sizeGuideTip,
         variants: values.variants.map((v) => ({
           color: v.color,
-          size: v.size,
-          stock: v.stock,
+          color_code: v.color_code,
+          sizes: v.sizes?.map(({ size, stock, sku }) => ({ size: size.trim(), stock, sku })),
+          is_active: v.is_active,
           image_url: v.image_url,
+          imageUrls: v.imageUrls,
+          price: v.price,
+          salePrice: v.salePrice,
         })),
       };
 

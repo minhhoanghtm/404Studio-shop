@@ -137,7 +137,7 @@ export const CartDrawer: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, closeDrawer]);
+  }, [isOpen, isTop, closeDrawer]);
 
   // Initial focus inside drawer
   useEffect(() => {

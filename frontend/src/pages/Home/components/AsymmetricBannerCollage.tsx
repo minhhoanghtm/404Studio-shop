@@ -110,11 +110,11 @@ export const AsymmetricBannerCollage: React.FC = () => {
     <section
       data-testid="section-asymmetric-collage"
       aria-labelledby="collage-section-heading"
-      className="w-full bg-[#F4F0E8] text-[#1A1A17] py-24 lg:py-[140px]"
+      className="w-full bg-[#F4F0E8] text-[#1A1A17] py-12 sm:py-14 lg:py-16"
     >
       <div className="max-w-[1360px] mx-auto px-6 sm:px-8 lg:px-12">
         {/* Section Header: 1-line Masked Title + 1-line Description + Button aligned to baseline */}
-        <div className="section-header mb-12 lg:mb-16">
+        <div className="section-header mb-7 lg:mb-9">
           <div className="section-header-copy space-y-2.5">
             <MaskHeading
               as="h2"
@@ -138,7 +138,7 @@ export const AsymmetricBannerCollage: React.FC = () => {
           {/* Frame 1: Left Tall Portrait (7 Cols) */}
           <Link
             to="/products?category=women"
-            className="av-collage-card av-cover-frame editorial-dark-card lg:col-span-7 relative min-h-[440px] sm:min-h-[540px] lg:min-h-[640px] flex flex-col overflow-hidden rounded-[6px] bg-[#EAE4D8] will-change-transform"
+            className="av-collage-card av-cover-frame editorial-dark-card lg:col-span-7 relative min-h-[360px] sm:min-h-[440px] lg:min-h-[520px] flex flex-col overflow-hidden rounded-[6px] bg-[#EAE4D8] will-change-transform"
           >
             <RevealImage
               src="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&fm=webp&w=1400&h=1200&q=85"

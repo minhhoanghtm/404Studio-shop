@@ -15,6 +15,7 @@ import { AdminActionGroup, EditActionButton, DeleteActionButton } from '@/shared
 export const AdminCategoriesPage: React.FC = () => {
   const [categories, setCategories] = useState<any[]>([]);
   const [productCounts, setProductCounts] = useState<Record<string, number>>({});
+  const [productStocks, setProductStocks] = useState<Record<string, number>>({});
   const [isLoading, setIsLoading] = useState(true);
 
   // Modal form states
@@ -57,7 +58,7 @@ export const AdminCategoriesPage: React.FC = () => {
         setCategories([]);
       }
 
-      // Calculate product count per category
+      // Calculate product count and total stock per category
       const rawProd = prodRes?.data ?? (prodRes as any);
       const prods = Array.isArray(rawProd)
         ? rawProd
@@ -65,13 +66,26 @@ export const AdminCategoriesPage: React.FC = () => {
           ? rawProd.products
           : [];
       const counts: Record<string, number> = {};
+      const stocks: Record<string, number> = {};
       prods.forEach((p: any) => {
         const key = typeof p.category_id === 'object' ? (p.category_id?._id || p.category_id?.id) : p.category_id;
         if (key) {
-          counts[String(key)] = (counts[String(key)] || 0) + 1;
+          const k = String(key);
+          counts[k] = (counts[k] || 0) + 1;
+          const pStock = Number(p.totalStock ?? p.available_stock ?? p.stock ?? 0);
+          stocks[k] = (stocks[k] || 0) + (Number.isFinite(pStock) ? pStock : 0);
         }
       });
+      if (Array.isArray(catData)) {
+        catData.forEach((c: any) => {
+          const cid = String(c._id || c.id || '');
+          if (!cid) return;
+          if (typeof c.productCount === 'number') counts[cid] = c.productCount;
+          if (typeof c.totalStock === 'number') stocks[cid] = c.totalStock;
+        });
+      }
       setProductCounts(counts);
+      setProductStocks(stocks);
     } catch (_err: any) {
       addToast('Không thể tải danh sách danh mục từ máy chủ.', 'error');
     } finally {
@@ -257,7 +271,10 @@ export const AdminCategoriesPage: React.FC = () => {
                   <tbody className="divide-y divide-white/5">
                     {paginatedCategories.map((cat, idx) => {
                       const id = cat._id || cat.id;
-                      const count = productCounts[id] || productCounts[cat.slug] || 0;
+                      const count = productCounts[id] ?? productCounts[cat.slug] ?? cat.productCount ?? 0;
+                      const stockTotal = productStocks[id] ?? productStocks[cat.slug] ?? cat.totalStock ?? 0;
+                      const hasRemainingStock = count > 0 && stockTotal > 0;
+                      const deleteBlockedMsg = `Không thể xóa: danh mục còn ${count} sản phẩm (tổng ${stockTotal} sản phẩm trong kho)`;
                       return (
                         <tr key={id} className="hover:bg-white/5 transition-colors">
                           <td className="py-3 px-3 text-center font-mono text-xs text-[var(--text-muted)]">
@@ -302,12 +319,32 @@ export const AdminCategoriesPage: React.FC = () => {
                                 onClick={() => handleOpenEdit(cat)}
                                 title="Chỉnh sửa danh mục"
                               />
-                              <DeleteActionButton
-                                onClick={() => handleDelete(id, cat.name)}
-                                disabled={deletingId === id}
-                                loading={deletingId === id}
-                                title="Xóa danh mục"
-                              />
+                              {hasRemainingStock ? (
+                                <span
+                                  className="relative inline-flex group cursor-not-allowed"
+                                  title={deleteBlockedMsg}
+                                >
+                                  <DeleteActionButton
+                                    onClick={() => {}}
+                                    disabled
+                                    title={deleteBlockedMsg}
+                                    ariaLabel={deleteBlockedMsg}
+                                  />
+                                  <span
+                                    role="tooltip"
+                                    className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute right-0 bottom-full mb-2 z-30 w-max max-w-[260px] whitespace-normal text-left px-2.5 py-1.5 rounded-sm bg-[var(--text-primary)] text-[var(--bg-page)] text-[11px] font-sans leading-snug shadow-lg"
+                                  >
+                                    {deleteBlockedMsg}
+                                  </span>
+                                </span>
+                              ) : (
+                                <DeleteActionButton
+                                  onClick={() => handleDelete(id, cat.name)}
+                                  disabled={deletingId === id}
+                                  loading={deletingId === id}
+                                  title="Xóa danh mục"
+                                />
+                              )}
                             </AdminActionGroup>
                           </td>
                         </tr>

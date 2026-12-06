@@ -2432,13 +2432,13 @@ body[data-consent-banner-open="true"] button[aria-label="Mở Trợ lý Stylist 
    HOME — SALE COUNTDOWN SECTION (WARM DARK LUXURY)
    ============================================================================ */
 .av-sale-section {
-  min-height: 540px;
+  min-height: 0;
 }
 
 @media (min-width: 1024px) {
   .av-sale-section {
-    height: calc(100svh - var(--header-h, 108px));
-    max-height: calc(100svh - var(--header-h, 108px));
+    height: auto;
+    max-height: none;
   }
 }
 

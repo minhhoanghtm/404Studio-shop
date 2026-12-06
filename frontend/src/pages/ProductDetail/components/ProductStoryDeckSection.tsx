@@ -282,12 +282,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
   // Crafting & silhouette details (Block 01)
   const craftDetails = useMemo(() => {
     if (product.details && product.details.length > 0) return product.details.slice(0, 5);
-    return [
-      'Phom dáng kiến trúc may đo cân đối, tôn đường vai và độ rủ tự nhiên.',
-      'Đường may giấu chỉ sắc nét, kiểm định thủ công trước khi xuất xưởng.',
-      'Lớp hoàn thiện bề mặt mềm mịn, giữ cấu trúc ổn định suốt cả ngày.',
-      'Phù hợp phối nhiều lớp từ trang phục thường nhật đến dịp trang trọng.',
-    ];
+    return [];
   }, [product.details]);
 
   // Care instructions (Block 02)
@@ -302,13 +297,23 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
         .filter(Boolean)
         .slice(0, 4);
     }
-    return [
-      'Giặt tay nhẹ nhàng bằng nước lạnh hoặc giặt khô chuyên nghiệp',
-      'Không sử dụng chất tẩy mạnh',
-      'Ủi hơi nước ở nhiệt độ thấp',
-      'Phơi trong bóng râm, tránh ánh nắng trực tiếp',
-    ];
+    return [];
   }, [product.careInstructions]);
+
+  const dbSizeRows = useMemo(() => {
+    const chart = product.sizeChartId;
+    if (chart && typeof chart === 'object' && Array.isArray(chart.rows) && chart.rows.length > 0) {
+      return chart.rows.map((r: any) => ({
+        code: String(r.size || '').toUpperCase(),
+        label: String(r.size || ''),
+        bustText: String(r.bust || '—'),
+        waistText: String(r.waist || '—'),
+        hipsText: String(r.hips || '—'),
+        heightText: String(r.height || '—'),
+      }));
+    }
+    return null;
+  }, [product.sizeChartId]);
 
   // Review helpers (Block 05)
   const getReviewText = (r: ReviewItem): string => {
@@ -606,22 +611,25 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                   </span>
                 </h2>
 
-                <p className="av-s2-stagger text-sm text-[var(--text-secondary)] leading-relaxed">
-                  {product.description ||
-                    'Thiết kế được dựng rập chuẩn xác, cân bằng giữa đường nét kiến trúc đương đại và cảm giác thoải mái khi chuyển động.'}
-                </p>
+                {(product.fitDescription || product.description) && (
+                  <p className="av-s2-stagger text-sm text-[var(--text-secondary)] leading-relaxed">
+                    {product.fitDescription || product.description}
+                  </p>
+                )}
 
-                <ul className="av-s2-stagger space-y-2.5 pt-2 border-t border-[var(--border)]/70 text-[13px] text-[var(--text-secondary)]">
-                  {craftDetails.map((detail, idx) => (
-                    <li key={idx} className="flex items-start gap-2.5">
-                      <span
-                        className="mt-2 w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span className="leading-relaxed">{detail}</span>
-                    </li>
-                  ))}
-                </ul>
+                {craftDetails.length > 0 && (
+                  <ul className="av-s2-stagger space-y-2.5 pt-2 border-t border-[var(--border)]/70 text-[13px] text-[var(--text-secondary)]">
+                    {craftDetails.map((detail, idx) => (
+                      <li key={idx} className="flex items-start gap-2.5">
+                        <span
+                          className="mt-2 w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span className="leading-relaxed">{detail}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
           </div>
@@ -657,41 +665,49 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                   </span>
                 </h2>
 
-                <div className="av-s2-stagger grid grid-cols-1 sm:grid-cols-2 gap-5 py-4 border-y border-[var(--border)]/70">
-                  <div className="space-y-1">
-                    <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--text-muted)]">
-                      Thành phần chất liệu
-                    </p>
-                    <p className="text-sm font-medium text-[var(--text-primary)] leading-snug">
-                      {product.composition || 'Chưa có thông tin'}
-                    </p>
+                {(product.material || product.composition || product.origin) && (
+                  <div className="av-s2-stagger grid grid-cols-1 sm:grid-cols-2 gap-5 py-4 border-y border-[var(--border)]/70">
+                    {(product.material || product.composition) && (
+                      <div className="space-y-1">
+                        <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                          Thành phần chất liệu
+                        </p>
+                        <p className="text-sm font-medium text-[var(--text-primary)] leading-snug">
+                          {[product.material, product.composition].filter(Boolean).join(' · ')}
+                        </p>
+                      </div>
+                    )}
+                    {product.origin && (
+                      <div className="space-y-1">
+                        <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                          Xuất xứ chế tác
+                        </p>
+                        <p className="text-sm font-medium text-[var(--text-primary)] leading-snug">
+                          {product.origin}
+                        </p>
+                      </div>
+                    )}
                   </div>
-                  <div className="space-y-1">
-                    <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--text-muted)]">
-                      Xuất xứ chế tác
-                    </p>
-                    <p className="text-sm font-medium text-[var(--text-primary)] leading-snug">
-                      {product.origin || 'Chưa có thông tin'}
-                    </p>
-                  </div>
-                </div>
+                )}
 
-                <div className="av-s2-stagger space-y-2.5">
-                  <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--text-muted)]">
-                    Hướng dẫn bảo quản
-                  </p>
-                  <ul className="space-y-2">
-                    {careItems.map((item, idx) => (
-                      <li
-                        key={idx}
-                        className="flex items-start gap-2.5 text-[13px] text-[var(--text-secondary)]"
-                      >
-                        <CareIcon text={item} />
-                        <span className="leading-snug">{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                {careItems.length > 0 && (
+                  <div className="av-s2-stagger space-y-2.5">
+                    <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                      Hướng dẫn bảo quản
+                    </p>
+                    <ul className="space-y-2">
+                      {careItems.map((item, idx) => (
+                        <li
+                          key={idx}
+                          className="flex items-start gap-2.5 text-[13px] text-[var(--text-secondary)]"
+                        >
+                          <CareIcon text={item} />
+                          <span className="leading-snug">{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -828,7 +844,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--border)]/60">
-                      {SIZE_ROWS.map((row) => {
+                      {(dbSizeRows || SIZE_ROWS).map((row: any) => {
                         const isSelected =
                           Boolean(normalizedSelectedSize) &&
                           row.code === normalizedSelectedSize;
@@ -854,16 +870,16 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                               </span>
                             </td>
                             <td className="py-2.5 px-2.5 tabular-nums">
-                              {formatRange(row.bust, sizeUnit)}
+                              {dbSizeRows ? row.bustText : formatRange(row.bust, sizeUnit)}
                             </td>
                             <td className="py-2.5 px-2.5 tabular-nums">
-                              {formatRange(row.waist, sizeUnit)}
+                              {dbSizeRows ? row.waistText : formatRange(row.waist, sizeUnit)}
                             </td>
                             <td className="py-2.5 px-2.5 tabular-nums">
-                              {formatRange(row.hips, sizeUnit)}
+                              {dbSizeRows ? row.hipsText : formatRange(row.hips, sizeUnit)}
                             </td>
                             <td className="py-2.5 pl-2.5 tabular-nums">
-                              {formatRange(row.height, sizeUnit)}
+                              {dbSizeRows ? row.heightText : formatRange(row.height, sizeUnit)}
                             </td>
                           </tr>
                         );
@@ -874,7 +890,8 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
 
                 <p className="av-s2-stagger text-xs text-[var(--text-secondary)] leading-relaxed">
                   <strong className="font-medium text-[var(--text-primary)]">Mẹo chọn size:</strong>{' '}
-                  Chiều cao 1m65, nặng 55kg nên chọn M. Nếu số đo nằm giữa hai cỡ, hãy chọn cỡ lớn hơn để thoải mái cử động.
+                  {product.sizeGuideTip ||
+                    'Chiều cao 1m65, nặng 55kg nên chọn M. Nếu số đo nằm giữa hai cỡ, hãy chọn cỡ lớn hơn để thoải mái cử động.'}
                 </p>
               </div>
             </div>
@@ -927,7 +944,8 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                       <span>Đổi trả linh hoạt 07 ngày</span>
                     </div>
                     <p className="text-[var(--text-secondary)] leading-relaxed">
-                      Hỗ trợ đổi size hoặc hoàn tiền trong 07 ngày với sản phẩm còn nguyên tem mác, chưa qua sử dụng.
+                      {product.returnPolicy ||
+                        'Hỗ trợ đổi size hoặc hoàn tiền trong 07 ngày với sản phẩm còn nguyên tem mác, chưa qua sử dụng.'}
                     </p>
                   </div>
                 </div>

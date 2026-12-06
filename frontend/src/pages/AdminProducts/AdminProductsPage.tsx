@@ -22,6 +22,7 @@ import { CategoryOption } from './types';
 import { ExcelTemplateButton } from '@/shared/components/excel/ExcelTemplateButton';
 import { ExcelExportButton } from '@/shared/components/excel/ExcelExportButton';
 import { ExcelImportModal } from '@/shared/components/excel/ExcelImportModal';
+import { ImportDialog } from '@/shared/components/import/ImportDialog';
 import { TablePagination } from '@/shared/components/TablePagination';
 import {
   AdminActionGroup,
@@ -42,6 +43,10 @@ const extractProductsList = (res: any): any[] => {
   return [];
 };
 
+const LOW_STOCK_THRESHOLD = 20;
+const isLowStock = (stock: number) => stock > 0 && stock < LOW_STOCK_THRESHOLD;
+type StockFilter = 'all' | 'in_stock' | 'low_stock' | 'out_of_stock';
+
 const getProductStock = (p: any): number => {
   if (Array.isArray(p?.variants) && p.variants.length > 0) {
     const variantStock = p.variants.reduce((sum: number, v: any) => sum + Number(v?.stock || 0), 0);
@@ -57,7 +62,7 @@ export const AdminProductsPage: React.FC = () => {
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [stockFilter, setStockFilter] = useState<'all' | 'in_stock' | 'out_of_stock'>('all');
+  const [stockFilter, setStockFilter] = useState<StockFilter>('all');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -149,6 +154,8 @@ export const AdminProductsPage: React.FC = () => {
         ? true
         : stockFilter === 'in_stock'
         ? stock > 0
+        : stockFilter === 'low_stock'
+        ? isLowStock(stock)
         : stock === 0;
 
     return matchesSearch && matchesStock;
@@ -300,11 +307,13 @@ export const AdminProductsPage: React.FC = () => {
               <div className="min-w-[150px]">
                 <select
                   value={stockFilter}
-                  onChange={(e) => setStockFilter(e.target.value as any)}
+                  onChange={(e) => setStockFilter(e.target.value as StockFilter)}
+                  aria-label="Lọc tồn kho"
                   className="w-full py-2 px-3 text-xs bg-[var(--input-bg)] border border-[var(--border)] rounded-sm focus:border-[var(--accent)] focus:outline-none text-[var(--text-primary)] font-mono"
                 >
                   <option value="all">Tất cả tồn kho</option>
                   <option value="in_stock">Còn hàng (&gt; 0)</option>
+                  <option value="low_stock">Sắp hết hàng (1–19)</option>
                   <option value="out_of_stock">Hết hàng (0)</option>
                 </select>
               </div>
@@ -398,6 +407,14 @@ export const AdminProductsPage: React.FC = () => {
                     const id = p.id || p._id;
                     const isSelected = selectedIds.includes(id);
                     const stock = getProductStock(p);
+                    const lowStock = isLowStock(stock);
+                    const stockRowClass = stock === 0
+                      ? 'bg-red-500/10 hover:bg-red-500/15'
+                      : lowStock
+                        ? 'bg-amber-400/15 hover:bg-amber-400/20'
+                        : isSelected
+                          ? 'bg-[var(--accent)]/10 hover:bg-[var(--table-row-hover)]'
+                          : 'hover:bg-[var(--table-row-hover)]';
                     const variantsCount = Array.isArray(p.variants) ? p.variants.length : 0;
                     const displayImage =
                       p.image ||
@@ -415,9 +432,7 @@ export const AdminProductsPage: React.FC = () => {
                     return (
                       <tr
                         key={id}
-                        className={`hover:bg-[var(--table-row-hover)] transition-colors ${
-                          isSelected ? 'bg-[var(--accent)]/10' : ''
-                        }`}
+                        className={`transition-colors ${stockRowClass}`}
                       >
                         {/* Checkbox */}
                         <td className="py-3.5 px-3 text-center">
@@ -479,12 +494,14 @@ export const AdminProductsPage: React.FC = () => {
                         <td className="py-3.5 px-4 font-mono">
                           <span
                             className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm font-semibold text-[11px] ${
-                              stock > 0
-                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
-                                : 'bg-red-500/15 text-red-700 dark:text-red-400 border border-red-500/30'
+                              stock === 0
+                                ? 'bg-red-500/15 text-red-700 dark:text-red-400 border border-red-500/30'
+                                : lowStock
+                                  ? 'bg-amber-400/20 text-amber-900 dark:text-amber-300 border border-amber-500/30'
+                                  : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
                             }`}
                           >
-                            {stock > 0 ? `${stock} sản phẩm` : 'Hết hàng (0)'}
+                            {stock === 0 ? 'Hết hàng (0)' : lowStock ? `Sắp hết hàng (${stock})` : `${stock} sản phẩm`}
                           </span>
                         </td>
 
@@ -537,11 +554,14 @@ export const AdminProductsPage: React.FC = () => {
           )}
         </div>
 
-        {/* Excel Import Modal */}
-        <ExcelImportModal
+        {/* Excel Import Modal (Shared Framework) */}
+        <ImportDialog
           isOpen={isImportModalOpen}
           onClose={() => setIsImportModalOpen(false)}
-          type="product"
+          feature="products"
+          title="Nhập Sản Phẩm Từ Excel"
+          supportsZip
+          supportsAsync
           onSuccess={fetchProducts}
         />
       </div>

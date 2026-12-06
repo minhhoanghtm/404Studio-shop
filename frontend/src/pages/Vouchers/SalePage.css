@@ -30,6 +30,51 @@
   transform: rotate(12deg);
   transform-origin: bottom;
 }
+
+/* Sticky filter bar: hugs actual visible header height (0px when hidden) */
+.sale-filter-bar {
+  position: sticky;
+  top: var(--header-visible-h, 0px);
+  z-index: 30;
+  background: #FAF8F3;
+  background: rgba(250, 248, 243, 0.92);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+  transition: top 300ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
+}
+
+html.dark .sale-filter-bar,
+[data-theme="dark"] .sale-filter-bar {
+  background: #0D0D12;
+  background: rgba(13, 13, 18, 0.92);
+}
+
+.sale-filter-bar[data-stuck="true"] {
+  box-shadow: 0 6px 20px -10px rgba(26, 26, 23, 0.14);
+}
+
+.sale-chip-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 20px), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 20px), transparent 100%);
+}
+.sale-chip-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Remaining stock 3px progress bar animation */
+.av-sale-stock-fill {
+  transform-origin: left center;
+  animation: av-stock-fill 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes av-stock-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
 .av-sale-page-digit { transform-origin: 50% 55%; }
 .av-sale-strike { position: relative; text-decoration: none; }
 .av-sale-strike::after {
@@ -42,6 +87,10 @@
   .av-sale-list-item { animation: av-sale-enter 280ms ease-out both; }
   .av-sale-marquee-track { animation: av-sale-marquee 34s linear infinite; }
   .av-sale-marquee:hover .av-sale-marquee-track { animation-play-state: paused; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sale-filter-bar { transition: none; }
+  .av-sale-stock-fill { animation: none; }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .av-sale-product:hover .av-sale-hang-tag { animation: av-sale-swing 700ms ease-out; }

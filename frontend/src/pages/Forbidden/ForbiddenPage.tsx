@@ -12,10 +12,10 @@ export const ForbiddenPage: React.FC<ForbiddenPageProps> = ({ requiredPermission
   const { user, logout } = useAuthStore();
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] flex flex-col items-center justify-center p-6 selection:bg-[var(--accent)]/20">
-      <div className="w-full max-w-lg bg-[var(--surface)] border border-[var(--border)] p-8 sm:p-10 rounded-sm shadow-2xl text-center space-y-6 relative overflow-hidden">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] flex flex-col items-center justify-center px-6 pt-10 pb-36 sm:py-12 selection:bg-[var(--accent)]/20">
+      <div className="w-full max-w-xl bg-[var(--bg-card)] border border-[var(--border)] p-8 sm:p-10 rounded-[2px] shadow-sm text-center space-y-6 relative overflow-hidden">
         {/* Subtle decorative gold line */}
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[var(--accent)] to-transparent opacity-80" />
+        <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-[var(--accent)] to-transparent opacity-80" />
 
         {/* Shield Icon */}
         <div className="w-16 h-16 mx-auto rounded-full bg-[var(--accent)]/10 border border-[var(--accent)]/30 flex items-center justify-center text-[var(--accent)]">
@@ -24,10 +24,10 @@ export const ForbiddenPage: React.FC<ForbiddenPageProps> = ({ requiredPermission
 
         {/* Badge & Headings */}
         <div className="space-y-2">
-          <span className="inline-block px-3 py-1 text-[11px] font-mono uppercase tracking-widest text-[var(--accent)] border border-[var(--accent)]/30 bg-[var(--accent)]/5 rounded-full font-semibold">
+          <span className="inline-block px-3 py-1 text-[11px] font-mono uppercase tracking-widest text-[var(--accent)] border border-[var(--accent)]/30 bg-[var(--accent)]/5 rounded-[2px] font-semibold">
             TRUY CẬP BỊ TỪ CHỐI — MÃ LỖI 403
           </span>
-          <h1 className="font-display text-2xl sm:text-3xl text-[var(--text)] tracking-wide font-normal">
+          <h1 className="font-serif text-3xl text-[var(--text)] tracking-wide font-normal">
             Không Đủ Quyền Hạn
           </h1>
           <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed max-w-md mx-auto">
@@ -58,11 +58,11 @@ export const ForbiddenPage: React.FC<ForbiddenPageProps> = ({ requiredPermission
         </div>
 
         {/* Action Buttons */}
-        <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+        <div className="pt-2 flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-3">
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="w-full sm:w-auto px-5 py-2.5 border border-[var(--border)] hover:border-[var(--accent)] hover:text-[var(--accent)] text-[var(--text)] text-xs font-mono uppercase tracking-wider transition-colors flex items-center justify-center gap-2 rounded-sm"
+            className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 border border-[var(--border)] hover:border-[var(--accent)] hover:text-[var(--accent)] text-[var(--text)] text-xs font-mono uppercase tracking-wider transition-colors flex items-center justify-center gap-2 rounded-[2px] whitespace-nowrap cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Quay Lại</span>
@@ -70,7 +70,7 @@ export const ForbiddenPage: React.FC<ForbiddenPageProps> = ({ requiredPermission
 
           <Link
             to="/"
-            className="w-full sm:w-auto px-6 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent)]/90 text-[var(--accent-contrast)] text-xs font-mono uppercase tracking-wider font-semibold transition-colors flex items-center justify-center gap-2 rounded-sm shadow-md"
+            className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 bg-[var(--inverse-bg)] hover:bg-[var(--accent)] text-[var(--inverse-text)] hover:text-[var(--accent-contrast)] text-xs font-mono uppercase tracking-wider font-semibold transition-colors flex items-center justify-center gap-2 rounded-[2px] whitespace-nowrap"
           >
             <Home className="w-3.5 h-3.5" />
             <span>Về Cửa Hàng Khách</span>
@@ -82,7 +82,7 @@ export const ForbiddenPage: React.FC<ForbiddenPageProps> = ({ requiredPermission
               logout();
               navigate('/login');
             }}
-            className="w-full sm:w-auto px-4 py-2.5 text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)] text-xs font-mono uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 rounded-sm"
+            className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 border border-transparent hover:border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)] text-xs font-mono uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 rounded-[2px] whitespace-nowrap cursor-pointer"
             title="Đăng xuất và đăng nhập tài khoản khác"
           >
             <LogIn className="w-3.5 h-3.5" />

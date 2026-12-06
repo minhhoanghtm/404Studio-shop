@@ -234,7 +234,6 @@ export const PinnedCategoryHorizontalSection: React.FC = () => {
           <span data-testid="category-active-counter" className="text-xs tracking-widest tabular-nums">
             {HORIZONTAL_CATEGORIES[index].num} / 06
           </span>
-          <Link to="/products" data-testid="category-card-view-all" className="text-sm underline underline-offset-4">Xem tất cả sản phẩm</Link>
         </div>
       </div>
       <div ref={track} className="av-stairs-track">
@@ -315,8 +314,19 @@ export const PinnedCategoryHorizontalSection: React.FC = () => {
               </div>
             </Link>
           ))}
-
-
+          <div
+            style={{ "--step": HORIZONTAL_CATEGORIES.length } as React.CSSProperties}
+            className="av-stair-view-all"
+          >
+            <Link
+              to="/products"
+              data-testid="category-card-view-all"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[#1A1A17]/30 text-xs font-mono uppercase tracking-[0.14em] text-[#1A1A17] hover:bg-[#1A1A17] hover:text-[#FAF8F3] transition-colors whitespace-nowrap"
+            >
+              <span>Xem tất cả</span>
+              <ArrowUpRight className="w-3.5 h-3.5 stroke-[1.5]" />
+            </Link>
+          </div>
       </div>
     </section>
   );

@@ -104,19 +104,6 @@ export const AdminTrackingEventsPage: React.FC = () => {
       <div className="space-y-6">
         <TrackingNav />
 
-        {/* Backend Capability Banner */}
-        <div className="p-4 rounded-sm bg-noir-900 border border-amber-500/30 flex items-start gap-3 text-xs text-amber-200/90">
-          <Info className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <h4 className="font-semibold text-white uppercase tracking-wider text-[11px]">
-              Trạng Thái Tích Hợp API Sự Kiện (Audit Status: PARTIAL / BLOCKED_BY_BACKEND)
-            </h4>
-            <p className="font-light text-platinum-dark">
-              Backend hiện tại cung cấp API tổng hợp phân loại sự kiện (`eventTypeStats`), tra cứu hành trình theo phiên (`/presence/session/:sessionId`) và giám sát API tracing (`apiMetrics`). Endpoint phân trang toàn bộ log thô chưa được xây dựng trên Backend nguyên bản. Mọi dữ liệu hiển thị đều trích xuất 100% từ 2.762 sự kiện có thật trong CSDL.
-            </p>
-          </div>
-        </div>
-
         {/* Error notification */}
         {error && (
           <div className="p-4 rounded-sm bg-red-950/40 border border-red-500/40 text-xs text-red-200 flex items-center justify-between">

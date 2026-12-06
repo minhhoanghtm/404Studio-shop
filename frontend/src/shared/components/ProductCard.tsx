@@ -9,7 +9,6 @@ import { getAccessToken } from '../api/client';
 import { formatCurrency } from '../utils/formatters';
 import { useBehaviorTracking } from '../tracking/useBehaviorTracking';
 import { Skeleton } from './Skeleton';
-import { ProductDescriptionPreview } from './ProductDescriptionPreview';
 import {
   MAX_SCROLL_IMAGES,
   SCROLL_IMAGE_DIRECTION,
@@ -107,10 +106,6 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   const [isHovered, setIsHovered] = useState(false);
   const [hasEverHovered, setHasEverHovered] = useState(false);
   const [isKeyboardActive, setIsKeyboardActive] = useState(false);
-  const [descriptionDismissed, setDescriptionDismissed] = useState(false);
-  const description = product.description?.trim();
-  const descriptionId = `${instanceId}-description`;
-  const showDescription = Boolean(description) && (isHovered || isKeyboardActive) && !descriptionDismissed;
   const [shouldLoadExtra, setShouldLoadExtra] = useState(false);
   const [selectedColorIndex, setSelectedColorIndex] = useState(0);
   const [colorPreviewImage, setColorPreviewImage] = useState<string | null>(null);
@@ -209,6 +204,9 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
     }
     return cardImages;
   }, [cardImages, colorPreviewImage, failedUrls]);
+
+  const allSlidesFailed =
+    displayImages.length > 0 && displayImages.every((url) => Boolean(failedUrls[url]));
 
   // Up to 3 deduplicated WebP images for vertical scroll-driven transition (disabled if <= 1 image)
   const scrollImages = useMemo(
@@ -468,7 +466,6 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
     <article
       ref={cardRef}
       tabIndex={0}
-      aria-describedby={showDescription ? descriptionId : undefined}
       aria-label={product.name}
       data-testid="product-card"
       data-scroll-images={isScrollEffectEnabled ? String(scrollImages.length) : '0'}
@@ -480,10 +477,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
         lastPointerTypeRef.current = e.pointerType || 'mouse';
       }}
       onMouseEnter={handleMouseEnter}
-      onMouseLeave={() => {
-        handleMouseLeave();
-        setDescriptionDismissed(false);
-      }}
+      onMouseLeave={handleMouseLeave}
       onFocus={(e) => {
         if (e.currentTarget.matches(':focus-visible') || e.target !== e.currentTarget) {
           setShouldLoadExtra(true);
@@ -494,11 +488,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
           setIsKeyboardActive(false);
-          setDescriptionDismissed(false);
         }
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && showDescription) setDescriptionDismissed(true);
       }}
       className={`av-product-card group select-none ${
         isKeyboardActive ? 'av-pcard-kbd-active' : ''
@@ -513,6 +503,22 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
           className="block w-full h-full"
         >
           <div className="av-pcard-media-zoom">
+            {allSlidesFailed ? (
+              <div
+                role="img"
+                aria-label={product.name}
+                className="w-full h-full flex flex-col items-center justify-center bg-[var(--bg-alt)] border border-[var(--border)] text-[var(--text-secondary)] p-4 text-center select-none"
+              >
+                <div className="w-10 h-10 rounded-full border border-[var(--border)] bg-[var(--bg-card)] flex items-center justify-center mb-2">
+                  <span className="font-serif text-xs tracking-widest text-[var(--accent)] font-semibold">
+                    AV
+                  </span>
+                </div>
+                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)] line-clamp-2 max-w-[16ch]">
+                  {product.name}
+                </span>
+              </div>
+            ) : (
             <div
               ref={scrollTrackRef}
               data-testid="pcard-scroll-track"
@@ -565,7 +571,8 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
                 );
               })}
             </div>
-            {leaveCrossfadeSrc && (
+            )}
+            {leaveCrossfadeSrc && !allSlidesFailed && (
               <div
                 aria-hidden="true"
                 className="av-pcard-leave-crossfade"
@@ -783,7 +790,11 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
         {/* Line 3: Price (prominent current/sale price + small crossed-out original price) */}
         {salePriceTag ?? <div className="flex items-baseline gap-2 min-w-0">
           <span className="font-mono av-num-tabular text-[14px] font-semibold text-[var(--text-primary)]">
-            {formatCurrency(product.price)}
+            {product.priceMin !== undefined &&
+            product.priceMax !== undefined &&
+            product.priceMin < product.priceMax
+              ? `từ ${formatCurrency(product.priceMin)}`
+              : formatCurrency(product.price)}
           </span>
           {hasDiscount && (
             <span className="font-mono av-num-tabular text-[12px] text-[var(--text-muted)] line-through">
@@ -792,9 +803,6 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
           )}
         </div>}
       </div>
-      {showDescription && description && (
-        <ProductDescriptionPreview anchor={cardRef} description={description} id={descriptionId} />
-      )}
     </article>
   );
 });

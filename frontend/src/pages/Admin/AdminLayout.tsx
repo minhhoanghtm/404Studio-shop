@@ -25,6 +25,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Star,
+  Ruler,
 } from 'lucide-react';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
 import { useThemeStore } from '@/shared/stores/useThemeStore';
@@ -61,6 +62,21 @@ const AdminChrome: React.FC<AdminLayoutProps> = ({
   const contentScrollRef = useRef<HTMLDivElement>(null);
   const sidebarNavRef = useRef<HTMLElement>(null);
   const activeNavRef = useRef<HTMLAnchorElement | null>(null);
+  const mobileMenuBtnRef = useRef<HTMLButtonElement>(null);
+  const mobileCloseBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    mobileCloseBtnRef.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsMobileMenuOpen(false);
+        requestAnimationFrame(() => mobileMenuBtnRef.current?.focus());
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isMobileMenuOpen]);
 
   // Lock HTML and Body scrolling while anywhere in Admin Portal
   useEffect(() => {
@@ -128,13 +144,14 @@ const AdminChrome: React.FC<AdminLayoutProps> = ({
 
   const allNavLinks = [
     { group: 'OVERVIEW', label: 'Thống Kê Doanh Thu', to: '/admin', icon: LayoutDashboard, end: true, permission: PERMISSIONS.DASHBOARD_VIEW, roles: ['admin', 'manager', 'staff'] },
-    { group: 'OVERVIEW', label: 'Admin AI Copilot ✨', to: '/admin/ai-assistant', icon: Sparkles, permission: PERMISSIONS.DASHBOARD_VIEW, roles: ['admin', 'manager', 'staff'] },
+    { group: 'OVERVIEW', label: 'Admin AI Copilot', to: '/admin/ai-assistant', icon: Sparkles, permission: PERMISSIONS.DASHBOARD_VIEW, roles: ['admin', 'manager', 'staff'] },
     { group: 'COMMERCE', label: 'Quản Lý Đơn Hàng', to: '/admin/orders', icon: ShoppingBag, permission: PERMISSIONS.ORDER_VIEW, roles: ['admin', 'manager', 'staff'] },
     { group: 'COMMERCE', label: 'Quản Lý Sản Phẩm', to: '/admin/products', icon: Shirt, permission: PERMISSIONS.PRODUCT_VIEW, roles: ['admin', 'manager', 'staff'] },
     { group: 'COMMERCE', label: 'Danh Mục Thời Trang', to: '/admin/categories', icon: FolderTree, permission: PERMISSIONS.PRODUCT_VIEW, roles: ['admin', 'manager', 'staff'] },
+    { group: 'COMMERCE', label: 'Bảng Size Chuẩn', to: '/admin/size-charts', icon: Ruler, permission: PERMISSIONS.PRODUCT_VIEW, roles: ['admin', 'manager', 'staff'] },
     { group: 'CUSTOMER RELATIONSHIP', label: 'Hồ Sơ Khách Hàng', to: '/admin/customers', icon: Users, permission: PERMISSIONS.USER_VIEW, roles: ['admin', 'manager', 'staff'] },
-    { group: 'CUSTOMER RELATIONSHIP', label: 'Kiểm Duyệt Đánh Giá ⭐', to: '/admin/reviews', icon: Star, roles: ['admin', 'manager', 'staff'] },
-    { group: 'CUSTOMER RELATIONSHIP', label: 'Khách Hàng Thân Thiết & Điểm', to: '/admin/loyalty', icon: Award, permission: PERMISSIONS.DASHBOARD_VIEW, roles: ['admin', 'manager', 'staff'] },
+    { group: 'CUSTOMER RELATIONSHIP', label: 'Kiểm Duyệt Đánh Giá', to: '/admin/reviews', icon: Star, roles: ['admin', 'manager', 'staff'] },
+    { group: 'CUSTOMER RELATIONSHIP', label: 'Hội Viên & Điểm Thưởng', to: '/admin/loyalty', icon: Award, permission: PERMISSIONS.DASHBOARD_VIEW, roles: ['admin', 'manager', 'staff'] },
     { group: 'CUSTOMER RELATIONSHIP', label: 'Chiến Dịch & Popup Sale', to: '/admin/campaigns', icon: Sparkles, permission: PERMISSIONS.COUPON_MANAGE, roles: ['admin', 'manager', 'staff'] },
     { group: 'CUSTOMER RELATIONSHIP', label: 'Mã Giảm Giá & Ưu Đãi', to: '/admin/coupons', icon: Ticket, permission: PERMISSIONS.COUPON_MANAGE, roles: ['admin', 'manager', 'staff'] },
     { group: 'CUSTOMER RELATIONSHIP', label: 'Trò Chuyện CSKH', to: '/admin/chats', icon: MessageSquare, permission: PERMISSIONS.CHAT_REPLY, roles: ['admin', 'manager', 'staff'] },
@@ -178,16 +195,16 @@ const AdminChrome: React.FC<AdminLayoutProps> = ({
       >
         {/* Sidebar Header: Brand & Logo (Fixed at top) */}
         <div className="p-4 border-b border-[var(--border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--bg-sidebar)]">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-sm bg-[var(--accent)]/15 border border-[var(--accent)]/40 flex items-center justify-center text-[var(--accent)] font-display text-xl font-bold shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-[4px] bg-[var(--accent)]/15 border border-[var(--accent)]/40 flex items-center justify-center text-[var(--accent)] font-serif text-lg font-bold shrink-0">
               V
             </div>
             {!isSidebarCollapsed && (
               <div className="min-w-0">
-                <span className="font-display text-base tracking-widest text-[var(--text)] uppercase block truncate">
+                <span className="font-serif text-[14px] tracking-[0.14em] text-[var(--text)] uppercase block leading-tight whitespace-nowrap">
                   Atelier Vérité
                 </span>
-                <span className="text-[10px] font-mono tracking-widest text-[var(--accent)] uppercase block font-semibold truncate">
+                <span className="text-[9.5px] font-mono tracking-[0.12em] text-[var(--accent)] uppercase block font-semibold whitespace-nowrap">
                   404 Studio · Ops OS
                 </span>
               </div>
@@ -203,9 +220,13 @@ const AdminChrome: React.FC<AdminLayoutProps> = ({
             {isSidebarCollapsed ? <ChevronsRight className="w-4 h-4" /> : <ChevronsLeft className="w-4 h-4" />}
           </button>
           <button
+            ref={mobileCloseBtnRef}
             type="button"
-            onClick={() => setIsMobileMenuOpen(false)}
-            className="lg:hidden p-1.5 text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)] border border-[var(--border)] rounded-lg shadow-xs hover:shadow-sm transition-all cursor-pointer"
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              requestAnimationFrame(() => mobileMenuBtnRef.current?.focus());
+            }}
+            className="lg:hidden p-1.5 text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)] border border-[var(--border)] rounded-[4px] transition-all cursor-pointer"
             aria-label="Đóng menu"
           >
             <X className="w-5 h-5" />
@@ -328,12 +349,14 @@ const AdminChrome: React.FC<AdminLayoutProps> = ({
       {/* Main Content Area Column (Flex-1, min-w-0, height 100%, independent scroll) */}
       <main className="flex-1 flex flex-col min-w-0 min-h-0 h-full bg-[var(--bg-page)] overflow-hidden relative">
         {/* Topbar: Fixed at top of column */}
-        <header className="px-4 lg:px-6 py-3.5 lg:py-4 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 lg:gap-4 bg-[var(--bg-card)]/90 backdrop-blur-md shrink-0 z-10">
+        <header className="px-4 lg:px-6 py-3.5 lg:py-4 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 lg:gap-4 bg-[var(--bg-card)] shrink-0 z-10">
           <div className="flex items-center gap-3">
             <button
+              ref={mobileMenuBtnRef}
               type="button"
               onClick={() => setIsMobileMenuOpen(true)}
-              className="lg:hidden p-2 text-[var(--text)] hover:text-[var(--accent)] border border-[var(--border)] hover:border-[var(--accent)] rounded-lg shadow-xs hover:shadow-sm transition-all cursor-pointer"
+              aria-expanded={isMobileMenuOpen}
+              className="lg:hidden p-2 text-[var(--text)] hover:text-[var(--accent)] border border-[var(--border)] hover:border-[var(--accent)] rounded-[4px] transition-all cursor-pointer"
               title="Mở menu quản trị"
               aria-label="Mở menu quản trị"
             >

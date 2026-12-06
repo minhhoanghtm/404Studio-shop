@@ -81,6 +81,41 @@ export interface PreparedClientImage {
   offRatio: boolean;
 }
 
+export type ProductCropPosition = { x: number; y: number; zoom?: number };
+export type SelectProductCrop = (
+  source: string, name: string, width: number, height: number
+) => Promise<ProductCropPosition | null>;
+
+async function renderProductCrop(
+  image: HTMLImageElement, file: File, width: number, height: number, position: ProductCropPosition
+): Promise<PreparedClientImage> {
+  const cropWidth = Math.min(width, height * 3 / 4) / (position.zoom ?? 1);
+  const cropHeight = cropWidth * 4 / 3;
+  const outputWidth = Math.max(1002, Math.min(1800, Math.floor(cropWidth / 3) * 3));
+  const outputHeight = outputWidth * 4 / 3;
+  const canvas = document.createElement('canvas');
+  canvas.width = outputWidth;
+  canvas.height = outputHeight;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Không thể xử lý khung ảnh.');
+  context.drawImage(image, (width - cropWidth) * position.x / 100,
+    Math.max(0, height - cropHeight) * position.y / 100,
+    cropWidth, cropHeight, 0, 0, outputWidth, outputHeight);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.88));
+  if (!blob || blob.size > CLIENT_IMAGE_RULES.product.maxBytes) {
+    throw new Error('Không thể xuất ảnh trong giới hạn 8MB.');
+  }
+  const extension = blob.type === 'image/webp' ? 'webp' : 'png';
+  return {
+    file: new File([blob], file.name.replace(/\.[^.]+$/, '') + '.' + extension, { type: blob.type }),
+    width: outputWidth,
+    height: outputHeight,
+    warnings: [],
+    lowRes: false,
+    offRatio: false,
+  };
+}
+
 function loadImageElement(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -98,6 +133,17 @@ export async function validateAndPrepareClientImage(
   file: File,
   type: ClientUploadType = 'product'
 ): Promise<PreparedClientImage> {
+  const result = await prepareImage(file, type);
+  if (!result) throw new Error('Đã hủy xử lý ảnh.');
+  return result;
+}
+
+export async function prepareImage(
+  file: File,
+  type: ClientUploadType,
+  selectCrop?: SelectProductCrop,
+  alwaysCrop = false
+): Promise<PreparedClientImage | null> {
   const rules = CLIENT_IMAGE_RULES[type] || CLIENT_IMAGE_RULES.general;
 
   if (!ALLOWED_CLIENT_MIMES.has(file.type)) {
@@ -117,6 +163,12 @@ export async function validateAndPrepareClientImage(
 
     if (!width || !height) {
       throw new Error('Không thể xác định kích thước ảnh.');
+    }
+
+    if (type === 'product' && selectCrop) {
+      const isSmall = width < 1000 || height < 1333;
+      const position = isSmall && !alwaysCrop ? { x: 50, y: 50 } : await selectCrop(objectUrl, file.name, width, height);
+      return position ? await renderProductCrop(img, file, width, height, position) : null;
     }
 
     const warnings: string[] = [];

@@ -66,6 +66,7 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
   '/admin/products/new': [PERMISSIONS.PRODUCT_CREATE],
   '/admin/products/:id/edit': [PERMISSIONS.PRODUCT_UPDATE],
   '/admin/categories': [PERMISSIONS.PRODUCT_VIEW],
+  '/admin/size-charts': [PERMISSIONS.PRODUCT_VIEW],
 
   // Orders & Customers (Staff & Admin)
   '/admin/orders': [PERMISSIONS.ORDER_VIEW],
