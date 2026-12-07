@@ -2,8 +2,9 @@ import { Cart, CartItem } from "./cart.model.js";
 
 class CartRepository {
   // Cart methods
-  async findByUserId(userId) {
-    return await Cart.findOne({ user_id: userId });
+  async findByUserId(userId, { lean = false } = {}) {
+    const query = Cart.findOne({ user_id: userId });
+    return lean ? await query.lean() : await query;
   }
 
   async create(cartData) {
@@ -29,9 +30,13 @@ class CartRepository {
 
   async findItemsWithDetails(query = {}) {
     return await CartItem.find(query)
-      .populate("product_id")
+      .populate({
+        path: "product_id",
+        select: "name slug new_price old_price image_url images is_active category_id productType",
+      })
       .populate({
         path: "variant_id",
+        select: "colorName color colorHex price image_url images sizes is_active",
         options: { strictPopulate: false },
       })
       .lean();
