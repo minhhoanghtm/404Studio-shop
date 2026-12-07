@@ -1,14 +1,27 @@
 import { create } from 'zustand';
 import { adminAiApi, AdminAiMessage, AdminAiInsight, AdminAiSettingsData, AIProviderInfo } from '../api/adminAiApi';
+import { formatAiProviderError } from '../utils/formatters';
+import { socketService, AdminAiProgressPayload } from '../services/socketService';
+
+export type AdminAiWindowMode = 'floating' | 'expanded' | 'fullscreen';
+
+export interface AdminAiProcessingStep {
+  stage: string;
+  label: string;
+  status: 'in_progress' | 'done' | 'error';
+  timestamp?: string;
+}
 
 interface AdminAiStoreState {
   isSidebarOpen: boolean;
   isExpanded: boolean;
+  windowMode: AdminAiWindowMode;
   activeMode: string;
   activeProvider: string;
   conversationId: string | null;
   messages: AdminAiMessage[];
   isLoading: boolean;
+  processingSteps: AdminAiProcessingStep[];
   error: string | null;
   insights: AdminAiInsight[];
   isScanningInsights: boolean;
@@ -21,6 +34,7 @@ interface AdminAiStoreState {
   openSidebar: () => void;
   closeSidebar: () => void;
   toggleExpanded: () => void;
+  setWindowMode: (mode: AdminAiWindowMode) => void;
   setMode: (mode: string) => void;
   setActiveProvider: (provider: string) => void;
   addAttachment: (url: string) => void;
@@ -28,7 +42,10 @@ interface AdminAiStoreState {
   clearAttachments: () => void;
   newConversation: () => void;
   loadConversation: (id: string) => Promise<void>;
+  deleteConversation: (id: string) => Promise<boolean>;
   sendMessage: (content: string, routeContext?: any) => Promise<void>;
+  cancelRequest: () => void;
+  retryMessage: (prompt: string, routeContext?: any) => Promise<void>;
   confirmAction: (actionProposal: any) => Promise<boolean>;
   cancelAction: (actionId: string) => Promise<boolean>;
   regenerateImage: (cardData: any) => Promise<void>;
@@ -38,9 +55,13 @@ interface AdminAiStoreState {
   updateSettings: (payload: any) => Promise<boolean>;
 }
 
+let chatInFlightLock = false;
+let activeChatAbortController: AbortController | null = null;
+
 export const useAdminAiStore = create<AdminAiStoreState>((set, get) => ({
   isSidebarOpen: false,
   isExpanded: false,
+  windowMode: 'floating',
   activeMode: 'auto',
   activeProvider: 'auto',
   conversationId: null,
@@ -48,12 +69,13 @@ export const useAdminAiStore = create<AdminAiStoreState>((set, get) => ({
     {
       role: 'assistant',
       content:
-        'Xin chào Quản trị viên! Tôi là **404Studio Admin AI Copilot**. Tôi hỗ trợ đa nhà cung cấp AI (**Gemini, OpenAI GPT, Claude, DeepSeek, FLUX**) để phân tích doanh thu từ database, lập chiến dịch marketing, thiết kế poster quảng cáo, và quản lý tồn kho theo thời gian thực.',
+        'Xin chào Quản trị viên! Tôi là AI ADMIN của 404 Studio. Tôi sẵn sàng hỗ trợ bạn phân tích kinh doanh, quản lý sản phẩm, tối ưu tồn kho và xây dựng chiến dịch marketing thông minh. \nBạn muốn tôi hỗ trợ công việc gì hôm nay?',
       cardType: 'none',
       createdAt: new Date().toISOString(),
     },
   ],
   isLoading: false,
+  processingSteps: [],
   error: null,
   insights: [],
   isScanningInsights: false,
@@ -64,7 +86,13 @@ export const useAdminAiStore = create<AdminAiStoreState>((set, get) => ({
   toggleSidebar: () => set((state) => ({ isSidebarOpen: !state.isSidebarOpen })),
   openSidebar: () => set({ isSidebarOpen: true }),
   closeSidebar: () => set({ isSidebarOpen: false }),
-  toggleExpanded: () => set((state) => ({ isExpanded: !state.isExpanded })),
+  toggleExpanded: () =>
+    set((state) => {
+      const nextMode: AdminAiWindowMode = state.windowMode === 'floating' ? 'expanded' : 'floating';
+      return { windowMode: nextMode, isExpanded: nextMode !== 'floating' };
+    }),
+  setWindowMode: (mode: AdminAiWindowMode) =>
+    set({ windowMode: mode, isExpanded: mode !== 'floating' }),
 
   setMode: (mode: string) => set({ activeMode: mode }),
   setActiveProvider: (provider: string) => set({ activeProvider: provider }),
@@ -109,8 +137,33 @@ export const useAdminAiStore = create<AdminAiStoreState>((set, get) => ({
     }
   },
 
+  deleteConversation: async (id: string) => {
+    try {
+      await adminAiApi.deleteConversation(id);
+      if (get().conversationId === id) {
+        get().newConversation();
+      }
+      return true;
+    } catch (err: any) {
+      set({ error: err?.message || 'Không thể xóa cuộc hội thoại' });
+      return false;
+    }
+  },
+
+  cancelRequest: () => {
+    if (activeChatAbortController) {
+      activeChatAbortController.abort();
+      activeChatAbortController = null;
+    }
+    chatInFlightLock = false;
+    set({ isLoading: false, processingSteps: [] });
+  },
+
   sendMessage: async (content: string, routeContext = {}) => {
+    if (chatInFlightLock || get().isLoading) return;
     if (!content.trim() && get().attachments.length === 0) return;
+    chatInFlightLock = true;
+    activeChatAbortController = new AbortController();
 
     const currentAttachments = [...get().attachments];
     const userMsg: AdminAiMessage = {
@@ -123,20 +176,53 @@ export const useAdminAiStore = create<AdminAiStoreState>((set, get) => ({
     set((state) => ({
       messages: [...state.messages, userMsg],
       isLoading: true,
+      processingSteps: [],
       error: null,
       attachments: [], // Clear attachments after sending
     }));
 
+    let unsubProgress: (() => void) | null = null;
+    try {
+      unsubProgress = socketService.onAdminAiProgress((event: AdminAiProgressPayload) => {
+        const currentConvId = get().conversationId;
+        if (currentConvId && event.conversationId && event.conversationId !== currentConvId) {
+          return;
+        }
+        set((state) => {
+          const idx = state.processingSteps.findIndex(
+            (s) => s.stage === event.stage && s.label === event.label
+          );
+          const nextStep: AdminAiProcessingStep = {
+            stage: event.stage,
+            label: event.label,
+            status: event.status,
+            timestamp: event.timestamp,
+          };
+          if (idx >= 0) {
+            const copy = [...state.processingSteps];
+            copy[idx] = nextStep;
+            return { processingSteps: copy };
+          }
+          return { processingSteps: [...state.processingSteps, nextStep] };
+        });
+      });
+    } catch {
+      // Socket listener optional in headless/unit tests
+    }
+
     try {
       const { conversationId, activeMode, activeProvider } = get();
-      const res = await adminAiApi.chat({
-        message: userMsg.content,
-        conversationId: conversationId || undefined,
-        mode: activeMode,
-        provider: activeProvider,
-        context: routeContext,
-        attachments: currentAttachments,
-      });
+      const res = await adminAiApi.chat(
+        {
+          message: userMsg.content,
+          conversationId: conversationId || undefined,
+          mode: activeMode,
+          provider: activeProvider,
+          context: routeContext,
+          attachments: currentAttachments,
+        },
+        { signal: activeChatAbortController.signal }
+      );
 
       if (res?.data) {
         const returnedConvId = res.data.conversationId;
@@ -145,8 +231,14 @@ export const useAdminAiStore = create<AdminAiStoreState>((set, get) => ({
           content: res.data.message || '',
           cardType: res.data.cardType as any,
           cardData: res.data.cardData,
+          chartCardType: res.data.chartCardType ?? null,
+          chartData: res.data.chartData ?? null,
           actionProposal: res.data.actionProposal,
           toolCalls: res.data.toolCalls,
+          providerUsed: res.data.providerUsed,
+          providerModel: res.data.providerModel,
+          latencyMs: res.data.latencyMs,
+          fallbackUsed: res.data.fallbackUsed,
           createdAt: new Date().toISOString(),
         };
 
@@ -156,19 +248,50 @@ export const useAdminAiStore = create<AdminAiStoreState>((set, get) => ({
         }));
       }
     } catch (err: any) {
+      if (err?.name === 'AbortError' || String(err?.message || '').toLowerCase().includes('aborted')) {
+        set((state) => ({
+          messages: [
+            ...state.messages,
+            {
+              role: 'assistant',
+              content: 'Đã dừng xử lý yêu cầu theo lệnh của bạn.',
+              cardType: 'none',
+              createdAt: new Date().toISOString(),
+            },
+          ],
+        }));
+        return;
+      }
+      const friendlyError = formatAiProviderError(err?.message);
       const errorMsg: AdminAiMessage = {
         role: 'assistant',
-        content: `⚠️ **Lỗi thực thi:** ${err.message || 'Không thể kết nối với Admin AI Copilot. Vui lòng thử lại.'}`,
+        content: `⚠️ **Lỗi xử lý:** ${friendlyError}`,
         cardType: 'none',
+        isError: true,
+        retryPrompt: userMsg.content,
         createdAt: new Date().toISOString(),
       };
       set((state) => ({
         messages: [...state.messages, errorMsg],
-        error: err.message,
+        error: friendlyError,
       }));
     } finally {
+      if (unsubProgress) {
+        try {
+          unsubProgress();
+        } catch {
+          // ignore
+        }
+      }
+      activeChatAbortController = null;
+      chatInFlightLock = false;
       set({ isLoading: false });
     }
+  },
+
+  retryMessage: async (prompt: string, routeContext = {}) => {
+    if (!prompt?.trim() || get().isLoading) return;
+    await get().sendMessage(prompt, routeContext);
   },
 
   confirmAction: async (actionProposal: any) => {
@@ -272,7 +395,7 @@ export const useAdminAiStore = create<AdminAiStoreState>((set, get) => ({
           ],
         }));
       } else {
-        const errMsg = payload?.errorMessage || res?.message || 'Không thể tạo lại ảnh.';
+        const errMsg = formatAiProviderError(payload?.errorMessage || res?.message);
         set((state) => ({
           messages: [
             ...state.messages,
@@ -287,14 +410,15 @@ export const useAdminAiStore = create<AdminAiStoreState>((set, get) => ({
         }));
       }
     } catch (err: any) {
+      const friendlyError = formatAiProviderError(err?.message);
       set((state) => ({
         messages: [
           ...state.messages,
           {
             role: 'assistant',
-            content: `Không thể tạo ảnh: ${err?.message || 'Lỗi kết nối.'}`,
+            content: `Không thể tạo ảnh: ${friendlyError}`,
             cardType: 'image_error',
-            cardData: { generationStatus: 'FAILED', errorMessage: err?.message },
+            cardData: { generationStatus: 'FAILED', errorMessage: friendlyError },
             createdAt: new Date().toISOString(),
           },
         ],

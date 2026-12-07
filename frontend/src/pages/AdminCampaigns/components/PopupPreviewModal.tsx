@@ -2,13 +2,12 @@ import React, { useState } from 'react';
 import {
   Monitor,
   Smartphone,
-  X,
   Clock,
   Sparkles,
   ArrowRight,
   Tag,
 } from 'lucide-react';
-import { useModal, ModalPortal } from '@/shared/context/ModalContext';
+import { AtelierButton, AtelierModal } from '@/shared/components/AtelierPrimitives';
 
 interface PopupPreviewProps {
   isOpen: boolean;
@@ -33,88 +32,66 @@ export const PopupPreviewModal: React.FC<PopupPreviewProps> = ({
 }) => {
   const [deviceMode, setDeviceMode] = useState<'desktop' | 'mobile'>('desktop');
 
-  const { overlayZIndex, contentZIndex } = useModal({
-    id: 'campaign-popup-preview-modal',
-    isOpen,
-    onClose,
-  });
-
-  if (!isOpen) return null;
-
   const currentImage =
     deviceMode === 'mobile' && mobileImage ? mobileImage : desktopImage;
 
   return (
-    <ModalPortal>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Xem trước popup ưu đãi"
-        className="fixed inset-0 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto"
-        style={{ zIndex: overlayZIndex }}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) onClose();
-        }}
-      >
+    <AtelierModal
+      id="campaign-popup-preview-modal"
+      isOpen={isOpen}
+      onClose={onClose}
+      size="xl"
+      mobileVariant="sheet"
+      title="Xem Trước Popup Thời Gian Thực"
+      bodyClassName="!p-0"
+      headerIcon={
+        <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-fresh)]/60 flex items-center justify-center text-[var(--text-heading)]">
+          <Sparkles className="w-4 h-4" />
+        </div>
+      }
+      headerExtra={
+        <div className="flex items-center gap-1 bg-[var(--bg-alt)] p-1 border border-[var(--border)] rounded-xl">
+          <button
+            type="button"
+            onClick={() => setDeviceMode('desktop')}
+            className={`px-3 py-1.5 text-xs flex items-center gap-1.5 transition-colors rounded-lg font-sans font-semibold ${
+              deviceMode === 'desktop'
+                ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+            }`}
+          >
+            <Monitor className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Máy Tính</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeviceMode('mobile')}
+            className={`px-3 py-1.5 text-xs flex items-center gap-1.5 transition-colors rounded-lg font-sans font-semibold ${
+              deviceMode === 'mobile'
+                ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+            }`}
+          >
+            <Smartphone className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Điện Thoại</span>
+          </button>
+        </div>
+      }
+      footer={
+        <div className="flex justify-end">
+          <AtelierButton variant="outline" size="md" onClick={onClose}>
+            Đóng Xem Trước
+          </AtelierButton>
+        </div>
+      }
+    >
+      <div className="p-6 sm:p-8 flex items-center justify-center bg-[var(--bg-alt)] min-h-[420px]">
         <div
-          className="relative w-full max-w-4xl bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] rounded-sm shadow-2xl overflow-hidden flex flex-col max-h-[calc(100dvh-32px)]"
-          style={{ zIndex: contentZIndex }}
+          className={`transition-all duration-300 ${deviceMode === 'desktop'
+            ? 'w-full max-w-2xl bg-noir-900 border border-champagne/30 text-white shadow-2xl flex flex-row overflow-hidden rounded-xl'
+            : 'w-[320px] bg-noir-900 border border-champagne/30 text-white shadow-2xl flex flex-col overflow-hidden rounded-xl'
+            }`}
         >
-          {/* Top Control Bar */}
-          <div className="px-5 py-3.5 bg-[var(--surface)] border-b border-[var(--border)] flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[var(--accent)]" />
-              <span className="text-xs font-mono uppercase tracking-wider text-[var(--text)] font-semibold">
-                Chế Độ Xem Trước Popup Thời Gian Thực
-              </span>
-            </div>
-
-            {/* Device Toggles */}
-            <div className="flex items-center gap-1 bg-[var(--bg-alt)] p-1 border border-[var(--border)] rounded-sm">
-              <button
-                type="button"
-                onClick={() => setDeviceMode('desktop')}
-                className={`px-3 py-1 text-xs flex items-center gap-1.5 transition-colors rounded-sm font-mono uppercase tracking-wider ${
-                  deviceMode === 'desktop'
-                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)] font-medium'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                }`}
-              >
-                <Monitor className="w-3.5 h-3.5" />
-                <span>Máy Tính</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setDeviceMode('mobile')}
-                className={`px-3 py-1 text-xs flex items-center gap-1.5 transition-colors rounded-sm font-mono uppercase tracking-wider ${
-                  deviceMode === 'mobile'
-                    ? 'bg-[var(--accent)] text-[var(--accent-contrast)] font-medium'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                }`}
-              >
-                <Smartphone className="w-3.5 h-3.5" />
-                <span>Điện Thoại</span>
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1 text-[var(--text-muted)] hover:text-[var(--text)] transition-colors rounded-sm"
-              aria-label="Đóng"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* Viewport Area */}
-          <div className="p-8 flex items-center justify-center overflow-y-auto bg-[var(--bg-alt)] min-h-[460px]">
-            <div
-              className={`transition-all duration-300 ${deviceMode === 'desktop'
-                ? 'w-full max-w-2xl bg-noir-900 border border-champagne/30 text-white shadow-2xl flex flex-row overflow-hidden'
-                : 'w-[320px] bg-noir-900 border border-champagne/30 text-white shadow-2xl flex flex-col overflow-hidden rounded-md'
-                }`}
-            >
               {/* Image Section */}
               <div
                 className={`relative bg-noir-950 overflow-hidden shrink-0 ${deviceMode === 'desktop' ? 'w-1/2 min-h-[360px]' : 'w-full h-44'
@@ -184,9 +161,7 @@ export const PopupPreviewModal: React.FC<PopupPreviewProps> = ({
                 </div>
               </div>
             </div>
-          </div>
-        </div>
       </div>
-    </ModalPortal>
+    </AtelierModal>
   );
 };

@@ -110,7 +110,7 @@ export const AccountSettingsPage: React.FC = () => {
             <div className="pt-2">
               <button
                 type="submit"
-                className="px-6 py-3 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold uppercase tracking-wider rounded-lg transition-colors text-xs"
+                className="px-6 py-3 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-semibold uppercase tracking-wider rounded-lg transition-colors text-xs"
               >
                 Lưu thay đổi họ tên
               </button>
@@ -181,7 +181,7 @@ export const AccountSettingsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => handleOpenSecurityModal('PASSWORD_CHANGE')}
-              className="inline-flex items-center gap-2 px-6 py-3.5 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold uppercase tracking-wider rounded-lg transition-colors text-xs shadow-md"
+              className="inline-flex items-center gap-2 px-6 py-3.5 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-semibold uppercase tracking-wider rounded-lg transition-colors text-xs shadow-md"
             >
               <KeyRound className="w-4 h-4" />
               <span>Xác Minh OTP Để Đổi Mật Khẩu</span>

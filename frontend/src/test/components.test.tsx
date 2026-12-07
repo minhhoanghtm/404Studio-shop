@@ -113,8 +113,9 @@ describe('UI Components', () => {
     expect(activeBtn).toBeDefined();
     expect(activeBtn.getAttribute('aria-current')).toBe('page');
     expect(activeBtn.className).toContain('pagination-btn-active');
-    expect(activeBtn.className).toContain('dark:bg-[#d4af37]');
-    expect(activeBtn.className).toContain('dark:text-[#121217]');
+    expect(activeBtn.className).toContain('bg-[#536B5B]');
+    expect(activeBtn.className).toContain('dark:bg-[#A8BFA9]');
+    expect(activeBtn.className).toContain('dark:text-[#121714]');
 
     // Inactive page button "2"
     const inactiveBtn = screen.getByRole('button', { name: '2' });

@@ -1,16 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
+import { useCurtainNavigate } from '@/shared/motion';
 import { productsApi } from '@/shared/api';
 import { adaptBackendProduct } from '@/shared/utils/productAdapter';
 import { Product, ProductVariant } from '@/shared/types';
 import { useCartStore } from '@/shared/stores/useCartStore';
 import { useWishlistStore } from '@/shared/stores/useWishlistStore';
 import { useToastStore } from '@/shared/stores/useToastStore';
+import { useProductContextStore } from '@/shared/stores/useProductContextStore';
 import { vi } from '@/shared/locales/vi/common';
 import { ProductHeroSection } from './components/ProductHeroSection';
 import { ProductStoryDeckSection } from './components/ProductStoryDeckSection';
 import {
   CompleteTheLookSection,
+  FrequentlyBoughtTogetherSection,
   ProductRecommendationsSection,
 } from './components/discovery';
 import { AlertCircle, ShoppingBag } from 'lucide-react';
@@ -26,7 +29,7 @@ function getInitialSelectedSize(variant?: ProductVariant): string {
 
 export const ProductDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
-  const navigate = useNavigate();
+  const navigate = useCurtainNavigate();
 
   const [product, setProduct] = useState<Product | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -95,8 +98,21 @@ export const ProductDetailPage: React.FC = () => {
   useEffect(() => {
     if (product?.id) {
       trackProductView(product.id, product.category, product.name);
+      useProductContextStore.getState().setCurrentProduct({
+        id: product.id,
+        slug: product.slug || slug || '',
+        name: product.name,
+        price: product.price,
+        category: product.category,
+        rating: product.rating,
+        reviewCount: product.reviewsCount,
+        image: product.featuredImage,
+      });
     }
-  }, [product?.id]);
+    return () => {
+      useProductContextStore.getState().clearCurrentProduct();
+    };
+  }, [product?.id, product?.slug, product?.name, product?.price, product?.category, product?.rating, product?.reviewsCount, product?.featuredImage, slug]);
 
   useEffect(() => {
     return () => {
@@ -337,13 +353,13 @@ export const ProductDetailPage: React.FC = () => {
             <AlertCircle className="w-6 h-6" />
           </div>
           <div className="space-y-2">
-            <span className="text-[10px] font-mono uppercase tracking-widest text-[var(--accent)] font-semibold">
+            <span className="text-xs font-mono uppercase tracking-widest text-[var(--accent)] font-semibold">
               Mã sản phẩm: {slug}
             </span>
             <h1 className="font-serif text-2xl text-[var(--text-primary)] font-normal">
               Thiết Kế Không Khả Dụng
             </h1>
-            <p className="text-xs text-[var(--text-secondary)] leading-relaxed font-light">
+            <p className="text-sm sm:text-[15px] text-[var(--text-secondary)] leading-relaxed">
               Thiết kế này hiện không tồn tại trên hệ thống hoặc đã kết thúc đợt phát hành. Mời quý khách khám phá các sản phẩm mới nhất trong danh mục chính thức.
             </p>
           </div>
@@ -410,6 +426,11 @@ export const ProductDetailPage: React.FC = () => {
           SECTION 3: AI OUTFIT SUGGESTIONS ("Các sản phẩm phối đồ gợi ý")
           ========================================================================= */}
       <CompleteTheLookSection key={`outfit-${product.id}`} currentProduct={product} />
+
+      {/* =========================================================================
+          SECTION 3B: FREQUENTLY BOUGHT TOGETHER ("Thường được mua cùng")
+          ========================================================================= */}
+      <FrequentlyBoughtTogetherSection key={`fbt-${product.id}`} currentProduct={product} />
 
       {/* =========================================================================
           SECTION 4: PRODUCT RECOMMENDATIONS ("Sản phẩm bạn có thể thích")

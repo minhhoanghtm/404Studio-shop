@@ -84,9 +84,9 @@ export const StylistAiExperienceSection: React.FC = () => {
         <div className="flex items-center justify-between pb-6 mb-16 border-b border-[var(--border)] text-[11px] font-mono tracking-[0.25em] text-[var(--accent)] uppercase font-semibold">
           <div className="flex items-center gap-3">
             <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent)]/10 border border-[var(--accent)]/30">08</span>
-            <span>TRỢ LÝ THỜI TRANG ĐỘC QUYỀN · STYLIST AI CONCIERGE</span>
+            <span>TRỢ LÝ THỜI TRANG ĐỘC QUYỀN · TƯ VẤN PHONG CÁCH AI</span>
           </div>
-          <span className="hidden sm:inline-block text-[var(--text-muted)]">POWERED BY MULTI-PROVIDER AI GATEWAY</span>
+          <span className="hidden sm:inline-block text-[var(--text-muted)]">VẬN HÀNH BỞI HỆ THỐNG AI ĐA MÔ HÌNH</span>
         </div>
 
         {/* Section Title */}

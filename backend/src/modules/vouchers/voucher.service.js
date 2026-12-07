@@ -881,13 +881,73 @@ class VoucherService {
     const { quoteCheckout } = await import("../orders/checkoutQuote.service.js");
     const quote = await quoteCheckout(userId, { items: cart });
     const lines = quote.items.map((line) => ({ ...line, price: line.unitPrice }));
+
+    // Batch-prefetch shared voucher validation context once to eliminate per-voucher N+1 queries
+    const voucherIds = [...new Set(vouchers.map((v) => v._id).filter(Boolean))];
+    const cartProductIds = [...new Set(lines.map((l) => l.product_id).filter(Boolean))];
+    const [rawVoucherDocs, userVoucherDocs, usageAgg, orderAgg, cartProductDocs] = await Promise.all([
+      voucherIds.length
+        ? Voucher.find({ _id: { $in: voucherIds }, isDeleted: false }).lean()
+        : [],
+      userId && voucherIds.length
+        ? UserVoucher.find({ userId, voucherId: { $in: voucherIds } }).lean()
+        : [],
+      userId && voucherIds.length
+        ? VoucherUsage.aggregate([
+            { $match: { userId: new mongoose.Types.ObjectId(userId), voucherId: { $in: voucherIds.map((id) => new mongoose.Types.ObjectId(id)) } } },
+            { $group: { _id: "$voucherId", count: { $sum: 1 } } },
+          ])
+        : [],
+      userId
+        ? Order.aggregate([
+            { $match: { user_id: new mongoose.Types.ObjectId(userId), status: { $ne: "cancelled" } } },
+            {
+              $group: {
+                _id: null,
+                nonCancelledCount: { $sum: 1 },
+                deliveredSpend: {
+                  $sum: { $cond: [{ $eq: ["$status", "delivered"] }, { $ifNull: ["$total_price", 0] }, 0] },
+                },
+              },
+            },
+          ])
+        : [],
+      cartProductIds.length
+        ? Product.find({ _id: { $in: cartProductIds } }).select("_id category_id").lean()
+        : [],
+    ]);
+
+    const voucherDocMap = new Map(rawVoucherDocs.map((d) => [String(d.code).toUpperCase(), d]));
+    const userVoucherMap = new Map(userVoucherDocs.map((uv) => [String(uv.voucherId), uv]));
+    const usageCountMap = new Map(usageAgg.map((u) => [String(u._id), Number(u.count || 0)]));
+    const orderSummary = {
+      nonCancelledCount: Number(orderAgg?.[0]?.nonCancelledCount || 0),
+      deliveredSpend: Number(orderAgg?.[0]?.deliveredSpend || 0),
+    };
+    const productMap = new Map(cartProductDocs.map((p) => [String(p._id), p]));
+
     let best = null;
     let near = null;
     const eligible = {};
     const gaps = {};
     for (const voucher of vouchers) {
       try {
-        const result = await this.validateVoucher(userId, voucher.code, quote.subtotal, lines, quote.shipping);
+        const result = await this.validateVoucher(
+          userId,
+          voucher.code,
+          quote.subtotal,
+          lines,
+          quote.shipping,
+          {
+            prefetched: {
+              voucherDoc: voucherDocMap.get(String(voucher.code).toUpperCase()) || null,
+              userVoucherMap,
+              usageCountMap,
+              orderSummary,
+              productMap,
+            },
+          }
+        );
         if (result.discountAmount <= 0) continue;
         eligible[String(voucher._id)] = result.discountAmount;
         if (!best || result.discountAmount > best.discount) best = { voucher, discount: result.discountAmount };
@@ -904,13 +964,121 @@ class VoucherService {
   }
 
   async getUserWallet(userId, status) {
-    await this._seedUserWalletIfEmpty(userId);
     const filter = { userId };
     if (status) {
       filter.status = status;
     }
 
     return await voucherRepository.findUserWallet(filter);
+  }
+
+  /**
+   * Public/Optional-Auth: Check a voucher code without requiring a cart subtotal.
+   * Returns normalized voucher details, user wallet save status, and eligibility reason.
+   */
+  async checkVoucherByCode(userId, rawCode) {
+    const cleanCode = typeof rawCode === "string" ? rawCode.trim().toUpperCase() : "";
+    if (!cleanCode) {
+      throw new AppError("Vui lòng nhập mã giảm giá", 400);
+    }
+
+    const voucher = await voucherRepository.findOne({
+      code: cleanCode,
+      isDeleted: false,
+    });
+    if (!voucher) {
+      throw new AppError("Mã giảm giá không tồn tại", 404);
+    }
+
+    const dto = normalizeVoucherDto(voucher);
+    if (Array.isArray(dto.applicableCategories) && dto.applicableCategories.length > 0) {
+      const CategoryModel = mongoose.models.Category;
+      if (CategoryModel) {
+        const categories = await CategoryModel.find({
+          _id: { $in: dto.applicableCategories },
+        })
+          .select("name")
+          .lean();
+        dto.categoryNames = categories.map((c) => c.name).filter(Boolean);
+      }
+    }
+
+    const voucherId = voucher._id || voucher.id;
+    const userVoucher = userId
+      ? await voucherRepository.findOneUserVoucher({ userId, voucherId })
+      : null;
+    const walletStatus =
+      userVoucher?.status === "CLAIMED" && Date.parse(dto.endAt) <= Date.now()
+        ? "EXPIRED"
+        : userVoucher?.status || null;
+    const isSaved = Boolean(userVoucher);
+
+    let eligible = true;
+    let reason = null;
+    const now = new Date();
+
+    if (voucher.status !== "ACTIVE") {
+      eligible = false;
+      reason = "Mã giảm giá hiện đang tạm khóa";
+    } else if (new Date(voucher.startDate) > now) {
+      eligible = false;
+      reason = "Chương trình ưu đãi chưa bắt đầu";
+    } else if (new Date(voucher.endDate) <= now) {
+      eligible = false;
+      reason = "Mã giảm giá đã hết hạn sử dụng";
+    } else if (walletStatus === "USED") {
+      eligible = false;
+      reason = "Bạn đã sử dụng mã giảm giá này";
+    } else if (
+      dto.usageLimit > 0 &&
+      dto.usedCount >= dto.usageLimit
+    ) {
+      eligible = false;
+      reason = "Mã giảm giá đã hết lượt sử dụng";
+    } else if (walletStatus !== "CLAIMED" && dto.remainingUses <= 0) {
+      eligible = false;
+      reason = "Mã giảm giá đã hết lượt lưu";
+    } else if (voucher.targetAudience && voucher.targetAudience !== "all") {
+      if (!userId) {
+        eligible = false;
+        reason = "Vui lòng đăng nhập để kiểm tra điều kiện áp dụng mã này";
+      } else if (voucher.targetAudience === "new") {
+        const orderCount = await Order.countDocuments({ user_id: userId, status: { $ne: "cancelled" } });
+        if (orderCount > 0) {
+          eligible = false;
+          reason = "Mã giảm giá này chỉ dành cho khách hàng mới (chưa có đơn hàng)";
+        }
+      } else if (voucher.targetAudience === "member") {
+        const orderCount = await Order.countDocuments({ user_id: userId, status: { $ne: "cancelled" } });
+        if (orderCount === 0) {
+          eligible = false;
+          reason = "Mã giảm giá này chỉ dành cho khách hàng đã từng đặt hàng";
+        }
+      } else if (voucher.targetAudience === "vip") {
+        const orders = await Order.find({ user_id: userId, status: "delivered" }).select("total_price").lean();
+        const totalSpend = orders.reduce((sum, o) => sum + Number(o.total_price || 0), 0);
+        if (totalSpend < 5000000) {
+          eligible = false;
+          reason = "Mã giảm giá này chỉ áp dụng cho khách hàng VIP (tổng chi tiêu từ 5.000.000đ)";
+        }
+      }
+    }
+
+    if (eligible && userId) {
+      const usageCount = await voucherRepository.countUsages({ userId, voucherId });
+      if (usageCount >= dto.perUserLimit) {
+        eligible = false;
+        reason = `Bạn đã sử dụng hết ${dto.perUserLimit} lượt cho phép của mã này`;
+      }
+    }
+
+    return {
+      voucher: dto,
+      eligible,
+      reason,
+      isSaved,
+      walletStatus,
+    };
   }
 
   /**
@@ -1023,17 +1191,19 @@ class VoucherService {
    * Core/Checkout: Validate voucher for application
    */
   async validateVoucher(userId, code, subtotal, items = [], shippingFee = 0, options = {}) {
-    const { session = null } = options;
+    const { session = null, prefetched = null } = options;
     if (!code || typeof code !== "string" || !code.trim()) {
       throw new AppError("Mã giảm giá là bắt buộc", 400);
     }
     const uppercaseCode = code.trim().toUpperCase();
 
     // 1. Find the voucher
-    const voucher = await voucherRepository.findOne({
-      code: uppercaseCode,
-      isDeleted: false,
-    }, { session });
+    const voucher =
+      prefetched?.voucherDoc ||
+      (await voucherRepository.findOne({
+        code: uppercaseCode,
+        isDeleted: false,
+      }, { session }));
     if (!voucher) {
       throw new AppError("Mã giảm giá không tồn tại", 404);
     }
@@ -1056,18 +1226,24 @@ class VoucherService {
         throw new AppError("Vui lòng đăng nhập để sử dụng mã giảm giá này", 400);
       }
       if (voucher.targetAudience === "new") {
-        const orderCount = await Order.countDocuments({ user_id: userId, status: { $ne: "cancelled" } }).session(session);
+        const orderCount = prefetched?.orderSummary
+          ? prefetched.orderSummary.nonCancelledCount
+          : await Order.countDocuments({ user_id: userId, status: { $ne: "cancelled" } }).session(session);
         if (orderCount > 0) {
           throw new AppError("Mã giảm giá này chỉ dành riêng cho khách hàng mới (chưa có đơn hàng)", 400);
         }
       } else if (voucher.targetAudience === "member") {
-        const orderCount = await Order.countDocuments({ user_id: userId, status: { $ne: "cancelled" } }).session(session);
+        const orderCount = prefetched?.orderSummary
+          ? prefetched.orderSummary.nonCancelledCount
+          : await Order.countDocuments({ user_id: userId, status: { $ne: "cancelled" } }).session(session);
         if (orderCount === 0) {
           throw new AppError("Mã giảm giá này chỉ dành cho khách hàng đã từng đặt hàng", 400);
         }
       } else if (voucher.targetAudience === "vip") {
-        const orders = await Order.find({ user_id: userId, status: "delivered" }).select("total_price").session(session).lean();
-        const totalSpend = orders.reduce((sum, o) => sum + Number(o.total_price || 0), 0);
+        const totalSpend = prefetched?.orderSummary
+          ? prefetched.orderSummary.deliveredSpend
+          : (await Order.find({ user_id: userId, status: "delivered" }).select("total_price").session(session).lean())
+              .reduce((sum, o) => sum + Number(o.total_price || 0), 0);
         if (totalSpend < 5000000) {
           throw new AppError("Mã giảm giá này chỉ áp dụng cho khách hàng VIP (tổng chi tiêu từ 5.000.000đ)", 400);
         }
@@ -1077,10 +1253,12 @@ class VoucherService {
     // 3. Check global usage limits & perUserLimit / wallet status
     const voucherId = voucher._id || voucher.id;
     const userVoucher = userId
-      ? await voucherRepository.findOneUserVoucher(
-          { userId, voucherId },
-          { session }
-        )
+      ? prefetched?.userVoucherMap
+        ? prefetched.userVoucherMap.get(String(voucherId)) || null
+        : await voucherRepository.findOneUserVoucher(
+            { userId, voucherId },
+            { session }
+          )
       : null;
 
     if (userVoucher?.status === "EXPIRED") {
@@ -1101,10 +1279,12 @@ class VoucherService {
 
     const perUserLimit = Math.max(1, Number(voucher.perUserLimit) || 1);
     if (userId) {
-      const usageCount = await voucherRepository.countUsages(
-        { userId, voucherId },
-        { session }
-      );
+      const usageCount = prefetched?.usageCountMap
+        ? (prefetched.usageCountMap.get(String(voucherId)) || 0)
+        : await voucherRepository.countUsages(
+            { userId, voucherId },
+            { session }
+          );
       const effectiveUsedByUser = Math.max(
         usageCount,
         userVoucher?.status === "USED" ? 1 : 0
@@ -1156,16 +1336,19 @@ class VoucherService {
         }
         discountAmount = Math.min(discountAmount, baseAmount);
       } else {
-        // Fetch products to verify categories
+        // Fetch products to verify categories (reuse prefetched map when called from getBestForCart)
         const productIds = items
           .map((item) => item.product_id || item.productItem?.product_id)
           .filter(Boolean);
-        const dbProducts = await Product.find({
-          _id: { $in: productIds },
-        }).session(session).lean();
-        const productMap = new Map(
-          dbProducts.map((p) => [p._id.toString(), p]),
-        );
+        let productMap = prefetched?.productMap;
+        if (!productMap) {
+          const dbProducts = await Product.find({
+            _id: { $in: productIds },
+          }).select("_id category_id").session(session).lean();
+          productMap = new Map(
+            dbProducts.map((p) => [p._id.toString(), p]),
+          );
+        }
 
         const appProducts = (voucher.applicableProducts || []).map((id) =>
           id.toString(),
@@ -1701,23 +1884,23 @@ class VoucherService {
   async expireVoucher() {
     const now = new Date();
 
-    // 1. Find expired Vouchers
-    const expiredVouchers = await voucherRepository.find({
+    // 1. Batch find & deactivate expired ACTIVE vouchers (unbounded, lean)
+    const expiredVouchers = await Voucher.find({
       status: "ACTIVE",
       isDeleted: false,
       endDate: { $lt: now },
-    });
+    })
+      .select("_id")
+      .lean();
 
     if (expiredVouchers.length > 0) {
-      const expiredIds = expiredVouchers.map((v) => v._id || v.id);
+      const expiredIds = expiredVouchers.map((v) => v._id);
 
-      // Update status to INACTIVE
-      await voucherRepository.updateOne(
+      await Voucher.updateMany(
         { _id: { $in: expiredIds } },
         { $set: { status: "INACTIVE" } },
       );
 
-      // Create history logs
       const historyLogs = expiredIds.map((id) => ({
         voucherId: id,
         action: "EXPIRED",
@@ -1732,19 +1915,28 @@ class VoucherService {
       );
     }
 
-    // 2. Expire claimed UserVouchers
-    const claimedUserVouchers = await voucherRepository.findUserVouchers({
-      status: "CLAIMED",
-    });
+    // 2. Bulk expire CLAIMED UserVouchers whose voucher is missing/deleted/expired (O(1) set update)
+    const claimedVoucherIds = await UserVoucher.distinct("voucherId", { status: "CLAIMED" });
     let expiredUserVoucherCount = 0;
 
-    for (const uv of claimedUserVouchers) {
-      const v = await voucherRepository.findById(uv.voucherId);
-      if (!v || new Date(v.endDate) < now) {
-        uv.status = "EXPIRED";
-        await voucherRepository.save(uv);
-        expiredUserVoucherCount++;
-      }
+    if (claimedVoucherIds.length > 0) {
+      const validVouchers = await Voucher.find({
+        _id: { $in: claimedVoucherIds.filter(Boolean) },
+        isDeleted: false,
+        endDate: { $gte: now },
+      })
+        .select("_id")
+        .lean();
+      const validIds = validVouchers.map((v) => v._id);
+
+      const updateRes = await UserVoucher.updateMany(
+        {
+          status: "CLAIMED",
+          voucherId: { $nin: validIds },
+        },
+        { $set: { status: "EXPIRED" } },
+      );
+      expiredUserVoucherCount = Number(updateRes?.modifiedCount || 0);
     }
 
     if (expiredUserVoucherCount > 0) {

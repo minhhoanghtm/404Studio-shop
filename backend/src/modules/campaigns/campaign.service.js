@@ -38,70 +38,70 @@ class CampaignService {
     const bundle = await pricingService.getActiveCampaignsBundle(now);
     const { campaigns = [], campaignProducts = [] } = bundle;
 
-    // Lấy thông tin sản phẩm mẫu hiển thị cho mỗi chiến dịch
-    const enrichedCampaigns = await Promise.all(
-      campaigns.map(async (camp) => {
-        const campProducts = campaignProducts.filter(
-          (cp) => String(cp.campaign_id) === String(camp._id)
-        );
-
-        // Lấy danh sách product IDs
-        const productIds = [...new Set(campProducts.map((cp) => cp.product_id))];
-        const dbProducts = await Product.find({
-          _id: { $in: productIds },
+    // Batch fetch active products across all campaigns in 1 single query
+    const allProductIds = [
+      ...new Set(campaignProducts.map((cp) => cp.product_id).filter(Boolean)),
+    ];
+    const allDbProducts = allProductIds.length
+      ? await Product.find({
+          _id: { $in: allProductIds },
           is_active: true,
         })
           .select("name slug image displayProduct new_price price rating sold")
-          .lean();
+          .lean()
+      : [];
+    const productMap = new Map(allDbProducts.map((p) => [String(p._id), p]));
 
-        const productMap = new Map(dbProducts.map((p) => [String(p._id), p]));
+    const enrichedCampaigns = campaigns.map((camp) => {
+      const campProducts = campaignProducts.filter(
+        (cp) => String(cp.campaign_id) === String(camp._id)
+      );
 
-        const items = campProducts
-          .map((cp) => {
-            const prod = productMap.get(String(cp.product_id));
-            if (!prod) return null;
-            const originalPrice = Number(prod.new_price ?? prod.price ?? 0);
-            const remainingQuota = Math.max(0, cp.quota - (cp.sold || 0));
-            return {
-              product_id: cp.product_id,
-              variant_id: cp.variant_id,
-              name: prod.name,
-              slug: prod.slug,
-              image: prod.image || prod.displayProduct?.[0] || null,
-              original_price: originalPrice,
-              sale_price: cp.sale_price,
-              quota: cp.quota,
-              sold: cp.sold || 0,
-              remainingQuota,
-              discountPercentage:
-                originalPrice > cp.sale_price
-                  ? Math.round(((originalPrice - cp.sale_price) / originalPrice) * 100)
-                  : 0,
-            };
-          })
-          .filter(Boolean);
+      const items = campProducts
+        .map((cp) => {
+          const prod = productMap.get(String(cp.product_id));
+          if (!prod) return null;
+          const originalPrice = Number(prod.new_price ?? prod.price ?? 0);
+          const remainingQuota = Math.max(0, cp.quota - (cp.sold || 0));
+          return {
+            product_id: cp.product_id,
+            variant_id: cp.variant_id,
+            name: prod.name,
+            slug: prod.slug,
+            image: prod.image || prod.displayProduct?.[0] || null,
+            original_price: originalPrice,
+            sale_price: cp.sale_price,
+            quota: cp.quota,
+            sold: cp.sold || 0,
+            remainingQuota,
+            discountPercentage:
+              originalPrice > cp.sale_price
+                ? Math.round(((originalPrice - cp.sale_price) / originalPrice) * 100)
+                : 0,
+          };
+        })
+        .filter(Boolean);
 
-        const endMs = new Date(camp.endAt).getTime();
-        const nowMs = now.getTime();
-        const durationSeconds = Math.max(0, Math.floor((endMs - nowMs) / 1000));
+      const endMs = new Date(camp.endAt).getTime();
+      const nowMs = now.getTime();
+      const durationSeconds = Math.max(0, Math.floor((endMs - nowMs) / 1000));
 
-        return {
-          _id: camp._id,
-          name: camp.name,
-          slug: camp.slug,
-          type: camp.type,
-          status: camp.status,
-          startAt: camp.startAt,
-          endAt: camp.endAt,
-          priority: camp.priority,
-          bannerId: camp.bannerId,
-          pageId: camp.pageId,
-          discountRule: camp.discountRule,
-          remainingSeconds: durationSeconds,
-          products: items,
-        };
-      })
-    );
+      return {
+        _id: camp._id,
+        name: camp.name,
+        slug: camp.slug,
+        type: camp.type,
+        status: camp.status,
+        startAt: camp.startAt,
+        endAt: camp.endAt,
+        priority: camp.priority,
+        bannerId: camp.bannerId,
+        pageId: camp.pageId,
+        discountRule: camp.discountRule,
+        remainingSeconds: durationSeconds,
+        products: items,
+      };
+    });
 
     return {
       serverTime: now.toISOString(),
@@ -199,9 +199,13 @@ class CampaignService {
         .populate("category_id", "name")
         .lean();
 
+      const activeBundle = rawProducts.length
+        ? await pricingService.getActiveCampaignsBundle(now)
+        : null;
+
       products = await Promise.all(
         rawProducts.map(async (prod) => {
-          const resolved = await pricingService.resolvePrice(prod, null, now);
+          const resolved = await pricingService.resolvePrice(prod, null, now, null, activeBundle);
           return {
             _id: prod._id,
             id: prod._id.toString(),

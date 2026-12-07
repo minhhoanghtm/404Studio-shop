@@ -213,7 +213,7 @@ export const PrivacyPolicyPage: React.FC = () => {
             <div className="pt-4 border-t border-[var(--border)] flex flex-wrap items-center gap-4">
               <Link
                 to="/data-privacy/request"
-                className="px-5 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] font-semibold text-xs tracking-wider uppercase flex items-center gap-2 hover:bg-[#9E7B15] transition-all shadow-md"
+                className="px-5 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] font-semibold text-xs tracking-wider uppercase flex items-center gap-2 hover:bg-[var(--color-accent-hover)] transition-all shadow-md"
               >
                 Gửi yêu cầu quyền dữ liệu <ArrowRight className="w-4 h-4" />
               </Link>

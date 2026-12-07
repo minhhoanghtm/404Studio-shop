@@ -78,6 +78,88 @@ export class ShoppingTools {
         },
       },
       {
+        name: 'getProductSummary',
+        description: 'Tóm tắt tổng quan sản phẩm (điểm nổi bật, chất liệu, phom dáng, giá bán, biến thể còn hàng, điểm đánh giá).',
+        parameters: {
+          type: 'object',
+          properties: {
+            product_id: { type: 'string', description: 'ID, slug hoặc tên sản phẩm' },
+            slug: { type: 'string', description: 'Slug của sản phẩm' },
+            keyword: { type: 'string', description: 'Tên sản phẩm' },
+          },
+        },
+      },
+      {
+        name: 'getProductReviewSummary',
+        description: 'Tổng hợp và tóm tắt đánh giá thực tế của khách hàng về sản phẩm (điểm trung bình, tổng số đánh giá, phân bố 1-5 sao, ưu nhược điểm và chủ đề nổi bật).',
+        parameters: {
+          type: 'object',
+          properties: {
+            product_id: { type: 'string', description: 'ID, slug hoặc tên sản phẩm' },
+            slug: { type: 'string', description: 'Slug của sản phẩm' },
+            keyword: { type: 'string', description: 'Tên sản phẩm' },
+          },
+        },
+      },
+      {
+        name: 'getProductReviews',
+        description: 'Xem danh sách đánh giá khách hàng gần đây của sản phẩm.',
+        parameters: {
+          type: 'object',
+          properties: {
+            product_id: { type: 'string', description: 'ID, slug hoặc tên sản phẩm' },
+          },
+          required: ['product_id'],
+        },
+      },
+      {
+        name: 'getProductPrice',
+        description: 'Lấy giá bán thực tế hiện tại (đã tính khuyến mãi/campaign) của sản phẩm.',
+        parameters: {
+          type: 'object',
+          properties: {
+            product_id: { type: 'string', description: 'ID, slug hoặc tên sản phẩm' },
+          },
+        },
+      },
+      {
+        name: 'getShippingInfo',
+        description: 'Tra cứu thông tin vận chuyển, phí giao hàng và thời gian giao dự kiến.',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: 'Câu hỏi về vận chuyển' },
+          },
+        },
+      },
+      {
+        name: 'getReturnPolicy',
+        description: 'Tra cứu chính sách đổi trả & hoàn tiền chính thức của cửa hàng.',
+        parameters: {
+          type: 'object',
+          properties: {
+            product_id: { type: 'string', description: 'ID sản phẩm (tùy chọn)' },
+          },
+        },
+      },
+      {
+        name: 'consultSize',
+        description: 'Tư vấn chọn size dựa trên bảng size thực tế (chiều cao, cân nặng, số đo vòng ngực/eo/hông, giới tính, sở thích phom dáng).',
+        parameters: {
+          type: 'object',
+          properties: {
+            height: { type: 'string', description: 'Chiều cao (ví dụ 1m70, 170cm)' },
+            weight: { type: 'string', description: 'Cân nặng (ví dụ 65kg)' },
+            bust: { type: 'number', description: 'Vòng ngực (cm)' },
+            waist: { type: 'number', description: 'Vòng eo (cm)' },
+            hips: { type: 'number', description: 'Vòng hông (cm)' },
+            gender: { type: 'string', description: 'Giới tính nếu khách tự chọn (nam/nu/unisex)' },
+            fit_preference: { type: 'string', description: 'Sở thích phom dáng (ôm/vừa/rộng)' },
+            product_id: { type: 'string', description: 'ID/slug/tên sản phẩm (nếu có)' },
+          },
+        },
+      },
+      {
         name: 'getProductVariants',
         description: 'Lấy danh sách các biến thể (màu sắc, kích thước, số lượng tồn kho từng loại) của một sản phẩm.',
         parameters: {
@@ -316,6 +398,13 @@ export class ShoppingTools {
     const map: Record<string, string> = {
       searchProducts: 'search_products',
       getProductDetails: 'get_product_details',
+      getProductSummary: 'get_product_summary',
+      getProductReviewSummary: 'get_product_review_summary',
+      getProductReviews: 'get_product_reviews',
+      getProductPrice: 'get_product_price',
+      getShippingInfo: 'get_shipping_info',
+      getReturnPolicy: 'get_return_policy',
+      consultSize: 'consult_size',
       getProductVariants: 'get_product_variants',
       checkStock: 'check_stock',
       addToCart: 'add_to_cart',

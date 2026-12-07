@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { isBase64MediaString } from "../uploads/mediaAsset.model.js";
 
 const ReviewSchema = new mongoose.Schema(
   {
@@ -35,7 +36,16 @@ const ReviewSchema = new mongoose.Schema(
     images: {
       type: [String],
       default: [],
-      validate: [(arr) => arr.length <= 3, "Không được upload quá 3 hình ảnh"],
+      validate: [
+        {
+          validator: (arr) => arr.length <= 3,
+          message: "Không được upload quá 3 hình ảnh",
+        },
+        {
+          validator: (arr) => !arr.some((item) => isBase64MediaString(item)),
+          message: "Không được lưu ảnh Base64 trong MongoDB.",
+        },
+      ],
     },
     status: {
       type: String,
@@ -110,6 +120,7 @@ ReviewSchema.index(
 
 // Query indices for high performance filtering
 ReviewSchema.index({ product: 1, status: 1, createdAt: -1 });
+ReviewSchema.index({ product: 1, status: 1, featured: -1, featuredOrder: 1, createdAt: -1 });
 ReviewSchema.index({ status: 1, featured: 1, featuredOrder: 1, createdAt: -1 });
 ReviewSchema.index({ status: 1, createdAt: -1 });
 ReviewSchema.index({ user: 1, createdAt: -1 });
@@ -120,6 +131,10 @@ ReviewSchema.statics.updateProductRating = async function (productId) {
   const { recalculateProductReviewStats } = await import(
     "../products/productStats.service.js"
   );
+  // Auto-invalidate cached AI review summary whenever reviews change
+  import("../ai/services/reviewSummaryCache.service.js")
+    .then((mod) => mod.invalidateReviewSummaryCache?.(productId))
+    .catch(() => {});
   return await recalculateProductReviewStats(productId);
 };
 

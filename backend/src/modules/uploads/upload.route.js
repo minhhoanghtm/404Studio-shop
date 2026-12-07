@@ -1,8 +1,18 @@
 import express from "express";
 import multer from "multer";
-import { uploadBatchImages, uploadSingleImage } from "./upload.controller.js";
-import { protectedRoute } from "../../middlewares/auth.middleware.js";
+import {
+  cleanupUnusedMediaController,
+  deleteMediaAssetController,
+  findUnusedMediaAssetsController,
+  listMediaAssetsController,
+  uploadBatchImages,
+  uploadHealthController,
+  uploadSingleImage,
+  uploadVideoController,
+} from "./upload.controller.js";
+import { adminOnly, protectedRoute, staffOrAdmin } from "../../middlewares/auth.middleware.js";
 import { uploadLimiter } from "../../middlewares/rateLimiter.middleware.js";
+import { MAX_VIDEO_BYTES } from "./upload.service.js";
 
 const router = express.Router();
 
@@ -15,19 +25,27 @@ const upload = multer({
   },
 });
 
+const uploadVideo = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: MAX_VIDEO_BYTES,
+    files: 1,
+  },
+});
+
 const handleUploadError = (err, res, next) => {
   if (!err) return next();
   if (err instanceof multer.MulterError) {
     if (err.code === "LIMIT_FILE_SIZE") {
       return res.status(400).json({
         success: false,
-        message: "Dung lượng file vượt quá giới hạn tối đa 8MB.",
+        message: "Dung lượng file vượt quá giới hạn tối đa cho phép.",
       });
     }
     if (err.code === "LIMIT_FILE_COUNT") {
       return res.status(400).json({
         success: false,
-        message: "Số lượng ảnh tải lên vượt quá giới hạn tối đa.",
+        message: "Số lượng file tải lên vượt quá giới hạn tối đa.",
       });
     }
     return res.status(400).json({
@@ -49,7 +67,19 @@ const handleBatchUpload = (req, res, next) => {
   upload.array("images", 12)(req, res, (err) => handleUploadError(err, res, next));
 };
 
+const handleVideoUpload = (req, res, next) => {
+  uploadVideo.single("video")(req, res, (err) => handleUploadError(err, res, next));
+};
+
+router.get("/health", uploadHealthController);
 router.post("/", protectedRoute, uploadLimiter, handleSingleUpload, uploadSingleImage);
 router.post("/batch", protectedRoute, uploadLimiter, handleBatchUpload, uploadBatchImages);
+router.post("/video", protectedRoute, staffOrAdmin, uploadLimiter, handleVideoUpload, uploadVideoController);
+
+// Admin media inventory & orphan cleanup
+router.get("/admin/assets", protectedRoute, adminOnly, listMediaAssetsController);
+router.get("/admin/orphans", protectedRoute, adminOnly, findUnusedMediaAssetsController);
+router.delete("/admin/assets/:id", protectedRoute, adminOnly, deleteMediaAssetController);
+router.post("/admin/cleanup-orphans", protectedRoute, adminOnly, cleanupUnusedMediaController);
 
 export default router;

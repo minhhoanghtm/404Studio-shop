@@ -43,7 +43,9 @@ export function classifyProviderFailure(error) {
   if (/\b429\b|rate limit|quota/i.test(detail)) return { status: PROVIDER_STATUS.RATE_LIMITED, message: "Provider rate limit or quota was reached." };
   if (/\b401\b|invalid.*key|authentication/i.test(detail)) return { status: PROVIDER_STATUS.INVALID_KEY, message: "Provider rejected the configured credential." };
   if (/\b403\b|permission denied|forbidden/i.test(detail)) return { status: PROVIDER_STATUS.PERMISSION_DENIED, message: "Provider account lacks permission for this image model." };
-  if (/timeout|abort/i.test(detail)) return { status: PROVIDER_STATUS.TIMEOUT, message: "Provider request timed out." };
+  if (error?.name === "TimeoutError" || error?.name === "AbortError" || /timed?\s*out|abort/i.test(detail)) {
+    return { status: PROVIDER_STATUS.TIMEOUT, message: "Provider request timed out." };
+  }
   if (/fetch failed|ECONN|ENOTFOUND|network/i.test(detail)) return { status: PROVIDER_STATUS.NETWORK_ERROR, message: "Network connection to the provider failed." };
   return { status: PROVIDER_STATUS.UNAVAILABLE, message: "Provider is currently unavailable." };
 }

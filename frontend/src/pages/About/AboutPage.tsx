@@ -124,7 +124,7 @@ export const AboutPage: React.FC = () => {
           <div>
             <Link
               to="/contact"
-              className="inline-flex items-center gap-2 px-8 py-4 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold text-xs uppercase tracking-widest transition-colors shadow-lg rounded-lg"
+              className="inline-flex items-center gap-2 px-8 py-4 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-semibold text-xs uppercase tracking-widest transition-colors shadow-lg rounded-lg"
             >
               <span>Yêu cầu tiếp đón riêng</span>
               <ArrowRight className="w-4 h-4" />

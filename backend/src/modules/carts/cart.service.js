@@ -168,7 +168,7 @@ class CartService {
 
     await this._requireOwnedCart(cartItem.cart_id, userId);
     if (!updateData || Object.keys(updateData).some((key) => key !== "quantity") || !Number.isInteger(Number(updateData.quantity)) || Number(updateData.quantity) < 1 || Number(updateData.quantity) > 1000) throw new AppError("Số lượng không hợp lệ", 400);
-    const availableStock = await inventoryReservationService.getAvailableStock(cartItem.product_id, cartItem.variant_id);
+    const availableStock = await inventoryReservationService.getAvailableStock(cartItem.product_id, cartItem.variant_id, cartItem.size);
     if (Number(updateData.quantity) > availableStock) throw new AppError("Số lượng vượt quá tồn kho khả dụng", 400);
     await CartItem.findOneAndUpdate({ _id: itemId, cart_id: cartItem.cart_id }, { $set: { quantity: Number(updateData.quantity) } }, { runValidators: true });
     return await this._recalculateCart(cartItem.cart_id);
@@ -194,6 +194,7 @@ class CartService {
 
     let totalItemsCount = 0;
     let totalPrice = 0;
+    const priceBulkOps = [];
 
     const populatedItems = await Promise.all(
       rawItems.map(async (rawItem) => {
@@ -215,10 +216,12 @@ class CartService {
           const priceChanged = Math.abs(currentPrice - previousPrice) > 0.01;
 
           if (priceChanged && itemObj._id) {
-            await CartItem.updateOne(
-              { _id: itemObj._id },
-              { $set: { price: currentPrice } }
-            ).catch(() => {});
+            priceBulkOps.push({
+              updateOne: {
+                filter: { _id: itemObj._id },
+                update: { $set: { price: currentPrice } },
+              },
+            });
           }
 
           let priceNotice = null;
@@ -256,6 +259,15 @@ class CartService {
         return itemObj;
       })
     );
+
+    if (priceBulkOps.length === 1) {
+      await CartItem.updateOne(
+        priceBulkOps[0].updateOne.filter,
+        priceBulkOps[0].updateOne.update
+      ).catch(() => {});
+    } else if (priceBulkOps.length > 1) {
+      await CartItem.bulkWrite(priceBulkOps, { ordered: false }).catch(() => {});
+    }
 
     const updatedCart = await Cart.findByIdAndUpdate(
       cartId,

@@ -9,7 +9,7 @@ import { ChangePhoneForm } from './ChangePhoneForm';
 import { ChangeEmailForm } from './ChangeEmailForm';
 import { SecurityNotification } from './SecurityNotification';
 import { VerificationExpiredState } from './VerificationExpiredState';
-import { useModal, ModalPortal } from '@/shared/context/ModalContext';
+import { AtelierButton, AtelierModal } from '@/shared/components/AtelierPrimitives';
 
 export type SensitiveActionType =
   | 'PASSWORD_CHANGE'
@@ -69,15 +69,6 @@ export const SecurityVerificationModal: React.FC<SecurityVerificationModalProps>
     setSuccessMessage(null);
   }, []);
 
-  const { overlayZIndex, contentZIndex } = useModal({
-    id: 'security-verification-modal',
-    isOpen,
-    onClose: () => {
-      resetModal();
-      onClose();
-    },
-  });
-
   const contactEmail = user?.email || initialIdentifier || 'patron@verite-atelier.com';
   const contactPhone = user?.phone || '0901234567';
 
@@ -133,8 +124,6 @@ export const SecurityVerificationModal: React.FC<SecurityVerificationModalProps>
       setSuccessMessage(null);
     }
   }, [isOpen, actionType]);
-
-  if (!isOpen) return null;
 
   const getActionTitle = () => {
     switch (actionType) {
@@ -283,60 +272,33 @@ export const SecurityVerificationModal: React.FC<SecurityVerificationModalProps>
     });
   };
 
-  if (!isOpen) return null;
+  const handleSafeClose = useCallback(() => {
+    if (isLoading) return;
+    resetModal();
+    onClose();
+  }, [isLoading, resetModal, onClose]);
 
   return (
-    <ModalPortal>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="security-modal-title"
-        className="fixed inset-0 flex items-center justify-center p-4 bg-[rgba(26,26,23,0.45)] backdrop-blur-md transition-opacity pointer-events-auto"
-        style={{ zIndex: overlayZIndex }}
-        onClick={(e) => {
-          if (e.target === e.currentTarget && !isLoading) {
-            resetModal();
-            onClose();
-          }
-        }}
-      >
-        <div
-          className="w-full max-w-lg bg-[var(--surface)] border border-[var(--border)] rounded-2xl shadow-2xl text-[var(--text)] overflow-hidden flex flex-col max-h-[calc(100dvh-32px)] transition-all"
-          style={{ zIndex: contentZIndex }}
-        >
-        {/* Modal Header */}
-        <div className="p-5 sm:p-6 border-b border-[var(--border)] flex items-center justify-between bg-[var(--bg-alt)]/50">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-[var(--accent)]/15 border border-[var(--accent)]/30 flex items-center justify-center text-[var(--accent)]">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <h2
-                id="security-modal-title"
-                className="font-serif text-sm sm:text-base font-semibold uppercase tracking-wider text-[var(--text)]"
-              >
-                {getActionTitle()}
-              </h2>
-              <span className="text-[11px] text-[var(--accent)] font-medium tracking-wide">
-                Trung Tâm Kiểm Soát & Bảo Mật Danh Tính Patron
-              </span>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text)] rounded-lg transition-colors"
-            aria-label="Đóng cửa sổ xác minh"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <AtelierModal
+      id="security-verification-modal"
+      isOpen={isOpen}
+      onClose={handleSafeClose}
+      size="md"
+      mobileVariant="sheet"
+      title={getActionTitle()}
+      subtitle="Trung Tâm Kiểm Soát & Bảo Mật Danh Tính Patron"
+      preventClose={isLoading}
+      closeOnBackdrop={!isLoading}
+      headerIcon={
+        <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-fresh)]/60 flex items-center justify-center text-[var(--text-heading)]">
+          <ShieldCheck className="w-5 h-5" />
         </div>
-
-        {/* Modal Content Body */}
-        <div className="p-5 sm:p-6 overflow-y-auto space-y-6 text-xs">
+      }
+    >
+      <div className="space-y-6 text-xs font-sans">
           {/* Phase 1: Challenge Initiation */}
           {phase === 'CHALLENGE_INIT' && (
-            <div className="space-y-5 text-left">
+            <div className="space-y-5 text-left av-tab-panel">
               <SecurityNotification
                 type="info"
                 title="Bảo Vệ Thao Tác Nhạy Cảm Bằng OTP"
@@ -344,20 +306,20 @@ export const SecurityVerificationModal: React.FC<SecurityVerificationModalProps>
               />
 
               <div className="space-y-3 pt-2">
-                <label className="block text-xs uppercase tracking-wider font-serif font-medium text-[var(--text)]">
+                <label className="block text-xs font-semibold tracking-wide text-[var(--text-heading)]">
                   Chọn Kênh Nhận Mã Xác Minh OTP:
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
                     type="button"
                     onClick={() => setSelectedChannel('phone')}
-                    className={`p-3.5 rounded-xl border text-left transition-all ${
+                    className={`p-3.5 rounded-xl border text-left transition-colors ${
                       selectedChannel === 'phone'
-                        ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text)] ring-1 ring-[var(--accent)]/50'
-                        : 'border-[var(--border)] bg-[var(--bg-alt)] text-[var(--text-muted)] hover:border-[var(--accent)]/40 hover:text-[var(--text)]'
+                        ? 'border-[var(--accent)] bg-[var(--bg-sage-tint)] text-[var(--text-heading)]'
+                        : 'border-[var(--border)] bg-[var(--bg-alt)] text-[var(--text-muted)] hover:border-[var(--accent-fresh)] hover:text-[var(--text-primary)]'
                     }`}
                   >
-                    <div className="font-semibold text-xs text-[var(--text)]">Tin nhắn SMS</div>
+                    <div className="font-semibold text-xs text-[var(--text-heading)]">Tin nhắn SMS</div>
                     <div className="text-[11px] text-[var(--text-muted)] font-mono mt-1">
                       {maskIdentifier(contactPhone)}
                     </div>
@@ -366,13 +328,13 @@ export const SecurityVerificationModal: React.FC<SecurityVerificationModalProps>
                   <button
                     type="button"
                     onClick={() => setSelectedChannel('email')}
-                    className={`p-3.5 rounded-xl border text-left transition-all ${
+                    className={`p-3.5 rounded-xl border text-left transition-colors ${
                       selectedChannel === 'email'
-                        ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text)] ring-1 ring-[var(--accent)]/50'
-                        : 'border-[var(--border)] bg-[var(--bg-alt)] text-[var(--text-muted)] hover:border-[var(--accent)]/40 hover:text-[var(--text)]'
+                        ? 'border-[var(--accent)] bg-[var(--bg-sage-tint)] text-[var(--text-heading)]'
+                        : 'border-[var(--border)] bg-[var(--bg-alt)] text-[var(--text-muted)] hover:border-[var(--accent-fresh)] hover:text-[var(--text-primary)]'
                     }`}
                   >
-                    <div className="font-semibold text-xs text-[var(--text)]">Hộp thư Email</div>
+                    <div className="font-semibold text-xs text-[var(--text-heading)]">Hộp thư Email</div>
                     <div className="text-[11px] text-[var(--text-muted)] font-mono mt-1 truncate">
                       {maskIdentifier(contactEmail)}
                     </div>
@@ -380,23 +342,21 @@ export const SecurityVerificationModal: React.FC<SecurityVerificationModalProps>
                 </div>
               </div>
 
-              <div className="pt-3 flex justify-end gap-3 border-t border-[var(--border)]">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-5 py-3 rounded-xl border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] text-xs font-semibold uppercase tracking-wider transition-all"
-                >
+              <div className="pt-3.5 flex justify-end gap-2.5 border-t border-[var(--modal-border)]">
+                <AtelierButton variant="outline" size="md" onClick={handleSafeClose}>
                   Hủy Bỏ
-                </button>
-                <button
-                  type="button"
+                </AtelierButton>
+                <AtelierButton
+                  variant="primary"
+                  size="md"
                   data-testid="send-otp-btn"
-                  disabled={isLoading || cooldown > 0 || isLocked}
+                  loading={isLoading}
+                  loadingText="Đang gửi mã..."
+                  disabled={cooldown > 0 || isLocked}
                   onClick={handleSendOtp}
-                  className="px-6 py-3 rounded-xl bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold text-xs tracking-wider uppercase transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {isLoading ? 'Đang gửi mã...' : 'Gửi Mã Xác Minh OTP'}
-                </button>
+                  Gửi Mã Xác Minh OTP
+                </AtelierButton>
               </div>
             </div>
           )}
@@ -426,7 +386,7 @@ export const SecurityVerificationModal: React.FC<SecurityVerificationModalProps>
               )}
 
               {errorMessage && !isLocked && (
-                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-200 text-xs">
+                <div role="alert" className="p-3 rounded-xl bg-[var(--status-error)]/10 border border-[var(--status-error)]/30 text-[var(--status-error)] text-xs">
                   {errorMessage}
                 </div>
               )}
@@ -458,33 +418,37 @@ export const SecurityVerificationModal: React.FC<SecurityVerificationModalProps>
                 </div>
               )}
 
-              <div className="pt-4 flex items-center justify-between border-t border-[var(--border)]">
-                <button
-                  type="button"
+              <div className="pt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--modal-border)]">
+                <AtelierButton
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setPhase('CHALLENGE_INIT')}
                   disabled={isLoading}
-                  className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text)]"
+                  leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" /> Chọn kênh khác
-                </button>
+                  Chọn kênh khác
+                </AtelierButton>
 
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={onClose}
+                <div className="flex items-center gap-2.5">
+                  <AtelierButton
+                    variant="outline"
+                    size="md"
+                    onClick={handleSafeClose}
                     disabled={isLoading}
-                    className="px-5 py-2.5 rounded-xl border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] text-xs font-semibold uppercase tracking-wider transition-all"
                   >
                     Hủy
-                  </button>
-                  <button
+                  </AtelierButton>
+                  <AtelierButton
                     type="submit"
+                    variant="primary"
+                    size="md"
                     data-testid="verify-otp-btn"
-                    disabled={isLoading || isLocked || otpValue.length !== 6}
-                    className="px-6 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold text-xs tracking-wider uppercase transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+                    loading={isLoading}
+                    loadingText="Đang xác minh..."
+                    disabled={isLocked || otpValue.length !== 6}
                   >
-                    {isLoading ? 'Đang xác minh...' : 'Xác Minh OTP'}
-                  </button>
+                    Xác Minh OTP
+                  </AtelierButton>
                 </div>
               </div>
             </form>
@@ -526,21 +490,17 @@ export const SecurityVerificationModal: React.FC<SecurityVerificationModalProps>
                     title="Cảnh Báo Xóa Tài Khoản Vĩnh Viễn"
                     message="Theo Luật Bảo vệ Dữ liệu Cá nhân và quy định kế toán, yêu cầu xóa tài khoản sẽ được chuyển đến Ban Pháp chế xử lý. Mọi quyền lợi thành viên Patron sẽ bị vô hiệu hóa."
                   />
-                  <div className="pt-2 flex justify-end gap-3 border-t border-[var(--border)]">
-                    <button
-                      type="button"
-                      onClick={onClose}
-                      className="px-5 py-3 rounded-xl border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] text-xs font-semibold uppercase tracking-wider transition-all"
-                    >
+                  <div className="pt-3 flex justify-end gap-2.5 border-t border-[var(--modal-border)]">
+                    <AtelierButton variant="outline" size="md" onClick={handleSafeClose}>
                       Hủy Bỏ
-                    </button>
-                    <button
-                      type="button"
+                    </AtelierButton>
+                    <AtelierButton
+                      variant="destructive"
+                      size="md"
                       onClick={() => handleActionSuccess('Yêu cầu xóa tài khoản đã được tiếp nhận và xử lý.')}
-                      className="px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs tracking-wider uppercase transition-all shadow-md"
                     >
                       Xác Nhận Gửi Yêu Cầu Xóa
-                    </button>
+                    </AtelierButton>
                   </div>
                 </div>
               )}
@@ -573,19 +533,18 @@ export const SecurityVerificationModal: React.FC<SecurityVerificationModalProps>
               </div>
 
               <div className="pt-3">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="w-full py-3 rounded-xl bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold text-xs tracking-wider uppercase transition-all shadow-md"
+                <AtelierButton
+                  variant="primary"
+                  size="lg"
+                  onClick={handleSafeClose}
+                  className="w-full"
                 >
                   Hoàn Tất & Đóng
-                </button>
+                </AtelierButton>
               </div>
             </div>
           )}
-        </div>
       </div>
-    </div>
-  </ModalPortal>
+    </AtelierModal>
   );
 };

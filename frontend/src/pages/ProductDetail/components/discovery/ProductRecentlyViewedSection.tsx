@@ -72,7 +72,7 @@ export const ProductRecentlyViewedSection: React.FC<ProductRecentlyViewedProps> 
         <div>
           <div className="flex items-center gap-2 text-xs uppercase tracking-[0.25em] text-[var(--accent)] font-mono font-medium mb-2">
             <History className="w-3.5 h-3.5" />
-            <span>RECENT ENGAGEMENTS · DẤU ẤN LƯU NIỆM</span>
+            <span>SẢN PHẨM VỪA XEM · DẤU ẤN LƯU NIỆM</span>
           </div>
           <h3 className="font-serif text-2xl sm:text-3xl text-[var(--text-primary)]">
             Kiệt Tác Quý Khách Vừa Chiêm Ngưỡng

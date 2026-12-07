@@ -239,7 +239,7 @@ export function WalletCard({
         {/* Bottom strip */}
         <div className="flex items-center justify-between gap-2 text-[11px] font-sans">
           {missingAmount > 0 && !inactive ? (
-            <span className="rounded bg-black/25 px-2 py-0.5 font-medium text-[#FAF8F3]">
+            <span className="rounded bg-black/25 px-2 py-0.5 font-medium text-[#FDFCF9]">
               Mua thêm {formatCurrency(missingAmount)} để mở khóa
             </span>
           ) : (

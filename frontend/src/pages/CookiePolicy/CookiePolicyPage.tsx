@@ -35,7 +35,7 @@ export const CookiePolicyPage: React.FC = () => {
             <button
               type="button"
               onClick={openPreferences}
-              className="px-5 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[#9E7B15] transition-all text-xs tracking-wider uppercase font-semibold flex items-center justify-center gap-2 self-start sm:self-center shrink-0 shadow-md"
+              className="px-5 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[var(--color-accent-hover)] transition-all text-xs tracking-wider uppercase font-semibold flex items-center justify-center gap-2 self-start sm:self-center shrink-0 shadow-md"
             >
               <SlidersHorizontal className="w-4 h-4" />
               Tùy chỉnh Cookie

@@ -30,6 +30,7 @@ import {
   LockActionButton,
   UnlockActionButton,
 } from '@/shared/components';
+import { ConfirmDialog } from '@/shared/components/AtelierPrimitives';
 
 interface RoleItem {
   _id: string;
@@ -333,39 +334,40 @@ export const AdminRolesPage: React.FC = () => {
   };
 
   // Toggle User Status (Lock/Unlock)
-  const handleToggleUserStatus = async (userItem: RbacUserItem) => {
+  const [confirmToggleUser, setConfirmToggleUser] = useState<RbacUserItem | null>(null);
+  const [togglingUserStatus, setTogglingUserStatus] = useState(false);
+
+  const handleToggleUserStatus = (userItem: RbacUserItem) => {
     if (currentUser?.role !== 'admin') {
       addToast('Chỉ Quản trị viên (Admin) mới có quyền khóa hoặc mở khóa tài khoản.', 'error');
       return;
     }
+    setConfirmToggleUser(userItem);
+  };
+
+  const executeToggleUserStatus = async () => {
+    if (!confirmToggleUser) return;
+    const userItem = confirmToggleUser;
     const isCurrentlyActive = userItem.status === 'active';
     const nextStatus = isCurrentlyActive ? 'locked' : 'active';
     const actionLabel = isCurrentlyActive ? 'khóa' : 'mở khóa';
 
-    if (
-      !window.confirm(
-        `Quý khách có chắc chắn muốn ${actionLabel} tài khoản ${userItem.email}? ${
-          isCurrentlyActive ? 'Tài khoản sẽ bị đăng xuất ngay lập tức!' : ''
-        }`
-      )
-    ) {
-      return;
-    }
-
+    setTogglingUserStatus(true);
     try {
-      // Cập nhật lạc quan trạng thái người dùng tại dòng tương ứng
       setUsers((prev) =>
         prev.map((u) => (u._id === userItem._id ? { ...u, status: nextStatus as any } : u))
       );
       await rolesApi.updateUserStatus(userItem._id, nextStatus as any);
       addToast(`Đã ${actionLabel} tài khoản ${userItem.email} thành công!`, 'success');
+      setConfirmToggleUser(null);
       void loadUsers(true);
     } catch (err: any) {
-      // Hoàn tác nếu lỗi
       setUsers((prev) =>
         prev.map((u) => (u._id === userItem._id ? { ...u, status: userItem.status } : u))
       );
       addToast(err?.message || `Lỗi khi ${actionLabel} tài khoản`, 'error');
+    } finally {
+      setTogglingUserStatus(false);
     }
   };
 
@@ -865,7 +867,7 @@ export const AdminRolesPage: React.FC = () => {
         {isCreateRoleModalOpen && (
           <ModalPortal>
             <div
-              className="fixed inset-0 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto"
+              className="fixed inset-0 av-modal-backdrop flex items-center justify-center p-4 pointer-events-auto"
               style={{ zIndex: createRoleOverlayZ }}
               onClick={(e) => {
                 if (e.target === e.currentTarget) setIsCreateRoleModalOpen(false);
@@ -875,7 +877,7 @@ export const AdminRolesPage: React.FC = () => {
               aria-label="Tạo Vai Trò Mới"
             >
               <div
-                className="bg-[var(--surface)] border border-[var(--border)] w-full max-w-md p-6 rounded-sm shadow-2xl text-[var(--text)] space-y-5 text-xs max-h-[calc(100dvh-32px)] overflow-y-auto"
+                className="av-modal-panel modal-dialog-viewport w-full max-w-md p-6 text-[var(--text)] space-y-5 text-xs overflow-y-auto"
                 style={{ zIndex: createRoleContentZ }}
               >
                 <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
@@ -965,7 +967,7 @@ export const AdminRolesPage: React.FC = () => {
         {selectedUserForEdit && (
           <ModalPortal>
             <div
-              className="fixed inset-0 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto"
+              className="fixed inset-0 av-modal-backdrop flex items-center justify-center p-4 pointer-events-auto"
               style={{ zIndex: userEditOverlayZ }}
               onClick={(e) => {
                 if (e.target === e.currentTarget) setSelectedUserForEdit(null);
@@ -975,7 +977,7 @@ export const AdminRolesPage: React.FC = () => {
               aria-label="Phân Quyền & Overrides Tài Khoản"
             >
               <div
-                className="bg-[var(--surface)] border border-[var(--border)] w-full max-w-2xl max-h-[calc(100dvh-32px)] flex flex-col p-6 rounded-sm shadow-2xl text-[var(--text)] space-y-4 text-xs"
+                className="av-modal-panel modal-dialog-viewport w-full max-w-2xl p-6 text-[var(--text)] space-y-4 text-xs"
                 style={{ zIndex: userEditContentZ }}
               >
                 <div className="flex items-center justify-between pb-3 border-b border-[var(--border)] shrink-0">
@@ -1137,6 +1139,32 @@ export const AdminRolesPage: React.FC = () => {
           </ModalPortal>
         )}
       </div>
+
+      <ConfirmDialog
+        id="confirm-toggle-rbac-user-status"
+        isOpen={Boolean(confirmToggleUser)}
+        onClose={() => setConfirmToggleUser(null)}
+        onConfirm={executeToggleUserStatus}
+        title={
+          confirmToggleUser?.status === 'active'
+            ? 'Xác Nhận Khóa Tài Khoản'
+            : 'Xác Nhận Mở Khóa Tài Khoản'
+        }
+        description={
+          confirmToggleUser ? (
+            <>
+              Quý khách có chắc chắn muốn{' '}
+              <strong>{confirmToggleUser.status === 'active' ? 'khóa' : 'mở khóa'}</strong> tài khoản{' '}
+              <strong className="font-mono text-[var(--text-heading)]">{confirmToggleUser.email}</strong>?{' '}
+              {confirmToggleUser.status === 'active' && 'Tài khoản sẽ bị đăng xuất ngay lập tức!'}
+            </>
+          ) : null
+        }
+        confirmText={confirmToggleUser?.status === 'active' ? 'Khóa Tài Khoản' : 'Mở Khóa'}
+        cancelText="Hủy Bỏ"
+        variant={confirmToggleUser?.status === 'active' ? 'danger' : 'default'}
+        isLoading={togglingUserStatus}
+      />
     </AdminLayout>
   );
 };

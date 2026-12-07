@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, ShoppingBag, ArrowRight, Check } from 'lucide-react';
 import { Product } from '../types';
-import { AtelierModal } from './AtelierPrimitives';
+import { AtelierButton, AtelierModal } from './AtelierPrimitives';
 import { AtelierImage } from './AtelierImage';
 import { formatCurrency } from '../utils/formatters';
 import { useCartStore } from '../stores/useCartStore';
@@ -96,7 +96,9 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Xem Nhanh Tác Phẩm"
-      maxWidthClass="max-w-4xl"
+      editorialTitle
+      size="xl"
+      mobileVariant="sheet"
     >
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-8 items-start">
         <div className="md:col-span-6 aspect-[4/5] bg-[var(--bg-alt)] border border-[var(--border)] overflow-hidden">
@@ -202,31 +204,31 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
           )}
 
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
-            <button
-              type="button"
+            <AtelierButton
+              variant="primary"
+              size="lg"
               disabled={!canAdd}
+              success={addedFeedback}
+              successText="Đã thêm vào túi"
+              leftIcon={<ShoppingBag className="w-4 h-4" />}
               onClick={handleAddToBag}
-              className="flex-1 min-h-[46px] px-5 bg-[var(--accent)] text-[var(--accent-contrast)] font-mono text-[11px] uppercase tracking-[0.16em] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-45 disabled:cursor-not-allowed"
+              className="flex-1 uppercase tracking-[0.12em]"
             >
-              {addedFeedback ? <Check className="w-4 h-4" /> : <ShoppingBag className="w-4 h-4" />}
-              <span>{addedFeedback ? 'Đã thêm vào túi' : canAdd ? 'Thêm Vào Túi' : 'Hết Hàng'}</span>
-            </button>
-            <button
-              type="button"
+              {canAdd ? 'Thêm Vào Túi' : 'Hết Hàng'}
+            </AtelierButton>
+            <AtelierButton
+              variant={isWishlisted ? 'secondary' : 'outline'}
+              size="lg"
               disabled={wishlistPending}
               onClick={() => {
                 trackWishlist(product.id);
                 toggleWishlist(product);
               }}
               aria-label={isWishlisted ? 'Bỏ yêu thích' : 'Lưu vào yêu thích'}
-              className={`min-h-[46px] min-w-[46px] px-4 border inline-flex items-center justify-center gap-2 font-mono text-[11px] uppercase ${
-                isWishlisted
-                  ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]'
-                  : 'border-[var(--border)] bg-[var(--bg-page)] text-[var(--text-primary)] hover:border-[var(--accent)]'
-              }`}
+              className="min-w-[46px] px-4"
             >
               <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-current' : ''}`} />
-            </button>
+            </AtelierButton>
           </div>
 
           <Link

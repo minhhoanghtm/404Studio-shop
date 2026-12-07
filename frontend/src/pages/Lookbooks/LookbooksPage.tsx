@@ -5,6 +5,7 @@ import { lookbooksApi } from '@/shared/api';
 import { formatCurrency } from '@/shared/utils/formatters';
 import { useModal, ModalPortal } from '@/shared/context/ModalContext';
 import { CoverImageFrame } from '@/shared/components/CoverImageFrame';
+import { SectionReveal, useSubtleParallax } from '@/shared/motion';
 
 interface LookbookItem {
   id: string;
@@ -102,6 +103,99 @@ const FALLBACK_LOOKBOOKS: LookbookItem[] = [
   },
 ];
 
+const LookbookFeatureRow: React.FC<{
+  lb: LookbookItem;
+  index: number;
+  onSelect: (item: LookbookItem) => void;
+}> = ({ lb, index, onSelect }) => {
+  const parallaxRef = useSubtleParallax<HTMLDivElement>(true, 14);
+
+  return (
+    <div
+      className={`flex flex-col ${
+        index % 2 === 1 ? 'lg:flex-row-reverse' : 'lg:flex-row'
+      } gap-8 lg:gap-16 items-center`}
+    >
+      {/* Image with subtle Lookbook parallax & overlay action */}
+      <SectionReveal
+        variant="image"
+        immediate={index === 0}
+        className="w-full lg:w-3/5 overflow-hidden rounded-2xl"
+      >
+        <div ref={parallaxRef} className="av-lookbook-parallax-img">
+          <CoverImageFrame
+            src={lb.coverImage}
+            alt={lb.title}
+            className="w-full aspect-[16/10] sm:aspect-[16/9] border border-[var(--border)] rounded-2xl shadow-xl bg-[var(--bg-alt)]"
+          >
+            <div className="av-cover-scrim absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent opacity-80 pointer-events-none" />
+
+            <div className="absolute bottom-6 left-6 right-6 flex items-end justify-between z-10">
+              <div className="av-cover-caption text-white">
+                <span className="text-[11px] font-mono uppercase tracking-widest text-[#DCE8DC] block mb-1">
+                  {lb.season} • {lb.year}
+                </span>
+                <span className="text-xs text-white/80 block">
+                  Địa điểm: {lb.location || 'Paris'}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onSelect(lb)}
+                className="px-4 py-2 bg-[var(--surface)]/90 backdrop-blur-md hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] text-[var(--text)] text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 rounded-lg border border-[var(--border)] shadow-md"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>Xem Sản Phẩm</span>
+              </button>
+            </div>
+          </CoverImageFrame>
+        </div>
+      </SectionReveal>
+
+      {/* Text Description */}
+      <SectionReveal
+        variant="line"
+        immediate={index === 0}
+        staggerIndex={1}
+        className="w-full lg:w-2/5 space-y-4"
+      >
+        <span className="text-xs uppercase tracking-[0.25em] text-[var(--accent)] block">
+          Chuyên khảo #{index + 1}
+        </span>
+        <h2 className="font-serif text-2xl sm:text-3xl tracking-wide leading-tight text-[var(--text)]">
+          {lb.title}
+        </h2>
+        {lb.subtitle && (
+          <p className="text-xs uppercase tracking-wider text-[var(--text-muted)] font-medium">
+            {lb.subtitle}
+          </p>
+        )}
+        <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed pt-2">
+          {lb.description}
+        </p>
+
+        {lb.photographer && (
+          <div className="pt-2 text-xs text-[var(--text-muted)] font-mono">
+            Nhiếp ảnh gia: {lb.photographer}
+          </div>
+        )}
+
+        <div className="pt-4 flex items-center gap-4">
+          <button
+            type="button"
+            onClick={() => onSelect(lb)}
+            className="px-6 py-3.5 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] uppercase text-xs tracking-[0.2em] font-medium transition-all duration-300 flex items-center gap-2 rounded-lg shadow-md"
+          >
+            <span>Khám Phá Chi Tiết</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+      </SectionReveal>
+    </div>
+  );
+};
+
 export const LookbooksPage: React.FC = () => {
   const [lookbooks, setLookbooks] = useState<LookbookItem[]>(FALLBACK_LOOKBOOKS);
   const [activeLookbook, setActiveLookbook] = useState<LookbookItem | null>(null);
@@ -132,76 +226,12 @@ export const LookbooksPage: React.FC = () => {
         {/* Lookbook List */}
         <div className="space-y-20">
           {lookbooks.map((lb, index) => (
-            <div
+            <LookbookFeatureRow
               key={lb.id || index}
-              className={`flex flex-col ${
-                index % 2 === 1 ? 'lg:flex-row-reverse' : 'lg:flex-row'
-              } gap-8 lg:gap-16 items-center`}
-            >
-              {/* Image with overlay action */}
-              <CoverImageFrame
-                src={lb.coverImage}
-                alt={lb.title}
-                className="w-full lg:w-3/5 aspect-[16/10] sm:aspect-[16/9] border border-[var(--border)] rounded-2xl shadow-xl bg-[var(--bg-alt)]"
-              >
-                <div className="av-cover-scrim absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent opacity-80 pointer-events-none" />
-
-                <div className="absolute bottom-6 left-6 right-6 flex items-end justify-between z-10">
-                  <div className="av-cover-caption text-white">
-                    <span className="text-[11px] font-mono uppercase tracking-widest text-[#d4af37] block mb-1">
-                      {lb.season} • {lb.year}
-                    </span>
-                    <span className="text-xs text-white/80 block">
-                      Địa điểm: {lb.location || 'Paris'}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveLookbook(lb)}
-                    className="px-4 py-2 bg-[var(--surface)]/90 backdrop-blur-md hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] text-[var(--text)] text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 rounded-lg border border-[var(--border)] shadow-md"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>Xem Sản Phẩm</span>
-                  </button>
-                </div>
-              </CoverImageFrame>
-
-              {/* Text Description */}
-              <div className="w-full lg:w-2/5 space-y-4">
-                <span className="text-xs uppercase tracking-[0.25em] text-[var(--accent)] block">
-                  Chuyên khảo #{index + 1}
-                </span>
-                <h2 className="font-serif text-2xl sm:text-3xl tracking-wide leading-tight text-[var(--text)]">
-                  {lb.title}
-                </h2>
-                {lb.subtitle && (
-                  <p className="text-xs uppercase tracking-wider text-[var(--text-muted)] font-medium">
-                    {lb.subtitle}
-                  </p>
-                )}
-                <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed pt-2">
-                  {lb.description}
-                </p>
-
-                {lb.photographer && (
-                  <div className="pt-2 text-xs text-[var(--text-muted)] font-mono">
-                    Nhiếp ảnh gia: {lb.photographer}
-                  </div>
-                )}
-
-                <div className="pt-4 flex items-center gap-4">
-                  <button
-                    type="button"
-                    onClick={() => setActiveLookbook(lb)}
-                    className="px-6 py-3.5 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] uppercase text-xs tracking-[0.2em] font-medium transition-all duration-300 flex items-center gap-2 rounded-lg shadow-md"
-                  >
-                    <span>Khám Phá Chi Tiết</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
+              lb={lb}
+              index={index}
+              onSelect={setActiveLookbook}
+            />
           ))}
         </div>
 

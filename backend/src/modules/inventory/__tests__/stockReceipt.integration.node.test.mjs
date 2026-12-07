@@ -218,6 +218,54 @@ test("Real MongoDB Integration: Stock Receipts, Concurrency, Idempotency & Index
       user: { ...actor, permissions: ["inventory:import"] },
     });
     assert.ok(dupImport.errors.some((e) => e.message.includes("đã tồn tại")));
+
+    // 8. Stale claim recovery:
+    // Case A: crashed after claimingAt (expired > 2m ago), BEFORE $inc
+    // Case B: crashed AFTER $inc + StockMovement, BEFORE applied=true (expired > 2m ago)
+    const { receipt: rStale, items: rStaleItems } = await createManualStockReceipt(
+      {
+        receiptCode: `PN-IT-${suffix}-STALE`,
+        supplierName: `NCC-${suffix}`,
+        items: [
+          { sku: `IT-${suffix}-S`, quantity: 4, unitCost: 110000 },
+          { sku: `IT-${suffix}-M`, quantity: 6, unitCost: 230000 },
+        ],
+        isDemo: true,
+      },
+      actor
+    );
+    const expiredClaim = new Date(Date.now() - 3 * 60 * 1000);
+    // Simulate Case A on line 1 (claimingAt expired, no $inc yet)
+    await StockReceiptItem.updateOne({ _id: rStaleItems[0]._id }, { $set: { claimingAt: expiredClaim } });
+
+    // Simulate Case B on line 2 (claimingAt expired, $inc + StockMovement already happened, applied still false)
+    const beforeM = (await ProductVariant.findById(variant._id).lean()).sizes.find((s) => s.size === "M").stock;
+    await ProductVariant.updateOne(
+      { _id: variant._id, "sizes.size": "M" },
+      { $inc: { "sizes.$.stock": 6, stock: 6 } }
+    );
+    await StockMovement.create({
+      productId: prod._id,
+      variantId: variant._id,
+      size: "M",
+      sku: `IT-${suffix}-M`,
+      type: "import",
+      quantityDelta: 6,
+      stockBefore: beforeM,
+      stockAfter: beforeM + 6,
+      unitCost: 230000,
+      referenceType: "StockReceipt",
+      referenceId: String(rStale._id),
+      lineKey: String(rStaleItems[1]._id),
+    });
+    await StockReceiptItem.updateOne({ _id: rStaleItems[1]._id }, { $set: { claimingAt: expiredClaim } });
+
+    const beforeS = (await ProductVariant.findById(variant._id).lean()).sizes.find((s) => s.size === "S").stock;
+    await confirmStockReceipt(rStale._id, actor);
+
+    const vAfterStale = await ProductVariant.findById(variant._id).lean();
+    assert.equal(vAfterStale.sizes.find((s) => s.size === "S").stock, beforeS + 4); // Case A recovered +4
+    assert.equal(vAfterStale.sizes.find((s) => s.size === "M").stock, beforeM + 6); // Case B NOT double-added!
   } finally {
     if (prevFlag === undefined) delete process.env.FEATURE_STOCK_RECEIPTS;
     else process.env.FEATURE_STOCK_RECEIPTS = prevFlag;

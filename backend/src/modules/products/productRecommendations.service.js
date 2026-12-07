@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { Product } from "./product.model.js";
 import { Order, OrderItem } from "../orders/order.model.js";
+import Voucher from "../vouchers/voucher.model.js";
 import pricingService from "../campaigns/pricing.service.js";
 import { enrichProductsForResponse } from "./productStats.service.js";
 import { getProductOutfit } from "./productOutfit.service.js";
@@ -46,9 +47,15 @@ function productRawTags(product) {
 
 function hasInStockInventory(product) {
   if (Array.isArray(product?.variants) && product.variants.length > 0) {
-    return product.variants.some((v) => v?.is_active !== false && (Number(v?.stock) || 0) > 0);
+    return product.variants.some((v) => {
+      if (!v || v.is_active === false) return false;
+      if (Array.isArray(v.sizes) && v.sizes.length > 0) {
+        return v.sizes.some((s) => s && s.is_active !== false && (Number(s.stock) || 0) > 0);
+      }
+      return (Number(v.stock) || 0) > 0;
+    });
   }
-  return (Number(product?.stock) || 0) > 0;
+  return (Number(product?.totalStock ?? product?.stock) || 0) > 0;
 }
 
 async function readRedisJson(key) {
@@ -585,4 +592,295 @@ export async function getHomeFeedRecommendations({ req, limit = 20 }) {
   };
   await writeRedisJson(guestCacheKey, guestPayload, GUEST_TTL_SECONDS);
   return guestPayload;
+}
+
+/**
+ * Frequently Bought Together: real OrderItem co-occurrence filtered to active in-stock products,
+ * with graceful complementary/popular cold-start backfill.
+ */
+export async function getFrequentlyBoughtTogether(productId, { limit = 4 } = {}) {
+  const safeLimit = Math.min(8, Math.max(1, Number(limit) || 4));
+  let resolvedId = productId;
+  if (productId && !mongoose.Types.ObjectId.isValid(productId)) {
+    const prod = await Product.findOne({ slug: String(productId), is_active: true }).select("_id").lean();
+    resolvedId = prod?._id ? String(prod._id) : null;
+  }
+  if (!resolvedId || !mongoose.Types.ObjectId.isValid(resolvedId)) {
+    return { mode: "empty", source: "frequently_bought_together", products: [] };
+  }
+
+  const cacheKey = `product:rec:fbt:${resolvedId}:${safeLimit}`;
+  const cached = await readRedisJson(cacheKey);
+  if (cached && Array.isArray(cached.products)) {
+    return cached;
+  }
+
+  const targetObjectId = new mongoose.Types.ObjectId(resolvedId);
+  const currentProduct = await Product.findById(targetObjectId)
+    .select("_id category_id new_price style tags style_tags")
+    .lean();
+  if (!currentProduct) {
+    return { mode: "empty", source: "frequently_bought_together", products: [] };
+  }
+
+  // 1. Real co-occurrence from OrderItem (excluding cancelled orders)
+  const orderItemsForProduct = await OrderItem.find({ product_id: targetObjectId })
+    .select("order_id")
+    .limit(250)
+    .lean();
+  const orderIds = [...new Set(orderItemsForProduct.map((oi) => oi.order_id).filter(Boolean))];
+
+  const coCounts = new Map();
+  if (orderIds.length > 0) {
+    const validOrders = await Order.find({
+      _id: { $in: orderIds },
+      status: { $ne: "cancelled" },
+    })
+      .select("_id")
+      .lean();
+    const validOrderIds = validOrders.map((o) => o._id);
+
+    if (validOrderIds.length > 0) {
+      const siblingItems = await OrderItem.find({
+        order_id: { $in: validOrderIds },
+        product_id: { $ne: targetObjectId },
+      })
+        .select("product_id")
+        .lean();
+
+      for (const item of siblingItems) {
+        const pid = String(item.product_id);
+        coCounts.set(pid, (coCounts.get(pid) || 0) + 1);
+      }
+    }
+  }
+
+  const rankedCoIds = [...coCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, safeLimit * 3)
+    .map(([pid]) => pid);
+
+  const selectedEntries = [];
+  const usedIds = new Set([String(targetObjectId)]);
+
+  if (rankedCoIds.length > 0) {
+    const coDocs = await Product.find({
+      _id: { $in: rankedCoIds },
+      is_active: true,
+    })
+      .populate({ path: "category_id", select: "name slug" })
+      .populate({ path: "variants", match: { is_active: { $ne: false } } })
+      .lean();
+
+    const docById = new Map(coDocs.map((d) => [String(d._id), d]));
+    for (const pid of rankedCoIds) {
+      if (selectedEntries.length >= safeLimit) break;
+      const doc = docById.get(pid);
+      if (!doc || !hasInStockInventory(doc) || usedIds.has(pid)) continue;
+      usedIds.add(pid);
+      selectedEntries.push({ product: doc, reason: "frequently_bought_together" });
+    }
+  }
+
+  // 2. Complementary & popular cold-start backfill (distinct category preferred to complement outfit)
+  if (selectedEntries.length < safeLimit) {
+    const fallbackDocs = await Product.find({
+      _id: { $nin: [...usedIds] },
+      is_active: true,
+    })
+      .populate({ path: "category_id", select: "name slug" })
+      .populate({ path: "variants", match: { is_active: { $ne: false } } })
+      .sort({ soldCount: -1, sold: -1, avgRating: -1 })
+      .limit(30)
+      .lean();
+
+    const curCatId = String(currentProduct.category_id || "");
+    const sortedFallback = fallbackDocs
+      .filter(hasInStockInventory)
+      .sort((a, b) => {
+        const aDiff = String(a.category_id?._id || a.category_id || "") !== curCatId ? 1 : 0;
+        const bDiff = String(b.category_id?._id || b.category_id || "") !== curCatId ? 1 : 0;
+        return bDiff - aDiff || (Number(b.soldCount ?? b.sold ?? 0) - Number(a.soldCount ?? a.sold ?? 0));
+      });
+
+    for (const doc of sortedFallback) {
+      if (selectedEntries.length >= safeLimit) break;
+      const pid = String(doc._id);
+      if (usedIds.has(pid)) continue;
+      usedIds.add(pid);
+      selectedEntries.push({ product: doc, reason: "complementary_popular" });
+    }
+  }
+
+  const products = await finalizeProducts(selectedEntries);
+  const payload = {
+    mode: rankedCoIds.length > 0 ? "co_purchase" : "complementary_popular",
+    source: "frequently_bought_together",
+    products,
+  };
+  await writeRedisJson(cacheKey, payload, GUEST_TTL_SECONDS);
+  return payload;
+}
+
+/**
+ * Cart Page Recommendations: excludes items already in cart & previously purchased items,
+ * surfaces complementary / co-purchased in-stock products + real active voucher threshold nudge.
+ */
+export async function getCartRecommendations({
+  cartProductIds = [],
+  cartSubtotal = 0,
+  userId = null,
+  limit = 6,
+} = {}) {
+  const safeLimit = Math.min(12, Math.max(1, Number(limit) || 6));
+  const validCartIds = (Array.isArray(cartProductIds) ? cartProductIds : [])
+    .map((id) => String(id || "").trim())
+    .filter((id) => mongoose.Types.ObjectId.isValid(id));
+
+  const excludeSet = new Set(validCartIds);
+  const purchasedSet = await getPurchasedProductIds(userId).catch(() => new Set());
+  for (const pid of purchasedSet) excludeSet.add(pid);
+
+  const selectedEntries = [];
+  const usedIds = new Set(excludeSet);
+
+  // 1. Co-purchased items with products currently in cart
+  if (validCartIds.length > 0) {
+    const cartObjectIds = validCartIds.map((id) => new mongoose.Types.ObjectId(id));
+    const cartProducts = await Product.find({ _id: { $in: cartObjectIds } })
+      .select("_id category_id")
+      .lean();
+    const cartCatIds = new Set(cartProducts.map((p) => String(p.category_id || "")).filter(Boolean));
+
+    const matchingOrders = await OrderItem.find({ product_id: { $in: cartObjectIds } })
+      .select("order_id")
+      .limit(200)
+      .lean();
+    const orderIds = [...new Set(matchingOrders.map((m) => m.order_id).filter(Boolean))];
+
+    if (orderIds.length > 0) {
+      const coItems = await OrderItem.find({
+        order_id: { $in: orderIds },
+        product_id: { $nin: [...usedIds].map((id) => new mongoose.Types.ObjectId(id)) },
+      })
+        .select("product_id")
+        .lean();
+
+      const counts = new Map();
+      for (const item of coItems) {
+        const pid = String(item.product_id);
+        counts.set(pid, (counts.get(pid) || 0) + 1);
+      }
+
+      const topCoIds = [...counts.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, safeLimit * 2)
+        .map(([id]) => id);
+
+      if (topCoIds.length > 0) {
+        const coDocs = await Product.find({ _id: { $in: topCoIds }, is_active: true })
+          .populate({ path: "category_id", select: "name slug" })
+          .populate({ path: "variants", match: { is_active: { $ne: false } } })
+          .lean();
+        const byId = new Map(coDocs.map((d) => [String(d._id), d]));
+        for (const id of topCoIds) {
+          if (selectedEntries.length >= safeLimit) break;
+          const doc = byId.get(id);
+          if (!doc || !hasInStockInventory(doc) || usedIds.has(id)) continue;
+          usedIds.add(id);
+          selectedEntries.push({ product: doc });
+        }
+      }
+    }
+
+    // 2. Complementary categories + popular backfill
+    if (selectedEntries.length < safeLimit) {
+      const candidates = await Product.find({
+        _id: { $nin: [...usedIds] },
+        is_active: true,
+      })
+        .populate({ path: "category_id", select: "name slug" })
+        .populate({ path: "variants", match: { is_active: { $ne: false } } })
+        .sort({ soldCount: -1, sold: -1, avgRating: -1 })
+        .limit(36)
+        .lean();
+
+      const ranked = candidates
+        .filter(hasInStockInventory)
+        .sort((a, b) => {
+          const aNewCat = !cartCatIds.has(String(a.category_id?._id || a.category_id || "")) ? 1 : 0;
+          const bNewCat = !cartCatIds.has(String(b.category_id?._id || b.category_id || "")) ? 1 : 0;
+          return bNewCat - aNewCat || (Number(b.soldCount ?? b.sold ?? 0) - Number(a.soldCount ?? a.sold ?? 0));
+        });
+
+      const { selected } = pickWithCategoryCap(
+        ranked.map((product) => ({ product })),
+        safeLimit - selectedEntries.length,
+        2
+      );
+      for (const entry of selected) {
+        const pid = String(entry.product._id);
+        if (usedIds.has(pid)) continue;
+        usedIds.add(pid);
+        selectedEntries.push(entry);
+      }
+    }
+  } else {
+    const popular = await Product.find({
+      _id: { $nin: [...usedIds] },
+      is_active: true,
+    })
+      .populate({ path: "category_id", select: "name slug" })
+      .populate({ path: "variants", match: { is_active: { $ne: false } } })
+      .sort({ soldCount: -1, sold: -1, avgRating: -1 })
+      .limit(24)
+      .lean();
+    for (const doc of popular.filter(hasInStockInventory)) {
+      if (selectedEntries.length >= safeLimit) break;
+      selectedEntries.push({ product: doc });
+    }
+  }
+
+  // 3. Real active voucher nudge (ONLY if a real active voucher exists in DB above current subtotal)
+  let voucherNudge = null;
+  const subtotalNum = Number(cartSubtotal || 0);
+  if (subtotalNum > 0) {
+    try {
+      const now = new Date();
+      const nextVoucher = await Voucher.findOne({
+        status: "ACTIVE",
+        isDeleted: false,
+        startDate: { $lte: now },
+        endDate: { $gte: now },
+        minOrderValue: { $gt: subtotalNum },
+      })
+        .sort({ minOrderValue: 1 })
+        .select("code discountType discountValue minOrderValue description")
+        .lean();
+
+      if (nextVoucher) {
+        const remaining = Math.max(0, Number(nextVoucher.minOrderValue) - subtotalNum);
+        voucherNudge = {
+          code: nextVoucher.code,
+          minOrderValue: Number(nextVoucher.minOrderValue),
+          remainingAmount: remaining,
+          discountLabel:
+            nextVoucher.discountType === "percentage"
+              ? `Giảm ${nextVoucher.discountValue}%`
+              : `Giảm ${Number(nextVoucher.discountValue || 0).toLocaleString("vi-VN")}đ`,
+          description: nextVoucher.description || "",
+        };
+      }
+    } catch {
+      // Non-blocking
+    }
+  }
+
+  const products = await finalizeProducts(selectedEntries);
+  return {
+    mode: validCartIds.length > 0 ? "cart_complementary" : "popular",
+    source: "cart_recommendations",
+    products,
+    voucherNudge,
+  };
 }

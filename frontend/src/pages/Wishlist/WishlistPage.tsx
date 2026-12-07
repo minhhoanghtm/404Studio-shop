@@ -50,7 +50,7 @@ export const WishlistPage: React.FC = () => {
           <div>
             <Link
               to="/products"
-              className="inline-flex items-center gap-2 px-8 py-4 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold text-xs uppercase tracking-widest transition-colors shadow-lg rounded-lg"
+              className="inline-flex items-center gap-2 px-8 py-4 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-semibold text-xs uppercase tracking-widest transition-colors shadow-lg rounded-lg"
             >
               <span>{vi.wishlist.discoverCta}</span>
               <ArrowRight className="w-4 h-4" />
@@ -77,7 +77,7 @@ export const WishlistPage: React.FC = () => {
           <div className="flex items-center gap-4 text-xs font-sans">
             <button
               onClick={handleMoveAllToBag}
-              className="px-5 py-2.5 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold uppercase tracking-widest transition-colors flex items-center gap-2 rounded-lg"
+              className="px-5 py-2.5 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-semibold uppercase tracking-widest transition-colors flex items-center gap-2 rounded-lg"
             >
               <ShoppingBag className="w-4 h-4" />
               <span>{vi.wishlist.moveAllToCart}</span>

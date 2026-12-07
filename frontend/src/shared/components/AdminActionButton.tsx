@@ -68,32 +68,32 @@ const variantConfig: Record<
   edit: {
     defaultIcon: Edit3,
     colorClasses:
-      'text-[var(--text-muted)] hover:text-[var(--accent)] hover:border-[var(--accent)] hover:bg-[var(--accent)]/10',
+      'text-[var(--text-muted)] hover:text-[var(--text-heading)] hover:border-[var(--accent-fresh)] hover:bg-[var(--btn-ghost-hover-bg)]',
     loadingColor: 'text-[var(--accent)]',
   },
   delete: {
     defaultIcon: Trash2,
     colorClasses:
-      'text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-500/40 hover:bg-rose-500/10',
-    loadingColor: 'text-rose-500',
+      'text-[var(--text-muted)] hover:text-[var(--btn-destructive-bg)] hover:border-[var(--btn-destructive-bg)]/40 hover:bg-[var(--btn-destructive-bg)]/10',
+    loadingColor: 'text-[var(--btn-destructive-bg)]',
   },
   view: {
     defaultIcon: Eye,
     colorClasses:
-      'text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--accent)] hover:bg-[var(--bg-alt)]',
-    loadingColor: 'text-[var(--text)]',
+      'text-[var(--text-muted)] hover:text-[var(--text-heading)] hover:border-[var(--accent-fresh)] hover:bg-[var(--btn-outline-hover-bg)]',
+    loadingColor: 'text-[var(--text-heading)]',
   },
   history: {
     defaultIcon: History,
     colorClasses:
-      'text-[var(--text-muted)] hover:text-[var(--accent)] hover:border-[var(--accent)] hover:bg-[var(--accent)]/10',
+      'text-[var(--text-muted)] hover:text-[var(--text-heading)] hover:border-[var(--accent-fresh)] hover:bg-[var(--btn-ghost-hover-bg)]',
     loadingColor: 'text-[var(--accent)]',
   },
   terminate: {
     defaultIcon: LogOut,
     colorClasses:
-      'text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-500/40 hover:bg-rose-500/10',
-    loadingColor: 'text-rose-500',
+      'text-[var(--text-muted)] hover:text-[var(--btn-destructive-bg)] hover:border-[var(--btn-destructive-bg)]/40 hover:bg-[var(--btn-destructive-bg)]/10',
+    loadingColor: 'text-[var(--btn-destructive-bg)]',
   },
   lock: {
     defaultIcon: Lock,

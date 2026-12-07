@@ -262,7 +262,7 @@ export async function createManualStockReceipt(payload, actor, reqMeta = {}) {
   return { receipt, items: itemDocs };
 }
 
-const LINE_CLAIM_STALE_MS = 60 * 1000;
+const LINE_CLAIM_STALE_MS = 2 * 60 * 1000;
 
 export async function confirmStockReceipt(receiptId, actor, reqMeta = {}) {
   assertInventoryWriteAllowed();
@@ -294,6 +294,29 @@ export async function confirmStockReceipt(receiptId, actor, reqMeta = {}) {
 
     let stockUpdated = false;
     try {
+      // Source-of-truth recovery: if a prior worker crashed AFTER $inc + StockMovement but BEFORE marking applied=true
+      const existingMove = await StockMovement.findOne({
+        referenceType: "StockReceipt",
+        referenceId: String(receipt._id),
+        lineKey: String(item._id),
+      }).lean();
+
+      if (existingMove) {
+        await StockReceiptItem.updateOne(
+          { _id: item._id },
+          {
+            $set: {
+              applied: true,
+              claimingAt: null,
+              appliedAt: existingMove.createdAt || new Date(),
+              stockBefore: existingMove.stockBefore,
+              stockAfter: existingMove.stockAfter,
+            },
+          }
+        );
+        continue;
+      }
+
       const variant = await ProductVariant.findById(item.variantId).lean();
       if (!variant) {
         throw new AppError(`Biến thể của SKU "${item.sku}" không còn tồn tại`, 404);

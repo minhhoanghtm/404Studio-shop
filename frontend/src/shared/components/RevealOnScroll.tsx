@@ -18,10 +18,14 @@ export const RevealOnScroll: React.FC<RevealOnScrollProps> = ({
   return (
     <motion.div
       className={className}
-      initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.12 }}
-      transition={reduceMotion ? { duration: 0 } : { duration: 0.68, ease: 'easeOut', delay }}
+      viewport={{ once: true, amount: 0.08 }}
+      transition={
+        reduceMotion
+          ? { duration: 0 }
+          : { duration: 0.65, ease: [0.22, 1, 0.36, 1], delay }
+      }
     >
       {children}
     </motion.div>

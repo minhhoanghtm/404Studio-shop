@@ -155,7 +155,7 @@ describe("Admin AI Image Generation, Validation, Cache & Image-Only Contract", (
     await expect(conversation.validate()).resolves.toBeUndefined();
   });
 
-  it("executes IMAGE_GENERATION pipeline to completion with real raster output and returns IMAGE_ONLY response in AdminAiAgentService", async () => {
+  it("executes IMAGE_GENERATION pipeline to completion with real raster output and returns IMAGE_ONLY response", async () => {
     const pngBuffer = await sharp({
       create: { width: 32, height: 40, channels: 3, background: { r: 25, g: 25, b: 25 } },
     })
@@ -164,8 +164,6 @@ describe("Admin AI Image Generation, Validation, Cache & Image-Only Contract", (
 
     const jobSave = jest.spyOn(AdminImageJob.prototype, "save").mockImplementation(async function () { return this; });
     const designSave = jest.spyOn(AdminDesignProject.prototype, "save").mockImplementation(async function () { return this; });
-    const convSave = jest.spyOn(AdminAiConversation.prototype, "save").mockImplementation(async function () { return this; });
-    const auditCreate = jest.spyOn(AdminAiAuditLog, "create").mockResolvedValue({});
     const jobFindOne = jest.spyOn(AdminImageJob, "findOne").mockReturnValue({ sort: () => ({ lean: async () => null }) });
     const execImg = jest.spyOn(aiRouter, "executeImageGenerationWithFallback").mockResolvedValue({
       provider: "pollinations",
@@ -174,93 +172,59 @@ describe("Admin AI Image Generation, Validation, Cache & Image-Only Contract", (
       images: [{ url: `data:image/png;base64,${pngBuffer.toString("base64")}` }],
       costUsd: null,
     });
-    const chatSpy = jest.spyOn(aiRouter, "executeChatWithFallback").mockResolvedValueOnce({
-      message: JSON.stringify({
-        intent: "POSTER_GENERATION",
-        toolCalls: [],
-        creativeBrief: {
-          mode: "IMAGE_GENERATION",
-          campaign: "12.12",
-          productCategory: "giày dép",
-          style: "luxury_noir",
-          preset: "instagram_portrait",
-          visualDirection: "Luxury leather shoes for 12.12 sale campaign",
-        },
-      }),
-      model: "google/gemini-2.5-flash",
-      primaryProvider: "gemini",
-      latencyMs: 120,
-    });
 
     let createdStoragePath = null;
     try {
-      const agent = new AdminAiAgentService();
-      const res = await agent.processAdminChat(
-        "Tạo poster sale giày dép cho 12.12",
-        { mode: "auto", provider: "auto", publicBaseUrl: "https://assets.atelier.local" },
-        { userId: "507f1f77bcf86cd799439011", role: "admin", email: "admin@atelier.local" }
-      );
+      const service = new AdminImageGenerationService();
+      const res = await service.generatePosterPipeline({
+        mode: "IMAGE_GENERATION",
+        campaign: "12.12",
+        productCategory: "giày dép",
+        style: "luxury_noir",
+        preset: "instagram_portrait",
+        visualDirection: "Luxury leather shoes for 12.12 sale campaign",
+        publicBaseUrl: "https://assets.atelier.local",
+        authContext: { userId: "507f1f77bcf86cd799439011", role: "admin", email: "admin@atelier.local" },
+      });
 
-      // Must only call planner chat once — NEVER call final prose generator for IMAGE_ONLY!
-      expect(chatSpy).toHaveBeenCalledTimes(1);
       expect(res.responseMode).toBe("IMAGE_ONLY");
-      expect(res.message).toBe("");
-      expect(res.cardType).toBe("poster_preview");
-      expect(res.cardData.generationType).toBe("AI_GENERATED_IMAGE");
-      expect(res.cardData.imageUrl).toMatch(/^https:\/\/assets\.atelier\.local\/uploads\/designs\/img_/);
-      createdStoragePath = path.resolve(process.cwd(), res.cardData.storageKey);
+      expect(res.generationType).toBe("AI_GENERATED_IMAGE");
+      expect(res.imageUrl).toMatch(/^https:\/\/assets\.atelier\.local\/uploads\/designs\/img_/);
+      createdStoragePath = path.resolve(process.cwd(), res.storageKey);
       expect(fs.existsSync(createdStoragePath)).toBe(true);
     } finally {
       if (createdStoragePath && fs.existsSync(createdStoragePath)) fs.unlinkSync(createdStoragePath);
       jobSave.mockRestore();
       designSave.mockRestore();
-      convSave.mockRestore();
-      auditCreate.mockRestore();
       jobFindOne.mockRestore();
       execImg.mockRestore();
-      chatSpy.mockRestore();
     }
   });
 
   it("returns IMAGE_ERROR (not AI_ASSISTED_LAYOUT) when provider fails during IMAGE_GENERATION", async () => {
     const jobSave = jest.spyOn(AdminImageJob.prototype, "save").mockImplementation(async function () { return this; });
-    const convSave = jest.spyOn(AdminAiConversation.prototype, "save").mockImplementation(async function () { return this; });
     const jobFindOne = jest.spyOn(AdminImageJob, "findOne").mockReturnValue({ sort: () => ({ lean: async () => null }) });
     const execImg = jest.spyOn(aiRouter, "executeImageGenerationWithFallback").mockRejectedValue(
       Object.assign(new Error("BUDGET_BLOCKED: Monthly image budget is $0"), { code: "BUDGET_BLOCKED" })
     );
-    const chatSpy = jest.spyOn(aiRouter, "executeChatWithFallback").mockResolvedValueOnce({
-      message: JSON.stringify({
-        intent: "POSTER_GENERATION",
-        toolCalls: [],
-        creativeBrief: { mode: "IMAGE_GENERATION", campaign: "12.12", visualDirection: "12.12 fashion sale" },
-      }),
-      model: "google/gemini-2.5-flash",
-      primaryProvider: "gemini",
-      latencyMs: 90,
-    });
 
     try {
-      const agent = new AdminAiAgentService();
-      const res = await agent.processAdminChat(
-        "Tạo poster sale 12.12",
-        { mode: "auto", provider: "auto" },
-        { userId: "507f1f77bcf86cd799439011", role: "admin", email: "admin@atelier.local" }
-      );
+      const service = new AdminImageGenerationService();
+      const res = await service.generatePosterPipeline({
+        mode: "IMAGE_GENERATION",
+        campaign: "12.12",
+        visualDirection: "12.12 fashion sale",
+        authContext: { userId: "507f1f77bcf86cd799439011", role: "admin", email: "admin@atelier.local" },
+      });
 
-      expect(chatSpy).toHaveBeenCalledTimes(1);
       expect(res.responseMode).toBe("IMAGE_ERROR");
-      expect(res.cardType).toBe("image_error");
-      expect(res.cardData.generationStatus).toBe("FAILED");
-      expect(res.cardData.errorCode).toBe("BUDGET_BLOCKED");
-      expect(res.message).toContain("BUDGET_BLOCKED");
-      expect(res.message).not.toMatch(/50%|chi tiết font|AI_ASSISTED_LAYOUT/);
+      expect(res.generationStatus).toBe("FAILED");
+      expect(res.errorCode).toBe("BUDGET_BLOCKED");
+      expect(res.errorMessage).toContain("BUDGET_BLOCKED");
     } finally {
       jobSave.mockRestore();
-      convSave.mockRestore();
       jobFindOne.mockRestore();
       execImg.mockRestore();
-      chatSpy.mockRestore();
     }
   });
 

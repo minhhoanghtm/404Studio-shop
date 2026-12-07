@@ -35,6 +35,7 @@ export const ProductsPage: React.FC = () => {
       <div className="max-w-7xl mx-auto py-8 sm:py-10 px-4 sm:px-6 lg:px-8 space-y-8">
         <CategoryCarouselStrip
           selectedCategory={selectedCategory}
+          searchQuery={searchQuery}
           onSelectCategory={handleSelectCategory}
         />
 

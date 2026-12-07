@@ -26,6 +26,7 @@ import { formatCurrency } from '../utils/formatters';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useCartStore } from '../stores/useCartStore';
 import { useToastStore } from '../stores/useToastStore';
+import { useProductContextStore } from '../stores/useProductContextStore';
 import { evaluateSecurityPolicy } from '../utils/aiSecurityGuard';
 import { SecurityVerificationModal, SensitiveActionType } from './security/SecurityVerificationModal';
 import { useModal, ModalPortal } from '../context/ModalContext';
@@ -155,6 +156,27 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
   const location = useLocation();
   const { isAuthenticated, user } = useAuthStore();
   const { addToast } = useToastStore();
+  const currentProduct = useProductContextStore((s) => s.currentProduct);
+  const pendingAiPrompt = useProductContextStore((s) => s.pendingAiPrompt);
+  const consumePendingAiPrompt = useProductContextStore((s) => s.consumePendingAiPrompt);
+
+  // Derive active product context from product store or /products/:slug URL
+  const routeProductSlug = React.useMemo(() => {
+    const match = location.pathname.match(/^\/products\/([^/?#]+)/i);
+    return match ? decodeURIComponent(match[1]) : null;
+  }, [location.pathname]);
+
+  const activePageProduct = React.useMemo(() => {
+    if (!routeProductSlug) return null;
+    if (currentProduct && (!currentProduct.slug || currentProduct.slug === routeProductSlug)) {
+      return currentProduct;
+    }
+    return {
+      id: '',
+      slug: routeProductSlug,
+      name: currentProduct?.slug === routeProductSlug ? currentProduct.name : '',
+    };
+  }, [routeProductSlug, currentProduct]);
 
   // Mode: 'ai' vs 'staff'
   const [currentMode, setCurrentMode] = useState<ChatMode>('ai');
@@ -266,12 +288,12 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Handle external open-stylist-ai custom events with prefilled prompt
+  // Handle external open-stylist-ai custom events with prefilled or auto-sent prompt
   useEffect(() => {
-    const handleCustomPrompt = (e: any) => {
-      const prompt = e?.detail?.prompt;
-      if (prompt) {
-        setAiInput(prompt);
+    const handleCustomPrompt = (e: Event) => {
+      const detail = (e as CustomEvent<{ prompt?: string; autoSend?: boolean }>)?.detail;
+      if (detail?.prompt && !detail?.autoSend) {
+        setAiInput(detail.prompt);
         setCurrentMode('ai');
       }
     };
@@ -548,8 +570,6 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
     setShowScrollBottomBtn(distanceToBottom > 120);
   };
 
-  if (!isOpen) return null;
-
   // Security Verification Modal handlers
   const handleOpenSecurityModal = (actionType: SensitiveActionType) => {
     setSelectedSecurityAction(actionType);
@@ -639,8 +659,26 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
     setIsAiLoading(true);
 
     try {
+      const activeProductId = activePageProduct?.id || activePageProduct?.slug || undefined;
+      const activeProductSlug = activePageProduct?.slug || undefined;
+      const productContextMetadata = activePageProduct
+        ? {
+            currentProductId: activeProductId,
+            currentProductSlug: activeProductSlug,
+            currentProduct: {
+              id: activePageProduct.id || undefined,
+              slug: activePageProduct.slug || undefined,
+              name: activePageProduct.name || undefined,
+              price: 'price' in activePageProduct ? activePageProduct.price : undefined,
+            },
+          }
+        : undefined;
+
       const response = await aiApi.chat(content, {
         conversationId: aiConversationId,
+        currentProductId: activeProductId,
+        currentProductSlug: activeProductSlug,
+        metadata: productContextMetadata,
         confirmAction: cancel ? undefined : pendingAction,
         cancelAction: cancel ? pendingAction || true : undefined,
       });
@@ -690,6 +728,29 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
       setIsAiLoading(false);
     }
   };
+
+  // Consume queued AI prompt triggered externally (e.g., "Tóm tắt sản phẩm" / "Tóm tắt đánh giá" on PDP)
+  const sendAiRef = useRef(sendAi);
+  useEffect(() => {
+    sendAiRef.current = sendAi;
+  });
+
+  useEffect(() => {
+    if (!isOpen || !pendingAiPrompt) return;
+    const next = consumePendingAiPrompt();
+    if (!next?.prompt) return;
+    const timer = window.setTimeout(() => {
+      setCurrentMode('ai');
+      if (next.autoSend) {
+        void sendAiRef.current(next.prompt);
+      } else {
+        setAiInput(next.prompt);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, pendingAiPrompt, consumePendingAiPrompt]);
+
+  if (!isOpen) return null;
 
   // =========================================================================
   // HANDOFF TO STAFF: Transfer 5 recent AI messages as context
@@ -933,7 +994,7 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                   {currentMode === 'ai' ? <Sparkles className="w-4 h-4" /> : <Headphones className="w-4 h-4" />}
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-serif text-sm tracking-wide text-[var(--text)] truncate font-medium">
+                  <h3 className="font-sans text-sm tracking-tight text-[var(--text-heading)] truncate font-semibold">
                     Atelier Vérité Concierge
                   </h3>
                   <p className="text-[11px] text-[var(--text-secondary)] font-sans truncate">
@@ -956,7 +1017,7 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
               <button
                 type="button"
                 onClick={() => setCurrentMode('ai')}
-                className={`flex-1 py-2.5 text-xs font-serif font-medium flex items-center justify-center gap-2 border-b-2 transition-all ${
+                className={`flex-1 py-2.5 text-xs font-sans font-semibold flex items-center justify-center gap-2 border-b-2 transition-all ${
                   currentMode === 'ai'
                     ? 'border-[var(--accent)] text-[var(--accent)]'
                     : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text)]'
@@ -969,7 +1030,7 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
               <button
                 type="button"
                 onClick={() => setCurrentMode('staff')}
-                className={`flex-1 py-2.5 text-xs font-serif font-medium flex items-center justify-center gap-2 border-b-2 transition-all ${
+                className={`flex-1 py-2.5 text-xs font-sans font-semibold flex items-center justify-center gap-2 border-b-2 transition-all ${
                   currentMode === 'staff'
                     ? 'border-[var(--accent)] text-[var(--accent)]'
                     : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text)]'
@@ -979,6 +1040,42 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                 <span>Chat với nhân viên</span>
               </button>
             </div>
+
+            {/* Sub-header product context bar in AI mode when viewing a product page */}
+            {currentMode === 'ai' && activePageProduct && (
+              <div
+                data-testid="ai-current-product-banner"
+                className="px-3.5 py-2 bg-[var(--bg-alt)] border-t border-[var(--border)] flex items-center justify-between gap-2 text-[11px] font-sans"
+              >
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+                  <span className="text-[var(--text-secondary)] truncate">
+                    Đang xem:{' '}
+                    <strong className="font-medium text-[var(--text)]">
+                      {activePageProduct.name || activePageProduct.slug}
+                    </strong>
+                  </span>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    disabled={isAiLoading}
+                    onClick={() => void sendAi('Tóm tắt sản phẩm này giúp tôi')}
+                    className="px-2 py-0.5 rounded-full text-[10px] font-mono border border-[var(--accent)]/40 text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] transition-colors disabled:opacity-40"
+                  >
+                    Tóm tắt SP
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isAiLoading}
+                    onClick={() => void sendAi('Tóm tắt đánh giá sản phẩm này giúp tôi')}
+                    className="px-2 py-0.5 rounded-full text-[10px] font-mono border border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors disabled:opacity-40"
+                  >
+                    Đánh giá
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Sub-header status bar in Staff mode */}
             {currentMode === 'staff' && (
@@ -1018,7 +1115,7 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
             {currentMode === 'staff' && !isAuthenticated && !isGuestFormSubmitted && (
               <div className="p-4 bg-[var(--bg-alt)] border border-[var(--border)] rounded-xl space-y-3 shadow-lg">
                 <div className="space-y-1">
-                  <h4 className="font-serif text-sm font-medium text-[var(--text)] flex items-center gap-2">
+                  <h4 className="font-sans text-sm font-semibold text-[var(--text-heading)] flex items-center gap-2">
                     <User className="w-4 h-4 text-[var(--accent)]" />
                     <span>Thông tin liên hệ tư vấn</span>
                   </h4>
@@ -1063,7 +1160,7 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                       type="email"
                       value={guestInfo.email}
                       onChange={(e) => setGuestInfo((prev) => ({ ...prev, email: e.target.value }))}
-                      placeholder="name@example.com"
+                      placeholder="ten.cua.ban@email.com"
                       className="w-full px-3 py-2 bg-[var(--surface)] border border-[var(--border)] rounded text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
                     />
                   </div>
@@ -1071,7 +1168,7 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                   <button
                     type="submit"
                     disabled={isStaffSending}
-                    className="w-full py-2 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold text-xs rounded transition-colors flex items-center justify-center gap-1.5 mt-2"
+                    className="w-full py-2 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-semibold text-xs rounded transition-colors flex items-center justify-center gap-1.5 mt-2"
                   >
                     <span>Bắt đầu trò chuyện với nhân viên</span>
                   </button>
@@ -1126,7 +1223,7 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                     </div>
 
                     {message.fallback && (
-                      <div className="text-[10px] font-mono text-[var(--text-muted)] border-l-2 border-amber-500/60 pl-2">
+                      <div className="text-[10px] font-mono text-[var(--text-muted)] border-l-2 border-[var(--color-sage-fresh)] pl-2">
                         Chế độ dự phòng (LLM tạm gián đoạn{message.fallbackReason ? `: ${message.fallbackReason}` : ''})
                       </div>
                     )}
@@ -1198,7 +1295,7 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                                     <Link
                                       to={`/products/${prod.slug || ''}`}
                                       onClick={onClose}
-                                      className="font-serif text-xs font-medium text-[var(--text)] hover:text-[var(--accent)] line-clamp-2 block leading-snug"
+                                      className="font-sans text-xs font-semibold text-[var(--text)] hover:text-[var(--accent)] line-clamp-2 block leading-snug"
                                     >
                                       {prod.name || 'Thiết kế Atelier'}
                                     </Link>
@@ -1224,7 +1321,7 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                                       disabled={displayPrice === null}
                                       title={displayPrice === null ? 'Sản phẩm chưa có giá bán' : 'Thêm nhanh vào giỏ'}
                                       aria-label="Thêm nhanh vào giỏ"
-                                      className="p-1.5 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] rounded transition-colors flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
+                                      className="p-1.5 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] rounded transition-colors flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
                                     >
                                       <ShoppingBag className="w-3.5 h-3.5" />
                                     </button>
@@ -1406,7 +1503,13 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                             <button
                               key={qIdx}
                               type="button"
-                              onClick={() => void sendAi(qr.label)}
+                              onClick={() =>
+                                void sendAi(
+                                  qr.action === 'send_prompt' && typeof qr.payload === 'string'
+                                    ? qr.payload
+                                    : qr.label
+                                )
+                              }
                               className="px-2.5 py-1 text-[11px] font-mono bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] rounded-full hover:border-[var(--accent)] hover:text-[var(--accent)] transition-all"
                             >
                               {qr.label}
@@ -1532,7 +1635,7 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                               data-testid="ai-confirm-action-btn"
                               disabled={isAiLoading}
                               onClick={() => void sendAi('Xác nhận', adjustedPendingAction)}
-                              className="px-3 py-1 bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-semibold rounded hover:bg-[#9E7B15] disabled:opacity-50"
+                              className="px-3 py-1 bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-semibold rounded hover:bg-[var(--color-accent-hover)] disabled:opacity-50"
                             >
                               {isCheckout ? 'Tiếp tục thanh toán' : 'Xác nhận thao tác'}
                             </button>
@@ -1593,7 +1696,7 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                       <Link
                         to={message.actionResult.checkoutUrl}
                         onClick={onClose}
-                        className="inline-flex px-3 py-1.5 bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-semibold rounded hover:bg-[#9E7B15]"
+                        className="inline-flex px-3 py-1.5 bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-semibold rounded hover:bg-[var(--color-accent-hover)]"
                       >
                         Mở trang thanh toán
                       </Link>
@@ -1604,7 +1707,7 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                       <div className="mt-2 pt-2 border-t border-[var(--border)] space-y-2">
                         <div className="flex items-center gap-1.5 text-[11px] text-[var(--accent)]">
                           <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                          <span className="font-serif uppercase tracking-wider font-semibold">
+                          <span className="font-sans uppercase tracking-wider font-semibold">
                             Yêu Cầu Xác Minh Bảo Mật OTP
                           </span>
                         </div>
@@ -1613,7 +1716,7 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                           onClick={() =>
                             handleOpenSecurityModal(message.securityAction!.actionType)
                           }
-                          className="w-full py-2 px-3 rounded bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold text-xs flex items-center justify-center gap-1.5 transition-all shadow-md"
+                          className="w-full py-2 px-3 rounded bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-semibold text-xs flex items-center justify-center gap-1.5 transition-all shadow-md"
                         >
                           <Lock className="w-3 h-3" />
                           <span>{message.securityAction.actionButtonLabel}</span>
@@ -1693,20 +1796,48 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
           <div className="px-3 py-2 bg-[var(--surface)] border-t border-[var(--border)] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
             {currentMode === 'ai' ? (
               <>
-                <button
-                  type="button"
-                  onClick={() => void sendAi('Tìm áo thun hoặc áo thể thao giúp tôi')}
-                  className="min-h-[30px] px-3 py-1 rounded-full text-[11px] font-mono bg-[var(--bg-alt)] hover:bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:text-[var(--accent)] whitespace-nowrap transition-colors"
-                >
-                  Tìm áo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void sendAi('Xem giỏ hàng giúp tôi')}
-                  className="min-h-[30px] px-3 py-1 rounded-full text-[11px] font-mono bg-[var(--bg-alt)] hover:bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:text-[var(--accent)] whitespace-nowrap transition-colors"
-                >
-                  Xem giỏ hàng
-                </button>
+                {activePageProduct ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void sendAi('Tóm tắt sản phẩm này giúp tôi')}
+                      className="min-h-[30px] px-3 py-1 rounded-full text-[11px] font-mono bg-[var(--accent)]/12 hover:bg-[var(--accent)] border border-[var(--accent)]/40 text-[var(--accent)] hover:text-[var(--accent-contrast)] whitespace-nowrap transition-colors"
+                    >
+                      Tóm tắt sản phẩm này
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void sendAi('Tóm tắt đánh giá sản phẩm này giúp tôi')}
+                      className="min-h-[30px] px-3 py-1 rounded-full text-[11px] font-mono bg-[var(--bg-alt)] hover:bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:text-[var(--accent)] whitespace-nowrap transition-colors"
+                    >
+                      Tóm tắt đánh giá
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void sendAi('Sản phẩm này còn những màu và size nào?')}
+                      className="min-h-[30px] px-3 py-1 rounded-full text-[11px] font-mono bg-[var(--bg-alt)] hover:bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:text-[var(--accent)] whitespace-nowrap transition-colors"
+                    >
+                      Màu &amp; size còn hàng
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void sendAi('Tìm áo thun hoặc áo thể thao giúp tôi')}
+                      className="min-h-[30px] px-3 py-1 rounded-full text-[11px] font-mono bg-[var(--bg-alt)] hover:bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:text-[var(--accent)] whitespace-nowrap transition-colors"
+                    >
+                      Tìm áo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void sendAi('Xem giỏ hàng giúp tôi')}
+                      className="min-h-[30px] px-3 py-1 rounded-full text-[11px] font-mono bg-[var(--bg-alt)] hover:bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:text-[var(--accent)] whitespace-nowrap transition-colors"
+                    >
+                      Xem giỏ hàng
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => void sendAi('Cho tôi hỏi chính sách đổi trả hàng')}
@@ -1788,7 +1919,9 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
               maxLength={5000}
               placeholder={
                 currentMode === 'ai'
-                  ? 'Ví dụ: Thêm áo thể thao vào giỏ hàng giúp tôi...'
+                  ? activePageProduct
+                    ? `Hỏi AI về ${activePageProduct.name || 'sản phẩm này'} (tóm tắt, đánh giá, chọn size)...`
+                    : 'Ví dụ: Tóm tắt sản phẩm, tóm tắt đánh giá, hoặc tìm đồ...'
                   : 'Nhắn tin với nhân viên tư vấn...'
               }
               className="flex-1 min-w-0 px-3.5 py-2 text-xs bg-[var(--bg-alt)] border border-[var(--border)] rounded-lg text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]/50"
@@ -1801,7 +1934,7 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
                   ? !aiInput.trim() || isAiLoading
                   : !staffInput.trim() || isStaffSending
               }
-              className="px-3.5 py-2 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold rounded-lg disabled:opacity-40 transition-all flex items-center justify-center shrink-0"
+              className="px-3.5 py-2 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-semibold rounded-lg disabled:opacity-40 transition-all flex items-center justify-center shrink-0"
               aria-label="Gửi"
             >
               <Send className="w-4 h-4" />

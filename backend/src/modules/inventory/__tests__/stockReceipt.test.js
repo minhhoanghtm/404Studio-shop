@@ -26,6 +26,7 @@ import {
 import StockReceipt from "../stockReceipt.model.js";
 import StockReceiptItem from "../stockReceiptItem.model.js";
 import StockMovement from "../stockMovement.model.js";
+import StockMovementRetry from "../stockMovementRetry.model.js";
 import Supplier from "../supplier.model.js";
 import { Product, ProductVariant } from "../../products/product.model.js";
 import RbacAuditLog from "../../roles/auditLog.model.js";
@@ -205,6 +206,7 @@ describe("Phần 1: Backend Nhập Hàng (Stock Receipts & Movements)", () => {
       return { matchedCount: 1, modifiedCount: 1 };
     });
     jest.spyOn(Product, "updateOne").mockResolvedValue({ matchedCount: 1 });
+    jest.spyOn(StockMovement, "findOne").mockReturnValue({ lean: async () => null });
     jest.spyOn(StockMovement, "create").mockResolvedValue({});
     jest.spyOn(RbacAuditLog, "create").mockResolvedValue({});
 
@@ -266,13 +268,27 @@ describe("Phần 1: Backend Nhập Hàng (Stock Receipts & Movements)", () => {
 
     const beforeQueue = getPendingStockMovementsCount();
     jest.spyOn(StockMovement, "create").mockRejectedValueOnce(new Error("Transient network timeout"));
-    const safeRes = await recordStockMovementSafe({
+    const retryCreateSpy = jest.spyOn(StockMovementRetry, "create").mockResolvedValueOnce({ _id: "retry-1" });
+    const durableRes = await recordStockMovementSafe({
       referenceType: "Order",
       referenceId: "o1",
       lineKey: "deduct:1",
       sku: "SKU-1",
     });
+    expect(durableRes.queued).toBe(true);
+    expect(durableRes.durable).toBe(true);
+    expect(retryCreateSpy).toHaveBeenCalledTimes(1);
+
+    jest.spyOn(StockMovement, "create").mockRejectedValueOnce(new Error("Transient network timeout"));
+    jest.spyOn(StockMovementRetry, "create").mockRejectedValueOnce(new Error("DB offline"));
+    const safeRes = await recordStockMovementSafe({
+      referenceType: "Order",
+      referenceId: "o2",
+      lineKey: "deduct:2",
+      sku: "SKU-2",
+    });
     expect(safeRes.queued).toBe(true);
+    expect(safeRes.durable).toBe(false);
     expect(getPendingStockMovementsCount()).toBe(beforeQueue + 1);
   });
 

@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
-import { Plus, Layers, AlertCircle, Copy } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Plus, Layers, AlertCircle, Copy, History } from 'lucide-react';
 import { AdminImageUploadManager } from '@/shared/components/AdminImageUploadManager';
 import { ProductVariantItem } from '../../AdminProducts/types';
 import { formatCurrency } from '@/shared/utils/formatters';
 import { StatusToggle } from '@/shared/components';
 import { DeleteActionButton } from '@/shared/components/AdminActionButton';
+import { useInventoryConfig } from '@/shared/contexts/InventoryConfigContext';
+import { useAuthStore } from '@/shared/stores/useAuthStore';
+import { PERMISSIONS } from '@/shared/config/routePermissions';
 
 interface VariantTableProps {
   variants: ProductVariantItem[];
@@ -73,6 +77,12 @@ export const VariantTable: React.FC<VariantTableProps> = ({
   basePrice,
   productSlug,
 }) => {
+  const { config: inventoryConfig } = useInventoryConfig();
+  const { user, permissions } = useAuthStore();
+  const isAdminUser = user?.role === 'admin' || user?.vipTier === 'admin';
+  const canViewInventory =
+    inventoryConfig.enabled &&
+    (isAdminUser || permissions.includes(PERMISSIONS.INVENTORY_VIEW));
   const [newRowId, setNewRowId] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
 
@@ -279,6 +289,33 @@ export const VariantTable: React.FC<VariantTableProps> = ({
                                 aria-label={`Tồn kho kích cỡ ${sizeIndex + 1} của mẫu ${idx + 1}`}
                                 onChange={(event) => updateSize({ stock: Number(event.target.value) })}
                                 className="w-16 rounded-sm border border-white/10 bg-noir-950 px-2 py-1.5" />
+                              {(isAdminUser || canViewInventory) && (
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step={1000}
+                                  value={entry.costPrice ?? ''}
+                                  placeholder="Giá vốn"
+                                  title="Giá vốn nhập kho (Chỉ hiển thị với Admin)"
+                                  aria-label={`Giá vốn kích cỡ ${sizeIndex + 1} của mẫu ${idx + 1}`}
+                                  onChange={(event) => updateSize({ costPrice: Math.max(0, Number(event.target.value) || 0) })}
+                                  className="w-24 rounded-sm border border-white/10 bg-noir-950 px-2 py-1.5 text-[11px] font-mono text-champagne"
+                                />
+                              )}
+                              {canViewInventory && (
+                                <>
+                                  {sku && (
+                                    <Link
+                                      to={`/admin/inventory/movements?sku=${encodeURIComponent(sku)}`}
+                                      title="Xem lịch sử kho của SKU này"
+                                      className="inline-flex items-center gap-0.5 text-[10px] font-mono text-[var(--accent)] hover:underline whitespace-nowrap"
+                                    >
+                                      <History className="w-3 h-3" />
+                                      <span>Lịch sử kho</span>
+                                    </Link>
+                                  )}
+                                </>
+                              )}
                               <DeleteActionButton title="Xóa kích cỡ" onClick={() => onChange((current) =>
                                 current.map((item) => item.formRowId === variant.formRowId
                                   ? { ...item, sizes: item.sizes?.filter((size) => size.rowId !== entry.rowId) }

@@ -118,6 +118,8 @@ const orderSchema = new mongoose.Schema(
 );
 
 orderSchema.index({ user_id: 1, createdAt: -1 });
+orderSchema.index({ user_id: 1, status: 1 });
+orderSchema.index({ createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: -1 });
 orderSchema.index({ status: 1, payment_method: 1, payment_status: 1 });
 orderSchema.index({ is_guest: 1, guest_email: 1, createdAt: -1 });
@@ -204,6 +206,7 @@ const orderItemSchema = new mongoose.Schema(
 
 orderItemSchema.index({ order_id: 1 });
 orderItemSchema.index({ order_id: 1, product_id: 1 });
+orderItemSchema.index({ campaign_id: 1, order_id: 1 });
 
 const OrderItem = mongoose.model("order_items", orderItemSchema);
 

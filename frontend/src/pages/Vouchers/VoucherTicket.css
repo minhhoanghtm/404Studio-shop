@@ -17,8 +17,8 @@
 }
 
 .av-wallet-stub-dark {
-  background: #211c16;
-  color: #fff5de;
+  background: #34483B;
+  color: #FDFCF9;
 }
 
 .av-wallet-ticket[data-copying="true"] .av-wallet-stub {
@@ -51,7 +51,7 @@
   transform: translate3d(0, var(--card-lift), 0) rotate(var(--card-base-rot))
     perspective(900px) rotateX(var(--card-tilt-x)) rotateY(var(--card-tilt-y));
   transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1), opacity 250ms ease, filter 250ms ease;
-  box-shadow: 0 12px 28px -12px rgba(18, 16, 12, 0.42), 0 2px 6px rgba(18, 16, 12, 0.18);
+  box-shadow: 0 8px 20px -10px rgba(52, 72, 59, 0.22), 0 2px 6px rgba(52, 72, 59, 0.08);
   mask-image: radial-gradient(circle at 0% 50%, transparent 8px, #000 8.5px),
     radial-gradient(circle at 100% 50%, transparent 8px, #000 8.5px);
   mask-composite: intersect;
@@ -63,27 +63,27 @@
 }
 
 .av-wallet-card:focus-visible {
-  outline: 2px solid #d4af37;
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 
-/* Card surface themes — >= 4.5:1 contrast */
+/* Card surface themes — Light Sage Luxury >= 4.5:1 contrast */
 .av-wallet-card--percent {
-  background: linear-gradient(135deg, #fbf6ea 0%, #efe2c4 58%, #e4d1a3 100%);
-  color: #1a1a17;
-  border: 1px solid rgba(123, 95, 19, 0.36);
+  background: #DCE8DC;
+  color: #34483B;
+  border: 1px solid #A8BFA9;
 }
 
 .av-wallet-card--fixed {
-  background: linear-gradient(135deg, #1a1815 0%, #26221b 60%, #151412 100%);
-  color: #faf8f3;
-  border: 1px solid rgba(212, 175, 55, 0.42);
+  background: #34483B;
+  color: #FDFCF9;
+  border: 1px solid #536B5B;
 }
 
 .av-wallet-card--freeship {
-  background: linear-gradient(135deg, #222b22 0%, #2f3b2e 58%, #1d241d 100%);
-  color: #faf8f3;
-  border: 1px solid rgba(212, 220, 210, 0.34);
+  background: #536B5B;
+  color: #FDFCF9;
+  border: 1px solid #A8BFA9;
 }
 
 /* Subtle embedded SVG noise + perforated inner hairline */
@@ -105,41 +105,33 @@
   opacity: 0.16;
 }
 
-/* Metallic foil gradient driven by CSS vars (--mx, --my) */
+/* Subtle botanical sheen driven by CSS vars (--mx, --my) */
 .av-wallet-card-foil {
   pointer-events: none;
   position: absolute;
   inset: 0;
-  opacity: 0.24;
+  opacity: 0.16;
   transition: opacity 250ms ease;
   background: radial-gradient(
-      260px circle at var(--mx) var(--my),
-      rgba(255, 245, 210, 0.55) 0%,
-      rgba(212, 175, 55, 0.22) 38%,
-      transparent 72%
-    ),
-    conic-gradient(
-      from 120deg at var(--mx) var(--my),
-      transparent 0deg,
-      rgba(255, 255, 255, 0.14) 55deg,
-      transparent 120deg,
-      rgba(212, 175, 55, 0.14) 210deg,
-      transparent 360deg
-    );
+    240px circle at var(--mx) var(--my),
+    rgba(255, 255, 255, 0.32) 0%,
+    rgba(168, 191, 169, 0.12) 42%,
+    transparent 72%
+  );
 }
 
 .av-wallet-card--freeship .av-wallet-card-foil {
   background: radial-gradient(
-    260px circle at var(--mx) var(--my),
-    rgba(235, 245, 240, 0.42) 0%,
-    rgba(190, 210, 195, 0.18) 40%,
+    240px circle at var(--mx) var(--my),
+    rgba(235, 245, 240, 0.30) 0%,
+    rgba(220, 232, 220, 0.12) 40%,
     transparent 72%
   );
 }
 
 .av-wallet-card:hover .av-wallet-card-foil,
 .av-wallet-card[data-active="true"] .av-wallet-card-foil {
-  opacity: 0.46;
+  opacity: 0.30;
 }
 
 /* Entrance drop-in animation (transform + opacity only) */
@@ -216,6 +208,25 @@
   from { opacity: 0; transform: translateY(8px); }
 }
 
+/* Luxury notched ticket item in left wallet column */
+.av-luxury-ticket {
+  position: relative;
+  border-radius: 16px;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    box-shadow 220ms ease,
+    background-color 220ms ease;
+  mask-image:
+    radial-gradient(circle at 0% 50%, transparent 7px, #000 7.5px),
+    radial-gradient(circle at 100% 50%, transparent 7px, #000 7.5px);
+  mask-composite: intersect;
+}
+
+.av-luxury-ticket:hover {
+  transform: translateY(-1px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .av-wallet-ticket[data-copying="true"] .av-wallet-stub,
   .av-wallet-enter,
@@ -226,7 +237,8 @@
   .av-detail-fade {
     animation: none !important;
   }
-  .av-wallet-card {
+  .av-wallet-card,
+  .av-luxury-ticket {
     transition: none;
     transform: none !important;
   }

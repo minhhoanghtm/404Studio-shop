@@ -1,9 +1,16 @@
 import mongoose from "mongoose";
 import { buildVariantSku, nextAvailableVariantSku, normalizeSkuValue } from "./sku.helper.js";
+import { isBase64MediaString } from "../uploads/mediaAsset.model.js";
+
+const noBase64Url = {
+  validator: (val) => !val || !isBase64MediaString(val),
+  message: "Không được lưu ảnh Base64 trong MongoDB.",
+};
 
 const variantImageSchema = new mongoose.Schema(
   {
-    url: { type: String, required: true },
+    url: { type: String, required: true, validate: noBase64Url },
+    public_id: { type: String, default: "" },
     hash: { type: String, default: "" },
     variants: { type: [mongoose.Schema.Types.Mixed], default: [] },
     alt: { type: String, default: "" },
@@ -82,6 +89,7 @@ const productVariantSchema = new mongoose.Schema(
     image_url: {
       type: String,
       required: true,
+      validate: noBase64Url,
     },
     images: {
       type: [variantImageSchema],
@@ -195,6 +203,8 @@ productVariantSchema.index(
   { product_id: 1, color_key: 1, size: 1 },
   { unique: true, partialFilterExpression: { color_key: { $type: "string" } }, name: "product_color_key_size_unique" }
 );
+productVariantSchema.index({ product_id: 1, is_active: 1, isDefault: -1, position: 1 });
+productVariantSchema.index({ is_active: 1, "sizes.size": 1 });
 // Note: Unique index on sizes.sku ("variant_sizes_sku_unique") is intentionally NOT declared here
 // so Mongoose autoIndex never builds it on unbackfilled data. Use scripts/create-sku-index.js.
 
@@ -243,12 +253,18 @@ const productSchema = new mongoose.Schema(
       type: [
         {
           url: { type: String, required: true },
+          public_id: { type: String, trim: true },
+          resource_type: { type: String, default: "image" },
+          folder: { type: String, trim: true },
+          format: { type: String, trim: true },
+          bytes: { type: Number },
           hash: { type: String },
           width: { type: Number },
           height: { type: Number },
           aspectRatio: { type: Number },
           fit: { type: String, enum: ["cover", "contain"], default: "cover" },
           dominantColor: { type: String },
+          blurUrl: { type: String },
           blurDataURL: { type: String },
           focalPoint: {
             x: { type: Number, default: 50 },
@@ -290,6 +306,38 @@ const productSchema = new mongoose.Schema(
     },
     seoTitle: { type: String, default: "" },
     seoDescription: { type: String, default: "" },
+    seoKeywords: { type: [String], default: [] },
+    canonicalUrl: { type: String, default: "", trim: true },
+    occasion: { type: [String], default: [] },
+    season: { type: [String], default: [] },
+    highlights: { type: [String], default: [] },
+    searchKeywords: { type: [String], default: [] },
+    customSizeChart: {
+      unit: { type: String, default: "cm", trim: true },
+      columns: { type: [String], default: [] },
+      rows: {
+        type: [
+          {
+            size: { type: String, trim: true, uppercase: true, default: "" },
+            heightMin: { type: Number, default: null },
+            heightMax: { type: Number, default: null },
+            weightMin: { type: Number, default: null },
+            weightMax: { type: Number, default: null },
+            chest: { type: String, default: "", trim: true },
+            waist: { type: String, default: "", trim: true },
+            shoulder: { type: String, default: "", trim: true },
+            length: { type: String, default: "", trim: true },
+            extra: { type: mongoose.Schema.Types.Mixed, default: {} },
+          },
+        ],
+        default: [],
+      },
+    },
+    aiMetadata: {
+      aiSuggestedFields: { type: [String], default: [] },
+      lastGeneratedAt: { type: Date, default: null },
+      vectorContentHash: { type: String, default: "" },
+    },
     tags: {
       type: [String],
       default: [],
@@ -403,6 +451,10 @@ productSchema.index({ category_id: 1, is_active: 1, stock: 1, new_price: 1 });
 productSchema.index({ weight: 1, category_id: 1 });
 productSchema.index({ saleEndAt: 1, saleStartAt: 1 });
 productSchema.index({ priceMin: 1, hasSale: 1, is_active: 1 });
+productSchema.index({ is_active: 1, sold: -1, rating: -1, _id: -1 });
+productSchema.index({ is_active: 1, is_featured: 1, createdAt: -1 });
+productSchema.index({ is_active: 1, category_id: 1, priceMin: 1, _id: 1 });
+productSchema.index({ is_active: 1, createdAt: -1, _id: -1 });
 
 productSchema.pre("validate", function () {
   if (this.status === "active") this.is_active = true;

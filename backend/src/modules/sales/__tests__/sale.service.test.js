@@ -587,7 +587,7 @@ describe("Limited-Time Sale Feature Tests (Sale có hạn)", () => {
       expect(cartUpdateSpy).toHaveBeenCalledWith(
         cartId,
         { total_items: 2, total_price: 1000000 },
-        { new: true }
+        { returnDocument: "after" }
       );
       expect(result.total).toBe(1000000);
       expect(result.items[0].price).toBe(500000);

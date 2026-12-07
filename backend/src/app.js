@@ -3,6 +3,7 @@ import { maintenanceMiddleware } from "./middlewares/maintenance.middleware.js";
 import apiTracingMiddleware from "./middlewares/apiTracing.middleware.js";
 import express from "express";
 import cors from "cors";
+import compression from "compression";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import mongoSanitize from "express-mongo-sanitize";
@@ -62,6 +63,17 @@ app.use(
   })
 ); // secure HTTP headers
 app.use(mongoSanitize()); // prevent NoSQL injection
+app.use(
+  compression({
+    threshold: 1024,
+    filter: (req, res) => {
+      if (req.headers["x-no-compression"]) return false;
+      const accept = String(req.headers.accept || "");
+      if (accept.includes("text/event-stream")) return false;
+      return compression.filter(req, res);
+    },
+  })
+);
 
 // Payload parsing
 app.use(express.json({ limit: "10mb" }));

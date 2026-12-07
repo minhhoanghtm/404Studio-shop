@@ -167,7 +167,7 @@ export const BLOCK_DEFINITIONS: BlockDefinition[] = [
     iconName: 'Image',
     defaultContent: {
       url: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=1200&auto=format&fit=crop',
-      alt: 'Atelier Lookbook Feature',
+      alt: 'Ảnh Lookbook Atelier',
       caption: 'Bộ sưu tập Đông Xuân — Haute Couture Limited',
     },
     defaultStyles: {
@@ -212,7 +212,7 @@ export const BLOCK_DEFINITIONS: BlockDefinition[] = [
     iconName: 'Video',
     defaultContent: {
       videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-      title: 'Fashion Show Runway Autumn/Winter',
+      title: 'Sàn Diễn Thời Trang Thu / Đông',
     },
     defaultStyles: {
       aspectRatio: '16/9',
@@ -371,7 +371,7 @@ export const BLOCK_DEFINITIONS: BlockDefinition[] = [
     description: 'Trình chiếu album thời trang kèm liên kết trang phục',
     iconName: 'Camera',
     defaultContent: {
-      title: 'Runway Lookbook Capsule',
+      title: 'Tuyển Tập Lookbook Sàn Diễn',
       photos: [
         { url: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=800&auto=format&fit=crop' },
         { url: 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?q=80&w=800&auto=format&fit=crop' },

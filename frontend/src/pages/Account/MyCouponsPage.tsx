@@ -60,7 +60,7 @@ export const MyCouponsPage: React.FC = () => {
             </p>
             <a
               href="/vouchers"
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[var(--accent)] text-[var(--accent-contrast)] text-xs uppercase tracking-widest hover:bg-[#9E7B15] transition-colors rounded-lg font-semibold shadow-md"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[var(--accent)] text-[var(--accent-contrast)] text-xs uppercase tracking-widest hover:bg-[var(--color-accent-hover)] transition-colors rounded-lg font-semibold shadow-md"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>Khám Phá Phiếu Ưu Đãi</span>

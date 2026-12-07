@@ -121,14 +121,14 @@ const AnimatedDigit: React.FC<{
       {previous !== null && (
         <span
           aria-hidden="true"
-          className={`av-sale-digit av-sale-digit--exit ${highlight ? 'text-[#D6B067]' : ''}`}
+          className={`av-sale-digit av-sale-digit--exit ${highlight ? 'text-[var(--accent)]' : ''}`}
         >
           {previous}
         </span>
       )}
       <span
         key={current}
-        className={`av-sale-digit ${previous !== null ? 'av-sale-digit--enter' : ''} ${highlight ? 'text-[#D6B067]' : ''
+        className={`av-sale-digit ${previous !== null ? 'av-sale-digit--enter' : ''} ${highlight ? 'text-[var(--accent)]' : ''
           }`}
       >
         {current}
@@ -474,7 +474,7 @@ export const SaleCountdownSection: React.FC = () => {
       ref={sectionRef}
       data-testid="section-sale-countdown"
       aria-labelledby="sale-countdown-heading"
-      className={`av-sale-section relative w-full bg-[#151412] text-[#FAF8F3] overflow-hidden ${isFadingOut ? 'is-fading-out -translate-y-2' : ''
+      className={`av-sale-section av-soft-bg-transition relative w-full bg-[var(--bg-sage-tint)] text-[var(--text-primary)] border-y border-[var(--border)] overflow-hidden ${isFadingOut ? 'is-fading-out -translate-y-2' : ''
         }`}
     >
       <div className="av-sale-section-inner">
@@ -483,18 +483,18 @@ export const SaleCountdownSection: React.FC = () => {
             {/* LEFT (~35% = 4 cols): Serif Title, 1-line description, 4-box Countdown, CTA */}
             <div className="lg:col-span-4 space-y-[clamp(14px,2.2vh,26px)]">
               <div className="space-y-2">
-                <span className="inline-block text-[10px] font-mono uppercase tracking-[0.26em] text-[#C69E52]">
-                  {phase === 'upcoming' ? 'Bắt đầu sau' : 'ATELIER PRIVILEGE · LIMITED TIME'}
+                <span className="inline-block text-[10px] font-mono uppercase tracking-[0.26em] text-[var(--accent)] font-semibold">
+                  {phase === 'upcoming' ? 'Bắt đầu sau' : 'ĐẶC QUYỀN ATELIER · THỜI GIAN CÓ HẠN'}
                 </span>
 
                 <MaskHeading
                   as="h2"
                   id="sale-countdown-heading"
                   lines={titleLines}
-                  className="section-title--compact font-serif font-light text-[#FAF8F3]"
+                  className="section-title--compact font-serif font-light text-[var(--text-heading)]"
                 />
 
-                <p className="section-subtitle text-[13px] sm:text-[14px] text-[#B8B1A6] leading-relaxed">
+                <p className="section-subtitle text-[13px] sm:text-[14px] text-[var(--text-secondary)] leading-relaxed">
                   {campaign.description ||
                     'Ưu đãi đặc quyền dành riêng cho những thiết kế tuyển chọn.'}
                 </p>
@@ -541,7 +541,7 @@ export const SaleCountdownSection: React.FC = () => {
               <div>
                 <Link
                   to="/sale"
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#FAF8F3] text-[#151412] text-xs font-mono uppercase tracking-[0.16em] font-semibold hover:bg-[#D6B067] transition-colors"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-mono uppercase tracking-[0.16em] font-semibold hover:bg-[var(--color-accent-hover)] transition-colors"
                 >
                   <span>Xem tất cả ưu đãi</span>
                   <ArrowUpRight className="w-4 h-4 stroke-[1.6]" aria-hidden="true" />
@@ -575,7 +575,7 @@ export const SaleCountdownSection: React.FC = () => {
                   return (
                     <article
                       key={item.productId || item._id}
-                      style={{ '--sale-stagger': `${idx * 100}ms` } as React.CSSProperties}
+                      style={{ '--sale-stagger': `${Math.min(idx, 5) * 70}ms` } as React.CSSProperties}
                       className={`av-sale-card group ${hasEntered || reducedMotion ? 'is-entered' : ''
                         }`}
                     >
@@ -618,29 +618,29 @@ export const SaleCountdownSection: React.FC = () => {
                       <div className="pt-2.5 space-y-1">
                         <Link
                           to={`/products/${item.slug}`}
-                          className="block text-[13px] font-medium text-[#FAF8F3] hover:text-[#D6B067] transition-colors truncate"
+                          className="block text-[13px] font-medium text-[var(--text-heading)] hover:text-[var(--accent)] transition-colors truncate"
                         >
                           {item.name}
                         </Link>
 
                         <div className="flex items-baseline gap-2">
-                          <span className="text-[15px] font-semibold text-[#D6B067] tabular-nums">
+                          <span className="text-[15px] font-semibold text-[var(--accent)] tabular-nums">
                             {formatCurrency(item.salePrice)}
                           </span>
-                          <span className="text-[11px] text-[#8E877D] line-through tabular-nums">
+                          <span className="text-[11px] text-[var(--text-muted)] line-through tabular-nums">
                             {formatCurrency(item.price)}
                           </span>
                         </div>
 
                         {showLowStock && (
                           <div className="pt-1 space-y-1">
-                            <div className="h-[2px] w-full rounded-full bg-white/10 overflow-hidden">
+                            <div className="h-[2px] w-full rounded-full bg-[var(--color-sage-light)] overflow-hidden">
                               <div
-                                className="h-full bg-[#C69E52] rounded-full"
+                                className="h-full bg-[var(--accent)] rounded-full"
                                 style={{ width: `${stockPct}%` }}
                               />
                             </div>
-                            <p className="text-[10px] font-mono text-[#B8B1A6]">
+                            <p className="text-[10px] font-mono text-[var(--text-muted)]">
                               còn {item.saleStock} sản phẩm
                             </p>
                           </div>

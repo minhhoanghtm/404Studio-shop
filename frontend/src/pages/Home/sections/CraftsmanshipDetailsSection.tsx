@@ -96,7 +96,7 @@ export const CraftsmanshipDetailsSection: React.FC = () => {
           <div className="max-w-2xl">
             <div className="flex items-center gap-2 text-xs uppercase tracking-[0.25em] text-[var(--accent)] font-medium mb-3">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>THE ART OF DETAILS & CRAFTSMANSHIP</span>
+              <span>NGHỆ THUẬT CHI TIẾT &amp; CHẾ TÁC THỦ CÔNG</span>
             </div>
             <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl tracking-tight text-[var(--text-primary)]">
               Nguyên Liệu Tuyển Tuyệt & Kiến Trúc May Đo

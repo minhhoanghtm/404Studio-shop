@@ -20,6 +20,9 @@ const PromotionalPopup = lazy(() =>
 const AiAssistantModal = lazy(() =>
   import('./shared/components/AiAssistantModal').then((m) => ({ default: m.AiAssistantModal }))
 );
+const ProductCompareBar = lazy(() =>
+  import('./shared/components/AiProductComparisonModal').then((m) => ({ default: m.ProductCompareBar }))
+);
 import { ConsentProvider } from './shared/consent/ConsentProvider';
 import { useConsentStore } from './shared/consent/useConsentStore';
 import { ModalProvider } from './shared/context/ModalContext';
@@ -29,11 +32,12 @@ import { useSearchStore } from './shared/stores/useSearchStore';
 import { useWishlistStore } from './shared/stores/useWishlistStore';
 import { useAuthStore } from './shared/stores/useAuthStore';
 import { useToastStore } from './shared/stores/useToastStore';
+import { useProductContextStore } from './shared/stores/useProductContextStore';
 import { ProtectedRoute } from './shared/components/ProtectedRoute';
 import { setupMultiTabAuthSync } from './shared/utils/authSync';
 import { usePresenceTracker } from './shared/tracking';
 import { useHeaderScroll } from './shared/hooks/useHeaderScroll';
-import { useSmoothScrollLenis, PageTransitionCurtain } from './shared/motion';
+import { useSmoothScrollLenis, PageTransitionCurtain, CurtainTransitionProvider, useCurtainTransition } from './shared/motion';
 import { MaintenancePage } from './pages/Maintenance';
 import { useWebsiteSettingsStore } from './shared/stores/useWebsiteSettingsStore';
 import { Sparkles, ShieldAlert } from 'lucide-react';
@@ -97,6 +101,10 @@ const AdminProductCreatePage = lazy(() => import('./pages/AdminProductCreate').t
 const AdminProductEditPage = lazy(() => import('./pages/AdminProductEdit').then(m => ({ default: m.AdminProductEditPage })));
 const AdminCategoriesPage = lazy(() => import('./pages/Admin/AdminCategoriesPage').then(m => ({ default: m.AdminCategoriesPage })));
 const AdminSizeChartsPage = lazy(() => import('./pages/Admin/AdminSizeChartsPage').then(m => ({ default: m.AdminSizeChartsPage })));
+const AdminInventoryPage = lazy(() => import('./pages/AdminInventory/AdminInventoryPage').then(m => ({ default: m.AdminInventoryPage })));
+const AdminStockReceiptDetailPage = lazy(() => import('./pages/AdminInventory/AdminStockReceiptDetailPage').then(m => ({ default: m.AdminStockReceiptDetailPage })));
+const AdminSuppliersPage = lazy(() => import('./pages/AdminInventory/AdminSuppliersPage').then(m => ({ default: m.AdminSuppliersPage })));
+const AdminStockMovementsPage = lazy(() => import('./pages/AdminInventory/AdminStockMovementsPage').then(m => ({ default: m.AdminStockMovementsPage })));
 const AdminOrdersPage = lazy(() => import('./pages/Admin/AdminOrdersPage').then(m => ({ default: m.AdminOrdersPage })));
 const AdminCustomersPage = lazy(() => import('./pages/Admin/AdminCustomersPage').then(m => ({ default: m.AdminCustomersPage })));
 const AdminCouponsPage = lazy(() => import('./pages/Admin/AdminCouponsPage').then(m => ({ default: m.AdminCouponsPage })));
@@ -106,8 +114,9 @@ const AdminLoyaltyPage = lazy(() => import('./pages/Admin/AdminLoyaltyPage').the
 const AdminLoyaltyCustomersPage = lazy(() => import('./pages/Admin/AdminLoyaltyCustomersPage').then(m => ({ default: m.AdminLoyaltyCustomersPage })));
 const AdminLoyaltyTransactionsPage = lazy(() => import('./pages/Admin/AdminLoyaltyTransactionsPage').then(m => ({ default: m.AdminLoyaltyTransactionsPage })));
 const AdminLoyaltySettingsPage = lazy(() => import('./pages/Admin/AdminLoyaltySettingsPage').then(m => ({ default: m.AdminLoyaltySettingsPage })));
-const AdminAiWorkspacePage = lazy(() => import('./pages/Admin/AdminAiWorkspacePage').then(m => ({ default: m.AdminAiWorkspacePage })));
+const AdminAiIntelligencePage = lazy(() => import('./pages/AdminAiIntelligence/AdminAiIntelligencePage').then(m => ({ default: m.AdminAiIntelligencePage })));
 const AdminReviewsPage = lazy(() => import('./pages/Admin/AdminReviewsPage').then(m => ({ default: m.AdminReviewsPage })));
+const AdminJournalPage = lazy(() => import('./pages/Admin/AdminJournalPage').then(m => ({ default: m.AdminJournalPage })));
 
 // Admin Enterprise Policy Management Pages
 const AdminPoliciesPage = lazy(() => import('./pages/AdminPolicies').then(m => ({ default: m.AdminPoliciesPage })));
@@ -146,13 +155,115 @@ const PageLoadingFallback: React.FC = () => (
   </div>
 );
 
-const AnimatedOutlet: React.FC = () => (
-  <div className="editorial-page min-h-full flex-1" data-page-transition>
-    <Suspense fallback={<PageLoadingFallback />}>
-      <Outlet />
-    </Suspense>
-  </div>
-);
+const RouteReadyBeacon: React.FC<{ routeKey: string }> = ({ routeKey }) => {
+  const curtain = useCurtainTransition();
+  useEffect(() => {
+    curtain?.notifyRouteRendered(routeKey);
+  }, [curtain, routeKey]);
+  return null;
+};
+
+interface CurtainErrorBoundaryProps {
+  routeKey: string;
+  onRouteError?: (routeKey: string) => void;
+  children: React.ReactNode;
+}
+
+interface CurtainErrorBoundaryState {
+  hasError: boolean;
+}
+
+class CurtainRouteErrorBoundary extends React.Component<
+  CurtainErrorBoundaryProps,
+  CurtainErrorBoundaryState
+> {
+  state: CurtainErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): CurtainErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidUpdate(prevProps: CurtainErrorBoundaryProps) {
+    if (prevProps.routeKey !== this.props.routeKey && this.state.hasError) {
+      this.setState({ hasError: false });
+    }
+  }
+
+  componentDidCatch() {
+    this.props.onRouteError?.(this.props.routeKey);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="w-full min-h-[60vh] flex flex-col items-center justify-center bg-[var(--bg)] text-[var(--text)] px-6 py-16 text-center space-y-4">
+          <h2 className="font-serif text-2xl text-[var(--text-heading)]">
+            Không thể tải trang này lúc này
+          </h2>
+          <p className="text-sm text-[var(--text-secondary)] max-w-md">
+            Kết nối mạng tạm gián đoạn hoặc phiên bản giao diện vừa được cập nhật. Quý khách vui lòng tải lại trang hoặc quay về trang chủ.
+          </p>
+          <div className="flex items-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-5 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-contrast)] text-xs font-semibold uppercase tracking-[0.14em] rounded-[4px] transition-colors cursor-pointer"
+            >
+              Tải lại trang
+            </button>
+            <a
+              href="/"
+              className="px-5 py-2.5 border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs font-semibold uppercase tracking-[0.14em] rounded-[4px] hover:border-[var(--accent)] transition-colors"
+            >
+              Trang chủ
+            </a>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+const AuthLayoutRouteWrapper: React.FC = () => {
+  const { pathname, search } = useLocation();
+  const routeKey = `${pathname}${search}`;
+  const curtain = useCurtainTransition();
+  return (
+    <CurtainRouteErrorBoundary
+      routeKey={routeKey}
+      onRouteError={(key) => curtain?.notifyRouteRendered(key)}
+    >
+      <Suspense fallback={<PageLoadingFallback />}>
+        <AuthLayout />
+        <RouteReadyBeacon routeKey={routeKey} />
+      </Suspense>
+    </CurtainRouteErrorBoundary>
+  );
+};
+
+const AnimatedOutlet: React.FC = () => {
+  const { pathname, search } = useLocation();
+  const routeKey = `${pathname}${search}`;
+  const curtain = useCurtainTransition();
+
+  return (
+    <div
+      className="editorial-page min-h-full flex-1"
+      data-page-transition
+    >
+      <CurtainRouteErrorBoundary
+        routeKey={routeKey}
+        onRouteError={(key) => curtain?.notifyRouteRendered(key)}
+      >
+        <Suspense fallback={<PageLoadingFallback />}>
+          <Outlet />
+          <RouteReadyBeacon routeKey={routeKey} />
+        </Suspense>
+      </CurtainRouteErrorBoundary>
+    </div>
+  );
+};
 
 // Admin Portal Wrapper (Guarantees zero-leak viewport lock and disables window-level scroll)
 const AdminPortalRouteWrapper: React.FC = () => {
@@ -239,7 +350,11 @@ const RootLayout: React.FC = () => {
   }, [validateCartWithBackend, refreshWishlist, maintenanceMode, isAdmin, isAuthenticated, user?.id]);
 
   useEffect(() => {
-    const handleOpenAi = () => {
+    const handleOpenAi = (e: Event) => {
+      const detail = (e as CustomEvent<{ prompt?: string; autoSend?: boolean }>)?.detail;
+      if (detail?.prompt) {
+        useProductContextStore.getState().queueAiPrompt(detail.prompt, Boolean(detail.autoSend));
+      }
       setIsAiOpen(true);
     };
     const handleSearchShortcut = (e: KeyboardEvent) => {
@@ -311,8 +426,6 @@ const RootLayout: React.FC = () => {
         </div>
       )}
 
-      <PageTransitionCurtain />
-
       <div ref={chromeRef} className={`site-chrome ${isHeaderVisible ? 'site-chrome-visible' : 'site-chrome-hidden'}${isProductDetailRoute ? ' site-chrome-product-detail' : ''}`}>
         <AnnouncementBar />
         <Header />
@@ -321,11 +434,11 @@ const RootLayout: React.FC = () => {
         <AnimatedOutlet />
       </main>
       {isFooterReady ? (
-        <Suspense fallback={<div className="min-h-[420px] bg-[#181715]" aria-hidden="true" />}>
+        <Suspense fallback={<div className="min-h-[420px] bg-[var(--bg-alt)]" aria-hidden="true" />}>
           <Footer />
         </Suspense>
       ) : (
-        <div className="min-h-[420px] bg-[#181715]" aria-hidden="true" />
+        <div className="min-h-[420px] bg-[var(--bg-alt)]" aria-hidden="true" />
       )}
       {isCartDrawerOpen && (
         <Suspense fallback={null}>
@@ -349,17 +462,23 @@ const RootLayout: React.FC = () => {
         <button
           onClick={() => setIsAiOpen(true)}
           style={{ zIndex: Z_INDEX.sticky }}
-          className={`fixed right-4 sm:right-6 bottom-5 sm:bottom-6 min-h-[40px] px-3.5 sm:px-4 py-2 bg-[var(--bg-card)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--accent)] rounded-full shadow-[0_8px_24px_rgba(26,26,23,0.14)] flex items-center gap-2 group transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[var(--accent)] ${
+          className={`fixed right-4 sm:right-6 bottom-5 sm:bottom-6 min-h-[40px] px-3.5 sm:px-4 py-2 bg-[var(--bg-card)] border border-[var(--border)] hover:border-[var(--accent)] hover:bg-[var(--bg-sage-tint)] text-[var(--accent)] rounded-full shadow-[0_4px_16px_rgba(52,72,59,0.12)] flex items-center gap-2 group transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.02] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] ${
             isFooterNear ? '-translate-y-14 sm:-translate-y-16 scale-95' : 'translate-y-0'
           }`}
           title="Trợ lý Stylist AI Maison"
           aria-label="Mở Trợ lý Stylist AI"
         >
           <Sparkles className="w-4 h-4 text-[var(--accent)] group-hover:rotate-12 transition-transform" />
-          <span className="text-xs uppercase tracking-widest font-serif font-medium hidden 2xl:inline-block text-[var(--text)]">
+          <span className="text-xs uppercase tracking-[0.12em] font-sans font-semibold hidden 2xl:inline-block text-[var(--text)]">
             Stylist AI
           </span>
         </button>
+      )}
+
+      {!isCheckoutRoute && (
+        <Suspense fallback={null}>
+          <ProductCompareBar />
+        </Suspense>
       )}
 
       {isAiOpen && (
@@ -444,13 +563,7 @@ const AppRoutes: React.FC = () => {
   return (
     <Routes>
               {/* Standalone Authentication Layout (No Header/Footer) */}
-              <Route
-                element={
-                  <Suspense fallback={<PageLoadingFallback />}>
-                    <AuthLayout />
-                  </Suspense>
-                }
-              >
+              <Route element={<AuthLayoutRouteWrapper />}>
                 <Route path="login" element={<LoginPage />} />
                 <Route path="register" element={<RegisterPage />} />
                 <Route path="forgot-password" element={<ForgotPasswordPage />} />
@@ -563,10 +676,10 @@ const AppRoutes: React.FC = () => {
                   }
                 />
                 <Route
-                  path="ai-assistant"
+                  path="ai-intelligence"
                   element={
                     <Suspense fallback={<PageLoadingFallback />}>
-                      <AdminAiWorkspacePage />
+                      <AdminAiIntelligencePage />
                     </Suspense>
                   }
                 />
@@ -607,6 +720,38 @@ const AppRoutes: React.FC = () => {
                   element={
                     <Suspense fallback={<PageLoadingFallback />}>
                       <AdminSizeChartsPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="inventory"
+                  element={
+                    <Suspense fallback={<PageLoadingFallback />}>
+                      <AdminInventoryPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="inventory/receipts/:id"
+                  element={
+                    <Suspense fallback={<PageLoadingFallback />}>
+                      <AdminStockReceiptDetailPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="inventory/suppliers"
+                  element={
+                    <Suspense fallback={<PageLoadingFallback />}>
+                      <AdminSuppliersPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="inventory/movements"
+                  element={
+                    <Suspense fallback={<PageLoadingFallback />}>
+                      <AdminStockMovementsPage />
                     </Suspense>
                   }
                 />
@@ -733,6 +878,14 @@ const AppRoutes: React.FC = () => {
 
                 {/* Admin Visual Page Builder & CMS Routes */}
                 <Route
+                  path="journal"
+                  element={
+                    <Suspense fallback={<PageLoadingFallback />}>
+                      <AdminJournalPage />
+                    </Suspense>
+                  }
+                />
+                <Route
                   path="page-builder"
                   element={
                     <Suspense fallback={<PageLoadingFallback />}>
@@ -856,14 +1009,17 @@ const AppRoutes: React.FC = () => {
 export function App() {
   return (
     <BrowserRouter>
-      <RouteMetaUpdater />
-      <ConsentProvider>
-        <ModalProvider>
-          <AppInitializer>
-            <AppRoutes />
-          </AppInitializer>
-        </ModalProvider>
-      </ConsentProvider>
+      <CurtainTransitionProvider>
+        <RouteMetaUpdater />
+        <ConsentProvider>
+          <ModalProvider>
+            <PageTransitionCurtain />
+            <AppInitializer>
+              <AppRoutes />
+            </AppInitializer>
+          </ModalProvider>
+        </ConsentProvider>
+      </CurtainTransitionProvider>
     </BrowserRouter>
   );
 }

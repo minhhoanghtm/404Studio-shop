@@ -8,6 +8,7 @@ import {
   getHomepagePublicVouchers,
   claimVoucher,
   getUserWallet,
+  checkVoucherByCode,
   validateVoucher,
   getAdminVouchers,
   createVoucher,
@@ -48,6 +49,13 @@ voucherRouter.post(
   noAdmin,
   claimRateLimiter,
   claimVoucher
+);
+voucherRouter.get(
+  "/check",
+  requireFeature("enableVoucher", "Tính năng mã giảm giá hiện đang tạm tắt"),
+  optionalProtectedRoute,
+  validateVoucherRateLimiter,
+  checkVoucherByCode
 );
 voucherRouter.get("/best-for-cart", requireFeature("enableVoucher"), optionalProtectedRoute, validateVoucherRateLimiter, getBestForCart);
 voucherRouter.get("/:id/eligible-products", requireFeature("enableVoucher", "Tính năng mã giảm giá hiện đang tạm tắt"), getEligibleProducts);

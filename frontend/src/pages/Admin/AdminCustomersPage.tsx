@@ -353,7 +353,7 @@ export const AdminCustomersPage: React.FC = () => {
                           {(currentPage - 1) * ITEMS_PER_PAGE + idx + 1}
                         </td>
                         <td className="py-3.5 px-4">
-                          <div className="font-serif font-medium text-[var(--text-primary)] text-sm flex items-center gap-1.5">
+                          <div className="font-sans font-semibold text-[var(--text-primary)] text-sm flex items-center gap-1.5">
                             {typeof c.fullName === 'string' && c.fullName ? c.fullName : 'Thành Viên Atelier'}
                             {isSelf && (
                               <span className="text-[10px] bg-[var(--accent)]/10 text-[var(--accent)] px-1.5 py-0.2 rounded-xs font-mono font-normal">

@@ -39,7 +39,7 @@ export const CartItemList: React.FC<CartItemListProps> = ({
             <div className="space-y-1.5 min-w-0 flex-1">
               <Link
                 to={`/products/${item.productSlug}`}
-                className="font-serif text-lg sm:text-xl text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors block break-words line-clamp-2"
+                className="font-sans text-[15px] sm:text-base font-semibold text-[var(--text-heading)] hover:text-[var(--accent)] transition-colors block break-words line-clamp-2"
               >
                 {item.name}
               </Link>
@@ -54,7 +54,7 @@ export const CartItemList: React.FC<CartItemListProps> = ({
                 <span>•</span>
                 <span>Cỡ: {item.selectedSize}</span>
               </div>
-              <span className="font-mono text-sm text-[var(--accent)] font-semibold block sm:hidden pt-1">
+              <span className="font-sans av-num-tabular text-sm text-[var(--accent)] font-semibold block sm:hidden pt-1">
                 {formatCurrency(item.price)}
               </span>
             </div>
@@ -79,7 +79,7 @@ export const CartItemList: React.FC<CartItemListProps> = ({
               >
                 <Minus className="w-3.5 h-3.5" />
               </button>
-              <span className="px-3 text-xs font-mono av-num-tabular text-[var(--text-primary)]">{item.quantity}</span>
+              <span className="px-3 text-xs font-sans font-semibold av-num-tabular text-[var(--text-primary)]">{item.quantity}</span>
               <button
                 type="button"
                 onClick={() =>
@@ -99,11 +99,11 @@ export const CartItemList: React.FC<CartItemListProps> = ({
 
             {/* Line Price in VND */}
             <div className="text-right min-w-[120px] hidden sm:block">
-              <span className="font-mono av-num-tabular text-base text-[var(--text-primary)] font-semibold">
+              <span className="font-sans av-num-tabular text-base text-[var(--text-primary)] font-semibold">
                 {formatCurrency(item.price * item.quantity)}
               </span>
               {item.quantity > 1 && (
-                <span className="block text-[11px] text-[var(--text-muted)] font-mono av-num-tabular">
+                <span className="block text-[11px] text-[var(--text-muted)] font-sans av-num-tabular">
                   {formatCurrency(item.price)} / chiếc
                 </span>
               )}

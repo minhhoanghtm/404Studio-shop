@@ -1,307 +1,585 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
-  Sparkles,
   X,
+  Send,
+  Sparkles,
   Maximize2,
   Minimize2,
+  Square,
   Plus,
-  Send,
+  History,
+  Search,
+  Trash2,
+  Check,
   Loader2,
-  Image as ImageIcon,
+  CheckCircle2,
+  AlertCircle,
+  RotateCcw,
+  Expand,
 } from 'lucide-react';
-import { useAdminAiStore } from '../../stores/useAdminAiStore';
+import { useAdminAiStore, AdminAiWindowMode } from '../../stores/useAdminAiStore';
 import { adminAiApi } from '../../api/adminAiApi';
 import {
   AdminAiKpiCard,
   AdminAiChartCard,
-  AdminAiPosterCard,
   AdminAiConfirmationCard,
   AdminAiProductListCard,
+  AdminAiPosterCard,
 } from './cards/AdminAiCards';
 import { SafeMarkdown } from './SafeMarkdown';
+
+const QUICK_PROMPTS = [
+  'Tổng hợp doanh thu tháng này',
+  'So sánh doanh thu với tháng trước',
+  'Phân tích sản phẩm bán chậm',
+  'Dự báo tồn kho',
+  'Lập chiến dịch Flash Sale',
+  'Phân tích lợi nhuận',
+  'Tạo mô tả sản phẩm SEO',
+];
+
+function formatMessageTime(iso?: string): string {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleTimeString('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return '';
+  }
+}
 
 export const AdminAiSidebar: React.FC = () => {
   const location = useLocation();
   const {
     isSidebarOpen,
     isExpanded,
+    windowMode = isExpanded ? 'expanded' : 'floating',
     messages,
     isLoading,
-    attachments,
+    processingSteps = [],
     closeSidebar,
     toggleExpanded,
-    addAttachment,
-    removeAttachment,
+    setWindowMode,
     newConversation,
+    loadConversation,
+    deleteConversation,
     sendMessage,
-  } = useAdminAiStore();
+    cancelRequest,
+    retryMessage,
+  } = useAdminAiStore() as any;
 
   const [input, setInput] = useState('');
-  const [isUploading, setIsUploading] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [historyList, setHistoryList] = useState<any[]>([]);
+  const [historySearch, setHistorySearch] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Auto-scroll to bottom of chat
   useEffect(() => {
-    if (isSidebarOpen) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [messages, isSidebarOpen]);
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, isLoading, processingSteps?.length]);
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // Auto-resize textarea cleanly
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+  }, [input]);
 
-    setIsUploading(true);
+  const fetchHistory = async () => {
+    setIsHistoryLoading(true);
     try {
-      const res = await adminAiApi.uploadImageReference(file);
-      if (res?.data?.url) {
-        addAttachment(res.data.url);
+      const res = await adminAiApi.getConversations();
+      if (res?.data) {
+        setHistoryList(res.data);
       }
-    } catch (err: any) {
-      alert('Không thể tải lên hình ảnh: ' + err.message);
+    } catch {
+      // ignore silently
     } finally {
-      setIsUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
+      setIsHistoryLoading(false);
     }
   };
 
-  // Context-aware suggested prompts based on current admin route
-  const getSuggestedPrompts = () => {
-    const path = location.pathname;
-    if (path.includes('/products')) {
-      return [
-        '📦 Kiểm tra những sản phẩm sắp hết hàng',
-        '🏷️ Tìm sản phẩm bán chậm để xả tồn',
-        '🎨 Thiết kế poster quảng cáo sản phẩm',
-      ];
+  const handleToggleHistory = () => {
+    const nextState = !showHistory;
+    setShowHistory(nextState);
+    setConfirmDeleteId(null);
+    if (nextState) {
+      void fetchHistory();
     }
-    if (path.includes('/orders')) {
-      return [
-        '🚚 Thống kê phân bổ trạng thái đơn hàng',
-        '⏳ Phân tích các đơn hàng chờ xử lý > 48h',
-        '📊 Doanh thu các đơn đã thanh toán',
-      ];
-    }
-    if (path.includes('/campaigns') || path.includes('/coupons')) {
-      return [
-        '🎨 Thiết kế poster Black Friday Sale',
-        '🚀 Lập kế hoạch chiến dịch giảm 30%',
-        '🎟️ Chuẩn bị tạo mã voucher giảm 20%',
-      ];
-    }
-    return [
-      '📊 Tổng hợp doanh thu tháng này',
-      '📈 So sánh doanh thu với tháng trước',
-      '🎨 Thiết kế poster quảng cáo mới',
-      '💡 Quét cảnh báo và cơ hội kinh doanh',
-    ];
   };
 
-  const handleSend = async (textToSend?: string) => {
-    const msg = textToSend || input;
-    if ((!msg.trim() && attachments.length === 0) || isLoading) return;
+  const handleDeleteHistoryItem = async (id: string) => {
+    const ok = typeof deleteConversation === 'function'
+      ? await deleteConversation(id)
+      : await adminAiApi.deleteConversation(id).then(() => true).catch(() => false);
+    if (ok) {
+      setHistoryList((prev) => prev.filter((item) => item._id !== id));
+      setConfirmDeleteId(null);
+    }
+  };
 
-    setInput('');
-    await sendMessage(msg, {
-      route: location.pathname,
-    });
+  const filteredHistory = useMemo(() => {
+    const q = historySearch.trim().toLowerCase();
+    if (!q) return historyList;
+    return historyList.filter((item) =>
+      String(item.title || 'Cuộc hội thoại').toLowerCase().includes(q)
+    );
+  }, [historyList, historySearch]);
+
+  if (!isSidebarOpen) return null;
+
+  const currentMode: AdminAiWindowMode =
+    windowMode || (isExpanded ? 'expanded' : 'floating');
+
+  const containerSizeClass =
+    currentMode === 'fullscreen'
+      ? 'inset-0 w-full h-full rounded-none'
+      : currentMode === 'expanded'
+        ? 'inset-y-0 right-0 w-full lg:w-[860px] sm:rounded-l-2xl'
+        : 'inset-y-0 right-0 w-full sm:w-[460px] sm:top-3 sm:bottom-3 sm:right-3 sm:rounded-2xl';
+
+  const handleSend = async (customText?: string) => {
+    const text = (customText !== undefined ? customText : input).trim();
+    if (!text || isLoading) return;
+    if (customText === undefined) {
+      setInput('');
+      if (textareaRef.current) {
+        textareaRef.current.style.height = 'auto';
+      }
+    }
+    await sendMessage(text, { path: location.pathname });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSend();
+      void handleSend();
     }
   };
 
-  if (!isSidebarOpen) return null;
-
-  const widthClass = isExpanded ? 'w-full lg:w-[860px]' : 'w-full sm:w-[460px]';
+  const cycleWindowMode = (target: AdminAiWindowMode) => {
+    if (typeof setWindowMode === 'function') {
+      setWindowMode(target);
+    } else if (typeof toggleExpanded === 'function') {
+      toggleExpanded();
+    }
+  };
 
   return (
-    <aside
-      role="region"
-      aria-label="Admin AI Copilot Panel"
-      className={`fixed inset-y-0 right-0 ${widthClass} bg-[var(--bg-sidebar)] border-l border-[var(--border)] shadow-2xl flex flex-col z-[100] transition-all duration-300 ease-in-out`}
+    <div
+      style={{ fontFamily: 'Manrope, sans-serif' }}
+      className={`fixed z-[110] flex flex-col bg-[#F2F5F0] border border-[#EAE5DB] shadow-[0_20px_60px_rgba(52,72,59,0.16)] overflow-hidden transition-all duration-300 text-[#34483B] ${containerSizeClass}`}
     >
-      {/* Header */}
-      <div className="p-3.5 border-b border-[var(--border)] flex items-center justify-between shrink-0 bg-[var(--surface)]">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[var(--accent)]/15 border border-[var(--accent)]/40 flex items-center justify-center text-[var(--accent)] shadow-xs">
-            <Sparkles className="w-4 h-4" />
+      {/* 1. HEADER — AI ADMIN + MULTI-AI (Zero route/context display) */}
+      <header className="shrink-0 bg-[#FFFFFF] border-b border-[#EAE5DB] px-4 py-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-[#DCE8DC] border border-[#A8BFA9]/50 flex items-center justify-center shrink-0">
+            <Sparkles className="w-4 h-4 text-[#34483B]" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="font-display text-sm tracking-wider uppercase font-bold text-[var(--text)]">
-                Admin AI Copilot
-              </span>
-              <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[var(--accent)] text-[var(--accent-contrast)] font-bold tracking-widest uppercase">
-                Multi-AI
+              <h2 className="text-sm font-bold tracking-[0.04em] text-[#34483B] truncate">
+                AI ADMIN
+              </h2>
+              <span className="text-[10px] font-semibold uppercase tracking-[0.08em] px-2 py-0.5 rounded-full bg-[#DCE8DC] text-[#34483B] border border-[#A8BFA9]/40">
+                MULTI-AI
               </span>
             </div>
-            <span className="text-[10px] font-mono text-[var(--text-muted)] block">
-              Ngữ cảnh: <span className="text-[var(--accent)]">{location.pathname}</span>
-            </span>
+            <p className="text-[11px] text-[#536B5B]/80 truncate">
+              Trợ lý điều hành 404 Studio
+            </p>
           </div>
         </div>
 
-        {/* Controls */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
-            onClick={newConversation}
-            className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)] rounded-lg transition-colors cursor-pointer"
-            title="Tạo phiên làm việc mới"
+            onClick={handleToggleHistory}
+            title="Lịch sử hội thoại"
+            aria-label="Lịch sử hội thoại"
+            className={`p-2 rounded-xl border text-xs transition-colors cursor-pointer ${
+              showHistory
+                ? 'bg-[#DCE8DC] border-[#A8BFA9] text-[#34483B]'
+                : 'bg-[#FFFFFF] border-transparent hover:bg-[#F7F5EF] text-[#536B5B]'
+            }`}
+          >
+            <History className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowHistory(false);
+              newConversation();
+            }}
+            title="Cuộc hội thoại mới"
+            aria-label="Cuộc hội thoại mới"
+            className="p-2 rounded-xl hover:bg-[#F7F5EF] text-[#536B5B] transition-colors cursor-pointer"
           >
             <Plus className="w-4 h-4" />
           </button>
 
           <button
             type="button"
-            onClick={toggleExpanded}
-            className="hidden sm:inline-flex p-1.5 text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)] rounded-lg transition-colors cursor-pointer"
-            title={isExpanded ? 'Thu nhỏ panel' : 'Mở rộng toàn màn hình'}
+            onClick={() =>
+              cycleWindowMode(currentMode === 'expanded' ? 'floating' : 'expanded')
+            }
+            title={currentMode === 'expanded' ? 'Thu gọn cửa sổ' : 'Mở rộng cửa sổ'}
+            aria-label={currentMode === 'expanded' ? 'Thu gọn cửa sổ' : 'Mở rộng cửa sổ'}
+            className={`hidden sm:inline-flex p-2 rounded-xl transition-colors cursor-pointer ${
+              currentMode === 'expanded'
+                ? 'bg-[#DCE8DC] text-[#34483B]'
+                : 'hover:bg-[#F7F5EF] text-[#536B5B]'
+            }`}
           >
-            {isExpanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            {currentMode === 'expanded' ? (
+              <Minimize2 className="w-4 h-4" />
+            ) : (
+              <Maximize2 className="w-4 h-4" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              cycleWindowMode(currentMode === 'fullscreen' ? 'floating' : 'fullscreen')
+            }
+            title={currentMode === 'fullscreen' ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+            aria-label={currentMode === 'fullscreen' ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+            className={`hidden sm:inline-flex p-2 rounded-xl transition-colors cursor-pointer ${
+              currentMode === 'fullscreen'
+                ? 'bg-[#DCE8DC] text-[#34483B]'
+                : 'hover:bg-[#F7F5EF] text-[#536B5B]'
+            }`}
+          >
+            <Expand className="w-4 h-4" />
           </button>
 
           <button
             type="button"
             onClick={closeSidebar}
-            className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)] rounded-lg transition-colors cursor-pointer"
-            title="Đóng Copilot"
+            title="Đóng AI ADMIN"
+            aria-label="Đóng AI ADMIN"
+            className="p-2 rounded-xl hover:bg-red-50 text-[#536B5B] hover:text-red-700 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Chat Messages Log */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 font-sans text-xs overscroll-contain">
-        {messages.map((msg, idx) => {
-          const isImageOnly =
-            msg.role === 'assistant' &&
-            msg.cardType === 'poster_preview' &&
-            (msg.cardData?.generationType === 'AI_GENERATED_IMAGE' || msg.cardData?.responseMode === 'IMAGE_ONLY');
-          const showTextBubble = msg.role === 'user' || (!isImageOnly && Boolean(msg.content?.trim()));
-
-          return (
-            <div key={idx} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
-              {showTextBubble && (
-                <div
-                  className={`max-w-[92%] p-3.5 rounded-2xl leading-relaxed whitespace-pre-wrap ${
-                    msg.role === 'user'
-                      ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border border-[var(--accent)] font-medium rounded-tr-xs shadow-sm'
-                      : 'bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] rounded-tl-xs shadow-sm'
-                  }`}
-                >
-                  {msg.role === 'assistant' ? <SafeMarkdown content={msg.content} /> : msg.content}
-                </div>
-              )}
-
-              {/* Injected Generative Card Presentation */}
-              {msg.cardType === 'kpi_metrics' && <AdminAiKpiCard data={msg.cardData} />}
-              {msg.cardType === 'chart_line' && <AdminAiChartCard data={msg.cardData} type="line" />}
-              {msg.cardType === 'chart_bar' && <AdminAiChartCard data={msg.cardData} type="bar" />}
-              {(msg.cardType === 'poster_preview' || msg.cardType === 'image_error') && (
-                <AdminAiPosterCard data={msg.cardData} />
-              )}
-              {msg.cardType === 'product_list' && <AdminAiProductListCard data={msg.cardData} />}
-              {msg.cardType === 'confirmation_required' && <AdminAiConfirmationCard data={msg.cardData} />}
-            </div>
-          );
-        })}
-
-        {isLoading && (
-          <div className="flex items-center gap-2 p-3 bg-[var(--surface)] border border-[var(--border)] rounded-2xl w-fit text-[var(--text-muted)] text-xs shadow-sm">
-            <Loader2 className="w-4 h-4 animate-spin text-[var(--accent)]" />
-            <span>Copilot đang phân tích CSDL và điều phối mô hình AI...</span>
+      {/* 2. BODY: HISTORY PANEL OR CHAT STREAM */}
+      {showHistory ? (
+        <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#F2F5F0]">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#536B5B]">
+              Lịch sử hội thoại
+            </h3>
+            <button
+              type="button"
+              onClick={() => {
+                setShowHistory(false);
+                newConversation();
+              }}
+              className="px-2.5 py-1 rounded-lg bg-[#536B5B] text-white text-[11px] font-semibold hover:bg-[#34483B] transition-colors cursor-pointer"
+            >
+              + Phiên mới
+            </button>
           </div>
-        )}
 
-        <div ref={messagesEndRef} />
-      </div>
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-[#536B5B]/70 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={historySearch}
+              onChange={(e) => setHistorySearch(e.target.value)}
+              placeholder="Tìm kiếm cuộc hội thoại..."
+              className="w-full pl-8 pr-3 py-2 rounded-xl bg-[#FFFFFF] border border-[#EAE5DB] text-xs text-[#34483B] placeholder:text-[#536B5B]/60 focus:outline-none focus:border-[#536B5B]"
+            />
+          </div>
 
-      {/* Suggested Quick Action Prompts */}
-      <div className="p-2 bg-[var(--bg)] border-t border-[var(--border)] overflow-x-auto flex items-center gap-1.5 shrink-0">
-        {getSuggestedPrompts().map((prompt, i) => (
-          <button
-            key={i}
-            type="button"
-            onClick={() => handleSend(prompt)}
-            className="px-2.5 py-1 rounded-full bg-[var(--surface)] hover:bg-[var(--bg-alt)] border border-[var(--border)] text-[10px] text-[var(--text)] font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0"
-          >
-            {prompt}
-          </button>
-        ))}
-      </div>
-
-      {/* Input Bar */}
-      <div className="p-3 bg-[var(--surface)] border-t border-[var(--border)] shrink-0">
-        {/* Uploaded attachments preview */}
-        {attachments.length > 0 && (
-          <div className="mb-2 flex items-center gap-2 overflow-x-auto p-1.5 bg-[var(--bg)] rounded-lg border border-[var(--border)]">
-            {attachments.map((url, i) => (
-              <div key={i} className="relative group shrink-0">
-                <img src={url} alt="Attachment" className="w-12 h-12 object-cover rounded border border-[var(--border)]" />
-                <button
-                  type="button"
-                  onClick={() => removeAttachment(i)}
-                  className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-0.5 shadow-sm hover:bg-red-600 cursor-pointer"
+          {isHistoryLoading ? (
+            <div className="flex items-center justify-center py-8 text-xs text-[#536B5B] gap-2">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Đang tải lịch sử...</span>
+            </div>
+          ) : filteredHistory.length === 0 ? (
+            <div className="text-center py-10 text-xs text-[#536B5B]/80 bg-[#FFFFFF] rounded-2xl border border-[#EAE5DB]">
+              {historySearch.trim()
+                ? 'Không tìm thấy cuộc hội thoại phù hợp.'
+                : 'Chưa có cuộc hội thoại nào được lưu.'}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {filteredHistory.map((item) => (
+                <div
+                  key={item._id}
+                  className="p-3 rounded-xl bg-[#FFFFFF] border border-[#EAE5DB] hover:border-[#A8BFA9] transition-colors flex items-center justify-between gap-2"
                 >
-                  <X className="w-2.5 h-2.5" />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void loadConversation(item._id);
+                      setShowHistory(false);
+                    }}
+                    className="flex-1 text-left min-w-0 cursor-pointer"
+                  >
+                    <div className="text-xs font-semibold text-[#34483B] truncate">
+                      {item.title || 'Cuộc hội thoại mới'}
+                    </div>
+                    <div className="text-[10px] text-[#536B5B]/75 mt-0.5 tabular-nums">
+                      {item.updatedAt
+                        ? new Date(item.updatedAt).toLocaleString('vi-VN')
+                        : 'Vừa xong'}
+                    </div>
+                  </button>
+
+                  {confirmDeleteId === item._id ? (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteHistoryItem(item._id)}
+                        aria-label="Xác nhận xóa"
+                        className="px-2 py-1 rounded-lg bg-red-600 text-white text-[10px] font-semibold hover:bg-red-700 cursor-pointer flex items-center gap-1"
+                      >
+                        <Check className="w-3 h-3" />
+                        <span>Xóa</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="px-2 py-1 rounded-lg bg-[#F7F5EF] text-[#536B5B] text-[10px] hover:bg-[#EAE5DB] cursor-pointer"
+                      >
+                        Hủy
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(item._id)}
+                      title="Xóa cuộc hội thoại"
+                      aria-label="Xóa cuộc hội thoại"
+                      className="p-1.5 rounded-lg text-[#536B5B]/70 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+          {messages.map((msg: any, idx: number) => {
+            const isUser = msg.role === 'user';
+            const timeLabel = formatMessageTime(msg.createdAt);
+
+            if (isUser) {
+              return (
+                <div key={idx} className="flex flex-col items-end gap-1">
+                  <div className="max-w-[85%] rounded-2xl rounded-tr-sm px-4 py-2.5 bg-[#536B5B] text-[#FFFFFF] text-[13px] leading-relaxed shadow-[0_2px_8px_rgba(52,72,59,0.12)]">
+                    {msg.content}
+                  </div>
+                  {timeLabel && (
+                    <span className="text-[10px] text-[#536B5B]/70 tabular-nums px-1">
+                      {timeLabel}
+                    </span>
+                  )}
+                </div>
+              );
+            }
+
+            return (
+              <div key={idx} className="flex items-start gap-2.5">
+                <div className="w-7 h-7 rounded-xl bg-[#DCE8DC] border border-[#A8BFA9]/50 flex items-center justify-center shrink-0 mt-0.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#34483B]" />
+                </div>
+
+                <div className="flex-1 min-w-0 space-y-1">
+                  <div className="rounded-[20px] rounded-tl-sm bg-[#FFFFFF] border border-[#EAE5DB] px-4 py-3 shadow-[0_2px_12px_rgba(52,72,59,0.04)] text-[13px] text-[#34483B] leading-relaxed">
+                    {msg.content && <SafeMarkdown content={msg.content} />}
+
+                    {msg.cardType === 'kpi_metrics' && msg.cardData && (
+                      <AdminAiKpiCard data={msg.cardData} />
+                    )}
+                    {(msg.cardType === 'chart_line' ||
+                      msg.cardType === 'chart_bar' ||
+                      msg.cardType === 'chart_pie' ||
+                      msg.cardType === 'chart_comparison') &&
+                      msg.cardData && (
+                        <AdminAiChartCard
+                          data={msg.cardData}
+                          type={
+                            msg.cardType === 'chart_bar'
+                              ? 'bar'
+                              : msg.cardType === 'chart_pie'
+                                ? 'pie'
+                                : msg.cardType === 'chart_comparison'
+                                  ? 'comparison'
+                                  : 'line'
+                          }
+                        />
+                      )}
+                    {msg.chartCardType && msg.chartData && (
+                      <AdminAiChartCard
+                        data={msg.chartData}
+                        type={msg.chartCardType === 'chart_bar' ? 'bar' : 'line'}
+                      />
+                    )}
+                    {msg.cardType === 'product_list' && msg.cardData && (
+                      <AdminAiProductListCard data={msg.cardData} />
+                    )}
+                    {(msg.cardType === 'poster_preview' || msg.cardType === 'image_error') &&
+                      msg.cardData && <AdminAiPosterCard data={msg.cardData} />}
+                    {msg.cardType === 'confirmation_required' &&
+                      (msg.actionProposal || msg.cardData) && (
+                        <AdminAiConfirmationCard
+                          data={msg.actionProposal || msg.cardData}
+                          onEditPrompt={(prompt) => setInput(prompt)}
+                        />
+                      )}
+
+                    {msg.isError && msg.retryPrompt && typeof retryMessage === 'function' && (
+                      <button
+                        type="button"
+                        disabled={isLoading}
+                        onClick={() => void retryMessage(msg.retryPrompt, { path: location.pathname })}
+                        className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F7F5EF] hover:bg-[#DCE8DC] border border-[#EAE5DB] text-xs font-medium text-[#34483B] transition-colors cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Thử lại</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 px-1 text-[10px] text-[#536B5B]/75 tabular-nums">
+                    {timeLabel && <span>{timeLabel}</span>}
+                    {msg.providerUsed && msg.providerUsed !== 'auto' && (
+                      <span className="uppercase tracking-wider">• {msg.providerUsed}</span>
+                    )}
+                  </div>
+                </div>
               </div>
+            );
+          })}
+
+          {/* REAL AI PROCESSING TIMELINE (Strictly driven by real backend/Socket.IO state) */}
+          {isLoading && (
+            <div className="flex items-start gap-2.5">
+              <div className="w-7 h-7 rounded-xl bg-[#DCE8DC] border border-[#A8BFA9]/50 flex items-center justify-center shrink-0 mt-0.5">
+                <Loader2 className="w-3.5 h-3.5 text-[#34483B] animate-spin" />
+              </div>
+
+              <div className="flex-1 rounded-[20px] rounded-tl-sm bg-[#FFFFFF] border border-[#EAE5DB] px-4 py-3 shadow-[0_2px_12px_rgba(52,72,59,0.04)] space-y-2">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#34483B]">
+                  <span>Đang xử lý yêu cầu</span>
+                  <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#DCE8DC]/70 text-[#536B5B]">
+                    Thời gian thực
+                  </span>
+                </div>
+
+                {Array.isArray(processingSteps) && processingSteps.length > 0 ? (
+                  <div className="space-y-1.5 pt-0.5">
+                    {processingSteps.map((step: any, idx: number) => (
+                      <div key={`${step.stage}-${idx}`} className="flex items-center gap-2 text-xs">
+                        {step.status === 'done' ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#536B5B] shrink-0" />
+                        ) : step.status === 'error' ? (
+                          <AlertCircle className="w-3.5 h-3.5 text-red-600 shrink-0" />
+                        ) : (
+                          <Loader2 className="w-3.5 h-3.5 text-[#C5AD7A] animate-spin shrink-0" />
+                        )}
+                        <span
+                          className={
+                            step.status === 'done'
+                              ? 'text-[#536B5B]'
+                              : step.status === 'error'
+                                ? 'text-red-700 font-medium'
+                                : 'text-[#34483B] font-medium'
+                          }
+                        >
+                          {step.label}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 text-xs text-[#536B5B]">
+                    <Loader2 className="w-3.5 h-3.5 text-[#C5AD7A] animate-spin shrink-0" />
+                    <span>Đang kết nối và phân tích dữ liệu trực tiếp...</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div ref={messagesEndRef} />
+        </div>
+      )}
+
+      {/* 3. QUICK PROMPTS + INPUT AREA (No image attachment) */}
+      {!showHistory && (
+        <div className="shrink-0 bg-[#FFFFFF] border-t border-[#EAE5DB] px-3.5 pt-2.5 pb-3 space-y-2.5">
+          {/* Quick Prompts */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+            {QUICK_PROMPTS.map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                disabled={isLoading}
+                onClick={() => void handleSend(prompt)}
+                className="shrink-0 px-3 py-1.5 rounded-full bg-[#F7F5EF] hover:bg-[#DCE8DC]/70 border border-[#EAE5DB] text-[11px] font-medium text-[#34483B] transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {prompt}
+              </button>
             ))}
           </div>
-        )}
 
-        <div className="relative flex items-center rounded-xl bg-[var(--bg)] border border-[var(--border)] focus-within:border-[var(--accent)] transition-colors p-1">
-          {/* File Upload Trigger */}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleFileUpload}
-            className="hidden"
-          />
-          <button
-            type="button"
-            disabled={isUploading}
-            onClick={() => fileInputRef.current?.click()}
-            className="p-2 text-[var(--text-muted)] hover:text-[var(--accent)] rounded-lg transition-colors cursor-pointer shrink-0"
-            title="Tải ảnh sản phẩm / poster tham chiếu"
-          >
-            {isUploading ? <Loader2 className="w-4 h-4 animate-spin text-[var(--accent)]" /> : <ImageIcon className="w-4 h-4" />}
-          </button>
+          {/* Input Bar */}
+          <div className="flex items-end gap-2 bg-[#F7F5EF] border border-[#EAE5DB] focus-within:border-[#536B5B] rounded-2xl px-3 py-2 transition-colors">
+            <textarea
+              ref={textareaRef}
+              rows={1}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Nhập câu hỏi hoặc yêu cầu điều hành cho AI ADMIN..."
+              className="flex-1 bg-transparent text-[13px] text-[#34483B] placeholder:text-[#536B5B]/60 resize-none focus:outline-none max-h-32 leading-relaxed py-1"
+            />
 
-          <textarea
-            ref={inputRef}
-            rows={2}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={attachments.length > 0 ? "Hỏi hoặc yêu cầu phân tích hình ảnh này..." : "Hỏi doanh thu, xả tồn kho, poster Black Friday..."}
-            className="flex-1 bg-transparent border-none outline-none resize-none px-2 py-1.5 text-xs text-[var(--text)] placeholder-[var(--text-muted)]"
-          />
-          <button
-            type="button"
-            disabled={(!input.trim() && attachments.length === 0) || isLoading}
-            onClick={() => handleSend()}
-            className="p-2.5 rounded-lg bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] disabled:opacity-40 transition-all cursor-pointer self-end shadow-xs shrink-0"
-            title="Gửi câu lệnh"
-          >
-            <Send className="w-4 h-4" />
-          </button>
+            {isLoading && typeof cancelRequest === 'function' ? (
+              <button
+                type="button"
+                onClick={cancelRequest}
+                title="Dừng xử lý"
+                aria-label="Dừng xử lý"
+                className="p-2 rounded-xl bg-red-600 hover:bg-red-700 text-white transition-colors cursor-pointer shrink-0"
+              >
+                <Square className="w-4 h-4 fill-current" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={!input.trim() || isLoading}
+                onClick={() => void handleSend()}
+                title="Gửi yêu cầu"
+                aria-label="Gửi yêu cầu"
+                className="p-2 rounded-xl bg-[#536B5B] hover:bg-[#34483B] text-white transition-colors cursor-pointer disabled:opacity-40 shrink-0"
+              >
+                <Send className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
-        <div className="mt-1.5 flex items-center justify-between text-[10px] text-[var(--text-muted)] font-mono px-1">
-          <span>Nhấn Enter để gửi, Shift+Enter xuống dòng</span>
-          <span>Multi-Provider AI Gateway</span>
-        </div>
-      </div>
-    </aside>
+      )}
+    </div>
   );
 };

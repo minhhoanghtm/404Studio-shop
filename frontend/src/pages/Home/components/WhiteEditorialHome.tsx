@@ -157,7 +157,7 @@ export const WhiteEditorialHome: React.FC = () => {
   }, [reducedMotion]);
 
   return (
-    <div ref={homeRootRef} className="bg-[#FAF8F3] text-[#1A1A17] overflow-x-clip">
+    <div ref={homeRootRef} className="bg-[var(--bg-page)] text-[var(--text-primary)] overflow-x-clip">
       {/* SECTION 1: HERO SLIDER (FULL-BLEED 100svh) */}
       <HeroHorizontalSlider />
 
@@ -168,8 +168,8 @@ export const WhiteEditorialHome: React.FC = () => {
       <div ref={belowFoldSentinelRef} aria-hidden="true" className="w-full h-0 overflow-hidden pointer-events-none" />
 
       {mountBelowFold ? (
-        <Suspense fallback={<div className="w-full min-h-[1800px] bg-[#F4F0E8]" />}>
-          {/* SECTION 3: COLLAGE BẤT ĐỐI XỨNG (WARM CREAM) */}
+        <Suspense fallback={<div className="w-full min-h-[1800px] bg-[var(--bg-alt)]" />}>
+          {/* SECTION 3: COLLAGE BẤT ĐỐI XỨNG (SECONDARY CREAM) */}
           <AsymmetricBannerCollage />
 
           {/* SECTION 4: NHỮNG SẢN PHẨM BẠN CÓ THỂ THÍCH — 20 SẢN PHẨM */}
@@ -182,23 +182,23 @@ export const WhiteEditorialHome: React.FC = () => {
             viewAllLabel="Xem tất cả"
           />
 
-          {/* SECTION 4B: ƯU ĐÃI DÀNH CHO BẠN — VÉ VOUCHER CÔNG KHAI (WARM LINEN) */}
+          {/* SECTION 4B: ƯU ĐÃI DÀNH CHO BẠN — VÉ VOUCHER CÔNG KHAI (SOFT CREAM & SAGE) */}
           <CustomerVoucherSection />
 
-          {/* SECTION 5: SALE CÓ ĐẾM NGƯỢC (DARK WARM LUXURY · GET /sales/active) */}
+          {/* SECTION 5: SALE CÓ ĐẾM NGƯỢC (LIGHT SAGE LUXURY · GET /sales/active) */}
           <SaleCountdownSection />
 
-          {/* SECTION 6: KHÁCH HÀNG MẶC ATELIER (WARM IVORY) */}
+          {/* SECTION 6: KHÁCH HÀNG MẶC ATELIER (PORCELAIN LIGHT) */}
           <CustomerReviewsSection
             excludeImageKeys={STATIC_EDITORIAL_IMAGE_TOKENS}
             onAssetsResolved={handleReviewAssetsResolved}
           />
 
-          {/* SECTION 7: DỊCH VỤ TƯ VẤN + ĐÁNH GIÁ (WARM CREAM) */}
+          {/* SECTION 7: DỊCH VỤ TƯ VẤN + ĐÁNH GIÁ (SECONDARY CREAM) */}
           <EditorialFinalSection />
         </Suspense>
       ) : (
-        <div aria-hidden="true" className="w-full min-h-[1800px] bg-[#F4F0E8]" />
+        <div aria-hidden="true" className="w-full min-h-[1800px] bg-[var(--bg-alt)]" />
       )}
     </div>
   );

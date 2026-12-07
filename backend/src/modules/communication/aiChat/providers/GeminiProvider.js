@@ -16,6 +16,7 @@ export class GeminiProvider extends AIProvider {
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(Number(process.env.AI_REQUEST_TIMEOUT_MS || 15000)),
         body: JSON.stringify({
           contents: messages.map((message) => ({
             role: message.role === "assistant" ? "model" : "user",

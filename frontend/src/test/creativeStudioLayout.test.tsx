@@ -137,7 +137,7 @@ describe('Admin Layout & Creative Studio 1-Page Fit Suite', () => {
     expect(root.className).toContain('overflow-hidden');
 
     // Toolbar should be present and contain Fit button
-    expect(screen.getByText('Fit')).toBeDefined();
+    expect(screen.getByText('Vừa khung')).toBeDefined();
     expect(screen.getByDisplayValue('Poster Xuân Hè 2026')).toBeDefined();
 
     // Layers should list our layer and not render Version History

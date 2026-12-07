@@ -8,12 +8,14 @@ import {
   Image as ImageIcon,
   CheckCircle2,
   Maximize2,
+  Sparkles,
 } from 'lucide-react';
 import { reviewsApi } from '@/shared/api';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
 import { formatDate } from '@/shared/utils/formatters';
 import { ReviewModal } from '@/shared/components/ReviewModal';
 import { ReviewLightbox } from '@/shared/components/ReviewLightbox';
+import { AiReviewSummaryCard } from './AiReviewSummaryCard';
 
 interface ReviewItem {
   _id?: string;
@@ -217,12 +219,26 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-[var(--border)]">
           <div>
-            <span className="text-[10px] uppercase font-mono tracking-[0.25em] text-[var(--accent)] font-semibold block mb-2">
-              VOICES OF DISTINCTION · HAUTE COUTURE FEEDBACK
+            <span className="text-xs uppercase font-mono tracking-[0.22em] text-[var(--accent)] font-semibold block mb-2">
+              DẤU ẤN TINH HOA · PHẢN HỒI KHÁCH HÀNG
             </span>
             <h2 className="font-serif text-3xl sm:text-4xl text-[var(--text-primary)]">
               Đánh Giá &amp; Cảm Nhận Quý Khách
             </h2>
+            <button
+              type="button"
+              onClick={() =>
+                window.dispatchEvent(
+                  new CustomEvent('open-stylist-ai', {
+                    detail: { prompt: `Tóm tắt đánh giá sản phẩm ${productName} giúp tôi`, autoSend: true },
+                  })
+                )
+              }
+              className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/10 hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] text-[var(--accent)] text-xs font-mono uppercase tracking-[0.12em] transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>AI Tóm tắt đánh giá</span>
+            </button>
           </div>
 
           {/* "Viết đánh giá" button: ONLY visible if the customer has purchased this product in a delivered order */}
@@ -248,6 +264,9 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
             </div>
           )}
         </div>
+
+        {/* Inline Cached AI Review Summary Card */}
+        <AiReviewSummaryCard productId={productId} productName={productName} />
 
         {/* Rating Overview Grid */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center bg-[var(--bg-card)] p-6 sm:p-8 border border-[var(--border)] rounded-2xl shadow-sm">
@@ -380,7 +399,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
             <h4 className="font-serif text-xl text-[var(--text-primary)]">
               Chưa có đánh giá nào phù hợp với bộ lọc
             </h4>
-            <p className="text-xs text-[var(--text-secondary)] font-light max-w-md mx-auto leading-relaxed">
+            <p className="text-sm text-[var(--text-secondary)] font-light max-w-md mx-auto leading-relaxed">
               Các bài đánh giá kèm hình ảnh thực tế từ khách hàng đã mua sẽ xuất hiện tại đây sau khi ban kiểm duyệt phê chuẩn.
             </p>
             {canWriteReview && (
@@ -414,15 +433,15 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-medium text-sm text-[var(--text-primary)]">
+                          <span className="font-medium text-[15px] sm:text-base text-[var(--text-primary)]">
                             {author}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full uppercase tracking-wider border border-emerald-500/20">
-                            <ShieldCheck className="w-3 h-3 text-emerald-500" />
+                          <span className="inline-flex items-center gap-1 text-xs font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full uppercase tracking-wider border border-emerald-500/20">
+                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
                             Đã Mua Hàng
                           </span>
                         </div>
-                        <span className="text-[11px] text-[var(--text-muted)] font-mono">
+                        <span className="text-xs text-[var(--text-muted)] font-mono">
                           {dateStr}
                         </span>
                       </div>
@@ -442,7 +461,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
                     </div>
                   </div>
 
-                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] font-light leading-relaxed whitespace-pre-line">
+                  <p className="text-[15px] sm:text-base text-[var(--text-secondary)] leading-relaxed whitespace-pre-line">
                     {text}
                   </p>
 

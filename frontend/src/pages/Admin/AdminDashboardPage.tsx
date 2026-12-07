@@ -15,7 +15,13 @@ import {
   X,
 } from 'lucide-react';
 import { adminApi, adminAiApi, AdminAiInsight } from '@/shared/api';
-import { formatCurrency, formatDate } from '@/shared/utils/formatters';
+import {
+  formatCurrency,
+  formatDate,
+  translateOrderStatus,
+  translatePaymentStatus,
+  translateSeverity,
+} from '@/shared/utils/formatters';
 import { AnalyticsExportButton } from '@/shared/components/excel/AnalyticsExportButton';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/components/StatePanel';
@@ -444,7 +450,7 @@ export const AdminDashboardPage: React.FC = () => {
               <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent)] block">
                 DOANH THU &amp; ĐƠN HÀNG ĐÃ GIAO
               </span>
-              <h2 className="font-serif text-2xl text-[var(--text-primary)]">
+              <h2 className="font-sans text-lg sm:text-xl font-semibold text-[var(--text-heading)] tracking-tight">
                 Biểu Đồ Tăng Trưởng Theo Chu Kỳ
               </h2>
             </div>
@@ -623,12 +629,12 @@ export const AdminDashboardPage: React.FC = () => {
               <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent)] block">
                 ĐỐI SOÁT ĐƠN HÀNG
               </span>
-              <h2 className="font-serif text-2xl text-[var(--text-primary)]">Sổ Theo Dõi Đơn Hàng</h2>
+              <h2 className="font-sans text-lg sm:text-xl font-semibold text-[var(--text-heading)] tracking-tight">Sổ Theo Dõi Đơn Hàng</h2>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
                   value={orderSearch}
@@ -638,8 +644,21 @@ export const AdminDashboardPage: React.FC = () => {
                   }}
                   placeholder="Tìm mã đơn hoặc khách..."
                   aria-label="Tìm kiếm đơn hàng"
-                  className="min-h-[38px] pl-8 pr-3 text-xs border border-[var(--border)] bg-[var(--input-bg)]"
+                  className="min-h-[38px] pl-8 pr-8 text-xs border border-[var(--border)] bg-[var(--input-bg)]"
                 />
+                {orderSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOrderSearch('');
+                      setOrderPage(1);
+                    }}
+                    aria-label="Xóa từ khóa tìm kiếm đơn hàng"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
               <Link
                 to="/admin/orders"
@@ -724,7 +743,7 @@ export const AdminDashboardPage: React.FC = () => {
                             variant={o.payment_status === 'paid' ? 'success' : o.payment_status === 'refunded' ? 'danger' : 'warning'}
                             size="sm"
                           >
-                            {(o.payment_method || 'cod').toUpperCase()} · {o.payment_status || 'unpaid'}
+                            {(o.payment_method || 'cod').toUpperCase()} · {translatePaymentStatus(o.payment_status)}
                           </StatusBadge>
                         </td>
                         <td className="py-3 px-3">
@@ -740,7 +759,7 @@ export const AdminDashboardPage: React.FC = () => {
                             }
                             size="sm"
                           >
-                            {o.status}
+                            {translateOrderStatus(o.status)}
                           </StatusBadge>
                         </td>
                         <td className="py-3 px-3 text-right">
@@ -829,7 +848,7 @@ export const AdminDashboardPage: React.FC = () => {
                 <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent)] block">
                   KHO HÀNG &amp; SKU (NGƯỠNG CẢNH BÁO 1–5)
                 </span>
-                <h2 className="font-serif text-2xl text-[var(--text-primary)]">Tình Trạng Tồn Kho Thực Tế</h2>
+                <h2 className="font-sans text-lg sm:text-xl font-semibold text-[var(--text-heading)] tracking-tight">Tình Trạng Tồn Kho Thực Tế</h2>
               </div>
               <Link to="/admin/products" className="font-mono text-[10.5px] text-[var(--accent)] hover:underline">
                 Quản lý SKU →
@@ -902,7 +921,7 @@ export const AdminDashboardPage: React.FC = () => {
                 <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent)] block">
                   HAUTE CIRCLE · 12 BẬC HỘI VIÊN
                 </span>
-                <h2 className="font-serif text-2xl text-[var(--text-primary)]">Phân Tầng Khách Hàng Thực Tế</h2>
+                <h2 className="font-sans text-lg sm:text-xl font-semibold text-[var(--text-heading)] tracking-tight">Phân Tầng Khách Hàng Thực Tế</h2>
               </div>
               <Link to="/admin/loyalty" className="font-mono text-[10.5px] text-[var(--accent)] hover:underline">
                 Chi tiết Loyalty →
@@ -951,7 +970,7 @@ export const AdminDashboardPage: React.FC = () => {
             <div className="flex items-center gap-2.5">
               <Sparkles className="w-4 h-4 text-[var(--accent)]" />
               <div>
-                <h2 className="font-serif text-xl text-[var(--text-primary)] flex items-center gap-2">
+                <h2 className="font-sans text-lg font-semibold text-[var(--text-heading)] tracking-tight flex items-center gap-2">
                   <span>AI Business Insights — Phân Tích Chủ Động</span>
                   <StatusBadge variant="accent" size="sm">{insights.length} Phát Hiện</StatusBadge>
                 </h2>
@@ -971,13 +990,6 @@ export const AdminDashboardPage: React.FC = () => {
                 <RefreshCw className={`w-3.5 h-3.5 ${isScanningInsights ? 'animate-spin' : ''}`} />
                 <span>Quét Lại</span>
               </button>
-              <Link
-                to="/admin/ai-assistant"
-                className="min-h-[38px] px-4 bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-mono font-semibold flex items-center gap-1.5"
-              >
-                <span>Mở Workspace</span>
-                <ArrowRightIcon className="w-3.5 h-3.5" />
-              </Link>
             </div>
           </div>
 
@@ -993,7 +1005,7 @@ export const AdminDashboardPage: React.FC = () => {
                     size="sm"
                     uppercase
                   >
-                    {ins.severity}
+                    {translateSeverity(ins.severity)}
                   </StatusBadge>
                   <h3 className="font-semibold text-xs text-[var(--text-primary)]">{ins.title}</h3>
                   <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">{ins.explanation}</p>

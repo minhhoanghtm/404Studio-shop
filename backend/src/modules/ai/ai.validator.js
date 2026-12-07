@@ -38,6 +38,7 @@ export const aiChatSchema = z
     mode: z.enum(["agent", "rag"]).optional().default("agent"),
     conversationId: z.any().optional(),
     currentProductId: z.any().optional(),
+    currentProductSlug: z.string().max(200).optional(),
     metadata: z.record(z.string(), z.any()).optional().default({}),
     history: z.array(z.any()).optional(),
     confirmAction: z.any().optional(),
@@ -63,6 +64,25 @@ export const aiSyncSchema = z.object({
   background: z.boolean().optional().default(false),
   sourceType: z.enum(["product", "page"]).optional(),
   sourceId: z.string().optional(),
+});
+
+export const aiCompareSchema = z.object({
+  productIds: z
+    .array(z.string().trim().min(1).max(200))
+    .min(2, "Vui lòng chọn ít nhất 2 sản phẩm để so sánh")
+    .max(3, "Chỉ hỗ trợ so sánh tối đa 3 sản phẩm cùng lúc"),
+  need: z.string().trim().max(300).optional(),
+});
+
+export const aiSizeConsultSchema = z.object({
+  height: z.union([z.string().max(40), z.number()]).optional(),
+  weight: z.union([z.string().max(40), z.number()]).optional(),
+  bust: z.coerce.number().min(40).max(200).optional(),
+  waist: z.coerce.number().min(40).max(200).optional(),
+  hips: z.coerce.number().min(40).max(200).optional(),
+  gender: z.string().trim().max(30).optional(),
+  fitPreference: z.string().trim().max(60).optional(),
+  productId: z.string().trim().max(200).optional(),
 });
 
 export const validateAiRequest = (schema, source = "body") => (req, _res, next) => {

@@ -10,8 +10,17 @@ export const errorHandler = (err, req, res, next) => {
   err.statusCode = err.statusCode || 500;
   err.status = err.status || "error";
 
-  if (req.originalUrl?.startsWith("/api/admin/ai")) {
-    logAiFailure("http-error", err);
+  const requestId = req.traceId || req.headers?.["x-request-id"] || null;
+  const isAdminAiRequest = /^\/api\/(?:v\d+\/)?admin\/ai/.test(req.originalUrl || "");
+
+  if (isAdminAiRequest) {
+    const aiModule = req.originalUrl?.includes("/intelligence") ? "ai-intelligence" : "admin-ai";
+    const resolvedProvider =
+      err?.provider ||
+      (req.body?.provider && req.body.provider !== "auto" ? req.body.provider : null) ||
+      (/mongo/i.test(err?.name || "") ? "mongodb" : null) ||
+      (aiModule === "ai-intelligence" ? "ai-intelligence" : "admin-ai");
+    logAiFailure("http-error", err, resolvedProvider, { requestId, module: aiModule });
   } else {
     console.error("🔥 ERROR DETECTED:", err);
   }
@@ -93,7 +102,9 @@ export const errorHandler = (err, req, res, next) => {
   // General server error
   return res.status(500).json({
     success: false,
-    message: "Đã xảy ra lỗi hệ thống!",
+    message: isAdminAiRequest
+      ? "Trợ lý AI hiện chưa thể xử lý yêu cầu. Vui lòng thử lại."
+      : "Đã xảy ra lỗi hệ thống!",
   });
 };
 

@@ -7,6 +7,7 @@ import {
   MessageSquare,
   Plus,
   ShieldCheck,
+  Sparkles,
   Star,
   Truck,
 } from 'lucide-react';
@@ -14,6 +15,7 @@ import { Product } from '@/shared/types';
 import { reviewsApi } from '@/shared/api';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
 import { formatDate } from '@/shared/utils/formatters';
+import { AiReviewSummaryCard } from './AiReviewSummaryCard';
 
 const ReviewModal = lazy(() =>
   import('@/shared/components/ReviewModal').then((m) => ({ default: m.ReviewModal }))
@@ -115,7 +117,7 @@ function CareIcon({ text }: { text: string }) {
   const lower = text.toLowerCase();
   if (lower.includes('ủi') || lower.includes('là') || lower.includes('iron') || lower.includes('hơi')) {
     return (
-      <svg className="w-4 h-4 shrink-0 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <svg className="w-[18px] h-[18px] mt-0.5 shrink-0 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M4 17h16l-1.5-6.5A4 4 0 0 0 14.6 7H9" />
         <path d="M4 17a3 3 0 0 1 3-3h12.2" />
         <path d="M8 20h1M12 20h1M16 20h1" />
@@ -124,7 +126,7 @@ function CareIcon({ text }: { text: string }) {
   }
   if (lower.includes('nắng') || lower.includes('khô') || lower.includes('phơi') || lower.includes('dry')) {
     return (
-      <svg className="w-4 h-4 shrink-0 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <svg className="w-[18px] h-[18px] mt-0.5 shrink-0 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect x="4" y="4" width="16" height="16" rx="2" />
         <path d="M7 17L17 7" />
       </svg>
@@ -132,14 +134,14 @@ function CareIcon({ text }: { text: string }) {
   }
   if (lower.includes('tẩy') || lower.includes('bleach')) {
     return (
-      <svg className="w-4 h-4 shrink-0 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <svg className="w-[18px] h-[18px] mt-0.5 shrink-0 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M12 4L3 19h18L12 4z" />
         <path d="M6 19L18 7M6 7l12 12" />
       </svg>
     );
   }
   return (
-    <svg className="w-4 h-4 shrink-0 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className="w-[18px] h-[18px] mt-0.5 shrink-0 text-[var(--accent)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M3 8l2 10a2 2 0 0 0 2 1.6h10a2 2 0 0 0 2-1.6L21 8" />
       <path d="M4 10c2 1.2 4 1.2 6 0s4-1.2 6 0 3 .8 4 0" />
     </svg>
@@ -596,12 +598,12 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
 
             {/* Right: Content */}
             <div className="av-s2-content-col">
-              <div className="max-w-lg space-y-5">
+              <div className="max-w-xl space-y-6">
                 <span className="av-s2-bg-num" aria-hidden="true">01</span>
 
                 <h2
                   id="s2-craft-heading"
-                  className="font-serif text-[clamp(26px,3.3vh,42px)] leading-[1.12] tracking-[-0.015em] text-[var(--text-primary)]"
+                  className="font-serif text-[clamp(22px,2.3vw,34px)] leading-[1.16] tracking-[-0.015em] text-[var(--text-primary)] flex flex-wrap items-baseline gap-x-[0.26em]"
                 >
                   <span className="av-s2-title-mask">
                     <span className="av-s2-title-line">Chi tiết chế tác</span>
@@ -612,17 +614,17 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                 </h2>
 
                 {(product.fitDescription || product.description) && (
-                  <p className="av-s2-stagger text-sm text-[var(--text-secondary)] leading-relaxed">
+                  <p className="av-s2-stagger text-base sm:text-[17px] lg:text-[18px] text-[var(--text-secondary)] leading-[1.75]">
                     {product.fitDescription || product.description}
                   </p>
                 )}
 
                 {craftDetails.length > 0 && (
-                  <ul className="av-s2-stagger space-y-2.5 pt-2 border-t border-[var(--border)]/70 text-[13px] text-[var(--text-secondary)]">
+                  <ul className="av-s2-stagger space-y-3 pt-3 border-t border-[var(--border)]/70 text-[15px] sm:text-base text-[var(--text-secondary)]">
                     {craftDetails.map((detail, idx) => (
-                      <li key={idx} className="flex items-start gap-2.5">
+                      <li key={idx} className="flex items-start gap-3">
                         <span
-                          className="mt-2 w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0"
+                          className="mt-2.5 w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0"
                           aria-hidden="true"
                         />
                         <span className="leading-relaxed">{detail}</span>
@@ -650,12 +652,12 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
           <div className="av-s2-grid">
             {/* Left: Content */}
             <div className="av-s2-content-col">
-              <div className="max-w-lg space-y-5">
+              <div className="max-w-xl space-y-6">
                 <span className="av-s2-bg-num" aria-hidden="true">02</span>
 
                 <h2
                   id="s2-material-heading"
-                  className="font-serif text-[clamp(26px,3.3vh,42px)] leading-[1.12] tracking-[-0.015em] text-[var(--text-primary)]"
+                  className="font-serif text-[clamp(22px,2.3vw,34px)] leading-[1.16] tracking-[-0.015em] text-[var(--text-primary)] flex flex-wrap items-baseline gap-x-[0.26em]"
                 >
                   <span className="av-s2-title-mask">
                     <span className="av-s2-title-line">Thành phần chất liệu</span>
@@ -668,21 +670,21 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                 {(product.material || product.composition || product.origin) && (
                   <div className="av-s2-stagger grid grid-cols-1 sm:grid-cols-2 gap-5 py-4 border-y border-[var(--border)]/70">
                     {(product.material || product.composition) && (
-                      <div className="space-y-1">
-                        <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                      <div className="space-y-1.5">
+                        <p className="text-xs font-mono uppercase tracking-[0.16em] text-[var(--text-muted)]">
                           Thành phần chất liệu
                         </p>
-                        <p className="text-sm font-medium text-[var(--text-primary)] leading-snug">
+                        <p className="text-base sm:text-[17px] font-medium text-[var(--text-primary)] leading-relaxed">
                           {[product.material, product.composition].filter(Boolean).join(' · ')}
                         </p>
                       </div>
                     )}
                     {product.origin && (
-                      <div className="space-y-1">
-                        <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                      <div className="space-y-1.5">
+                        <p className="text-xs font-mono uppercase tracking-[0.16em] text-[var(--text-muted)]">
                           Xuất xứ chế tác
                         </p>
-                        <p className="text-sm font-medium text-[var(--text-primary)] leading-snug">
+                        <p className="text-base sm:text-[17px] font-medium text-[var(--text-primary)] leading-relaxed">
                           {product.origin}
                         </p>
                       </div>
@@ -691,18 +693,18 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                 )}
 
                 {careItems.length > 0 && (
-                  <div className="av-s2-stagger space-y-2.5">
-                    <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                  <div className="av-s2-stagger space-y-3">
+                    <p className="text-xs font-mono uppercase tracking-[0.16em] text-[var(--text-muted)]">
                       Hướng dẫn bảo quản
                     </p>
-                    <ul className="space-y-2">
+                    <ul className="space-y-2.5">
                       {careItems.map((item, idx) => (
                         <li
                           key={idx}
-                          className="flex items-start gap-2.5 text-[13px] text-[var(--text-secondary)]"
+                          className="flex items-start gap-3 text-[15px] sm:text-base text-[var(--text-secondary)]"
                         >
                           <CareIcon text={item} />
-                          <span className="leading-snug">{item}</span>
+                          <span className="leading-relaxed">{item}</span>
                         </li>
                       ))}
                     </ul>
@@ -785,19 +787,19 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
 
             {/* Right: Content */}
             <div className="av-s2-content-col">
-              <div className="max-w-xl w-full space-y-4">
+              <div className="max-w-2xl w-full space-y-5">
                 <div className="flex items-center justify-between gap-3">
                   <span className="av-s2-bg-num" aria-hidden="true">03</span>
                   <div
                     role="group"
                     aria-label="Chọn đơn vị đo"
-                    className="av-s2-stagger inline-flex rounded-full border border-[var(--border)] bg-[var(--bg-card)] p-0.5 text-[11px] font-mono"
+                    className="av-s2-stagger inline-flex rounded-full border border-[var(--border)] bg-[var(--bg-card)] p-0.5 text-xs font-mono"
                   >
                     <button
                       type="button"
                       onClick={() => setSizeUnit('cm')}
                       aria-pressed={sizeUnit === 'cm'}
-                      className={`px-3 py-1 rounded-full uppercase transition-colors cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-full uppercase transition-colors cursor-pointer ${
                         sizeUnit === 'cm'
                           ? 'bg-[var(--text-primary)] text-[var(--bg-page)] font-semibold'
                           : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -809,7 +811,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                       type="button"
                       onClick={() => setSizeUnit('inch')}
                       aria-pressed={sizeUnit === 'inch'}
-                      className={`px-3 py-1 rounded-full uppercase transition-colors cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-full uppercase transition-colors cursor-pointer ${
                         sizeUnit === 'inch'
                           ? 'bg-[var(--text-primary)] text-[var(--bg-page)] font-semibold'
                           : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -822,7 +824,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
 
                 <h2
                   id="s2-size-heading"
-                  className="font-serif text-[clamp(26px,3.3vh,42px)] leading-[1.12] tracking-[-0.015em] text-[var(--text-primary)]"
+                  className="font-serif text-[clamp(22px,2.3vw,34px)] leading-[1.16] tracking-[-0.015em] text-[var(--text-primary)] flex flex-wrap items-baseline gap-x-[0.26em]"
                 >
                   <span className="av-s2-title-mask">
                     <span className="av-s2-title-line">Bảng thông số</span>
@@ -833,14 +835,14 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                 </h2>
 
                 <div className="av-s2-stagger overflow-x-auto border-y border-[var(--border)]/80">
-                  <table className="w-full text-xs text-left">
-                    <thead className="border-b border-[var(--border)] text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+                  <table className="w-full text-sm sm:text-[15px] text-left">
+                    <thead className="border-b border-[var(--border)] text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
                       <tr>
-                        <th className="py-2.5 pr-3">Size</th>
-                        <th className="py-2.5 px-2.5">Ngực ({sizeUnit})</th>
-                        <th className="py-2.5 px-2.5">Eo ({sizeUnit})</th>
-                        <th className="py-2.5 px-2.5">Mông ({sizeUnit})</th>
-                        <th className="py-2.5 pl-2.5">Chiều cao ({sizeUnit})</th>
+                        <th className="py-3 pr-3">Kích cỡ</th>
+                        <th className="py-3 px-2.5">Ngực ({sizeUnit})</th>
+                        <th className="py-3 px-2.5">Eo ({sizeUnit})</th>
+                        <th className="py-3 px-2.5">Mông ({sizeUnit})</th>
+                        <th className="py-3 pl-2.5">Chiều cao ({sizeUnit})</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--border)]/60">
@@ -858,7 +860,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                                 : 'text-[var(--text-secondary)] hover:bg-[var(--bg-alt)]/50'
                             }`}
                           >
-                            <td className="py-2.5 pr-3 font-mono tabular-nums whitespace-nowrap">
+                            <td className="py-3 pr-3 font-mono tabular-nums whitespace-nowrap">
                               <span className="inline-flex items-center gap-1.5">
                                 {isSelected && (
                                   <span
@@ -869,16 +871,16 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                                 {row.label}
                               </span>
                             </td>
-                            <td className="py-2.5 px-2.5 tabular-nums">
+                            <td className="py-3 px-2.5 tabular-nums">
                               {dbSizeRows ? row.bustText : formatRange(row.bust, sizeUnit)}
                             </td>
-                            <td className="py-2.5 px-2.5 tabular-nums">
+                            <td className="py-3 px-2.5 tabular-nums">
                               {dbSizeRows ? row.waistText : formatRange(row.waist, sizeUnit)}
                             </td>
-                            <td className="py-2.5 px-2.5 tabular-nums">
+                            <td className="py-3 px-2.5 tabular-nums">
                               {dbSizeRows ? row.hipsText : formatRange(row.hips, sizeUnit)}
                             </td>
-                            <td className="py-2.5 pl-2.5 tabular-nums">
+                            <td className="py-3 pl-2.5 tabular-nums">
                               {dbSizeRows ? row.heightText : formatRange(row.height, sizeUnit)}
                             </td>
                           </tr>
@@ -888,7 +890,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                   </table>
                 </div>
 
-                <p className="av-s2-stagger text-xs text-[var(--text-secondary)] leading-relaxed">
+                <p className="av-s2-stagger text-sm sm:text-[15px] text-[var(--text-secondary)] leading-relaxed">
                   <strong className="font-medium text-[var(--text-primary)]">Mẹo chọn size:</strong>{' '}
                   {product.sizeGuideTip ||
                     'Chiều cao 1m65, nặng 55kg nên chọn M. Nếu số đo nằm giữa hai cỡ, hãy chọn cỡ lớn hơn để thoải mái cử động.'}
@@ -913,12 +915,12 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
           <div className="av-s2-grid">
             {/* Left: Content */}
             <div className="av-s2-content-col">
-              <div className="max-w-xl space-y-5">
+              <div className="max-w-xl space-y-6">
                 <span className="av-s2-bg-num" aria-hidden="true">04</span>
 
                 <h2
                   id="s2-shipping-heading"
-                  className="font-serif text-[clamp(24px,3.2vh,40px)] leading-[1.12] tracking-[-0.015em] text-[var(--text-primary)]"
+                  className="font-serif text-[clamp(21px,2.15vw,32px)] leading-[1.16] tracking-[-0.015em] text-[var(--text-primary)] flex flex-wrap items-baseline gap-x-[0.26em]"
                 >
                   <span className="av-s2-title-mask">
                     <span className="av-s2-title-line">Vận chuyển gói quà</span>
@@ -928,19 +930,19 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                   </span>
                 </h2>
 
-                <div className="av-s2-stagger grid grid-cols-1 sm:grid-cols-2 gap-4 py-3.5 border-y border-[var(--border)]/70 text-xs">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-1.5 text-[var(--text-primary)] font-semibold">
-                      <Truck className="w-3.5 h-3.5 text-[var(--accent)]" aria-hidden="true" />
+                <div className="av-s2-stagger grid grid-cols-1 sm:grid-cols-2 gap-5 py-4 border-y border-[var(--border)]/70 text-sm sm:text-[15px]">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2 text-[var(--text-primary)] font-semibold">
+                      <Truck className="w-4 h-4 text-[var(--accent)] shrink-0" aria-hidden="true" />
                       <span>Giao nhanh &amp; hộp quà Atelier</span>
                     </div>
                     <p className="text-[var(--text-secondary)] leading-relaxed">
                       Miễn phí vận chuyển đơn từ 500.000đ. Nội thành 24–48h, toàn quốc 2–4 ngày kèm hộp giấy lụa chống ẩm.
                     </p>
                   </div>
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-1.5 text-[var(--text-primary)] font-semibold">
-                      <Gift className="w-3.5 h-3.5 text-[var(--accent)]" aria-hidden="true" />
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2 text-[var(--text-primary)] font-semibold">
+                      <Gift className="w-4 h-4 text-[var(--accent)] shrink-0" aria-hidden="true" />
                       <span>Đổi trả linh hoạt 07 ngày</span>
                     </div>
                     <p className="text-[var(--text-secondary)] leading-relaxed">
@@ -950,15 +952,15 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                   </div>
                 </div>
 
-                <div className="av-s2-stagger grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3">
+                <div className="av-s2-stagger grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
                   {RETURN_STEPS.map((step) => (
                     <div key={step.num} className="flex items-start gap-2.5">
-                      <span className="font-mono text-xs font-semibold text-[var(--accent)] shrink-0 mt-0.5 tabular-nums">
+                      <span className="font-mono text-sm font-semibold text-[var(--accent)] shrink-0 mt-0.5 tabular-nums">
                         {step.num}
                       </span>
-                      <div className="space-y-0.5 text-xs">
-                        <h3 className="font-semibold text-[var(--text-primary)]">{step.title}</h3>
-                        <p className="text-[11px] text-[var(--text-secondary)] leading-snug">
+                      <div className="space-y-1">
+                        <h3 className="text-sm sm:text-[15px] font-semibold text-[var(--text-primary)]">{step.title}</h3>
+                        <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
                           {step.desc}
                         </p>
                       </div>
@@ -1012,20 +1014,40 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
         <div className="av-s2-card-shell">
           <div className="av-s2-content-col av-s2-review-content w-full max-w-5xl mx-auto">
             <div className="space-y-5">
-              <div className="space-y-2">
-                <span className="av-s2-bg-num" aria-hidden="true">05</span>
-                <h2
-                  id="s2-reviews-heading"
-                  className="font-serif text-[clamp(26px,3.3vh,42px)] leading-[1.12] tracking-[-0.015em] text-[var(--text-primary)]"
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div className="space-y-2">
+                  <span className="av-s2-bg-num" aria-hidden="true">05</span>
+                  <h2
+                    id="s2-reviews-heading"
+                    className="font-serif text-[clamp(22px,2.3vw,34px)] leading-[1.16] tracking-[-0.015em] text-[var(--text-primary)] flex flex-wrap items-baseline gap-x-[0.26em]"
+                  >
+                    <span className="av-s2-title-mask">
+                      <span className="av-s2-title-line">Đánh giá</span>
+                    </span>
+                    <span className="av-s2-title-mask">
+                      <span className="av-s2-title-line">của khách</span>
+                    </span>
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  data-testid="reviews-ai-summary-btn"
+                  onClick={() =>
+                    window.dispatchEvent(
+                      new CustomEvent('open-stylist-ai', {
+                        detail: { prompt: 'Tóm tắt đánh giá sản phẩm này giúp tôi', autoSend: true },
+                      })
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-[2px] border border-[var(--accent)]/45 bg-[var(--accent)]/10 hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] text-[var(--accent)] text-xs font-mono uppercase tracking-[0.12em] transition-colors cursor-pointer"
                 >
-                  <span className="av-s2-title-mask">
-                    <span className="av-s2-title-line">Đánh giá</span>
-                  </span>
-                  <span className="av-s2-title-mask">
-                    <span className="av-s2-title-line">của khách</span>
-                  </span>
-                </h2>
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>AI Tóm tắt đánh giá</span>
+                </button>
               </div>
+
+              {/* Inline Cached AI Review Summary Card */}
+              <AiReviewSummaryCard productId={product.id} productName={product.name} />
 
               {/* Rating Summary + 5->1 Distribution */}
               <div className="av-s2-stagger py-5 border-y border-[var(--border)]/80 space-y-4">
@@ -1034,7 +1056,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                     <span className="font-serif text-4xl font-semibold text-[var(--text-primary)] tabular-nums">
                       {reviewStats.total > 0 ? reviewStats.avg.toFixed(1) : '—'}
                     </span>
-                    <span className="text-xs font-mono text-[var(--text-muted)]">/ 5.0</span>
+                    <span className="text-sm font-mono text-[var(--text-muted)]">/ 5.0</span>
                   </div>
                   <div className="text-right">
                     <div className="flex items-center justify-end gap-1 text-[var(--accent)]">
@@ -1049,7 +1071,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                         />
                       ))}
                     </div>
-                    <p className="text-[11px] font-mono text-[var(--text-muted)] mt-1">
+                    <p className="text-xs sm:text-[13px] font-mono text-[var(--text-muted)] mt-1">
                       {reviewStats.total > 0
                         ? `${reviewStats.total} đánh giá`
                         : 'Chưa có đánh giá'}
@@ -1069,9 +1091,9 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                         onClick={() =>
                           setFilterRating((prev) => (prev === star ? null : star))
                         }
-                        className="w-full flex items-center gap-3 text-xs group cursor-pointer"
+                        className="w-full flex items-center gap-3 text-sm group cursor-pointer"
                       >
-                        <span className="w-10 text-left font-mono text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
+                        <span className="w-12 text-left font-mono text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
                           {star} sao
                         </span>
                         <span className="flex-1 h-1.5 rounded-full bg-[var(--border)] overflow-hidden">
@@ -1080,7 +1102,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                             style={{ width: `${pct}%` }}
                           />
                         </span>
-                        <span className="w-7 text-right font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                        <span className="w-9 text-right font-mono text-xs text-[var(--text-muted)] tabular-nums">
                           {count}
                         </span>
                       </button>
@@ -1092,14 +1114,14 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                   <button
                     type="button"
                     onClick={() => setIsWriteModalOpen(true)}
-                    className="w-full h-[42px] rounded-[8px] bg-[var(--text-primary)] text-[var(--bg-page)] text-xs font-mono uppercase tracking-[0.14em] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer"
+                    className="w-full h-[44px] rounded-[8px] bg-[var(--text-primary)] text-[var(--bg-page)] text-[13px] font-mono uppercase tracking-[0.14em] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     Viết đánh giá
                   </button>
                 ) : (
-                  <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
-                    <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                  <div className="flex items-center gap-2 text-xs sm:text-[13px] text-[var(--text-muted)]">
+                    <ShieldCheck className="w-4 h-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
                     <span>Nút viết đánh giá mở cho khách hàng đã mua &amp; nhận sản phẩm.</span>
                   </div>
                 )}
@@ -1119,7 +1141,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                       setReviewSort('default');
                     }}
                     aria-pressed={filterRating === null && !filterHasImage && reviewSort === 'default'}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-mono border transition-colors cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-full text-[13px] font-mono border transition-colors cursor-pointer ${
                       filterRating === null && !filterHasImage && reviewSort === 'default'
                         ? 'bg-[var(--text-primary)] text-[var(--bg-page)] border-[var(--text-primary)]'
                         : 'bg-transparent text-[var(--text-secondary)] border-[var(--border)] hover:border-[var(--text-primary)]'
@@ -1132,7 +1154,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                     type="button"
                     onClick={() => setFilterHasImage((v) => !v)}
                     aria-pressed={filterHasImage}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-mono border transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[13px] font-mono border transition-colors cursor-pointer ${
                       filterHasImage
                         ? 'bg-[var(--text-primary)] text-[var(--bg-page)] border-[var(--text-primary)]'
                         : 'bg-transparent text-[var(--text-secondary)] border-[var(--border)] hover:border-[var(--text-primary)]'
@@ -1150,7 +1172,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                         setFilterRating((prev) => (prev === star ? null : star))
                       }
                       aria-pressed={filterRating === star}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-mono border transition-colors cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-full text-[13px] font-mono border transition-colors cursor-pointer ${
                         filterRating === star
                           ? 'bg-[var(--text-primary)] text-[var(--bg-page)] border-[var(--text-primary)]'
                           : 'bg-transparent text-[var(--text-secondary)] border-[var(--border)] hover:border-[var(--text-primary)]'
@@ -1165,7 +1187,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                 <div className="flex items-center gap-2">
                   <label
                     htmlFor="s2-review-sort"
-                    className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)] whitespace-nowrap"
+                    className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)] whitespace-nowrap"
                   >
                     Sắp xếp:
                   </label>
@@ -1174,7 +1196,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                     aria-label="Lọc và sắp xếp đánh giá"
                     value={reviewSort}
                     onChange={(e) => setReviewSort(e.target.value as ReviewSortOption)}
-                    className="h-9 pl-3 pr-8 rounded-full border border-[var(--border)] bg-[var(--bg-card)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--text-primary)] cursor-pointer"
+                    className="h-9 pl-3.5 pr-8 rounded-full border border-[var(--border)] bg-[var(--bg-card)] text-[13px] font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--text-primary)] cursor-pointer"
                   >
                     <option value="default">Mặc định</option>
                     <option value="newest">Mới nhất</option>
@@ -1198,10 +1220,10 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
               ) : visibleReviews.length === 0 ? (
                 <div className="py-12 border-b border-dashed border-[var(--border)] text-center space-y-2">
                   <MessageSquare className="w-5 h-5 mx-auto text-[var(--text-muted)] opacity-60" aria-hidden="true" />
-                  <p className="text-sm font-medium text-[var(--text-primary)]">
+                  <p className="text-base font-medium text-[var(--text-primary)]">
                     Chưa có đánh giá phù hợp
                   </p>
-                  <p className="text-xs text-[var(--text-muted)]">
+                  <p className="text-sm text-[var(--text-muted)]">
                     Các đánh giá đã duyệt từ khách hàng thực tế sẽ hiển thị tại đây.
                   </p>
                 </div>
@@ -1220,7 +1242,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <p className="text-sm font-semibold text-[var(--text-primary)]">
+                            <p className="text-[15px] sm:text-base font-semibold text-[var(--text-primary)]">
                               {author}
                             </p>
                             <div className="flex items-center gap-1 mt-0.5 text-[var(--accent)]">
@@ -1237,14 +1259,14 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                             </div>
                           </div>
                           {dateStr && (
-                            <time className="text-[11px] font-mono text-[var(--text-muted)]">
+                            <time className="text-xs font-mono text-[var(--text-muted)]">
                               {formatDate(dateStr)}
                             </time>
                           )}
                         </div>
 
                         {text && (
-                          <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed">
+                          <p className="text-[15px] sm:text-base text-[var(--text-secondary)] leading-relaxed">
                             {text}
                           </p>
                         )}
@@ -1280,8 +1302,8 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                         )}
 
                         {review.verified && (
-                          <p className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                            <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                          <p className="inline-flex items-center gap-1 text-xs font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                             Đã mua hàng
                           </p>
                         )}
@@ -1294,7 +1316,7 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
                       <button
                         type="button"
                         onClick={() => setVisibleReviewsCount((c) => c + REVIEWS_PER_PAGE)}
-                        className="px-6 py-2.5 rounded-full border border-[var(--text-primary)] text-xs font-mono uppercase tracking-[0.14em] text-[var(--text-primary)] hover:bg-[var(--text-primary)] hover:text-[var(--bg-page)] transition-colors cursor-pointer"
+                        className="px-6 py-2.5 rounded-full border border-[var(--text-primary)] text-[13px] font-mono uppercase tracking-[0.14em] text-[var(--text-primary)] hover:bg-[var(--text-primary)] hover:text-[var(--bg-page)] transition-colors cursor-pointer"
                       >
                         Tải thêm đánh giá ({filteredReviews.length - visibleReviewsCount})
                       </button>

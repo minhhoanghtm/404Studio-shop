@@ -81,28 +81,46 @@ export class OpenRouterProvider extends BaseAIProvider {
         signal: AbortSignal.timeout(Number(process.env.AI_REQUEST_TIMEOUT_MS) || 60_000),
       });
       if (!response.ok) throw new Error(`OpenRouter HTTP ${response.status}`);
-      const payload = await response.json();
-      const choice = payload?.choices?.[0]?.message || {};
+      const payload = await response.json().catch(() => null);
+      if (!payload || typeof payload !== "object" || !Array.isArray(payload.choices)) {
+        const invalidErr = new Error("OPENROUTER_INVALID_RESPONSE: Phản hồi không đúng định dạng OpenRouter.");
+        invalidErr.code = "INVALID_RESPONSE";
+        invalidErr.provider = this.id;
+        throw invalidErr;
+      }
+      const choice = payload.choices[0]?.message || {};
+      const messageText = typeof choice.content === "string" ? choice.content : "";
+      const toolCalls = Array.isArray(choice.tool_calls) ? choice.tool_calls : [];
+      if (!messageText.trim() && toolCalls.length === 0) {
+        const emptyErr = new Error("OPENROUTER_EMPTY_RESPONSE: Mô hình OpenRouter trả về nội dung rỗng.");
+        emptyErr.code = "EMPTY_RESPONSE";
+        emptyErr.provider = this.id;
+        throw emptyErr;
+      }
       return {
         provider: this.id,
-        model: payload?.model || targetModel,
-        message: choice.content || "",
-        toolCalls: choice.tool_calls || [],
+        model: payload.model || targetModel,
+        message: messageText,
+        toolCalls,
         usage: {
-          inputTokens: payload?.usage?.prompt_tokens || 0,
-          outputTokens: payload?.usage?.completion_tokens || 0,
+          inputTokens: Number(payload.usage?.prompt_tokens) || 0,
+          outputTokens: Number(payload.usage?.completion_tokens) || 0,
         },
       };
     } catch (error) {
+      if (error?.code === "INVALID_RESPONSE" || error?.code === "EMPTY_RESPONSE") throw error;
       const normalized = classifyProviderFailure(error);
       const wrapped = new Error(`OPENROUTER_${normalized.status}: ${normalized.message}`);
       wrapped.code = normalized.status;
+      wrapped.provider = this.id;
       throw wrapped;
     }
   }
 
-  async analyzeVision({ imageUrls = [], prompt, model = null }) {
-    const resolvedImages = await resolveVisionImages(imageUrls);
+  async analyzeVision({ imageUrls = [], imageUrl = null, prompt, model = null }) {
+    const resolvedImages = await resolveVisionImages(
+      Array.isArray(imageUrls) && imageUrls.length ? imageUrls : imageUrl ? [imageUrl] : []
+    );
     const content = [{ type: "text", text: prompt || "Phân tích hình ảnh cho chiến dịch quảng cáo." }];
     for (const img of resolvedImages) content.push({ type: "image_url", image_url: { url: img.dataUrl } });
     const result = await this.chat({

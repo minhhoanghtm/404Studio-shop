@@ -230,18 +230,26 @@ export const productsApi = {
 // ============================================================================
 export interface UploadedImageMetadata {
   url: string;
+  secure_url?: string;
+  public_id?: string | null;
+  resource_type?: 'image' | 'video' | 'raw';
+  folder?: string;
+  format?: string;
+  bytes?: number;
+  storage?: 'cloudinary' | 'local';
   hash?: string;
   width?: number;
   height?: number;
   aspectRatio?: number;
   fit?: 'cover' | 'contain';
   dominantColor?: string;
+  blurUrl?: string;
   blurDataURL?: string;
   focalPoint?: { x: number; y: number };
   lowRes?: boolean;
   offRatio?: boolean;
   warnings?: string[];
-  variants?: Array<{ width: number; height: number; format: string; url: string; size: number }>;
+  variants?: Array<{ width: number; height?: number; format: string; url: string; size?: number }>;
 }
 
 export const uploadApi = {
@@ -251,6 +259,7 @@ export const uploadApi = {
       type?: 'product' | 'banner' | 'category' | 'avatar' | 'review' | 'blog' | 'ai' | 'general';
       existingHashes?: string[];
       focalPoint?: { x: number; y: number };
+      onProgress?: (percent: number) => void;
     }
   ) => {
     const formData = new FormData();
@@ -262,7 +271,34 @@ export const uploadApi = {
     if (options?.focalPoint) {
       formData.append('focalPoint', JSON.stringify(options.focalPoint));
     }
+    if (options?.onProgress) {
+      return api.upload<ApiResponse<UploadedImageMetadata> & UploadedImageMetadata>(
+        '/upload',
+        formData,
+        options.onProgress
+      );
+    }
     return api.post<ApiResponse<UploadedImageMetadata> & UploadedImageMetadata>('/upload', formData);
+  },
+
+  uploadVideo: (
+    file: File,
+    options?: {
+      type?: 'video' | 'ai_video';
+      onProgress?: (percent: number) => void;
+    }
+  ) => {
+    const formData = new FormData();
+    formData.append('video', file);
+    if (options?.type) formData.append('type', options.type);
+    if (options?.onProgress) {
+      return api.upload<ApiResponse<UploadedImageMetadata> & UploadedImageMetadata>(
+        '/upload/video',
+        formData,
+        options.onProgress
+      );
+    }
+    return api.post<ApiResponse<UploadedImageMetadata> & UploadedImageMetadata>('/upload/video', formData);
   },
 };
 
@@ -286,11 +322,66 @@ export const journalApi = {
         ? `/journal?category=${encodeURIComponent(category)}`
         : '/journal'
     ),
-  getArticleBySlug: (slug: string) => api.get<ApiResponse<any>>(`/journal/${slug}`),
+  getArticlesPaginated: (params: { page?: number; limit?: number; category?: string } = {}) => {
+    const search = new URLSearchParams();
+    search.set('page', String(params.page ?? 1));
+    search.set('limit', String(params.limit ?? 6));
+    if (params.category && params.category !== 'all') {
+      search.set('category', params.category);
+    }
+    return api.get<
+      ApiResponse<{
+        articles: any[];
+        featured: any[];
+        categories: string[];
+        pagination: { page: number; limit: number; total: number; hasMore: boolean };
+      }>
+    >(`/journal?${search.toString()}`);
+  },
+  getArticleBySlug: (slug: string, includeRelated = false) =>
+    api.get<ApiResponse<any>>(
+      includeRelated
+        ? `/journal/${encodeURIComponent(slug)}?includeRelated=true`
+        : `/journal/${encodeURIComponent(slug)}`
+    ),
+  getBookmarks: () => api.get<ApiResponse<string[]>>('/journal/bookmarks'),
+  toggleBookmark: (articleId: string) =>
+    api.post<ApiResponse<{ bookmarked: boolean; articleId: string }>>(
+      `/journal/${encodeURIComponent(articleId)}/bookmark`,
+      {}
+    ),
+  adminListArticles: (params?: { category?: string; search?: string }) => {
+    const search = new URLSearchParams();
+    if (params?.category && params.category !== 'all') search.set('category', params.category);
+    if (params?.search?.trim()) search.set('search', params.search.trim());
+    const qs = search.toString();
+    return api.get<ApiResponse<any[]>>(qs ? `/journal/admin?${qs}` : '/journal/admin');
+  },
+  adminCreateArticle: (payload: Record<string, any>) =>
+    api.post<ApiResponse<any>>('/journal/admin', payload),
+  adminUpdateArticle: (id: string, payload: Record<string, any>) =>
+    api.put<ApiResponse<any>>(`/journal/admin/${encodeURIComponent(id)}`, payload),
+  adminDeleteArticle: (id: string) =>
+    api.delete<ApiResponse<{ id: string }>>(`/journal/admin/${encodeURIComponent(id)}`),
 };
 
 export const supportInfoApi = {
   getInfo: () => api.get<ApiResponse<{ faqs: any[]; sizeChart: { women: any[]; men: any[] } }>>('/support/info'),
+};
+
+export const appointmentsApi = {
+  getAvailability: (date: string, consultationType: 'salon' | 'home' = 'salon') =>
+    api.get<ApiResponse<{ date: string; consultationType: 'salon' | 'home'; timeSlots: string[]; bookedSlots: string[] }>>(
+      `/appointments/availability?date=${encodeURIComponent(date)}&consultationType=${encodeURIComponent(consultationType)}`
+    ),
+  createAppointment: (payload: {
+    fullName: string;
+    phone: string;
+    date: string;
+    timeSlot: string;
+    consultationType: 'salon' | 'home';
+    note?: string;
+  }) => api.post<ApiResponse<any>>('/appointments', payload),
 };
 
 // ============================================================================
@@ -348,9 +439,6 @@ export const paymentsApi = {
 // VOUCHERS APIs
 // ============================================================================
 export interface PublicVoucherItem {
-  categoryNames?: string[];
-  applicableProducts?: string[];
-  applicableCategories?: string[];
   _id: string;
   code: string;
   title?: string;
@@ -378,6 +466,10 @@ export interface PublicVoucherItem {
   perUserLimit?: number;
   isPublic?: boolean;
   active?: boolean;
+  targetAudience?: 'all' | 'new' | 'member' | 'vip';
+  applicableCategories?: string[];
+  applicableProducts?: string[];
+  categoryNames?: string[];
 }
 
 export interface ValidateVoucherResult {
@@ -403,6 +495,17 @@ export const vouchersApi = {
       status ? `/vouchers/wallet?status=${encodeURIComponent(status)}` : '/vouchers/wallet'
     ),
   saveVoucher: (voucherId: string) => api.post<ApiResponse<any>>('/vouchers/claim', { voucherId }),
+  unsaveVoucher: (voucherId: string) => api.delete<ApiResponse<any>>(`/vouchers/${encodeURIComponent(voucherId)}/save`),
+  checkVoucherByCode: (code: string) =>
+    api.get<
+      ApiResponse<{
+        voucher: PublicVoucherItem;
+        eligible: boolean;
+        reason: string | null;
+        isSaved: boolean;
+        walletStatus: 'CLAIMED' | 'USED' | 'EXPIRED' | null;
+      }>
+    >(`/vouchers/check?code=${encodeURIComponent(code.trim().toUpperCase())}`),
   getEligibleProducts: (voucherId: string) =>
     api.get<
       ApiResponse<{
@@ -708,6 +811,15 @@ export const recommendationsApi = {
     api.get<ApiResponse<{ mode: 'personalized' | 'guest'; products: any[]; source?: string }>>(
       `/recommendations/home-feed?limit=${limit}`
     ),
+  getFrequentlyBoughtTogether: (productId: string, limit: number = 4) =>
+    api.get<ApiResponse<{ mode: string; source: string; products: any[] }>>(
+      `/recommendations/frequently-bought-together/${encodeURIComponent(productId)}?limit=${limit}`
+    ),
+  getCartRecommendations: (payload: { productIds?: string[]; subtotal?: number; limit?: number }) =>
+    api.post<ApiResponse<{ mode: string; source: string; products: any[]; voucherNudge?: any }>>(
+      '/recommendations/cart',
+      payload
+    ),
 };
 
 export const trackingApi = {
@@ -753,8 +865,32 @@ export const trackingApi = {
 // AI SHOPPING ASSISTANT APIs
 // ============================================================================
 export const aiApi = {
-  chat: (content: string, payload?: { conversationId?: string; metadata?: Record<string, unknown>; confirmAction?: unknown; cancelAction?: unknown }) =>
+  chat: (
+    content: string,
+    payload?: {
+      conversationId?: string;
+      currentProductId?: string | null;
+      currentProductSlug?: string | null;
+      metadata?: Record<string, unknown>;
+      confirmAction?: unknown;
+      cancelAction?: unknown;
+    }
+  ) =>
     api.post<ApiResponse<any>>('/ai/chat', { content, mode: 'agent', ...payload }),
+  getReviewSummary: (productId: string) =>
+    api.get<ApiResponse<any>>(`/ai/reviews/summary/${encodeURIComponent(productId)}`),
+  compareProducts: (productIds: string[], need?: string) =>
+    api.post<ApiResponse<any>>('/ai/compare', { productIds, ...(need ? { need } : {}) }),
+  consultSize: (payload: {
+    height?: string | number;
+    weight?: string | number;
+    bust?: number;
+    waist?: number;
+    hips?: number;
+    gender?: string;
+    fitPreference?: string;
+    productId?: string;
+  }) => api.post<ApiResponse<any>>('/ai/size-consult', payload),
 };
 
 // ============================================================================

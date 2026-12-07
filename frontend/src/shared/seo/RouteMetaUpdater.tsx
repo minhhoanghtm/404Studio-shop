@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useWebsiteSettingsStore } from '../stores/useWebsiteSettingsStore';
 
 interface RouteMetaEntry {
   title: string;
@@ -187,20 +188,62 @@ function upsertCanonical(href: string) {
   link.setAttribute('href', href);
 }
 
+function upsertIconLink(rel: 'icon' | 'apple-touch-icon', href: string) {
+  if (typeof document === 'undefined' || !href) return;
+  let link = document.head.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`);
+  if (!link) {
+    link = document.createElement('link');
+    link.setAttribute('rel', rel);
+    document.head.appendChild(link);
+  }
+  link.setAttribute('href', href);
+}
+
+function applyBrandName(text: string, siteName: string): string {
+  const brand = siteName.trim() || 'Atelier Vérité';
+  return text
+    .replace(/ATELIER VÉRITÉ/g, brand.toUpperCase())
+    .replace(/Atelier Vérité/g, brand);
+}
+
 export const RouteMetaUpdater: React.FC = () => {
   const { pathname } = useLocation();
+  const siteName = useWebsiteSettingsStore((s) => s.siteName);
+  const siteDescription = useWebsiteSettingsStore((s) => s.siteDescription);
+  const logoUrl = useWebsiteSettingsStore((s) => s.logoUrl);
+  const faviconUrl = useWebsiteSettingsStore((s) => s.faviconUrl);
+  const metaTitle = useWebsiteSettingsStore((s) => s.metaTitle);
+  const metaDescription = useWebsiteSettingsStore((s) => s.metaDescription);
 
   useEffect(() => {
-    const meta = resolveRouteMeta(pathname);
-    document.title = meta.title;
-    upsertMeta('name', 'description', meta.description);
-    upsertMeta('name', 'robots', meta.robots || 'index, follow');
-    upsertMeta('property', 'og:title', meta.title);
-    upsertMeta('property', 'og:description', meta.description);
+    const clean = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+    const baseMeta = resolveRouteMeta(pathname);
+    const title =
+      clean === '/' && metaTitle
+        ? applyBrandName(metaTitle, siteName)
+        : applyBrandName(baseMeta.title, siteName);
+    const description =
+      clean === '/' && (metaDescription || siteDescription)
+        ? applyBrandName(metaDescription || siteDescription, siteName)
+        : applyBrandName(baseMeta.description, siteName);
+
+    document.title = title;
+    upsertMeta('name', 'description', description);
+    upsertMeta('name', 'robots', baseMeta.robots || 'index, follow');
+    upsertMeta('property', 'og:title', title);
+    upsertMeta('property', 'og:description', description);
     if (typeof window !== 'undefined' && window.location?.origin) {
       upsertCanonical(`${window.location.origin}${pathname}`);
     }
-  }, [pathname]);
+  }, [pathname, siteName, siteDescription, metaTitle, metaDescription]);
+
+  useEffect(() => {
+    const tabIcon = faviconUrl || logoUrl;
+    if (tabIcon) {
+      upsertIconLink('icon', tabIcon);
+      upsertIconLink('apple-touch-icon', tabIcon);
+    }
+  }, [faviconUrl, logoUrl]);
 
   return null;
 };

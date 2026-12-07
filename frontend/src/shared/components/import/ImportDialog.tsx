@@ -4,20 +4,21 @@ import {
   Download,
   FileArchive,
   FileSpreadsheet,
-  Loader2,
   Upload,
-  X,
 } from 'lucide-react';
 import { api, getAccessToken } from '@/shared/api/client';
 import { useToastStore } from '@/shared/stores/useToastStore';
+import { AtelierButton, AtelierModal } from '@/shared/components/AtelierPrimitives';
 
 export interface ImportDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  feature: 'products' | 'size-charts' | string;
+  feature: 'products' | 'size-charts' | 'stock-receipts' | string;
   title?: string;
   supportsZip?: boolean;
   supportsAsync?: boolean;
+  canConfirmImmediately?: boolean;
+  remoteWriteBlocked?: boolean;
   onSuccess?: () => void;
 }
 
@@ -62,6 +63,8 @@ export const ImportDialog: React.FC<ImportDialogProps> = ({
   title = 'Nhập dữ liệu từ Excel',
   supportsZip = false,
   supportsAsync = false,
+  canConfirmImmediately = false,
+  remoteWriteBlocked = false,
   onSuccess,
 }) => {
   const { addToast } = useToastStore();
@@ -74,6 +77,7 @@ export const ImportDialog: React.FC<ImportDialogProps> = ({
   const [skipErrors, setSkipErrors] = useState(false);
   const [fullSync, setFullSync] = useState(false);
   const [confirmAbnormalPrices, setConfirmAbnormalPrices] = useState(false);
+  const [confirmImmediately, setConfirmImmediately] = useState(false);
 
   const [isChecking, setIsChecking] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
@@ -161,7 +165,7 @@ export const ImportDialog: React.FC<ImportDialogProps> = ({
 
       setConfirmAbnormalPrices(false);
       const res = await api.post<DryRunResult>(
-        `/admin/import/${encodeURIComponent(feature)}?dryRun=true&updateExisting=${updateExisting}&skipErrors=${skipErrors}&fullSync=${fullSync}`,
+        `/admin/import/${encodeURIComponent(feature)}?dryRun=true&updateExisting=${updateExisting}&skipErrors=${skipErrors}&fullSync=${fullSync}&confirmImmediately=${confirmImmediately}`,
         formData
       );
       const data = (res as any)?.data ?? res;
@@ -206,7 +210,7 @@ export const ImportDialog: React.FC<ImportDialogProps> = ({
     try {
       const res = await api.post(
         `/admin/import/${encodeURIComponent(feature)}/confirm/${encodeURIComponent(dryRunResult.previewId)}`,
-        { updateExisting, skipErrors, fullSync, confirmAbnormalPrices, async: supportsAsync }
+        { updateExisting, skipErrors, fullSync, confirmAbnormalPrices, confirmImmediately, async: supportsAsync }
       );
       const data = (res as any)?.data ?? res;
       if (data?.jobId) {
@@ -232,35 +236,64 @@ export const ImportDialog: React.FC<ImportDialogProps> = ({
   const canConfirm =
     Boolean(dryRunResult) &&
     !finalResult &&
+    !remoteWriteBlocked &&
     (!dryRunResult!.requiresAbnormalPriceConfirm || confirmAbnormalPrices) &&
     (dryRunResult!.canConfirm ??
       (dryRunResult!.summary.errorCount === 0 ||
         (skipErrors && dryRunResult!.summary.created + dryRunResult!.summary.updated > 0)));
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-    >
-      <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-[var(--bg-card)] border border-[var(--border)] rounded-sm shadow-2xl">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]">
-          <div className="flex items-center gap-2.5">
-            <FileSpreadsheet className="w-5 h-5 text-[var(--accent)]" />
-            <h2 className="font-serif text-lg text-[var(--text-primary)]">{title}</h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Đóng"
-            className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+  const isBusy = isChecking || isImporting;
 
-        <div className="p-5 space-y-5 text-xs">
+  return (
+    <AtelierModal
+      id={`import-dialog-${feature}`}
+      isOpen={isOpen}
+      onClose={onClose}
+      size="lg"
+      mobileVariant="sheet"
+      title={title}
+      subtitle="Kiểm tra dữ liệu trước khi ghi nhận vào hệ thống"
+      preventClose={isBusy}
+      closeOnBackdrop={!isBusy}
+      headerIcon={
+        <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-fresh)]/60 flex items-center justify-center text-[var(--text-heading)]">
+          <FileSpreadsheet className="w-5 h-5" />
+        </div>
+      }
+      footer={
+        <div className="flex flex-wrap items-center justify-end gap-2.5">
+          <AtelierButton
+            variant="outline"
+            size="md"
+            onClick={onClose}
+            disabled={isBusy}
+          >
+            Đóng
+          </AtelierButton>
+          <AtelierButton
+            variant="secondary"
+            size="md"
+            onClick={handleDryRun}
+            disabled={!xlsxFile || isBusy}
+            loading={isChecking}
+            loadingText="Đang kiểm tra..."
+          >
+            Kiểm tra (Dry-run)
+          </AtelierButton>
+          <AtelierButton
+            variant="primary"
+            size="md"
+            onClick={handleConfirmImport}
+            disabled={!canConfirm || isBusy}
+            loading={isImporting}
+            loadingText="Đang nhập..."
+          >
+            Xác nhận nhập
+          </AtelierButton>
+        </div>
+      }
+    >
+        <div className="space-y-5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-sm">
             <div className="space-y-0.5">
               <p className="font-semibold text-[var(--text-primary)]">1. Tải file mẫu chuẩn</p>
@@ -360,7 +393,22 @@ export const ImportDialog: React.FC<ImportDialogProps> = ({
                 <span>Đồng bộ đầy đủ (tắt mẫu/size vắng mặt)</span>
               </label>
             )}
+            {feature === 'stock-receipts' && canConfirmImmediately && (
+              <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-[var(--accent)]">
+                <input
+                  type="checkbox"
+                  checked={confirmImmediately}
+                  onChange={(e) => setConfirmImmediately(e.target.checked)}
+                />
+                <span>Nhập và cộng kho ngay</span>
+              </label>
+            )}
           </div>
+          {remoteWriteBlocked && (
+            <p className="text-[11px] font-semibold text-red-500">
+              Vui lòng tick &quot;Tôi hiểu đây là dữ liệu thật&quot; trên banner cảnh báo DB từ xa trước khi xác nhận nhập kho.
+            </p>
+          )}
 
           {dryRunResult && (
             <div className="space-y-3 p-4 bg-[var(--bg-alt)] border border-[var(--border)] rounded-sm">
@@ -508,7 +556,7 @@ export const ImportDialog: React.FC<ImportDialogProps> = ({
           )}
 
           {finalResult && (
-            <div className="p-3.5 border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 flex items-center gap-2.5">
+            <div className="p-3.5 rounded-xl border border-[var(--accent-fresh)] bg-[var(--accent-soft)]/70 text-[var(--status-success)] flex items-center gap-2.5">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>
                 Hoàn tất: tạo mới <strong>{finalResult.summary.created}</strong>, cập nhật{' '}
@@ -518,35 +566,6 @@ export const ImportDialog: React.FC<ImportDialogProps> = ({
             </div>
           )}
         </div>
-
-        <div className="flex items-center justify-end gap-3 px-5 py-3.5 border-t border-[var(--border)]">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer text-xs"
-          >
-            Đóng
-          </button>
-          <button
-            type="button"
-            onClick={handleDryRun}
-            disabled={!xlsxFile || isChecking || isImporting}
-            className="px-4 py-2 border border-[var(--accent)] text-[var(--accent)] hover:bg-[var(--accent)]/10 disabled:opacity-45 cursor-pointer text-xs font-mono uppercase tracking-wider inline-flex items-center gap-1.5"
-          >
-            {isChecking && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            <span>Kiểm tra (Dry-run)</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleConfirmImport}
-            disabled={!canConfirm || isImporting}
-            className="px-5 py-2 bg-[var(--accent)] text-[var(--accent-contrast)] font-bold disabled:opacity-45 cursor-pointer text-xs font-mono uppercase tracking-wider inline-flex items-center gap-1.5"
-          >
-            {isImporting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            <span>Xác nhận nhập</span>
-          </button>
-        </div>
-      </div>
-    </div>
+    </AtelierModal>
   );
 };

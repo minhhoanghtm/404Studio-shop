@@ -157,4 +157,20 @@ describe('AdminProductsPage Data Loading & Display Suite', () => {
     });
     expect(mockGetCatalogProducts).toHaveBeenCalledTimes(1);
   });
+
+  it('does not render Excel import/export actions on AdminProductsPage', async () => {
+    mockGetAdminProducts.mockResolvedValue({ data: { products: [] } });
+    render(
+      <MemoryRouter initialEntries={['/admin/products']}>
+        <AdminProductsPage />
+      </MemoryRouter>
+    );
+
+    await screen.findByRole('link', { name: /Thêm Sản Phẩm Mới/i });
+    expect(screen.queryByRole('button', { name: /Tải Mẫu Nhập Tồn Kho/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tải Mẫu Sản Phẩm/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Xuất Excel/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Nhập Excel/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Nhập tồn kho/i })).not.toBeInTheDocument();
+  });
 });

@@ -32,6 +32,8 @@ export interface AdminAiMessage {
     | 'report_summary'
     | 'insights_list';
   cardData?: any;
+  chartCardType?: 'chart_line' | 'chart_bar' | null;
+  chartData?: any;
   actionProposal?: {
     actionId: string;
     actionType: string;
@@ -43,6 +45,12 @@ export interface AdminAiMessage {
     expiresAt: string;
     status: 'pending' | 'confirmed' | 'cancelled' | 'expired';
   };
+  providerUsed?: string;
+  providerModel?: string;
+  latencyMs?: number;
+  fallbackUsed?: boolean;
+  isError?: boolean;
+  retryPrompt?: string;
   createdAt?: string;
 }
 
@@ -180,19 +188,27 @@ export const adminAiApi = {
     const query = new URLSearchParams({ period, ...(range || {}) });
     return api.get<ApiResponse<{ summary: any; trend: any; inventory: any; lowStock: any; customers: any; topProducts: any; slowProducts: any; campaignPerformance: any }>>(`/admin/ai/analytics?${query}`);
   },
-  chat: (payload: { message: string; conversationId?: string; mode?: string; provider?: string; context?: any; attachments?: string[] }) =>
+  chat: (
+    payload: { message: string; conversationId?: string; mode?: string; provider?: string; context?: any; attachments?: string[] },
+    options?: { signal?: AbortSignal }
+  ) =>
     api.post<ApiResponse<{
       conversationId: string;
       title: string;
       mode: string;
       providerUsed?: string;
+      providerModel?: string;
+      latencyMs?: number;
+      fallbackUsed?: boolean;
       imageProviderUsed?: string;
       message: string;
       cardType: string;
       cardData: any;
+      chartCardType?: 'chart_line' | 'chart_bar' | null;
+      chartData?: any;
       actionProposal: any;
       toolCalls: any[];
-    }>>('/admin/ai/chat', payload, { timeoutMs: 120_000 }),
+    }>>('/admin/ai/chat', payload, { timeoutMs: 120_000, signal: options?.signal }),
 
   confirmAction: (payload: { actionId: string; confirmationToken: string; payload: any; actionType: string }) =>
     api.post<ApiResponse<{

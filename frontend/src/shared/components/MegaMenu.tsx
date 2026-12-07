@@ -112,7 +112,7 @@ export const MegaMenu: React.FC<MegaMenuProps> = ({ isOpen, onClose }) => {
                 onClick={onClose}
                 className="text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors block"
               >
-                <div className="font-medium">The Sculptural Wardrobe</div>
+                <div className="font-medium">Tủ Đồ Điêu Khắc (Sculptural Wardrobe)</div>
                 <div className="text-[11px] text-[var(--text-muted)]">Corset kiến trúc & nếp ly sâu</div>
               </Link>
             </li>
@@ -122,7 +122,7 @@ export const MegaMenu: React.FC<MegaMenuProps> = ({ isOpen, onClose }) => {
                 onClick={onClose}
                 className="text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors block"
               >
-                <div className="font-medium">Chroma & Liquid Silk</div>
+                <div className="font-medium">Sắc Màu & Lụa Lỏng</div>
                 <div className="text-[11px] text-[var(--text-muted)]">Lụa tơ tằm 30-momme cắt xéo</div>
               </Link>
             </li>
@@ -132,7 +132,7 @@ export const MegaMenu: React.FC<MegaMenuProps> = ({ isOpen, onClose }) => {
                 onClick={onClose}
                 className="text-[var(--accent)] hover:underline transition-colors font-medium flex items-center gap-2 pt-2"
               >
-                <span>Tất cả lưu trữ Runway</span>
+                <span>Tất cả lưu trữ Sàn diễn</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </li>

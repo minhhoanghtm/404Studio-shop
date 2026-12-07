@@ -44,10 +44,10 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
   >
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-4">
       <div>
-        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--accent)] block">
+        <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)] block">
           03 · PHƯƠNG THỨC THANH TOÁN
         </span>
-        <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text-primary)] mt-1">
+        <h2 className="font-sans text-xl sm:text-2xl font-semibold text-[var(--text-heading)] mt-1">
           {vi.checkout.step3}
         </h2>
       </div>

@@ -244,6 +244,12 @@ export function useBehaviorTracking() {
     trackRecommendationClick: (productId: string, section: string, position: number) =>
       sendBehaviorEvent('recommendation_click', { productId, meta: { section, position } }),
 
+    trackProductCompared: (productIds: string[]) =>
+      sendBehaviorEvent('product_compared', { productId: productIds[0], meta: { productIds } }),
+
+    trackTimeSpent: (productId: string, durationSec: number) =>
+      sendBehaviorEvent('time_spent', { productId, meta: { durationSec } }),
+
     getSignals: getLocalBehaviorSignals,
     clearSignals: clearLocalBehaviorSignals,
   };

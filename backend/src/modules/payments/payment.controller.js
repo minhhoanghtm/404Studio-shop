@@ -190,13 +190,14 @@ class PaymentController {
           {
             _id: orderId,
             payment_status: { $ne: "paid" },
+            status: { $nin: ["cancelled", "confirmed", "shipping", "delivered"] },
           },
           {
             $set: {
               payment_status: "failed",
             },
           },
-          { new: true }
+          { returnDocument: "after" }
         );
 
         if (!updatedOrder) {
@@ -407,13 +408,14 @@ class PaymentController {
           {
             _id: orderid,
             payment_status: { $ne: "paid" },
+            status: { $nin: ["cancelled", "confirmed", "shipping", "delivered"] },
           },
           {
             $set: {
               payment_status: "failed",
             },
           },
-          { new: true }
+          { returnDocument: "after" }
         );
 
         if (!updatedOrder) {

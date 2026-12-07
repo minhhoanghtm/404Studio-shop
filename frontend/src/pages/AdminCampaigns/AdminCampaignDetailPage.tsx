@@ -25,8 +25,9 @@ import { campaignsApi, productsApi } from '@/shared/api';
 import { Campaign, CampaignProductItem, CampaignStats } from '@/shared/campaigns';
 import { PopupPreviewModal } from './components/PopupPreviewModal';
 import { useToastStore } from '@/shared/stores/useToastStore';
-import { useModal, ModalPortal } from '@/shared/context/ModalContext';
 import { AdminActionGroup, EditActionButton, DeleteActionButton } from '@/shared/components/AdminActionButton';
+import { AtelierButton, AtelierInput, AtelierModal, AtelierSelect, ConfirmDialog } from '@/shared/components/AtelierPrimitives';
+import { translateCampaignScope, translateCampaignStatus } from '@/shared/utils/formatters';
 
 export const AdminCampaignDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -56,18 +57,6 @@ export const AdminCampaignDetailPage: React.FC = () => {
   const [editSalePrice, setEditSalePrice] = useState<number>(0);
   const [editQuota, setEditQuota] = useState<number>(0);
   const [updatingProduct, setUpdatingProduct] = useState(false);
-
-  const { overlayZIndex: addProdOverlayZ, contentZIndex: addProdContentZ } = useModal({
-    id: 'admin-campaign-add-product-modal',
-    isOpen: isAddProductModalOpen,
-    onClose: () => setIsAddProductModalOpen(false),
-  });
-
-  const { overlayZIndex: editProdOverlayZ, contentZIndex: editProdContentZ } = useModal({
-    id: 'admin-campaign-edit-product-modal',
-    isOpen: Boolean(editingProduct),
-    onClose: () => setEditingProduct(null),
-  });
 
   const fetchCampaignDetail = useCallback(async () => {
     if (!id) return;
@@ -153,16 +142,26 @@ export const AdminCampaignDetailPage: React.FC = () => {
     }
   };
 
-  const handleRemoveProduct = async (productId: string) => {
-    if (!id) return;
-    if (!window.confirm('Bạn có chắc muốn gỡ sản phẩm này khỏi chiến dịch?')) return;
+  const [confirmRemoveProductId, setConfirmRemoveProductId] = useState<string | null>(null);
+  const [removingProduct, setRemovingProduct] = useState(false);
 
+  const handleRemoveProduct = (productId: string) => {
+    if (!id) return;
+    setConfirmRemoveProductId(productId);
+  };
+
+  const executeRemoveProduct = async () => {
+    if (!id || !confirmRemoveProductId) return;
+    setRemovingProduct(true);
     try {
-      await campaignsApi.removeCampaignProduct(id, productId);
+      await campaignsApi.removeCampaignProduct(id, confirmRemoveProductId);
       addToast('Đã gỡ sản phẩm khỏi chiến dịch.', 'success');
+      setConfirmRemoveProductId(null);
       fetchCampaignDetail();
     } catch (err: any) {
       addToast(err?.response?.data?.message || 'Lỗi khi gỡ sản phẩm.', 'error');
+    } finally {
+      setRemovingProduct(false);
     }
   };
 
@@ -353,7 +352,7 @@ export const AdminCampaignDetailPage: React.FC = () => {
               </div>
               <div>
                 <span className="text-white/50 block font-mono text-[10px] uppercase">Trạng Thái Hệ Thống</span>
-                <span className="text-emerald-400 font-mono uppercase">{campaign.status}</span>
+                <span className="text-emerald-400 font-mono uppercase">{translateCampaignStatus(campaign.status)}</span>
               </div>
               <div>
                 <span className="text-white/50 block font-mono text-[10px] uppercase">Quy Tắc Giảm Giá</span>
@@ -361,7 +360,7 @@ export const AdminCampaignDetailPage: React.FC = () => {
                   {campaign.discountRule
                     ? `${campaign.discountRule.discountValue}${
                         campaign.discountRule.discountType === 'percentage' ? '%' : '₫'
-                      } (Phạm vi: ${campaign.discountRule.scope})`
+                      } (Phạm vi: ${translateCampaignScope(campaign.discountRule.scope)})`
                     : 'Theo từng sản phẩm'}
                 </span>
               </div>
@@ -560,213 +559,168 @@ export const AdminCampaignDetailPage: React.FC = () => {
       </div>
 
       {/* Add Product Modal */}
-      {isAddProductModalOpen && (
-        <ModalPortal>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Thêm Sản Phẩm Vào Chiến Dịch"
-            className="fixed inset-0 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto"
-            style={{ zIndex: addProdOverlayZ }}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setIsAddProductModalOpen(false);
-            }}
-          >
-            <div
-              className="bg-[var(--surface)] border border-[var(--border)] rounded-sm p-6 w-full max-w-lg shadow-2xl space-y-5 text-xs text-[var(--text)] max-h-[calc(100dvh-32px)] overflow-y-auto admin-content-scrollbar"
-              style={{ zIndex: addProdContentZ }}
-            >
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
-                <div className="flex items-center gap-2">
-                  <Tag className="w-4 h-4 text-[var(--accent)]" />
-                  <h3 className="font-display text-base font-semibold uppercase tracking-wider text-[var(--text)]">
-                    Thêm Sản Phẩm Vào Chiến Dịch
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsAddProductModalOpen(false)}
-                  className="p-1 text-[var(--text-muted)] hover:text-[var(--text)] transition-colors rounded-sm"
-                  aria-label="Đóng"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {addProductError && (
-                <div className="p-3 bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs rounded-sm">
-                  {addProductError}
-                </div>
-              )}
-
-              <form onSubmit={handleAddProductSubmit} className="space-y-4 text-xs">
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-[var(--text)] mb-1">
-                    Chọn Sản Phẩm Từ Danh Mục
-                  </label>
-                  <select
-                    value={selectedProductId}
-                    onChange={(e) => handleProductSelectChange(e.target.value)}
-                    className="w-full px-3 py-2 bg-[var(--bg-alt)] border border-[var(--border)] rounded-sm text-xs text-[var(--text)] focus:border-[var(--accent)] outline-none transition-colors"
-                  >
-                    {availableProducts.map((p) => {
-                      const price = p.new_price ?? p.price ?? 0;
-                      return (
-                        <option key={p._id} value={p._id}>
-                          {p.name} - Giá gốc: {price.toLocaleString('vi-VN')}₫
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-mono uppercase tracking-wider text-[var(--text)] mb-1">
-                      Giá Khuyến Mãi (Sale Price VNĐ) <span className="text-[var(--accent)]">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      min="1000"
-                      value={salePrice}
-                      onChange={(e) => setSalePrice(Number(e.target.value) || 0)}
-                      className="w-full px-3 py-2 bg-[var(--bg-alt)] border border-[var(--border)] rounded-sm text-xs text-[var(--text)] font-mono placeholder-[var(--text-muted)] focus:border-[var(--accent)] outline-none transition-colors"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-mono uppercase tracking-wider text-[var(--text)] mb-1">
-                      Tổng Suất Bán (Quota) <span className="text-[var(--accent)]">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      min="1"
-                      value={quota}
-                      onChange={(e) => setQuota(parseInt(e.target.value, 10) || 1)}
-                      className="w-full px-3 py-2 bg-[var(--bg-alt)] border border-[var(--border)] rounded-sm text-xs text-[var(--text)] font-mono placeholder-[var(--text-muted)] focus:border-[var(--accent)] outline-none transition-colors"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-[var(--text)] mb-1">
-                    Giới Hạn Mua Mỗi Khách Hàng (Tùy chọn)
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={perUserLimit}
-                    onChange={(e) => setPerUserLimit(parseInt(e.target.value, 10) || 1)}
-                    className="w-full px-3 py-2 bg-[var(--bg-alt)] border border-[var(--border)] rounded-sm text-xs text-[var(--text)] font-mono placeholder-[var(--text-muted)] focus:border-[var(--accent)] outline-none transition-colors"
-                  />
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border)]">
-                  <button
-                    type="button"
-                    onClick={() => setIsAddProductModalOpen(false)}
-                    className="px-4 py-2 border border-[var(--border)] hover:border-[var(--accent)] bg-[var(--bg-card)] text-[var(--text)] hover:text-[var(--accent)] rounded-lg text-xs font-mono uppercase tracking-wider transition-all shadow-xs hover:shadow-sm cursor-pointer"
-                  >
-                    Hủy Bỏ
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={addingProduct}
-                    className="px-5 py-2 bg-[var(--accent)] text-[var(--accent-contrast)] border border-[var(--accent)] font-bold rounded-lg text-xs font-mono uppercase tracking-wider hover:brightness-105 shadow-md hover:shadow-lg transition-all disabled:opacity-50 cursor-pointer"
-                  >
-                    {addingProduct ? 'Đang thêm...' : 'Xác Nhận Thêm'}
-                  </button>
-                </div>
-              </form>
-            </div>
+      <AtelierModal
+        id="campaign-add-product-modal"
+        isOpen={isAddProductModalOpen}
+        onClose={() => setIsAddProductModalOpen(false)}
+        size="md"
+        mobileVariant="sheet"
+        title="Thêm Sản Phẩm Vào Chiến Dịch"
+        preventClose={addingProduct}
+        closeOnBackdrop={!addingProduct}
+        headerIcon={
+          <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-fresh)]/60 flex items-center justify-center text-[var(--text-heading)]">
+            <Tag className="w-5 h-5" />
           </div>
-        </ModalPortal>
-      )}
+        }
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <AtelierButton
+              variant="outline"
+              size="md"
+              onClick={() => setIsAddProductModalOpen(false)}
+              disabled={addingProduct}
+            >
+              Hủy Bỏ
+            </AtelierButton>
+            <AtelierButton
+              type="submit"
+              form="campaign-add-product-form"
+              variant="primary"
+              size="md"
+              loading={addingProduct}
+              loadingText="Đang thêm..."
+            >
+              Xác Nhận Thêm
+            </AtelierButton>
+          </div>
+        }
+      >
+        <div className="space-y-4 text-xs">
+          {addProductError && (
+            <div role="alert" className="p-3 bg-[var(--status-error)]/10 border border-[var(--status-error)]/30 text-[var(--status-error)] rounded-xl">
+              {addProductError}
+            </div>
+          )}
+
+          <form id="campaign-add-product-form" onSubmit={handleAddProductSubmit} className="space-y-4">
+            <AtelierSelect
+              label="Chọn Sản Phẩm Từ Danh Mục"
+              value={selectedProductId}
+              onChange={(e) => handleProductSelectChange(e.target.value)}
+            >
+              {availableProducts.map((p) => {
+                const price = p.new_price ?? p.price ?? 0;
+                return (
+                  <option key={p._id} value={p._id}>
+                    {p.name} - Giá gốc: {price.toLocaleString('vi-VN')}₫
+                  </option>
+                );
+              })}
+            </AtelierSelect>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <AtelierInput
+                type="number"
+                label="Giá Khuyến Mãi (VNĐ)"
+                required
+                min={1000}
+                value={salePrice}
+                onChange={(e) => setSalePrice(Number(e.target.value) || 0)}
+                className="font-mono"
+              />
+              <AtelierInput
+                type="number"
+                label="Tổng Suất Bán (Quota)"
+                required
+                min={1}
+                value={quota}
+                onChange={(e) => setQuota(parseInt(e.target.value, 10) || 1)}
+                className="font-mono"
+              />
+            </div>
+
+            <AtelierInput
+              type="number"
+              label="Giới Hạn Mua Mỗi Khách Hàng (Tùy chọn)"
+              min={1}
+              value={perUserLimit}
+              onChange={(e) => setPerUserLimit(parseInt(e.target.value, 10) || 1)}
+              className="font-mono"
+            />
+          </form>
+        </div>
+      </AtelierModal>
 
       {/* Edit Product Modal */}
-      {editingProduct && (
-        <ModalPortal>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Sửa Mức Giá & Quota Sản Phẩm"
-            className="fixed inset-0 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto"
-            style={{ zIndex: editProdOverlayZ }}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setEditingProduct(null);
-            }}
-          >
-            <div
-              className="bg-[var(--surface)] border border-[var(--border)] rounded-sm p-6 w-full max-w-md shadow-2xl space-y-5 text-xs text-[var(--text)] max-h-[calc(100dvh-32px)] overflow-y-auto admin-content-scrollbar"
-              style={{ zIndex: editProdContentZ }}
-            >
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
-                <div className="flex items-center gap-2">
-                  <Edit3 className="w-4 h-4 text-[var(--accent)]" />
-                  <h3 className="font-display text-base font-semibold uppercase tracking-wider text-[var(--text)]">
-                    Sửa Mức Giá & Quota Sản Phẩm
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setEditingProduct(null)}
-                  className="p-1 text-[var(--text-muted)] hover:text-[var(--text)] transition-colors rounded-sm"
-                  aria-label="Đóng"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <form onSubmit={handleUpdateProductSubmit} className="space-y-4 text-xs">
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-[var(--text)] mb-1">
-                    Giá Khuyến Mãi (VNĐ)
-                  </label>
-                  <input
-                    type="number"
-                    min="1000"
-                    value={editSalePrice}
-                    onChange={(e) => setEditSalePrice(Number(e.target.value) || 0)}
-                    className="w-full px-3 py-2 bg-[var(--bg-alt)] border border-[var(--border)] rounded-sm text-xs text-[var(--text)] font-mono placeholder-[var(--text-muted)] focus:border-[var(--accent)] outline-none transition-colors"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-[var(--text)] mb-1">
-                    Tổng Suất Bán (Quota)
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={editQuota}
-                    onChange={(e) => setEditQuota(parseInt(e.target.value, 10) || 1)}
-                    className="w-full px-3 py-2 bg-[var(--bg-alt)] border border-[var(--border)] rounded-sm text-xs text-[var(--text)] font-mono placeholder-[var(--text-muted)] focus:border-[var(--accent)] outline-none transition-colors"
-                  />
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border)]">
-                  <button
-                    type="button"
-                    onClick={() => setEditingProduct(null)}
-                    className="px-4 py-2 border border-[var(--border)] text-[var(--text)] rounded-sm text-xs font-mono uppercase tracking-wider hover:bg-[var(--bg-alt)] transition-colors"
-                  >
-                    Hủy Bỏ
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={updatingProduct}
-                    className="px-5 py-2 bg-[var(--accent)] text-[var(--accent-contrast)] font-semibold rounded-sm text-xs font-mono uppercase tracking-wider hover:bg-[var(--accent)]/90 shadow-sm transition-colors disabled:opacity-50"
-                  >
-                    {updatingProduct ? 'Đang cập nhật...' : 'Lưu Thay Đổi'}
-                  </button>
-                </div>
-              </form>
-            </div>
+      <AtelierModal
+        id="campaign-edit-product-modal"
+        isOpen={Boolean(editingProduct)}
+        onClose={() => setEditingProduct(null)}
+        size="sm"
+        title="Sửa Mức Giá & Quota Sản Phẩm"
+        preventClose={updatingProduct}
+        closeOnBackdrop={!updatingProduct}
+        headerIcon={
+          <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-fresh)]/60 flex items-center justify-center text-[var(--text-heading)]">
+            <Edit3 className="w-5 h-5" />
           </div>
-        </ModalPortal>
-      )}
+        }
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <AtelierButton
+              variant="outline"
+              size="md"
+              onClick={() => setEditingProduct(null)}
+              disabled={updatingProduct}
+            >
+              Hủy Bỏ
+            </AtelierButton>
+            <AtelierButton
+              type="submit"
+              form="campaign-edit-product-form"
+              variant="primary"
+              size="md"
+              loading={updatingProduct}
+              loadingText="Đang cập nhật..."
+            >
+              Lưu Thay Đổi
+            </AtelierButton>
+          </div>
+        }
+      >
+        <form id="campaign-edit-product-form" onSubmit={handleUpdateProductSubmit} className="space-y-4 text-xs">
+          <AtelierInput
+            type="number"
+            label="Giá Khuyến Mãi (VNĐ)"
+            min={1000}
+            value={editSalePrice}
+            onChange={(e) => setEditSalePrice(Number(e.target.value) || 0)}
+            className="font-mono"
+          />
+          <AtelierInput
+            type="number"
+            label="Tổng Suất Bán (Quota)"
+            min={1}
+            value={editQuota}
+            onChange={(e) => setEditQuota(parseInt(e.target.value, 10) || 1)}
+            className="font-mono"
+          />
+        </form>
+      </AtelierModal>
+
+      <ConfirmDialog
+        id="confirm-remove-campaign-product"
+        isOpen={Boolean(confirmRemoveProductId)}
+        onClose={() => setConfirmRemoveProductId(null)}
+        onConfirm={executeRemoveProduct}
+        title="Xác Nhận Gỡ Sản Phẩm"
+        description="Bạn có chắc chắn muốn gỡ sản phẩm này khỏi chiến dịch khuyến mãi?"
+        confirmText="Gỡ Sản Phẩm"
+        cancelText="Hủy Bỏ"
+        variant="danger"
+        isLoading={removingProduct}
+      />
 
       {/* Live Preview Modal */}
       {banner && (

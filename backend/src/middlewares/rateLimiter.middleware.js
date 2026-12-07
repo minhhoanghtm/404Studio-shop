@@ -181,3 +181,10 @@ export const createAiChatDailyQuota = ({
 
 /** Redis-backed daily quota. Kept enabled in tests so the quota is testable. */
 export const aiChatDailyQuota = createAiChatDailyQuota();
+
+/** /products/:id/complete-the-look — 60 req / 1 min per IP */
+export const completeTheLookLimiter = createLimiter(
+  60 * 1000,
+  60,
+  "Quá nhiều yêu cầu gợi ý phối đồ. Vui lòng thử lại sau ít phút."
+);

@@ -40,7 +40,7 @@ export const BlockInspectorPanel: React.FC<BlockInspectorPanelProps> = ({
 
     setIsUploading(true);
     try {
-      const res = await uploadApi.uploadImage(file);
+      const res = await uploadApi.uploadImage(file, { type: 'banner' });
       if (res?.data?.url) {
         onUpdateBlock(selectedBlock.id, {
           content: {
@@ -520,7 +520,7 @@ export const BlockInspectorPanel: React.FC<BlockInspectorPanelProps> = ({
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-white/40 text-[10px] mb-1">Font Family</label>
+                  <label className="block text-white/40 text-[10px] mb-1">Phông Chữ</label>
                   <select
                     value={styles.fontFamily || 'sans'}
                     onChange={(e) => updateStyles({ fontFamily: e.target.value as any })}

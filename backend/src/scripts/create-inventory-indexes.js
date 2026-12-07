@@ -6,6 +6,7 @@ import Supplier from "../modules/inventory/supplier.model.js";
 import StockReceipt from "../modules/inventory/stockReceipt.model.js";
 import StockReceiptItem from "../modules/inventory/stockReceiptItem.model.js";
 import StockMovement from "../modules/inventory/stockMovement.model.js";
+import StockMovementRetry from "../modules/inventory/stockMovementRetry.model.js";
 
 async function main() {
   const { uri } = getMongoConnectionConfig(process.env, { required: true });
@@ -21,6 +22,7 @@ async function main() {
     StockReceipt.createIndexes(),
     StockReceiptItem.createIndexes(),
     StockMovement.createIndexes(),
+    StockMovementRetry.createIndexes(),
   ]);
 
   const summary = await Promise.all([

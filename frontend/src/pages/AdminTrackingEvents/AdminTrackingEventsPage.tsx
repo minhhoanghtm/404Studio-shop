@@ -244,7 +244,7 @@ export const AdminTrackingEventsPage: React.FC = () => {
                 Tra Cứu Dòng Thời Gian Hành Trình Phiên (Session Journey Inspector)
               </h3>
             </div>
-            <span className="text-[11px] font-mono text-platinum-dark">Realtime Inspector</span>
+            <span className="text-[11px] font-mono text-platinum-dark">Kiểm tra thời gian thực</span>
           </div>
 
           <form onSubmit={handleLookupSession} className="flex gap-3 max-w-xl">

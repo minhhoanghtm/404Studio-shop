@@ -41,6 +41,8 @@ export async function sendToSpringAi(payload, { userId, role }) {
       body: JSON.stringify({
         content: payload.content,
         conversationId: payload.conversationId || null,
+        currentProductId: payload.currentProductId || payload.metadata?.currentProductId || null,
+        currentProductSlug: payload.currentProductSlug || payload.metadata?.currentProductSlug || null,
         metadata: payload.metadata || {},
         confirmAction: payload.confirmAction,
         cancelAction: payload.cancelAction,

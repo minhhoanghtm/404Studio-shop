@@ -723,14 +723,26 @@ class InventoryReservationService {
         }
       }
 
-      const existingReservedKeys = await redis.keys(`${KEY_PREFIX_STOCK_RESERVED}*`);
+      // Use non-blocking SCAN instead of blocking KEYS *
+      const scanKeysByPrefix = async (prefix) => {
+        const matched = [];
+        let cursor = "0";
+        do {
+          const [nextCursor, keys] = await redis.scan(cursor, "MATCH", `${prefix}*`, "COUNT", 100);
+          cursor = nextCursor;
+          if (Array.isArray(keys) && keys.length > 0) matched.push(...keys);
+        } while (cursor !== "0");
+        return matched;
+      };
+
+      const existingReservedKeys = await scanKeysByPrefix(KEY_PREFIX_STOCK_RESERVED);
       for (const key of existingReservedKeys) {
         const sku = key.slice(KEY_PREFIX_STOCK_RESERVED.length);
         if (!skuTotals.has(sku)) {
           await redis.del(key);
         }
       }
-      const existingResSets = await redis.keys(`${KEY_PREFIX_STOCK_RESERVATIONS}*`);
+      const existingResSets = await scanKeysByPrefix(KEY_PREFIX_STOCK_RESERVATIONS);
       for (const key of existingResSets) {
         const sku = key.slice(KEY_PREFIX_STOCK_RESERVATIONS.length);
         if (!skuTotals.has(sku)) {

@@ -298,35 +298,37 @@ export const useCartStore = create<CartState>((set, get) => ({
     if (current.length === 0) return;
 
     try {
-      const validItems: CartItem[] = [];
       let hasChanges = false;
+      const settled = await Promise.all(
+        current.map(async (item): Promise<CartItem | null> => {
+          if (!item.productId || !OBJECT_ID_REGEX.test(item.productId)) {
+            hasChanges = true;
+            return null;
+          }
 
-      for (const item of current) {
-        if (!item.productId || !OBJECT_ID_REGEX.test(item.productId)) {
-          hasChanges = true;
-          continue;
-        }
-
-        try {
-          const res = await productsApi.getProductDetail(item.productId);
-          const productData = res?.data || (res as any);
-          if (res?.success !== false && productData && productData._id) {
-            const syncedPrice = Number(productData.price || productData.new_price || item.price);
-            validItems.push({
-              ...item,
-              price: syncedPrice,
-            });
-            if (syncedPrice !== item.price) {
-              hasChanges = true;
+          try {
+            const res = await productsApi.getProductDetail(item.productId);
+            const productData = res?.data || (res as any);
+            if (res?.success !== false && productData && productData._id) {
+              const syncedPrice = Number(productData.price || productData.new_price || item.price);
+              if (syncedPrice !== item.price) {
+                hasChanges = true;
+              }
+              return {
+                ...item,
+                price: syncedPrice,
+              };
             }
-          } else {
             // Sản phẩm không tồn tại hoặc đã ngừng kinh doanh
             hasChanges = true;
+            return null;
+          } catch {
+            hasChanges = true;
+            return null;
           }
-        } catch {
-          hasChanges = true;
-        }
-      }
+        })
+      );
+      const validItems = settled.filter((entry): entry is CartItem => entry !== null);
 
       if (customerScope() !== scope || revision !== cartReadRevision) return;
       if (hasChanges || validItems.length !== current.length) {

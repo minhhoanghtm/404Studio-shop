@@ -54,6 +54,7 @@ import {
   Undo2,
   HelpCircle,
 } from 'lucide-react';
+import { AtelierButton, AtelierModal, ConfirmDialog } from '@/shared/components/AtelierPrimitives';
 
 export const AdminLoyaltySettingsPage: React.FC = () => {
   const { profiles, refetch } = useAdminLoyalty();
@@ -63,6 +64,8 @@ export const AdminLoyaltySettingsPage: React.FC = () => {
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<'tiers' | 'adjust' | 'rules' | 'audit'>('tiers');
+  const [confirmResetTiersOpen, setConfirmResetTiersOpen] = useState(false);
+  const [pendingUndoLog, setPendingUndoLog] = useState<LoyaltyAuditLog | null>(null);
 
   // --- STATE FOR TAB 1: SỬA ĐIỂM NÂNG HẠNG (TIERS) ---
   const [editableTiers, setEditableTiers] = useState<TierDefinition[]>(() => getActiveMembershipTiers());
@@ -130,20 +133,23 @@ export const AdminLoyaltySettingsPage: React.FC = () => {
   };
 
   const handleResetTiersToDefault = () => {
-    if (window.confirm('Bạn có chắc chắn muốn khôi phục ngưỡng điểm 12 cấp bậc về cấu hình mặc định ban đầu của Maison?')) {
-      resetCustomMembershipTiers();
-      setEditableTiers(MEMBERSHIP_TIERS);
-      addLoyaltyAuditLog({
-        adminName: currentAdminName,
-        adminEmail: currentAdminEmail,
-        actionType: 'UPDATE_TIERS',
-        reason: 'Khôi phục cấu hình ngưỡng điểm 12 cấp hạng về mặc định',
-      });
-      setTiersSavedSuccess(true);
-      setTierValidationError(null);
-      setTimeout(() => setTiersSavedSuccess(false), 4000);
-      refetch();
-    }
+    setConfirmResetTiersOpen(true);
+  };
+
+  const executeResetTiersToDefault = () => {
+    resetCustomMembershipTiers();
+    setEditableTiers(MEMBERSHIP_TIERS);
+    addLoyaltyAuditLog({
+      adminName: currentAdminName,
+      adminEmail: currentAdminEmail,
+      actionType: 'UPDATE_TIERS',
+      reason: 'Khôi phục cấu hình ngưỡng điểm 12 cấp hạng về mặc định',
+    });
+    setTiersSavedSuccess(true);
+    setTierValidationError(null);
+    setConfirmResetTiersOpen(false);
+    setTimeout(() => setTiersSavedSuccess(false), 4000);
+    refetch();
   };
 
   // --- STATE FOR TAB 2: THU HỒI & ĐIỀU CHỈNH ĐIỂM (ADJUST / REVOKE) ---
@@ -348,45 +354,48 @@ export const AdminLoyaltySettingsPage: React.FC = () => {
 
   const handleUndoAdjustment = (log: LoyaltyAuditLog) => {
     if (!log.targetCustomerId || typeof log.pointsDelta !== 'number') return;
-    if (window.confirm(`Bạn có chắc chắn muốn hoàn tác thao tác của mã "${log.id}" đối với khách hàng ${log.targetCustomerName}?`)) {
-      // Find and remove from manual adjustments if present
-      const adjustments = getManualAdjustments();
-      const match = adjustments.find(
-        (a) => a.customerId === log.targetCustomerId && a.pointsDelta === log.pointsDelta
-      );
-      if (match) {
-        removeManualAdjustment(match.id);
-      } else {
-        // Reverse by adding inverse delta
-        const reverseTx: PointTransaction = {
-          id: `TX-LP-UNDO-${Date.now().toString(36).toUpperCase()}`,
-          customerId: log.targetCustomerId,
-          orderCode: 'HOÀN TÁC ĐIỀU CHỈNH',
-          eventType: log.pointsDelta < 0 ? 'ADMIN_ADJUSTMENT' : 'REFUND_REVERSAL',
-          pointsDelta: -log.pointsDelta,
-          previousBalance: log.newBalance || 0,
-          newBalance: log.previousBalance || 0,
-          createdAt: new Date().toISOString(),
-          reason: `Hoàn tác thao tác điều chỉnh [${log.id}] của ${log.adminName}`,
-          idempotencyKey: `undo-${log.id}-${Date.now()}`,
-          ruleVersion: 'v1.0',
-        };
-        saveManualAdjustment(reverseTx);
-      }
+    setPendingUndoLog(log);
+  };
 
-      addLoyaltyAuditLog({
-        adminName: currentAdminName,
-        adminEmail: currentAdminEmail,
-        actionType: log.pointsDelta < 0 ? 'GRANT_POINTS' : 'REVOKE_POINTS',
-        targetCustomerId: log.targetCustomerId,
-        targetCustomerName: log.targetCustomerName,
+  const executeUndoAdjustment = () => {
+    const log = pendingUndoLog;
+    if (!log || !log.targetCustomerId || typeof log.pointsDelta !== 'number') return;
+    const adjustments = getManualAdjustments();
+    const match = adjustments.find(
+      (a) => a.customerId === log.targetCustomerId && a.pointsDelta === log.pointsDelta
+    );
+    if (match) {
+      removeManualAdjustment(match.id);
+    } else {
+      const reverseTx: PointTransaction = {
+        id: `TX-LP-UNDO-${Date.now().toString(36).toUpperCase()}`,
+        customerId: log.targetCustomerId,
+        orderCode: 'HOÀN TÁC ĐIỀU CHỈNH',
+        eventType: log.pointsDelta < 0 ? 'ADMIN_ADJUSTMENT' : 'REFUND_REVERSAL',
         pointsDelta: -log.pointsDelta,
-        reason: `Hoàn tác thao tác quản trị ${log.id} (${log.reason})`,
-      });
-
-      refreshAuditLogs();
-      refetch();
+        previousBalance: log.newBalance || 0,
+        newBalance: log.previousBalance || 0,
+        createdAt: new Date().toISOString(),
+        reason: `Hoàn tác thao tác điều chỉnh [${log.id}] của ${log.adminName}`,
+        idempotencyKey: `undo-${log.id}-${Date.now()}`,
+        ruleVersion: 'v1.0',
+      };
+      saveManualAdjustment(reverseTx);
     }
+
+    addLoyaltyAuditLog({
+      adminName: currentAdminName,
+      adminEmail: currentAdminEmail,
+      actionType: log.pointsDelta < 0 ? 'GRANT_POINTS' : 'REVOKE_POINTS',
+      targetCustomerId: log.targetCustomerId,
+      targetCustomerName: log.targetCustomerName,
+      pointsDelta: -log.pointsDelta,
+      reason: `Hoàn tác thao tác quản trị ${log.id} (${log.reason})`,
+    });
+
+    setPendingUndoLog(null);
+    refreshAuditLogs();
+    refetch();
   };
 
   const filteredAuditLogs = useMemo(() => {
@@ -1047,92 +1056,81 @@ export const AdminLoyaltySettingsPage: React.FC = () => {
             </div>
 
             {/* Confirmation Dialog / Modal */}
-            {isConfirmingAdjustment && selectedProfile && (
-              <div
-                className="fixed inset-0 z-50 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto"
-                role="dialog"
-                aria-modal="true"
-                aria-label={adjustmentAction === 'REVOKE' ? 'Xác Nhận Thu Hồi Điểm' : 'Xác Nhận Điều Chỉnh Điểm'}
-              >
-                <div className="bg-[var(--surface)] border border-[var(--border)] rounded-sm max-w-md w-full p-6 space-y-4 shadow-2xl text-[var(--text)]">
-                  <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
-                    <div className="flex items-center gap-2">
-                      {adjustmentAction === 'REVOKE' ? (
-                        <MinusCircle className="w-5 h-5 text-red-500" />
-                      ) : (
-                        <PlusCircle className="w-5 h-5 text-emerald-500" />
-                      )}
-                      <h3 className="font-sans text-base font-semibold text-[var(--text)] uppercase tracking-wider">
-                        Xác Nhận {adjustmentAction === 'REVOKE' ? 'Thu Hồi Điểm' : 'Điều Chỉnh Điểm'}
-                      </h3>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsConfirmingAdjustment(false)}
-                      className="p-1 text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
-                      aria-label="Đóng"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
+            <AtelierModal
+              id="admin-loyalty-adjustment-confirm-modal"
+              isOpen={Boolean(isConfirmingAdjustment && selectedProfile)}
+              onClose={() => setIsConfirmingAdjustment(false)}
+              role="alertdialog"
+              size="sm"
+              title={`Xác Nhận ${adjustmentAction === 'REVOKE' ? 'Thu Hồi Điểm' : 'Điều Chỉnh Điểm'}`}
+              headerIcon={
+                adjustmentAction === 'REVOKE' ? (
+                  <div className="w-10 h-10 rounded-xl bg-[var(--status-error)]/10 border border-[var(--status-error)]/25 text-[var(--status-error)] flex items-center justify-center">
+                    <MinusCircle className="w-5 h-5" />
                   </div>
-
-                  <div className="space-y-3 text-xs text-[var(--text-secondary)]">
-                    <p>
-                      Bạn có chắc chắn muốn thực hiện thao tác sau đối với thành viên{' '}
-                      <strong className="text-[var(--text)]">{selectedProfile.customerName}</strong>:
-                    </p>
-
-                    <div className="p-3.5 rounded-sm bg-[var(--bg-alt)] border border-[var(--border)] space-y-2 font-mono">
-                      <div className="flex justify-between">
-                        <span className="text-[var(--text-muted)]">Loại thao tác:</span>
-                        <span className="font-bold text-[var(--text)]">
-                          {adjustmentAction === 'REVOKE' ? 'Thu Hồi Điểm' : adjustmentAction === 'GRANT' ? 'Cộng Điểm Thưởng' : 'Đặt Lại Số Dư'}
-                        </span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-[var(--text-muted)]">Biến động:</span>
-                        <span className={`font-bold ${adjustmentAction === 'REVOKE' ? 'text-red-500' : 'text-emerald-500'}`}>
-                          {adjustmentAction === 'REVOKE' ? `-${pointsDeltaNumber}` : `+${pointsDeltaNumber}`} điểm
-                        </span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-[var(--text-muted)]">Số dư mới:</span>
-                        <span className="font-bold text-[var(--accent)]">{projectedBalance} điểm ({projectedTier.nameVi})</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-[var(--text-muted)]">Lý do:</span>
-                        <span className="text-right max-w-[200px] truncate text-[var(--text-secondary)] font-sans">
-                          {customReason.trim() || reasonCategory}
-                        </span>
-                      </div>
-                    </div>
-
-                    <p className="text-[11px] text-[var(--text-muted)]">
-                      Thao tác này sẽ được ghi nhận vào Sổ cái giao dịch điểm và Nhật ký kiểm toán quản trị (Audit Trail).
-                    </p>
+                ) : (
+                  <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-fresh)]/60 text-[var(--status-success)] flex items-center justify-center">
+                    <PlusCircle className="w-5 h-5" />
                   </div>
-
-                  <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[var(--border)]">
-                    <button
-                      type="button"
-                      onClick={() => setIsConfirmingAdjustment(false)}
-                      className="px-4 py-2 rounded-sm text-xs font-mono uppercase tracking-wider border border-[var(--border)] hover:bg-[var(--bg-alt)] text-[var(--text)] transition-colors"
-                    >
-                      Hủy Bỏ
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleExecuteAdjustment}
-                      className={`px-5 py-2 rounded-sm text-xs font-mono uppercase tracking-wider font-semibold text-white transition-all shadow-sm ${
-                        adjustmentAction === 'REVOKE' ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'
-                      }`}
-                    >
-                      Xác Nhận Thực Hiện
-                    </button>
-                  </div>
+                )
+              }
+              footer={
+                <div className="flex items-center justify-end gap-2.5">
+                  <AtelierButton
+                    variant="outline"
+                    size="md"
+                    onClick={() => setIsConfirmingAdjustment(false)}
+                  >
+                    Hủy Bỏ
+                  </AtelierButton>
+                  <AtelierButton
+                    variant={adjustmentAction === 'REVOKE' ? 'destructive' : 'primary'}
+                    size="md"
+                    onClick={handleExecuteAdjustment}
+                  >
+                    Xác Nhận Thực Hiện
+                  </AtelierButton>
                 </div>
-              </div>
-            )}
+              }
+            >
+              {selectedProfile && (
+                <div className="space-y-3 text-xs text-[var(--text-secondary)]">
+                  <p>
+                    Bạn có chắc chắn muốn thực hiện thao tác sau đối với thành viên{' '}
+                    <strong className="text-[var(--text-heading)]">{selectedProfile.customerName}</strong>:
+                  </p>
+
+                  <div className="p-3.5 rounded-xl bg-[var(--bg-alt)] border border-[var(--border)] space-y-2 font-mono">
+                    <div className="flex justify-between">
+                      <span className="text-[var(--text-muted)]">Loại thao tác:</span>
+                      <span className="font-bold text-[var(--text-heading)]">
+                        {adjustmentAction === 'REVOKE' ? 'Thu Hồi Điểm' : adjustmentAction === 'GRANT' ? 'Cộng Điểm Thưởng' : 'Đặt Lại Số Dư'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[var(--text-muted)]">Biến động:</span>
+                      <span className={`font-bold ${adjustmentAction === 'REVOKE' ? 'text-[var(--status-error)]' : 'text-[var(--status-success)]'}`}>
+                        {adjustmentAction === 'REVOKE' ? `-${pointsDeltaNumber}` : `+${pointsDeltaNumber}`} điểm
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[var(--text-muted)]">Số dư mới:</span>
+                      <span className="font-bold text-[var(--accent)]">{projectedBalance} điểm ({projectedTier.nameVi})</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[var(--text-muted)]">Lý do:</span>
+                      <span className="text-right max-w-[200px] truncate text-[var(--text-secondary)] font-sans">
+                        {customReason.trim() || reasonCategory}
+                      </span>
+                    </div>
+                  </div>
+
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Thao tác này sẽ được ghi nhận vào Sổ cái giao dịch điểm và Nhật ký kiểm toán quản trị (Audit Trail).
+                  </p>
+                </div>
+              )}
+            </AtelierModal>
           </div>
         )}
 
@@ -1454,6 +1452,36 @@ export const AdminLoyaltySettingsPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        id="confirm-reset-loyalty-tiers"
+        isOpen={confirmResetTiersOpen}
+        onClose={() => setConfirmResetTiersOpen(false)}
+        onConfirm={executeResetTiersToDefault}
+        title="Khôi Phục Ngưỡng Cấp Bậc Mặc Định"
+        description="Bạn có chắc chắn muốn khôi phục ngưỡng điểm 12 cấp bậc về cấu hình mặc định ban đầu của Maison?"
+        confirmText="Khôi Phục Mặc Định"
+        cancelText="Hủy Bỏ"
+        variant="warning"
+      />
+
+      <ConfirmDialog
+        id="confirm-undo-loyalty-adjustment"
+        isOpen={Boolean(pendingUndoLog)}
+        onClose={() => setPendingUndoLog(null)}
+        onConfirm={executeUndoAdjustment}
+        title="Xác Nhận Hoàn Tác Điều Chỉnh"
+        description={
+          <>
+            Bạn có chắc chắn muốn hoàn tác thao tác của mã{' '}
+            <strong className="font-mono text-[var(--text-heading)]">"{pendingUndoLog?.id}"</strong> đối với khách hàng{' '}
+            <strong className="text-[var(--text-heading)]">{pendingUndoLog?.targetCustomerName}</strong>?
+          </>
+        }
+        confirmText="Xác Nhận Hoàn Tác"
+        cancelText="Hủy Bỏ"
+        variant="danger"
+      />
     </AdminLayout>
   );
 };

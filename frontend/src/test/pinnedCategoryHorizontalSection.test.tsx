@@ -1,54 +1,94 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { HORIZONTAL_CATEGORIES, PinnedCategoryHorizontalSection } from '@/pages/Home/components/PinnedCategoryHorizontalSection';
+import { PinnedCategoryHorizontalSection } from '@/pages/Home/components/PinnedCategoryHorizontalSection';
+import { categoriesApi } from '@/shared/api';
+
+const mockCurtainNavigate = vi.fn();
 
 vi.mock('@/shared/motion', () => ({
   MaskHeading: ({ as: Tag = 'h2', lines, ...props }: any) => <Tag {...props}>{lines.join(' ')}</Tag>,
+  useCurtainNavigate: () => mockCurtainNavigate,
+}));
+
+vi.mock('@/shared/api', () => ({
+  categoriesApi: {
+    getCategories: vi.fn(async () => ({
+      data: [
+        { _id: 'c1', name: 'Áo', slug: 'ao', image: '/uploads/ao.webp' },
+        { _id: 'c2', name: 'Quần', slug: 'quan', image: '/uploads/quan.webp' },
+        { _id: 'c3', name: 'Đầm & Váy', slug: 'dam-vay', image: '/uploads/dam-vay.webp' },
+        { _id: 'c4', name: 'Giày dép', slug: 'giay-dep', image: '/uploads/giay-dep.webp' },
+        { _id: 'c5', name: 'Túi', slug: 'tui', image: '/uploads/tui.webp' },
+      ],
+    })),
+  },
 }));
 
 vi.mock('gsap', () => ({
   gsap: {
-    registerPlugin: vi.fn(),
-    matchMedia: () => ({ add: vi.fn(), revert: vi.fn() }),
+    set: vi.fn(),
+    to: vi.fn(),
+    fromTo: vi.fn(),
+    killTweensOf: vi.fn(),
   },
 }));
 
-vi.mock('gsap/ScrollTrigger', () => ({
-  ScrollTrigger: { sort: vi.fn(), refresh: vi.fn() },
-}));
-
-describe('PinnedCategoryHorizontalSection', () => {
-  it('preserves all six category labels and links plus the all-products card', () => {
+describe('PinnedCategoryHorizontalSection (Category Showcase)', () => {
+  it('renders categories from API with 03 / 05 active by default and updates on prev/next', async () => {
     render(
       <MemoryRouter>
         <PinnedCategoryHorizontalSection />
       </MemoryRouter>
     );
 
-    expect(HORIZONTAL_CATEGORIES).toHaveLength(6);
-    for (const category of HORIZONTAL_CATEGORIES) {
-      const link = screen.getByTestId(`category-card-${category.id}`);
-      expect(link).toHaveAttribute('href', category.href);
-      expect(link).toHaveTextContent(category.label);
-      expect(link).toHaveTextContent(category.num);
-    }
+    await waitFor(() => {
+      expect(screen.getByTestId('category-active-counter')).toHaveTextContent('03 / 05');
+    });
+
+    expect(screen.getByTestId('category-card-dam-vay')).toHaveAttribute('href', '/products?category=dam-vay');
+    expect(screen.getByTestId('category-card-giay-dep')).toHaveAttribute('href', '/products?category=giay-dep');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Danh mục tiếp theo' }));
+    expect(screen.getByTestId('category-active-counter')).toHaveTextContent('04 / 05');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Danh mục trước' }));
+    expect(screen.getByTestId('category-active-counter')).toHaveTextContent('03 / 05');
+
     expect(screen.getByTestId('category-card-view-all')).toHaveAttribute('href', '/products');
-    expect(screen.getByTestId('category-active-counter')).toHaveTextContent('01 / 06');
   });
 
-  it('uses fixed image dimensions and only eagerly loads the first category image', () => {
+  it('uses fixed image dimensions and lazy loads outer category images', async () => {
     render(
       <MemoryRouter>
         <PinnedCategoryHorizontalSection />
       </MemoryRouter>
     );
 
-    const images = screen.getAllByRole('img');
-    expect(images).toHaveLength(6);
-    expect(images[0]).toHaveAttribute('width', '840');
-    expect(images[0]).toHaveAttribute('height', '1120');
-    expect(images[0]).toHaveAttribute('loading', 'eager');
-    images.slice(1).forEach((image) => expect(image).toHaveAttribute('loading', 'lazy'));
+    await waitFor(() => {
+      expect(screen.getByTestId('category-card-ao')).toBeInTheDocument();
+    });
+
+    const slugs = ['ao', 'quan', 'dam-vay', 'giay-dep', 'tui'];
+    const imgs = slugs.map((slug) => screen.getByTestId(`category-card-${slug}`).querySelector('img')!);
+    expect(imgs).toHaveLength(5);
+    expect(imgs[0]).toHaveAttribute('loading', 'lazy');
+    expect(imgs[1]).toHaveAttribute('loading', 'eager');
+    expect(imgs[2]).toHaveAttribute('loading', 'eager');
+    expect(imgs[3]).toHaveAttribute('loading', 'eager');
+    expect(imgs[4]).toHaveAttribute('loading', 'lazy');
+  });
+
+  it('shows empty state when no categories exist in DB', async () => {
+    vi.mocked(categoriesApi.getCategories).mockResolvedValueOnce({ data: [] } as any);
+    render(
+      <MemoryRouter>
+        <PinnedCategoryHorizontalSection />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Chưa có danh mục.')).toBeInTheDocument();
+    });
   });
 });

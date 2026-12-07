@@ -127,7 +127,8 @@ const saveVariants = async (product, variants, session) => {
         } else {
           sku = await nextAvailableVariantSku(buildVariantSku(product, colorName, sizeName), reservedSkus);
         }
-        sizes.push({ size: sizeName, stock, sku });
+        const costPrice = Number(s?.costPrice ?? 0);
+        sizes.push({ size: sizeName, stock, costPrice: Number.isFinite(costPrice) && costPrice >= 0 ? costPrice : 0, sku });
       }
       const totalStock = sizes.reduce((sum, s) => sum + s.stock, 0);
       const imgs = Array.isArray(variant?.images) && variant.images.length > 0
@@ -221,13 +222,48 @@ const saveVariants = async (product, variants, session) => {
 
 const buildProductCode = (id) => `AV-${id.toString().toUpperCase()}`;
 
+/**
+ * Deterministic hash over search/embedding-relevant fields only.
+ * Changing non-semantic fields (weight, canonicalUrl, returnPolicy, is_featured, costPrice)
+ * will NOT trigger redundant vector re-embedding.
+ */
+export const computeProductSemanticHash = (product = {}, variants = []) => {
+  const semanticPayload = {
+    name: product.name || "",
+    brand: product.brand || "",
+    gender: product.gender || "",
+    category_id: String(product.category_id || ""),
+    style: product.style || "",
+    style_tags: Array.isArray(product.style_tags) ? [...product.style_tags].sort() : [],
+    occasion: Array.isArray(product.occasion) ? [...product.occasion].sort() : [],
+    season: Array.isArray(product.season) ? [...product.season].sort() : [],
+    tags: Array.isArray(product.tags) ? [...product.tags].sort() : [],
+    searchKeywords: Array.isArray(product.searchKeywords) ? [...product.searchKeywords].sort() : [],
+    shortDescription: product.shortDescription || "",
+    description: product.description || "",
+    highlights: Array.isArray(product.highlights) ? product.highlights : [],
+    craftDetails: Array.isArray(product.craftDetails) ? product.craftDetails : [],
+    material: product.material || "",
+    composition: product.composition || "",
+    fitDescription: product.fitDescription || "",
+    customSizeChart: product.customSizeChart || null,
+    variantTokens: (Array.isArray(variants) ? variants : []).map((v) => ({
+      color: v?.colorName || v?.color || "",
+      sizes: Array.isArray(v?.sizes) ? v.sizes.map((s) => s?.size).filter(Boolean).sort() : [v?.size || ""],
+    })),
+  };
+  return crypto.createHash("sha256").update(JSON.stringify(semanticPayload)).digest("hex");
+};
+
 export const createAdminFormProduct = async (payload) => {
   const { product, variants, finalStock } = normalizePayload(payload);
   const productId = new mongoose.Types.ObjectId();
+  const vectorContentHash = computeProductSemanticHash(product, variants);
   let suffix = 1;
 
   for (let attempt = 0; attempt < MAX_CREATE_ATTEMPTS; attempt += 1) {
-    const candidate = await nextAvailableSlug(product.name, suffix);
+    const slugSource = product.slug && product.slug.trim() ? product.slug.trim() : product.name;
+    const candidate = await nextAvailableSlug(slugSource, suffix);
     try {
       const created = await Product.create({
           ...product,
@@ -236,6 +272,10 @@ export const createAdminFormProduct = async (payload) => {
           slug: candidate.candidate,
           name_no_accents: toNoAccent(product.name),
           stock: finalStock,
+          aiMetadata: {
+            ...(product.aiMetadata || {}),
+            vectorContentHash,
+          },
       });
       try {
         await saveVariants(created, variants);
@@ -258,11 +298,25 @@ export const updateAdminFormProduct = async (id, payload) => {
   const { product, variants, finalStock } = normalizePayload(payload);
   const updated = await Product.findById(id);
   if (!updated) throw new AppError("Sản phẩm không tồn tại", 404);
+
+  const existingVariants = Array.isArray(variants)
+    ? variants
+    : await ProductVariant.find({ product_id: updated._id }).select("color colorName size sizes").lean();
+  const prevHash = updated.aiMetadata?.vectorContentHash || computeProductSemanticHash(updated, existingVariants);
+
+  const { slug: _ignoredSlug, ...safeProductFields } = product;
+  const nextHash = computeProductSemanticHash({ ...updated.toObject(), ...safeProductFields }, existingVariants);
+
   Object.assign(updated, {
-    ...product,
+    ...safeProductFields,
     code: product.code || updated.code || buildProductCode(updated._id),
     name_no_accents: toNoAccent(product.name),
     stock: finalStock,
+    aiMetadata: {
+      ...(updated.aiMetadata?.toObject ? updated.aiMetadata.toObject() : updated.aiMetadata || {}),
+      ...(product.aiMetadata || {}),
+      vectorContentHash: nextHash,
+    },
   });
   // Deliberately do not assign slug: product links are stable after creation.
   await updated.save();
@@ -271,6 +325,10 @@ export const updateAdminFormProduct = async (id, payload) => {
     await saveVariants(updated, variants);
   }
   await recomputeProductAggregates(updated._id);
-  triggerProductVectorSync(updated._id).catch(() => {});
+
+  // Only re-embed when semantic/search content actually changed
+  if (prevHash !== nextHash) {
+    triggerProductVectorSync(updated._id).catch(() => {});
+  }
   return updated;
 };

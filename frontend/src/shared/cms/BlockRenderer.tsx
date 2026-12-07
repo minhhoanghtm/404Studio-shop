@@ -379,7 +379,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
                       <div className="overflow-hidden rounded-lg border border-white/10 bg-black/40">
                         <img
                           src={safeUrl || 'https://via.placeholder.com/800x450'}
-                          alt={content.alt || 'Atelier Image'}
+                          alt={content.alt || 'Hình ảnh Atelier'}
                           className="w-full h-auto object-cover max-h-[600px]"
                           loading="lazy"
                         />
@@ -427,7 +427,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
                     <div className="overflow-hidden rounded-lg border border-white/10 aspect-video bg-black/60">
                       <iframe
                         src={safeEmbed}
-                        title={content.title || 'Atelier Video'}
+                        title={content.title || 'Video Atelier'}
                         className="w-full h-full border-0"
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                         allowFullScreen
@@ -491,7 +491,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
                         <div className="overflow-hidden rounded-lg border border-white/10 bg-black/40 aspect-[4/3]">
                           <img
                             src={safeImg || 'https://via.placeholder.com/600x450'}
-                            alt={content.title || 'Image Text'}
+                            alt={content.title || 'Hình ảnh & Nội dung'}
                             className="w-full h-full object-cover"
                             loading="lazy"
                           />
@@ -600,7 +600,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
                       <div className="w-full md:w-1/3 aspect-[3/4] rounded-lg overflow-hidden border border-white/10">
                         <img
                           src={sanitizeUrl(content.imageUrl)}
-                          alt={content.productTitle || 'Featured Product'}
+                          alt={content.productTitle || 'Sản phẩm nổi bật'}
                           className="w-full h-full object-cover"
                         />
                       </div>

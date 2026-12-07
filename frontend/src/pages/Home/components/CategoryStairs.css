@@ -1,98 +1,111 @@
-.av-stairs {
+/* Atelier Vérité — Light Sage Luxury Category Showcase Carousel */
+
+.av-cat-showcase {
   position: relative;
   isolation: isolate;
-  padding: 2.5rem 6vw;
   overflow: clip;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
 }
 
-body[data-category-stairs-at-launcher] button[aria-label="Mở Trợ lý Stylist AI"] {
-  visibility: hidden;
-}
-
-.av-stairs-copy {
-  display: grid;
-  gap: 1rem;
+.av-cat-stage {
   position: relative;
-  z-index: 2;
+  width: 100%;
+  outline: none;
 }
 
-.av-stairs-mask,
-.av-stairs-line {
-  display: none;
-}
-
-.av-stairs .av-stair-card {
-  display: block;
+.av-cat-card {
   position: relative;
-  width: min(56vw, 17rem);
-  height: auto;
   aspect-ratio: 3 / 4;
-  margin: -16px 0 0;
+  border-radius: 1rem;
+  overflow: hidden;
+  border: 1px solid rgba(83, 107, 91, 0.18);
+  background-color: var(--bg-alt);
+  box-shadow: 0 10px 26px -14px rgba(52, 72, 59, 0.14);
+  transition:
+    border-color 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.av-stairs .av-stair-card:first-of-type { margin-top: 1.25rem; }
-.av-stairs .av-stair-card:nth-of-type(even) { margin-left: auto; }
+.av-cat-card.is-active {
+  border-color: rgba(196, 164, 106, 0.72);
+  box-shadow:
+    0 22px 46px -18px rgba(52, 72, 59, 0.24),
+    0 0 0 1px rgba(196, 164, 106, 0.28);
+}
 
-@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
-  .av-stairs {
-    --card-width: clamp(190px, min(20vw, 34svh), 320px);
-    --step-x: calc(var(--card-width) + 2.5vw);
-    --step-y: 9vh;
-    height: clamp(500px, 72svh, 660px);
-    padding: 0;
-  }
+.av-cat-card:hover {
+  border-color: rgba(168, 191, 169, 0.85);
+  box-shadow: 0 24px 48px -18px rgba(52, 72, 59, 0.26);
+}
 
-  .av-stairs-copy {
-    position: absolute;
-    left: 6vw;
-    top: 49%;
-    transform: translateY(-50%);
-    width: 25vw;
-    background: #faf8f3;
-    box-shadow: 0 0 30px 18px #faf8f3;
-  }
+.av-cat-card-media {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  pointer-events: none;
+}
 
-  .av-stairs-mask { display: block; overflow: hidden; }
+.av-cat-card:hover .av-cat-card-media {
+  transform: scale(1.06);
+}
 
-  .av-stairs-track {
-    position: absolute;
-    left: 35vw;
-    top: calc(50% - var(--card-width) * 2 / 3);
-    will-change: transform;
-  }
+.av-cat-card-arrow {
+  transition:
+    background-color 280ms ease,
+    color 280ms ease,
+    border-color 280ms ease,
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
 
-  .av-stairs-line {
-    display: block;
-    position: absolute;
-    top: 0;
-    left: calc(var(--card-width) / 2);
-    width: 1px;
-    height: 1px;
-    overflow: visible;
-    pointer-events: none;
-  }
+.av-cat-card:hover .av-cat-card-arrow {
+  background-color: #34483b;
+  border-color: #34483b;
+  color: #faf8f3;
+}
 
-  .av-stairs .av-stair-card {
-    position: absolute;
-    left: calc(var(--step) * var(--step-x));
-    top: calc(var(--step) * var(--step-y));
-    width: var(--card-width);
-    margin: 0;
-  }
+.av-cat-card:hover .av-cat-card-arrow-icon {
+  transform: translate(2px, -2px);
+}
 
-  .av-stairs .av-stair-view-all {
-    position: absolute;
-    left: calc(var(--step) * var(--step-x));
-    top: calc((var(--step) - 1) * var(--step-y));
-    height: calc(var(--card-width) * 4 / 3);
+.av-cat-card-arrow-icon {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 768px) {
+  .av-cat-track-desktop {
+    position: relative;
+    height: clamp(390px, 50vw, 490px);
     display: flex;
     align-items: center;
-    margin: 0;
+    justify-content: center;
+    touch-action: pan-y;
+  }
+
+  .av-cat-card-desktop {
+    position: absolute;
+    width: clamp(190px, 20vw, 276px);
+    left: 50%;
+    top: 50%;
+    margin-left: calc(clamp(190px, 20vw, 276px) / -2);
+    margin-top: calc(clamp(190px, 20vw, 276px) * 2 / -3);
   }
 }
 
-.av-stair-view-all {
-  margin-top: 1.75rem;
-  display: flex;
-  justify-content: center;
+@media (prefers-reduced-motion: reduce) {
+  .av-cat-card,
+  .av-cat-card-media,
+  .av-cat-card-arrow,
+  .av-cat-card-arrow-icon {
+    transition: none !important;
+  }
+  .av-cat-card:hover .av-cat-card-media {
+    transform: none !important;
+  }
 }

@@ -94,6 +94,15 @@ export default defineConfig(({ mode, command }) => {
               if (norm.includes('/socket.io-client/') || norm.includes('/engine.io-client/')) {
                 return 'vendor-socket';
               }
+              if (norm.includes('/three/') || norm.includes('/@designcodeio/threeui/')) {
+                return 'vendor-three';
+              }
+              if (norm.includes('/gsap/')) {
+                return 'vendor-gsap';
+              }
+              if (norm.includes('/exceljs/')) {
+                return 'vendor-excel';
+              }
             }
           },
         },
@@ -167,6 +176,7 @@ export default defineConfig(({ mode, command }) => {
     test: {
       globals: true,
       environment: 'jsdom',
+      pool: 'vmThreads',
       setupFiles: './src/test/setup.ts',
       include: ['src/test/**/*.{test,spec}.{ts,tsx}'],
       exclude: ['e2e/**', 'node_modules/**'],

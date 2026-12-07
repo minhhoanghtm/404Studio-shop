@@ -73,7 +73,12 @@ export const usePaginatedProducts = () => {
 
   return {
     selectedCategory,
-    handleSelectCategory: (category: string) => { setSelectedCategory(category); setSelectedSubCategoryState(null); updateUrl({ category: category === 'all' ? null : category, subcategory: null }); },
+    handleSelectCategory: (category: string) => {
+      setSelectedCategory(category);
+      setSelectedSubCategoryState(null);
+      setSearchQueryState('');
+      updateUrl({ category: category === 'all' ? null : category, subcategory: null, q: null });
+    },
     selectedSubCategory,
     setSelectedSubCategory: (value: string | null) => { setSelectedSubCategoryState(value); updateUrl({ subcategory: value }); },
     searchQuery,

@@ -23,7 +23,6 @@ describe('Admin & Staff RBAC Page Permission Suite', () => {
     it('grants full access to all admin routes without restriction', () => {
       const allRoutes = [
         '/admin',
-        '/admin/ai-assistant',
         '/admin/roles',
         '/admin/settings',
         '/admin/policies',
@@ -66,7 +65,6 @@ describe('Admin & Staff RBAC Page Permission Suite', () => {
     it('allows access to daily operational admin pages', () => {
       const allowedRoutes = [
         '/admin',
-        '/admin/ai-assistant',
         '/admin/products',
         '/admin/products/prod_abc/edit',
         '/admin/categories',
@@ -125,7 +123,6 @@ describe('Admin & Staff RBAC Page Permission Suite', () => {
   describe('Navigation Menu Link Filtering Logic', () => {
     const allNavLinks = [
       { label: 'Thống Kê Doanh Thu', to: '/admin', end: true, permission: PERMISSIONS.DASHBOARD_VIEW, roles: ['admin', 'manager', 'staff'] },
-      { label: 'Admin AI Copilot ✨', to: '/admin/ai-assistant', permission: PERMISSIONS.DASHBOARD_VIEW, roles: ['admin', 'manager', 'staff'] },
       { label: 'Phân Quyền & Vai Trò', to: '/admin/roles', permission: PERMISSIONS.ROLE_MANAGE, roles: ['admin'] },
       { label: 'Thiết Kế Trang & Layouts', to: '/admin/page-builder', permission: PERMISSIONS.CONTENT_MANAGE, roles: ['admin', 'manager'] },
       { label: 'Chính Sách Doanh Nghiệp', to: '/admin/policies', permission: PERMISSIONS.ROLE_MANAGE, roles: ['admin'] },
@@ -141,14 +138,14 @@ describe('Admin & Staff RBAC Page Permission Suite', () => {
       { label: 'Cấu Hình Hệ Thống', to: '/admin/settings', permission: PERMISSIONS.ROLE_MANAGE, roles: ['admin'] },
     ];
 
-    it('renders all 15 navigation links for Admin role', () => {
+    it('renders all 14 navigation links for Admin role', () => {
       const user = { role: 'admin' };
       const links = allNavLinks.filter((link) => {
         if (user.role === 'admin') return true;
         if (link.roles && !link.roles.includes(user.role)) return false;
         return true;
       });
-      expect(links.length).toBe(15);
+      expect(links.length).toBe(14);
     });
 
     it('filters out sensitive management links for Staff role, leaving only operational items', () => {
@@ -162,7 +159,6 @@ describe('Admin & Staff RBAC Page Permission Suite', () => {
 
       const visiblePaths = links.map((l) => l.to);
       expect(visiblePaths).toContain('/admin');
-      expect(visiblePaths).toContain('/admin/ai-assistant');
       expect(visiblePaths).toContain('/admin/products');
       expect(visiblePaths).toContain('/admin/categories');
       expect(visiblePaths).toContain('/admin/orders');
@@ -178,7 +174,7 @@ describe('Admin & Staff RBAC Page Permission Suite', () => {
       expect(visiblePaths).not.toContain('/admin/policies');
       expect(visiblePaths).not.toContain('/admin/tracking');
       expect(visiblePaths).not.toContain('/admin/page-builder');
-      expect(links.length).toBe(10);
+      expect(links.length).toBe(9);
     });
   });
 });

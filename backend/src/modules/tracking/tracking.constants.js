@@ -41,6 +41,8 @@ export const EVENT_TYPES = {
   PRODUCT_UNFAVORITE: "product_unfavorite",
   WISHLIST_REMOVED: "wishlist_removed", // alias
   BUY_NOW_CLICKED: "buy_now_clicked",
+  PRODUCT_COMPARED: "product_compared",
+  TIME_SPENT: "time_spent",
 
   // Search Interaction
   SEARCH_PERFORMED: "search_performed",
@@ -186,6 +188,8 @@ export const EVENT_WEIGHTS = {
   [EVENT_TYPES.VIEW_PRODUCT]: 1,
   [EVENT_TYPES.PRODUCT_CLICK]: 0.8,
   [EVENT_TYPES.PRODUCT_VARIANT_SELECT]: 0.7,
+  [EVENT_TYPES.PRODUCT_COMPARED]: 1.5,
+  [EVENT_TYPES.TIME_SPENT]: 0.4,
   [EVENT_TYPES.SEARCH_PERFORMED]: 1,
   [EVENT_TYPES.SEARCH]: 1,
   [EVENT_TYPES.SEARCH_RESULT_CLICK]: 1,

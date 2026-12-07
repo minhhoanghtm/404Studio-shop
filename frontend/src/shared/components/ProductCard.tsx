@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart } from 'lucide-react';
+import { Heart, Scale } from 'lucide-react';
 import { Product } from '../types';
 import { useWishlistStore } from '../stores/useWishlistStore';
 import { useCartStore } from '../stores/useCartStore';
 import { useToastStore } from '../stores/useToastStore';
+import { useCompareStore } from '../stores/useCompareStore';
 import { getAccessToken } from '../api/client';
 import { formatCurrency } from '../utils/formatters';
 import { useBehaviorTracking } from '../tracking/useBehaviorTracking';
@@ -86,7 +87,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   fallbackImage = DEFAULT_FALLBACK_IMAGE,
   className = '',
   scrollIndex,
-  enableScrollImages = true,
+  enableScrollImages = false,
   salePriceTag,
 }) => {
   const instanceId = useId();
@@ -430,6 +431,26 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
     }, 1800);
   };
 
+  const isCompared = useCompareStore((s) => s.items.some((it) => it.id === product.id));
+  const toggleCompare = useCompareStore((s) => s.toggleProduct);
+
+  const handleCompareToggle = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const res = toggleCompare({
+      id: product.id,
+      slug: product.slug,
+      name: product.name,
+      price: product.price,
+      image: product.featuredImage,
+    });
+    if (res === 'limit') {
+      useToastStore.getState().addToast('Chỉ hỗ trợ so sánh tối đa 3 sản phẩm cùng lúc.', 'info');
+    } else if (res === 'added') {
+      useToastStore.getState().addToast(`Đã chọn "${product.name}" để nhờ AI so sánh.`, 'success');
+    }
+  };
+
   const handleWishlistToggle = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -601,7 +622,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
         {/* Top-left Discount / New Badge */}
         {cornerBadge && (
           <span
-            className={`absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-[4px] font-mono text-[10px] font-semibold tracking-wider uppercase pointer-events-none ${
+            className={`absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-[4px] font-sans av-num-tabular text-[10px] font-semibold tracking-wider uppercase pointer-events-none ${
               discountPct > 0
                 ? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
                 : 'bg-[var(--bg-card)]/90 text-[var(--text-primary)]'
@@ -629,6 +650,27 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
           }`}
         >
           <Heart className={`w-3.5 h-3.5 ${isWishlisted ? 'fill-current' : ''}`} />
+        </button>
+
+        {/* Top-right AI Compare Toggle Button */}
+        <button
+          type="button"
+          data-testid="pcard-compare-btn"
+          onClick={handleCompareToggle}
+          aria-pressed={isCompared}
+          title={isCompared ? 'Bỏ khỏi so sánh AI' : 'So sánh bằng AI'}
+          aria-label={
+            isCompared
+              ? `Bỏ ${product.name} khỏi danh sách so sánh`
+              : `Thêm ${product.name} vào danh sách so sánh AI`
+          }
+          className={`absolute top-11 right-2 z-20 w-8 h-8 rounded-full flex items-center justify-center transition-opacity duration-200 ${
+            isCompared
+              ? 'bg-[var(--accent)] text-[var(--accent-contrast)] opacity-100'
+              : 'bg-[var(--bg-card)]/88 text-[var(--text-primary)] opacity-0 group-hover:opacity-100 focus:opacity-100'
+          }`}
+        >
+          <Scale className="w-3.5 h-3.5" />
         </button>
 
         {/* Desktop Hover / Keyboard-Focus Dock (compact <= 18% bottom of image) */}
@@ -662,7 +704,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
                 );
               })}
               {variants.length > 5 && (
-                <span className="text-[10px] font-mono text-white/90 leading-none">
+                <span className="text-[10px] font-sans av-num-tabular text-white/90 leading-none">
                   +{variants.length - 5}
                 </span>
               )}
@@ -703,7 +745,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
                       aria-pressed={activeSize}
                       aria-label={s.inStock ? `Size ${s.size}` : `Size ${s.size}, hết hàng`}
                       onClick={(e) => s.inStock && handleSizeSelect(s.size, e)}
-                      className={`h-6 min-w-[24px] px-1.5 rounded-[3px] font-mono text-[10px] leading-none transition-colors shrink-0 ${
+                      className={`h-6 min-w-[24px] px-1.5 rounded-[3px] font-sans font-medium text-[10px] leading-none transition-colors shrink-0 ${
                         !s.inStock
                           ? 'opacity-40 line-through cursor-not-allowed text-[var(--text-muted)]'
                           : activeSize
@@ -721,7 +763,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
                 type="button"
                 disabled={!selectedQuickSize}
                 onClick={handleQuickAddClick}
-                className={`h-6 px-2 rounded-[3px] font-mono text-[10px] uppercase tracking-wider shrink-0 transition-opacity transition-transform duration-200 ${
+                className={`h-6 px-2 rounded-[3px] font-sans text-[10px] uppercase tracking-wider shrink-0 transition-opacity transition-transform duration-200 ${
                   isQuickAdded
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] font-semibold'
                     : selectedQuickSize
@@ -743,7 +785,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
           to={`/products/${product.slug}`}
           onClick={() => trackProductClick(product.id, product.category, 'product_card')}
           title={product.name}
-          className="block font-sans text-[14px] leading-snug text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors truncate"
+          className="block font-sans text-[14px] font-medium leading-snug text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors truncate"
         >
           {product.name}
         </Link>
@@ -759,7 +801,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
               />
             ))}
             {extraSwatches > 0 && (
-              <span className="text-[10px] font-mono text-[var(--text-muted)] leading-none">
+              <span className="text-[10px] font-sans av-num-tabular text-[var(--text-muted)] leading-none">
                 +{extraSwatches}
               </span>
             )}
@@ -787,9 +829,9 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
           {soldCount > 0 && <span>· Đã bán {formatCompactCount(soldCount)}</span>}
         </p>
 
-        {/* Line 3: Price (prominent current/sale price + small crossed-out original price) */}
+        {/* Line 3: Price (prominent current/sale price + small crossed-out original price in Manrope) */}
         {salePriceTag ?? <div className="flex items-baseline gap-2 min-w-0">
-          <span className="font-mono av-num-tabular text-[14px] font-semibold text-[var(--text-primary)]">
+          <span className="font-sans av-num-tabular text-[14px] font-semibold text-[var(--text-primary)]">
             {product.priceMin !== undefined &&
             product.priceMax !== undefined &&
             product.priceMin < product.priceMax
@@ -797,7 +839,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
               : formatCurrency(product.price)}
           </span>
           {hasDiscount && (
-            <span className="font-mono av-num-tabular text-[12px] text-[var(--text-muted)] line-through">
+            <span className="font-sans av-num-tabular text-[12px] text-[var(--text-muted)] line-through">
               {formatCurrency(product.originalPrice!)}
             </span>
           )}

@@ -14,6 +14,7 @@ export interface ModalRegistration {
   id: string;
   onClose?: () => void;
   priority?: number; // Explicit priority level (e.g. 150 for first-visit cookie banner)
+  getPreventClose?: () => boolean;
 }
 
 interface ModalContextType {
@@ -57,9 +58,11 @@ export const ModalProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (prevElem && typeof prevElem.focus === 'function') {
       setTimeout(() => {
         try {
-          prevElem.focus();
+          if (typeof document !== 'undefined' && document.contains(prevElem)) {
+            prevElem.focus({ preventScroll: true });
+          }
         } catch {}
-      }, 50);
+      }, 30);
     }
     previousActiveElementRef.current.delete(id);
   }, []);
@@ -118,10 +121,13 @@ export const ModalProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && stack.length > 0) {
         const topModal = stack[stack.length - 1];
-        if (topModal && topModal.onClose) {
+        if (topModal) {
           e.preventDefault();
           e.stopPropagation();
-          topModal.onClose();
+          if (topModal.getPreventClose?.()) {
+            return;
+          }
+          topModal.onClose?.();
         }
       }
     };
@@ -130,7 +136,7 @@ export const ModalProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [stack]);
 
-  // Body scroll locking and Lenis coordination
+  // Body scroll locking, background inert protection, and Lenis coordination
   useEffect(() => {
     if (stack.length > 0) {
       const originalOverflow = document.body.style.overflow;
@@ -142,6 +148,16 @@ export const ModalProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         document.body.style.paddingRight = `${scrollbarWidth}px`;
       }
 
+      const appRoot = document.getElementById('root') as (HTMLElement & { inert?: boolean }) | null;
+      const prevAriaHidden = appRoot?.getAttribute('aria-hidden') ?? null;
+      const prevInert = appRoot?.inert ?? false;
+      if (appRoot) {
+        appRoot.setAttribute('aria-hidden', 'true');
+        if ('inert' in appRoot) {
+          appRoot.inert = true;
+        }
+      }
+
       if ((window as any).lenis?.stop) {
         (window as any).lenis.stop();
       }
@@ -149,6 +165,16 @@ export const ModalProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return () => {
         document.body.style.overflow = originalOverflow;
         document.body.style.paddingRight = originalPaddingRight;
+        if (appRoot) {
+          if (prevAriaHidden === null) {
+            appRoot.removeAttribute('aria-hidden');
+          } else {
+            appRoot.setAttribute('aria-hidden', prevAriaHidden);
+          }
+          if ('inert' in appRoot) {
+            appRoot.inert = prevInert;
+          }
+        }
         if ((window as any).lenis?.start) {
           (window as any).lenis.start();
         }
@@ -204,15 +230,19 @@ export function useModal({
   isOpen,
   onClose,
   priority = 0,
+  preventClose = false,
 }: {
   id: string;
   isOpen: boolean;
   onClose?: () => void;
   priority?: number;
+  preventClose?: boolean;
 }) {
   const { registerModal, unregisterModal, getModalZIndex, isTopModal, topModalId } = useModalContext();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const preventCloseRef = useRef(preventClose);
+  preventCloseRef.current = preventClose;
 
   useEffect(() => {
     if (isOpen) {
@@ -220,6 +250,7 @@ export function useModal({
         id,
         onClose: () => onCloseRef.current?.(),
         priority,
+        getPreventClose: () => preventCloseRef.current,
       });
       return () => {
         unregisterModal(id);
@@ -238,6 +269,89 @@ export function useModal({
     isTop,
     topModalId,
   };
+}
+
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'area[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  'iframe',
+  '[tabindex]:not([tabindex="-1"])',
+  '[contenteditable="true"]',
+].join(', ');
+
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter((el) => {
+    if (el.hasAttribute('disabled') || el.getAttribute('aria-hidden') === 'true') {
+      return false;
+    }
+    const style = typeof window !== 'undefined' ? window.getComputedStyle(el) : null;
+    if (style && (style.display === 'none' || style.visibility === 'hidden')) {
+      return false;
+    }
+    return true;
+  });
+}
+
+/**
+ * Reusable accessible Focus Trap hook for dialogs, drawers, and popovers.
+ * Cycles Tab / Shift+Tab within containerRef and focuses the first interactive control on mount.
+ */
+export function useFocusTrap(
+  containerRef: React.RefObject<HTMLElement | null>,
+  isActive: boolean
+) {
+  useEffect(() => {
+    if (!isActive || typeof document === 'undefined') return;
+    const container = containerRef.current;
+    if (!container) return;
+
+    // Move focus into dialog if not already inside
+    if (!container.contains(document.activeElement)) {
+      const focusables = getFocusableElements(container);
+      const target = focusables[0] ?? container;
+      target.focus({ preventScroll: true });
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      const currentContainer = containerRef.current;
+      if (!currentContainer) return;
+
+      const focusables = getFocusableElements(currentContainer);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        currentContainer.focus({ preventScroll: true });
+        return;
+      }
+
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+
+      if (!active || !currentContainer.contains(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
+
+      if (e.shiftKey) {
+        if (active === first || active === currentContainer) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [containerRef, isActive]);
 }
 
 /**

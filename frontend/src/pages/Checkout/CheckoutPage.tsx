@@ -333,7 +333,7 @@ export const CheckoutPage: React.FC = () => {
           </p>
           <Link
             to="/products"
-            className="inline-flex min-h-[44px] items-center justify-center px-6 py-3 bg-[var(--accent)] text-[var(--accent-contrast)] font-mono font-semibold text-xs uppercase tracking-widest"
+            className="inline-flex min-h-[44px] items-center justify-center px-6 py-3 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-mono font-semibold text-xs uppercase tracking-widest transition-colors"
           >
             Quay lại kho lưu trữ
           </Link>

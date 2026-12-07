@@ -33,10 +33,28 @@ const productVariantInputSchema = z.object({
   is_active: z.boolean().optional(),
 });
 
+const customSizeChartSchema = z.object({
+  unit: z.string().trim().max(16).optional().default("cm"),
+  columns: z.array(z.string().trim().min(1).max(60)).max(20).optional().default([]),
+  rows: z.array(z.object({
+    size: z.string().trim().max(24).optional().default(""),
+    heightMin: z.number().min(0).max(300).nullable().optional(),
+    heightMax: z.number().min(0).max(300).nullable().optional(),
+    weightMin: z.number().min(0).max(300).nullable().optional(),
+    weightMax: z.number().min(0).max(300).nullable().optional(),
+    chest: z.string().trim().max(40).optional().default(""),
+    waist: z.string().trim().max(40).optional().default(""),
+    shoulder: z.string().trim().max(40).optional().default(""),
+    length: z.string().trim().max(40).optional().default(""),
+    extra: z.record(z.any()).optional().default({}),
+  })).max(30).optional().default([]),
+}).optional();
+
 const adminFormVariantSchema = productVariantInputSchema.extend({
   sizes: z.array(z.object({
     size: z.string().trim().min(1),
     stock: z.number().int().min(0).max(1_000_000),
+    costPrice: z.number().min(0).optional(),
     sku: z.string().min(3).max(80).optional(),
   })).min(1).optional(),
 }).superRefine((variant, context) => {
@@ -120,12 +138,17 @@ export const updateProductSchema = z.object({
 
 const adminFormBody = z.object({
   name: z.string().min(1),
+  slug: z.string().trim().optional(),
   code: z.string().trim().optional(),
+  brand: z.string().trim().max(120).optional(),
+  gender: z.enum(["Nam", "Nữ", "Unisex", ""]).optional(),
   displayProduct: z.array(z.any()).optional(),
   category_id: zodObjectId,
   sizeChartId: z.union([zodObjectId, z.literal("")]).nullable().optional(),
+  customSizeChart: customSizeChartSchema,
   description: z.string().optional(),
   shortDescription: z.string().optional(),
+  highlights: z.array(z.string()).optional(),
   fitDescription: z.string().optional(),
   material: z.string().optional(),
   composition: z.string().optional(),
@@ -137,6 +160,17 @@ const adminFormBody = z.object({
   tags: z.array(z.string().min(1)).optional(),
   style: z.string().optional(),
   style_tags: z.array(z.string().min(1)).optional(),
+  occasion: z.array(z.string().min(1)).optional(),
+  season: z.array(z.string().min(1)).optional(),
+  searchKeywords: z.array(z.string().min(1)).optional(),
+  seoTitle: z.string().max(160).optional(),
+  seoDescription: z.string().max(320).optional(),
+  seoKeywords: z.array(z.string().min(1)).optional(),
+  canonicalUrl: z.string().trim().max(500).optional(),
+  aiMetadata: z.object({
+    aiSuggestedFields: z.array(z.string()).optional(),
+    lastGeneratedAt: z.union([z.string(), z.date()]).nullable().optional(),
+  }).optional(),
   old_price: z.number().nonnegative(),
   new_price: z.number().nonnegative(),
   stock: z.number().int().nonnegative().optional(),

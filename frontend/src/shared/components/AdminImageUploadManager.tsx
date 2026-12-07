@@ -45,6 +45,8 @@ export const AdminImageUploadManager: React.FC<AdminImageUploadManagerProps> = (
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [uploadStatusText, setUploadStatusText] = useState<string | null>(null);
   const [fileErrors, setFileErrors] = useState<Array<{ name: string; message: string }>>([]);
   const [crop, setCrop] = useState<{ source: string; name: string; width: number; height: number } | null>(null);
   const cropDialog = useRef<HTMLDialogElement>(null);
@@ -125,13 +127,16 @@ export const AdminImageUploadManager: React.FC<AdminImageUploadManagerProps> = (
 
     active.current = true;
     setIsUploading(true);
+    setUploadProgress(0);
+    setUploadStatusText(null);
     setFileErrors([]);
 
     const uploads: ManagedImageItem[] = [];
     const errors: Array<{ name: string; message: string }> = [];
     const existingHashes = items.map((i) => i.hash).filter(Boolean) as string[];
 
-    for (const rawFile of incoming) {
+    for (let idx = 0; idx < incoming.length; idx += 1) {
+      const rawFile = incoming[idx];
       if (!mounted.current) break;
       if (latest.current.items.length + uploads.length >= maxImages) {
         errors.push({ name: rawFile.name, message: `Đã đạt tối đa ${maxImages} ảnh.` });
@@ -145,6 +150,11 @@ export const AdminImageUploadManager: React.FC<AdminImageUploadManagerProps> = (
           type: uploadType,
           existingHashes,
           focalPoint: { x: 50, y: 50 },
+          onProgress: (pct) => {
+            if (!mounted.current) return;
+            const overall = Math.round(((idx + pct / 100) / incoming.length) * 100);
+            setUploadProgress(overall);
+          },
         });
         const payload = (res as any)?.data || res;
         const url = payload?.url;
@@ -293,9 +303,17 @@ export const AdminImageUploadManager: React.FC<AdminImageUploadManagerProps> = (
           )}
           <span className="font-medium">
             {crop ? 'Đang chờ chọn vùng cắt' : isUploading
-              ? 'Đang kiểm tra, nén (<2400px) & tải ảnh lên...'
+              ? `Đang kiểm tra, tối ưu & tải ảnh lên (${uploadProgress}%)...`
               : 'Kéo thả ảnh vào đây hoặc bấm để chọn file'}
           </span>
+          {isUploading && (
+            <div className="w-full max-w-xs h-1.5 bg-white/10 rounded-full overflow-hidden mt-1">
+              <div
+                className="h-full bg-champagne transition-all duration-150"
+                style={{ width: `${Math.max(5, uploadProgress)}%` }}
+              />
+            </div>
+          )}
           <span className="text-[11px] text-white/50">
             JPG, PNG, WEBP, AVIF · Tối đa 8MB/ảnh
             {uploadType === 'product' && ' · Khung 3:4 · Ảnh nhỏ được phóng tự động'}

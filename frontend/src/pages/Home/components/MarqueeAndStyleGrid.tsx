@@ -156,7 +156,7 @@ export const MarqueeAndStyleGrid: React.FC = () => {
               <span className="font-bold">11</span>
               <span className="w-6 h-px bg-[var(--accent)]/50" aria-hidden="true" />
               <span className="font-medium tracking-[0.22em]">
-                PHONG CÁCH &amp; BẢN THỂ · STYLE UNIVERSE
+                PHONG CÁCH &amp; BẢN THỂ THƯƠNG HIỆU
               </span>
             </div>
             <h2
@@ -203,7 +203,7 @@ export const MarqueeAndStyleGrid: React.FC = () => {
             <div className="relative z-10 space-y-3 max-w-lg">
               <span className="inline-flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.24em] text-[#F5E4A8] bg-black/60 px-2.5 py-1 rounded-[2px] border border-white/15 backdrop-blur-sm">
                 <Scissors className="w-3 h-3" />
-                <span>SALON DE SUR-MESURE</span>
+                <span>SALON MAY ĐO RIÊNG</span>
               </span>
               <h3 className="font-serif text-[clamp(1.4rem,3vw,2.25rem)] text-[#FAF8F3] leading-snug">
                 Dịch Vụ May Đo Bespoke Riêng Biệt
@@ -243,7 +243,7 @@ export const MarqueeAndStyleGrid: React.FC = () => {
             <div className="relative z-10 space-y-3 max-w-lg">
               <span className="inline-flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.24em] text-[#F5E4A8] bg-black/60 px-2.5 py-1 rounded-[2px] border border-white/15 backdrop-blur-sm">
                 <Archive className="w-3 h-3" />
-                <span>ARCHIVES EXCLUSIVES</span>
+                <span>LƯU TRỮ ĐỘC BẢN</span>
               </span>
               <h3 className="font-serif text-[clamp(1.4rem,3vw,2.25rem)] text-[#FAF8F3] leading-snug">
                 Kho Văn Khố Di Sản Độc Bản
@@ -270,10 +270,10 @@ export const MarqueeAndStyleGrid: React.FC = () => {
         <div id="style-archetypes-grid" className="mb-12 sm:mb-16">
           <div className="flex items-center justify-between pb-3 mb-6 border-b border-[var(--border)]">
             <span className="text-[11px] font-mono uppercase tracking-[0.2em] text-[var(--accent)] font-semibold">
-              BỐN TRỤ CỘT THẨM MỸ · FOUR STYLE PILLARS
+              BỐN TRỤ CỘT THẨM MỸ ĐƯƠNG ĐẠI
             </span>
             <span className="text-[10px] font-mono text-[var(--text-muted)]">
-              CURATED FW26
+              TUYỂN CHỌN THU / ĐÔNG 2026
             </span>
           </div>
 

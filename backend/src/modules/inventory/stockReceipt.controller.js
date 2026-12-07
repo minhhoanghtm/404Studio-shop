@@ -1,6 +1,26 @@
 import { successResponse } from "../../common/responses/index.js";
 import * as stockReceiptService from "./stockReceipt.service.js";
 
+import {
+  getActiveMongoUri,
+  isRemoteAtlasUri,
+  isStockReceiptsFeatureEnabled,
+  LOW_STOCK_THRESHOLD,
+} from "./inventory.constants.js";
+
+export const getInventoryConfigController = async (_req, res) => {
+  return successResponse(
+    res,
+    {
+      enabled: isStockReceiptsFeatureEnabled(),
+      remoteDatabase: isRemoteAtlasUri(getActiveMongoUri()),
+      allowRemoteWrites: process.env.ALLOW_REMOTE_INVENTORY_WRITES === "true",
+      lowStockThreshold: LOW_STOCK_THRESHOLD,
+      environment: process.env.APP_ENV || process.env.NODE_ENV || "development",
+    },
+    "Lấy cấu hình kho thành công"
+  );
+};
 const getReqMeta = (req) => ({
   ip: req.ip || req.headers["x-forwarded-for"] || "unknown",
   userAgent: req.headers["user-agent"] || "unknown",

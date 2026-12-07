@@ -35,6 +35,12 @@ export const PERMISSIONS = {
 
   // CMS & Policies
   CONTENT_MANAGE: 'content:manage',
+
+  // Inventory & Stock Receipts
+  INVENTORY_VIEW: 'inventory:view',
+  INVENTORY_IMPORT: 'inventory:import',
+  INVENTORY_CONFIRM: 'inventory:confirm',
+  INVENTORY_CANCEL: 'inventory:cancel',
 } as const;
 
 export type PermissionKey = typeof PERMISSIONS[keyof typeof PERMISSIONS];
@@ -57,9 +63,9 @@ export const ROUTE_ROLES: Record<string, string[]> = {
  * If a route requires multiple, possessing ANY of them is sufficient (OR semantics).
  */
 export const ROUTE_PERMISSIONS: Record<string, string[]> = {
-  // Admin Routes (Overview & AI)
+  // Admin Routes (Overview & AI Intelligence Center)
   '/admin': [PERMISSIONS.DASHBOARD_VIEW],
-  '/admin/ai-assistant': [PERMISSIONS.DASHBOARD_VIEW],
+  '/admin/ai-intelligence': [PERMISSIONS.DASHBOARD_VIEW],
 
   // Products & Categories (Staff & Admin)
   '/admin/products': [PERMISSIONS.PRODUCT_VIEW],
@@ -67,6 +73,12 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
   '/admin/products/:id/edit': [PERMISSIONS.PRODUCT_UPDATE],
   '/admin/categories': [PERMISSIONS.PRODUCT_VIEW],
   '/admin/size-charts': [PERMISSIONS.PRODUCT_VIEW],
+
+  // Inventory & Stock Receipts
+  '/admin/inventory': [PERMISSIONS.INVENTORY_VIEW],
+  '/admin/inventory/receipts/:id': [PERMISSIONS.INVENTORY_VIEW],
+  '/admin/inventory/suppliers': [PERMISSIONS.INVENTORY_VIEW],
+  '/admin/inventory/movements': [PERMISSIONS.INVENTORY_VIEW],
 
   // Orders & Customers (Staff & Admin)
   '/admin/orders': [PERMISSIONS.ORDER_VIEW],
@@ -82,6 +94,7 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
   '/admin/campaigns': [PERMISSIONS.COUPON_MANAGE],
   '/admin/coupons': [PERMISSIONS.COUPON_MANAGE],
   '/admin/chats': [PERMISSIONS.CHAT_REPLY],
+  '/admin/journal': [PERMISSIONS.CONTENT_MANAGE],
   '/admin/page-builder': [PERMISSIONS.CONTENT_MANAGE],
 
   // Sensitive & Security Management Routes (Admin Only)

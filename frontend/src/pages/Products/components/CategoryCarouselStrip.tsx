@@ -19,21 +19,38 @@ export interface CategoryStripItem {
 
 interface CategoryCarouselStripProps {
   selectedCategory: string;
+  searchQuery?: string;
   onSelectCategory: (category: string) => void;
 }
 
 const isTimestampedSlug = (slug: string) => /\d{10,}$/.test(slug);
 
+function normalizeCategoryText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'd')
+    .toLowerCase()
+    .trim();
+}
+
 export const CategoryCarouselStrip: React.FC<CategoryCarouselStripProps> = ({
   selectedCategory,
+  searchQuery = '',
   onSelectCategory,
 }) => {
   const [items, setItems] = useState<CategoryStripItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const trackRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setLoadError(false);
     categoriesApi
       .getCategories()
       .then((res: any) => {
@@ -75,7 +92,10 @@ export const CategoryCarouselStrip: React.FC<CategoryCarouselStripProps> = ({
         setItems(normalized);
       })
       .catch(() => {
-        if (active) setItems([]);
+        if (active) {
+          setItems([]);
+          setLoadError(true);
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -84,12 +104,68 @@ export const CategoryCarouselStrip: React.FC<CategoryCarouselStripProps> = ({
     return () => {
       active = false;
     };
-  }, []);
+  }, [retryCount]);
 
-  if (!loading && items.length === 0) return null;
+  const normQuery = normalizeCategoryText(searchQuery);
+  const hasExplicitCategory = Boolean(selectedCategory && selectedCategory !== 'all');
+  const matchedQueryItem =
+    !hasExplicitCategory && normQuery
+      ? items.find((it) => normalizeCategoryText(it.name) === normQuery) ||
+        items.find((it) => normalizeCategoryText(it.name).startsWith(normQuery)) ||
+        items.find((it) => normalizeCategoryText(it.name).includes(normQuery)) ||
+        null
+      : null;
 
-  const isSelected = (value: string) => {
-    if (value === 'all') return selectedCategory === 'all' || !selectedCategory;
+  useEffect(() => {
+    const activeItem =
+      items.find((it) => {
+        if (hasExplicitCategory) {
+          const selectedTokens = selectedCategory.split(',').map((s) => s.trim()).filter(Boolean);
+          const valueTokens = it.value.split(',').map((s) => s.trim()).filter(Boolean);
+          return valueTokens.some((t) => selectedTokens.includes(t));
+        }
+        return matchedQueryItem ? it.key === matchedQueryItem.key : false;
+      }) || null;
+
+    if (activeItem) {
+      itemRefs.current[activeItem.key]?.scrollIntoView?.({
+        behavior: 'smooth',
+        inline: 'center',
+        block: 'nearest',
+      });
+    }
+  }, [items, selectedCategory, hasExplicitCategory, matchedQueryItem]);
+
+  if (!loading && loadError) {
+    return (
+      <div className="flex items-center justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/5 px-4 py-2.5 text-xs text-[var(--text-primary)]">
+        <span>Không thể tải danh mục sản phẩm.</span>
+        <button
+          type="button"
+          onClick={() => setRetryCount((c) => c + 1)}
+          className="px-3 py-1 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:border-[var(--accent)] font-medium cursor-pointer"
+        >
+          Thử lại
+        </button>
+      </div>
+    );
+  }
+
+  if (!loading && items.length === 0) {
+    return (
+      <div className="py-2 text-xs text-[var(--text-muted)]">
+        Chưa có danh mục.
+      </div>
+    );
+  }
+
+  const isSelected = (value: string, key?: string) => {
+    if (value === 'all') {
+      return !hasExplicitCategory && !matchedQueryItem;
+    }
+    if (!hasExplicitCategory && matchedQueryItem) {
+      return key === matchedQueryItem.key;
+    }
     const selectedTokens = selectedCategory.split(',').map((s) => s.trim()).filter(Boolean);
     const valueTokens = value.split(',').map((s) => s.trim()).filter(Boolean);
     return valueTokens.some((t) => selectedTokens.includes(t));
@@ -135,10 +211,13 @@ export const CategoryCarouselStrip: React.FC<CategoryCarouselStripProps> = ({
               </div>
             ))
           : items.map((item) => {
-              const active = isSelected(item.value);
+              const active = isSelected(item.value, item.key);
               return (
                 <button
                   key={item.key}
+                  ref={(el) => {
+                    itemRefs.current[item.key] = el;
+                  }}
                   type="button"
                   onClick={() => onSelectCategory(active ? 'all' : item.value)}
                   className="group flex flex-col items-center gap-2.5 shrink-0 w-[88px] sm:w-[100px] cursor-pointer focus:outline-none"

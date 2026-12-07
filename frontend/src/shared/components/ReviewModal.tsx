@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Star, Upload, X, CheckCircle2, RotateCw, AlertCircle, Image as ImageIcon, ShieldCheck } from 'lucide-react';
 import { reviewsApi } from '../api';
 import { useToastStore } from '../stores/useToastStore';
+import { AtelierButton, AtelierModal } from './AtelierPrimitives';
 
 interface ReviewModalProps {
   isOpen: boolean;
@@ -62,19 +63,7 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
     };
   }, [selectedImages]);
 
-  // Close on Escape key
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isLoading) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isLoading, onClose]);
-
-  if (!isOpen) return null;
+  const hasUnsavedReview = !isSuccess && (comment.trim().length > 0 || selectedImages.length > 0);
 
   const formatFileSize = (bytes: number): string => {
     if (bytes < 1024) return `${bytes} B`;
@@ -243,88 +232,61 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-fade-in"
-      onClick={() => {
-        if (!isLoading) onClose();
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Modal viết đánh giá"
+    <AtelierModal
+      id="product-review-modal"
+      isOpen={isOpen}
+      onClose={onClose}
+      size="md"
+      mobileVariant="sheet"
+      title={isSuccess ? 'Đánh Giá Đang Chờ Duyệt' : 'Viết Đánh Giá Sản Phẩm'}
+      subtitle={isSuccess ? undefined : productName}
+      preventClose={isLoading}
+      closeOnBackdrop={!isLoading}
+      hasUnsavedChanges={hasUnsavedReview}
     >
-      <div
-        className="relative w-full max-w-xl bg-[var(--surface)] border border-[var(--border)] shadow-2xl rounded-2xl p-6 sm:p-8 space-y-6 my-auto transition-all"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {isSuccess ? (
-          /* ================= SUCCESS STATE ================= */
-          <div className="py-6 sm:py-8 text-center space-y-5 animate-fade-in">
-            <div className="w-16 h-16 rounded-full bg-[var(--accent)]/15 border border-[var(--accent)]/40 text-[var(--accent)] mx-auto flex items-center justify-center shadow-inner">
-              <CheckCircle2 className="w-9 h-9" />
-            </div>
-
-            <div className="space-y-2">
-              <span className="text-[10px] font-mono uppercase tracking-[0.25em] text-[var(--accent)] font-semibold">
-                ATELIER VÉRITÉ · TIÊU CHUẨN THẨM ĐỊNH
-              </span>
-              <h3 className="font-serif text-2xl sm:text-3xl text-[var(--text)] font-medium">
-                Đánh Giá Đang Chờ Duyệt
-              </h3>
-            </div>
-
-            <p className="text-xs sm:text-sm text-[var(--text-muted)] font-light leading-relaxed max-w-md mx-auto">
-              Trân trọng cảm ơn quý khách đã thẩm định và gửi cảm nhận chân thực cùng hình ảnh cho tác phẩm{' '}
-              <strong className="text-[var(--text)] font-medium">{productName}</strong>.
-              Ban biên tập Atelier sẽ duyệt nội dung trước khi hiển thị công khai trên website.
-            </p>
-
-            <div className="pt-4 flex justify-center">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-8 py-3 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] text-xs uppercase tracking-widest font-semibold rounded-xl transition-all shadow-md cursor-pointer"
-              >
-                Hoàn Tất &amp; Đóng
-              </button>
-            </div>
+      {isSuccess ? (
+        /* ================= SUCCESS STATE ================= */
+        <div className="py-4 sm:py-6 text-center space-y-5 av-tab-panel">
+          <div className="w-16 h-16 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-fresh)] text-[var(--status-success)] mx-auto flex items-center justify-center">
+            <CheckCircle2 className="w-9 h-9" />
           </div>
-        ) : (
-          /* ================= FORM STATE ================= */
-          <div className="space-y-6">
-            {/* Modal Header */}
-            <div className="flex items-start justify-between pb-4 border-b border-[var(--border)]">
-              <div>
-                <span className="text-[10px] uppercase font-mono tracking-[0.25em] text-[var(--accent)] font-semibold block mb-1">
-                  ATELIER VÉRITÉ · CẢM NHẬN HỘI VIÊN
-                </span>
-                <h3 className="font-serif text-xl sm:text-2xl text-[var(--text)] font-medium">
-                  Viết Đánh Giá Sản Phẩm
-                </h3>
-                <p className="text-xs text-[var(--text-muted)] mt-0.5 line-clamp-1 font-light">
-                  {productName}
-                </p>
-              </div>
 
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={isLoading}
-                className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)] transition-colors cursor-pointer disabled:opacity-40"
-                aria-label="Đóng"
-              >
-                <X className="w-5 h-5" />
-              </button>
+          <div className="space-y-2">
+            <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-[var(--accent)] font-semibold">
+              ATELIER VÉRITÉ · TIÊU CHUẨN THẨM ĐỊNH
+            </span>
+            <h3 className="font-sans text-xl sm:text-2xl text-[var(--text-heading)] font-semibold">
+              Đánh Giá Đang Chờ Duyệt
+            </h3>
+          </div>
+
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed max-w-md mx-auto">
+            Trân trọng cảm ơn quý khách đã thẩm định và gửi cảm nhận chân thực cùng hình ảnh cho tác phẩm{' '}
+            <strong className="text-[var(--text-heading)] font-semibold">{productName}</strong>.
+            Ban biên tập Atelier sẽ duyệt nội dung trước khi hiển thị công khai trên website.
+          </p>
+
+          <div className="pt-3 flex justify-center">
+            <AtelierButton variant="primary" size="md" onClick={onClose}>
+              Hoàn Tất &amp; Đóng
+            </AtelierButton>
+          </div>
+        </div>
+      ) : (
+        /* ================= FORM STATE ================= */
+        <div className="space-y-5">
+          {/* Error Banner */}
+          {errorMessage && (
+            <div
+              role="alert"
+              className="p-3.5 rounded-xl bg-[var(--status-error)]/10 border border-[var(--status-error)]/30 text-xs text-[var(--status-error)] flex items-start gap-2.5"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span className="leading-relaxed">{errorMessage}</span>
             </div>
+          )}
 
-            {/* Error Banner */}
-            {errorMessage && (
-              <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-600 dark:text-red-400 flex items-start gap-2.5 animate-fade-in">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span className="leading-relaxed">{errorMessage}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="space-y-5 text-xs">
+          <form onSubmit={handleSubmit} className="space-y-5 text-xs">
               {/* 1. Star Rating Selector */}
               <div className="p-4 rounded-xl bg-[var(--bg-alt)] border border-[var(--border)] text-center space-y-2">
                 <label className="block text-[11px] uppercase tracking-wider font-mono text-[var(--text-muted)]">
@@ -503,39 +465,31 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
                 </label>
               </div>
 
-              {/* 5. Action Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--border)]">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  disabled={isLoading}
-                  className="px-5 py-2.5 rounded-xl border border-[var(--border)] text-xs uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)] transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  Hủy Bỏ
-                </button>
+            {/* 5. Action Buttons */}
+            <div className="sticky bottom-0 -mx-4 sm:-mx-7 px-4 sm:px-7 pt-3.5 pb-1 bg-[var(--modal-surface)] flex items-center justify-end gap-2.5 border-t border-[var(--modal-border)]">
+              <AtelierButton
+                variant="outline"
+                size="md"
+                onClick={onClose}
+                disabled={isLoading}
+              >
+                Hủy Bỏ
+              </AtelierButton>
 
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="px-6 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[#9E7B15] text-xs uppercase tracking-widest font-semibold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                >
-                  {isLoading ? (
-                    <>
-                      <RotateCw className="w-4 h-4 animate-spin" />
-                      <span>Đang Tải Lên...</span>
-                    </>
-                  ) : (
-                    <>
-                      <ShieldCheck className="w-4 h-4" />
-                      <span>Gửi Đánh Giá</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-      </div>
-    </div>
+              <AtelierButton
+                type="submit"
+                variant="primary"
+                size="md"
+                loading={isLoading}
+                loadingText="Đang Tải Lên..."
+                leftIcon={<ShieldCheck className="w-4 h-4" />}
+              >
+                Gửi Đánh Giá
+              </AtelierButton>
+            </div>
+          </form>
+        </div>
+      )}
+    </AtelierModal>
   );
 };

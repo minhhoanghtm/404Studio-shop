@@ -6,23 +6,57 @@ interface WebsiteSettingsState {
   maintenanceMessage: string;
   maintenanceUntil: string | null;
   siteName: string;
+  siteDescription: string;
+  logoUrl: string;
+  faviconUrl: string;
   hotline: string;
   email: string;
+  metaTitle: string;
+  metaDescription: string;
   isLoaded: boolean;
   fetchSettings: () => Promise<void>;
+  applySettingsPayload: (data: any) => void;
   setMaintenanceState: (mode: boolean, message?: string, until?: string | null) => void;
   initSocketListener: () => () => void;
 }
 
-export const useWebsiteSettingsStore = create<WebsiteSettingsState>((set, get) => ({
+const DEFAULT_MAINTENANCE_MSG =
+  'Hệ thống đang được nâng cấp để mang đến trải nghiệm tốt hơn. Quý khách vui lòng quay lại sau ít phút.';
+
+export const useWebsiteSettingsStore = create<WebsiteSettingsState>((set) => ({
   maintenanceMode: false,
-  maintenanceMessage:
-    'Hệ thống đang được nâng cấp để mang đến trải nghiệm tốt hơn. Quý khách vui lòng quay lại sau ít phút.',
+  maintenanceMessage: DEFAULT_MAINTENANCE_MSG,
   maintenanceUntil: null,
   siteName: 'Atelier Vérité',
+  siteDescription: '',
+  logoUrl: '',
+  faviconUrl: '',
   hotline: '',
   email: '',
+  metaTitle: '',
+  metaDescription: '',
   isLoaded: false,
+
+  applySettingsPayload: (data: any) => {
+    if (!data || typeof data !== 'object') return;
+    const sys = data.system;
+    const general = data.general;
+    const seo = data.seo;
+    set((state) => ({
+      maintenanceMode: sys?.maintenanceMode !== undefined ? Boolean(sys.maintenanceMode) : state.maintenanceMode,
+      maintenanceMessage: sys?.maintenanceMessage !== undefined ? (sys.maintenanceMessage || DEFAULT_MAINTENANCE_MSG) : state.maintenanceMessage,
+      maintenanceUntil: sys?.maintenanceUntil !== undefined ? (sys.maintenanceUntil || null) : state.maintenanceUntil,
+      siteName: general?.siteName !== undefined ? (String(general.siteName).trim() || 'Atelier Vérité') : state.siteName,
+      siteDescription: general?.siteDescription !== undefined ? String(general.siteDescription || '').trim() : state.siteDescription,
+      logoUrl: general?.logoUrl !== undefined ? String(general.logoUrl || '').trim() : state.logoUrl,
+      faviconUrl: general?.faviconUrl !== undefined ? String(general.faviconUrl || '').trim() : state.faviconUrl,
+      hotline: general?.hotline !== undefined ? String(general.hotline || '') : state.hotline,
+      email: general?.email !== undefined ? String(general.email || '') : state.email,
+      metaTitle: seo?.metaTitle !== undefined ? String(seo.metaTitle || '').trim() : state.metaTitle,
+      metaDescription: seo?.metaDescription !== undefined ? String(seo.metaDescription || '').trim() : state.metaDescription,
+      isLoaded: true,
+    }));
+  },
 
   fetchSettings: async () => {
     try {
@@ -30,16 +64,20 @@ export const useWebsiteSettingsStore = create<WebsiteSettingsState>((set, get) =
       const data = res?.data || res;
       const sys = data?.system;
       const general = data?.general;
+      const seo = data?.seo;
 
       set({
         maintenanceMode: Boolean(sys?.maintenanceMode),
-        maintenanceMessage:
-          sys?.maintenanceMessage ||
-          'Hệ thống đang được nâng cấp để mang đến trải nghiệm tốt hơn. Quý khách vui lòng quay lại sau ít phút.',
+        maintenanceMessage: sys?.maintenanceMessage || DEFAULT_MAINTENANCE_MSG,
         maintenanceUntil: sys?.maintenanceUntil || null,
-        siteName: general?.siteName || 'Atelier Vérité',
+        siteName: String(general?.siteName || '').trim() || 'Atelier Vérité',
+        siteDescription: String(general?.siteDescription || '').trim(),
+        logoUrl: String(general?.logoUrl || '').trim(),
+        faviconUrl: String(general?.faviconUrl || '').trim(),
         hotline: general?.hotline || '',
         email: general?.email || '',
+        metaTitle: String(seo?.metaTitle || '').trim(),
+        metaDescription: String(seo?.metaDescription || '').trim(),
         isLoaded: true,
       });
     } catch {
@@ -65,16 +103,7 @@ export const useWebsiteSettingsStore = create<WebsiteSettingsState>((set, get) =
         if (disposed) return;
         const socket = socketService.connect();
         const onSettingsUpdated = (data: any) => {
-          const sys = data?.system;
-          if (sys) {
-            set({
-              maintenanceMode: Boolean(sys.maintenanceMode),
-              maintenanceMessage:
-                sys.maintenanceMessage ||
-                'Hệ thống đang được nâng cấp để mang đến trải nghiệm tốt hơn. Quý khách vui lòng quay lại sau ít phút.',
-              maintenanceUntil: sys.maintenanceUntil || null,
-            });
-          }
+          useWebsiteSettingsStore.getState().applySettingsPayload(data);
         };
 
         socket.on('settings:updated', onSettingsUpdated);

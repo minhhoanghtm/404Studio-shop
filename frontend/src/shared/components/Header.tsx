@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef, FormEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { useCurtainNavigate } from '../motion';
 import {
   Heart,
   Menu,
@@ -75,14 +76,14 @@ const MEGA_NAVIGATION: NavCategory[] = [
       {
         heading: 'Tuyển chọn Phom dáng',
         items: [
-          { label: 'Tailored Wool Savile', href: '/collections/noir-absolu' },
+          { label: 'Len May Đo Savile', href: '/collections/noir-absolu' },
           { label: 'Smart Casual Cuối tuần', href: '/products?category=men&sort=newest' },
-          { label: 'Lookbook Nam FW26', href: '/lookbooks' },
+          { label: 'Ấn phẩm Nam FW26', href: '/lookbooks' },
         ],
       },
     ],
     feature: {
-      eyebrow: 'MENSWEAR · FW26',
+      eyebrow: 'THỜI TRANG NAM · FW26',
       title: 'Tỷ lệ Vai Kiến Trúc & Wool 380gsm',
       href: '/products?category=men',
       image: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&fm=webp&w=720&h=900&q=82',
@@ -143,8 +144,8 @@ const MEGA_NAVIGATION: NavCategory[] = [
       },
     ],
     feature: {
-      eyebrow: 'CAMPAIGN EDIT',
-      title: 'Runway Archive & Silent Luxury',
+      eyebrow: 'TINH HOA BỘ SƯU TẬP',
+      title: 'Lưu Trữ Sàn Diễn & Xa Xỉ Tối Giản',
       href: '/collections',
       image: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&fm=webp&w=720&h=900&q=82',
       alt: 'Bộ sưu tập trình diễn Atelier Vérité',
@@ -165,7 +166,7 @@ const MEGA_NAVIGATION: NavCategory[] = [
       },
     ],
     feature: {
-      eyebrow: 'PRIVATE PRIVILEGE',
+      eyebrow: 'ĐẶC QUYỀN HỘI VIÊN',
       title: 'Đặc quyền Archive Theo Mùa & Mã Thành Viên',
       href: '/vouchers',
       image: 'https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&fm=webp&w=720&h=900&q=82',
@@ -244,7 +245,7 @@ export const Header: React.FC = () => {
   const closeTimerRef = useRef<number | null>(null);
 
   const location = useLocation();
-  const navigate = useNavigate();
+  const navigate = useCurtainNavigate();
   const { isAuthenticated, user, logout } = useAuth();
   const addToast = useToastStore((state) => state.addToast);
 
@@ -257,6 +258,7 @@ export const Header: React.FC = () => {
   const { currency, language, setCurrency, setLanguage } = useLocaleCurrencyStore();
   const { trackSearch } = useBehaviorTracking();
   const brandName = (useWebsiteSettingsStore((state) => state.siteName) || 'ATELIER VÉRITÉ').toUpperCase();
+  const logoUrl = useWebsiteSettingsStore((state) => state.logoUrl);
 
   const isHome = location.pathname === '/';
 
@@ -425,7 +427,7 @@ export const Header: React.FC = () => {
 
   const navToneClass = isSolid
     ? 'text-[var(--text-primary)] hover:text-[var(--accent)]'
-    : 'text-[#FAF8F3] hover:text-[#D4AF37]';
+    : 'text-[#FDFCF9] hover:text-[#DCE8DC]';
 
   return (
     <div
@@ -436,20 +438,20 @@ export const Header: React.FC = () => {
     >
       <header
         className={`relative w-full ${
-          isSolid ? 'text-[var(--text-primary)]' : 'text-[#FAF8F3]'
+          isSolid ? 'text-[var(--text-primary)]' : 'text-[#FDFCF9]'
         }`}
       >
         {/* Top Hero Scrim Layer (Opacity-only cross-fade) */}
         <div
           aria-hidden="true"
-          className={`absolute inset-0 pointer-events-none bg-gradient-to-b from-black/55 via-black/20 to-transparent border-b border-white/10 transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`absolute inset-0 pointer-events-none bg-gradient-to-b from-black/50 via-black/18 to-transparent border-b border-white/10 transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             isSolid ? 'opacity-0' : 'opacity-100'
           }`}
         />
         {/* Solid Glass Surface Layer (Opacity-only cross-fade) */}
         <div
           aria-hidden="true"
-          className={`absolute inset-0 pointer-events-none bg-[#FAF8F3]/95 dark:bg-[#0D0D12]/95 backdrop-blur-md border-b border-[var(--border)] shadow-[0_6px_24px_rgba(26,26,23,0.06)] transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`absolute inset-0 pointer-events-none bg-[#FDFCF9]/95 dark:bg-[#121714]/95 backdrop-blur-md border-b border-[var(--border)] shadow-[0_4px_16px_rgba(52,72,59,0.06)] transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             isSolid ? 'opacity-100' : 'opacity-0'
           }`}
         />
@@ -458,12 +460,19 @@ export const Header: React.FC = () => {
           {/* Logo Left (centered on <lg mobile-tablet if needed, kept crisp on left) */}
           <Link
             to="/"
-            className={`justify-self-start font-serif tracking-[0.14em] text-lg sm:text-[21px] leading-none whitespace-nowrap transition-colors ${
-              isSolid ? 'text-[var(--text-primary)]' : 'text-[#FAF8F3]'
+            className={`justify-self-start inline-flex items-center gap-2.5 font-serif font-medium tracking-[0.14em] text-lg sm:text-[22px] leading-none whitespace-nowrap transition-colors ${
+              isSolid ? 'text-[var(--text-heading)]' : 'text-[#FDFCF9]'
             }`}
             aria-label={`Trang chủ ${brandName}`}
           >
-            {brandName}
+            {logoUrl && (
+              <img
+                src={logoUrl}
+                alt={brandName}
+                className="h-7 sm:h-8 w-auto max-w-[120px] object-contain shrink-0"
+              />
+            )}
+            <span>{brandName}</span>
           </Link>
 
           {/* Desktop 6-Item Main Navigation + Mega Menu Trigger */}
@@ -522,7 +531,7 @@ export const Header: React.FC = () => {
             >
               <Heart className="w-[18px] h-[18px]" />
               {wishlistCount > 0 && (
-                <span className="absolute top-1.5 right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] text-[9.5px] font-mono font-semibold flex items-center justify-center av-num-tabular">
+                <span className="absolute top-1.5 right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] text-[9.5px] font-sans font-semibold flex items-center justify-center av-num-tabular">
                   {wishlistCount}
                 </span>
               )}
@@ -567,7 +576,7 @@ export const Header: React.FC = () => {
                   >
                     <div className="px-3 py-2.5 border-b border-[var(--border)] pb-3 mb-2">
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-[var(--accent)]/15 border border-[var(--accent)]/40 flex items-center justify-center font-serif text-sm text-[var(--accent)] shrink-0 overflow-hidden">
+                        <div className="w-9 h-9 rounded-full bg-[var(--accent)]/15 border border-[var(--accent)]/40 flex items-center justify-center font-sans font-semibold text-sm text-[var(--accent)] shrink-0 overflow-hidden">
                           {user?.avatar ? (
                             <img src={user.avatar} alt={user.name || 'Avatar'} className="w-full h-full object-cover" />
                           ) : user?.name ? (
@@ -577,7 +586,7 @@ export const Header: React.FC = () => {
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="text-sm font-serif font-medium truncate text-[var(--text-primary)]">
+                          <div className="text-sm font-sans font-semibold truncate text-[var(--text-primary)]">
                             {user?.name || 'Khách Quý Patron'}
                           </div>
                           <div className="text-[11px] font-sans text-[var(--text-muted)] truncate">
@@ -660,12 +669,12 @@ export const Header: React.FC = () => {
               <ShoppingBag className="w-[18px] h-[18px]" />
               <span
                 aria-hidden="true"
-                className={`absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-mono font-semibold flex items-center justify-center av-num-tabular transition-opacity ${
+                className={`absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-sans font-semibold flex items-center justify-center av-num-tabular transition-opacity ${
                   cartCount > 0
                     ? 'bg-[var(--accent)] text-[var(--accent-contrast)] opacity-100'
                     : isSolid
                     ? 'bg-[var(--border)] text-[var(--text-primary)] opacity-85'
-                    : 'bg-white/25 text-[#FAF8F3] opacity-90'
+                    : 'bg-white/25 text-[#FDFCF9] opacity-90'
                 }`}
               >
                 {cartCount}
@@ -703,7 +712,7 @@ export const Header: React.FC = () => {
       {activeMega && (
         <div
           onMouseEnter={cancelCloseMega}
-          className="hidden lg:block absolute left-0 right-0 top-full bg-[#FAF8F3] dark:bg-[#0D0D12] border-b border-[var(--border)] shadow-2xl transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] animate-[megaSlideIn_220ms_cubic-bezier(0.22,1,0.36,1)_forwards]"
+          className="hidden lg:block absolute left-0 right-0 top-full bg-[#FDFCF9] dark:bg-[#121714] border-b border-[var(--border)] shadow-[0_10px_28px_rgba(52,72,59,0.08)] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] animate-[megaSlideIn_220ms_cubic-bezier(0.22,1,0.36,1)_forwards]"
           style={{ zIndex: Z_INDEX.dropdown }}
         >
           <div className="max-w-[1440px] mx-auto px-10 py-10 grid grid-cols-12 gap-8 items-start">
@@ -888,9 +897,16 @@ export const Header: React.FC = () => {
               <Link
                 to="/"
                 onClick={() => setMobileOpen(false)}
-                className="font-serif tracking-[0.12em] text-base text-[var(--text-primary)]"
+                className="inline-flex items-center gap-2 font-serif tracking-[0.12em] text-base text-[var(--text-primary)]"
               >
-                {brandName}
+                {logoUrl && (
+                  <img
+                    src={logoUrl}
+                    alt={brandName}
+                    className="h-6 w-auto max-w-[100px] object-contain shrink-0"
+                  />
+                )}
+                <span>{brandName}</span>
               </Link>
               <button
                 ref={mobileCloseButtonRef}
@@ -973,19 +989,17 @@ export const Header: React.FC = () => {
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value as StoreCurrency)}
                     className="flex-1 px-3 py-2 text-xs font-mono border border-[var(--border)] rounded-[3px]"
-                    aria-label="Chọn tiền tệ"
+                    aria-label="Đơn vị tiền tệ"
                   >
                     <option value="VND">VND (₫)</option>
-                    <option value="USD">USD ($)</option>
                   </select>
                   <select
                     value={language}
                     onChange={(e) => setLanguage(e.target.value as StoreLanguage)}
                     className="flex-1 px-3 py-2 text-xs font-mono border border-[var(--border)] rounded-[3px]"
-                    aria-label="Chọn ngôn ngữ"
+                    aria-label="Ngôn ngữ hiển thị"
                   >
                     <option value="VI">Tiếng Việt</option>
-                    <option value="EN">English</option>
                   </select>
                 </div>
               </div>

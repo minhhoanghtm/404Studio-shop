@@ -86,21 +86,21 @@ function getVariantSpec(variant: ButtonVariant): {
   switch (variant) {
     case 'solid-dark':
       return {
-        shell: 'bg-[#1A1A17] text-[#FAF8F3]',
-        fillHex: '#7B5F13',
-        labelClass: 'text-[#FAF8F3]',
+        shell: 'bg-[#536B5B] text-[#FFFFFF] dark:bg-[#A8BFA9] dark:text-[#121714]',
+        fillHex: '#34483B',
+        labelClass: 'text-[#FFFFFF] dark:text-[#121714] av-btn-outline-label',
       };
     case 'outline-dark':
       return {
-        shell: 'bg-transparent border border-[#1A1A17] text-[#1A1A17]',
-        fillHex: '#1A1A17',
-        labelClass: 'text-[#1A1A17] av-btn-outline-label',
+        shell: 'bg-transparent border border-[#536B5B] text-[#34483B] dark:border-[#A8BFA9] dark:text-[#EEF3EE]',
+        fillHex: '#536B5B',
+        labelClass: 'text-[#34483B] dark:text-[#EEF3EE] av-btn-outline-label',
       };
     case 'solid-light':
       return {
-        shell: 'bg-[#FAF8F3] text-[#181715]',
-        fillHex: '#8A6D3B',
-        labelClass: 'text-[#181715] av-btn-light-label',
+        shell: 'bg-[#FDFCF9] text-[#34483B]',
+        fillHex: '#536B5B',
+        labelClass: 'text-[#34483B] av-btn-light-label',
       };
   }
 }
@@ -123,7 +123,7 @@ export const MagneticLink: React.FC<MagneticLinkProps> = ({
     <Link
       ref={linkRef}
       {...linkProps}
-      className={`av-magnetic-btn relative overflow-hidden min-h-[46px] px-7 py-3 text-[12px] font-sans font-medium uppercase tracking-[0.12em] inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7B5F13] ${spec.shell} ${className}`}
+      className={`av-magnetic-btn relative overflow-hidden min-h-[46px] px-7 py-3 text-[12px] font-sans font-medium uppercase tracking-[0.12em] inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${spec.shell} ${className}`}
     >
       <span
         aria-hidden="true"
@@ -162,7 +162,7 @@ export const MagneticButton: React.FC<MagneticButtonProps> = ({
     <button
       ref={btnRef}
       {...btnProps}
-      className={`av-magnetic-btn relative overflow-hidden min-h-[46px] px-7 py-3 text-[12px] font-sans font-medium uppercase tracking-[0.12em] inline-flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8A6D3B] ${spec.shell} ${className}`}
+      className={`av-magnetic-btn relative overflow-hidden min-h-[46px] px-7 py-3 text-[12px] font-sans font-medium uppercase tracking-[0.12em] inline-flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${spec.shell} ${className}`}
     >
       <span
         aria-hidden="true"

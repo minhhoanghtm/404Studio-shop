@@ -262,7 +262,7 @@ export const AdminTrackingUsersPage: React.FC = () => {
             <h4 className="font-display text-base text-emerald-400 font-bold mt-2 flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4" /> Đang Hoạt Động
             </h4>
-            <div className="text-[10px] text-platinum-dark mt-1">Redis Active Store</div>
+            <div className="text-[10px] text-platinum-dark mt-1">Kho phiên Redis đang hoạt động</div>
           </div>
         </div>
 
@@ -461,7 +461,7 @@ export const AdminTrackingUsersPage: React.FC = () => {
                   Nguồn Lưu Lượng
                 </h3>
               </div>
-              <span className="text-[11px] font-mono text-platinum-dark">Acquisition</span>
+              <span className="text-[11px] font-mono text-platinum-dark">Nguồn tiếp cận</span>
             </div>
 
             {loading && !activity ? (
@@ -492,7 +492,7 @@ export const AdminTrackingUsersPage: React.FC = () => {
         {isDetailModalOpen && (
           <ModalPortal>
             <div
-              className="fixed inset-0 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto"
+              className="fixed inset-0 av-modal-backdrop flex items-center justify-center p-4 pointer-events-auto"
               style={{ zIndex: detailOverlayZ }}
               onClick={() => setIsDetailModalOpen(false)}
               role="dialog"
@@ -500,7 +500,7 @@ export const AdminTrackingUsersPage: React.FC = () => {
               aria-label="Hành Trình Hoạt Động Của Phiên"
             >
               <div
-                className="bg-[var(--surface)] border border-[var(--border)] rounded-sm w-full max-w-3xl max-h-[calc(100dvh-32px)] flex flex-col shadow-2xl overflow-hidden text-[var(--text)]"
+                className="av-modal-panel modal-dialog-viewport w-full max-w-3xl text-[var(--text)]"
                 style={{ zIndex: detailContentZ }}
                 onClick={(e) => e.stopPropagation()}
               >
@@ -703,7 +703,7 @@ export const AdminTrackingUsersPage: React.FC = () => {
         {isTerminateModalOpen && (
           <ModalPortal>
             <div
-              className="fixed inset-0 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto"
+              className="fixed inset-0 av-modal-backdrop flex items-center justify-center p-4 pointer-events-auto"
               style={{ zIndex: terminateOverlayZ }}
               onClick={() => !terminating && setIsTerminateModalOpen(false)}
               role="dialog"
@@ -711,7 +711,7 @@ export const AdminTrackingUsersPage: React.FC = () => {
               aria-label="Xác Nhận Kết Thúc Phiên"
             >
               <div
-                className="bg-[var(--surface)] border border-red-500/40 rounded-sm w-full max-w-md p-6 space-y-4 shadow-2xl text-[var(--text)]"
+                className="av-modal-panel modal-dialog-viewport w-full max-w-md p-6 space-y-4 text-[var(--text)]"
                 style={{ zIndex: terminateContentZ }}
                 onClick={(e) => e.stopPropagation()}
               >

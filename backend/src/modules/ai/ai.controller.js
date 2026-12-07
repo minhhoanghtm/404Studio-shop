@@ -8,6 +8,9 @@ import aiToolRegistry from "./services/aiAgent.service.js";
 import aiChatService from "../communication/aiChat/aiChat.service.js";
 import { enqueueVectorSyncJob } from "./queues/vectorSync.queue.js";
 import { sendToSpringAi } from "./services/springAiProxy.service.js";
+import { getOrComputeReviewSummary } from "./services/reviewSummaryCache.service.js";
+import { compareProducts } from "./services/productComparison.service.js";
+import { consultSize } from "./services/sizeConsultant.service.js";
 
 export const semanticSearchController = async (req, res, next) => {
   try {
@@ -107,6 +110,72 @@ export const syncEmbeddingsController = async (req, res, next) => {
     });
 
     return successResponse(res, summary, "Đồng bộ dữ liệu Vector hoàn tất", 200);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const reviewSummaryController = async (req, res, next) => {
+  try {
+    const { productId } = req.params;
+    const forceRefresh = req.query.refresh === "true" && req.user?.role === "admin";
+    const data = await getOrComputeReviewSummary(productId, { forceRefresh });
+    if (!data?.success) {
+      return res.status(404).json({
+        success: false,
+        code: data?.code || "PRODUCT_NOT_FOUND",
+        message: data?.message || "Không tìm thấy sản phẩm tương ứng.",
+      });
+    }
+    return successResponse(res, data, "Tổng hợp đánh giá AI thành công", 200);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const compareProductsController = async (req, res, next) => {
+  try {
+    const params = req.validatedAiData || req.body || {};
+    const authContext = {
+      userId: req.user?.userId || null,
+      role: req.user?.role || "guest",
+    };
+    const data = await compareProducts(params.productIds, {
+      need: params.need,
+      authContext,
+    });
+    if (!data?.success) {
+      return res.status(400).json({
+        success: false,
+        code: data?.code || "COMPARE_FAILED",
+        message: data?.message || "Không thể so sánh các sản phẩm đã chọn.",
+      });
+    }
+    return successResponse(res, data, "So sánh sản phẩm bằng AI thành công", 200);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const sizeConsultController = async (req, res, next) => {
+  try {
+    const params = req.validatedAiData || req.body || {};
+    const authContext = {
+      userId: req.user?.userId || null,
+      role: req.user?.role || "guest",
+    };
+    const data = await consultSize({
+      height: params.height,
+      weight: params.weight,
+      bust: params.bust,
+      waist: params.waist,
+      hips: params.hips,
+      gender: params.gender,
+      fit_preference: params.fitPreference,
+      product_id: params.productId,
+      authContext,
+    });
+    return successResponse(res, data, "Tư vấn chọn size thành công", 200);
   } catch (error) {
     next(error);
   }

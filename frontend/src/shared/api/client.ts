@@ -409,6 +409,62 @@ export async function request<T = any>(
   }
 }
 
+export function uploadWithProgress<T = any>(
+  endpoint: string,
+  formData: FormData,
+  onProgress?: (percent: number) => void
+): Promise<T> {
+  if (!onProgress || typeof XMLHttpRequest === 'undefined') {
+    return request<T>(endpoint, { method: 'POST', body: formData });
+  }
+
+  const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const url = `${API_BASE_URL}${normalizedEndpoint}`;
+  const token = getAccessToken();
+
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url, true);
+    xhr.withCredentials = true;
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        const pct = Math.min(99, Math.max(1, Math.round((event.loaded / event.total) * 100)));
+        onProgress(pct);
+      }
+    };
+
+    xhr.onload = () => {
+      let data: any = null;
+      try {
+        data = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        data = { message: xhr.responseText };
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress(100);
+        resolve(data as T);
+      } else {
+        const msg = data?.message || data?.error || `HTTP ${xhr.status}`;
+        reject(new ApiError(msg, xhr.status, data));
+      }
+    };
+
+    xhr.onerror = () => {
+      reject(new ApiError('Không thể kết nối đến máy chủ Backend', 0, null));
+    };
+
+    xhr.ontimeout = () => {
+      reject(new ApiError('Yêu cầu tải lên đã hết thời gian chờ', 0, null));
+    };
+
+    xhr.send(formData);
+  });
+}
+
 export const api = {
   get: <T = any>(endpoint: string, options?: ApiRequestOptions) =>
     request<T>(endpoint, { ...options, method: 'GET' }),
@@ -436,4 +492,7 @@ export const api = {
 
   delete: <T = any>(endpoint: string, options?: ApiRequestOptions) =>
     request<T>(endpoint, { ...options, method: 'DELETE' }),
+
+  upload: <T = any>(endpoint: string, formData: FormData, onProgress?: (percent: number) => void) =>
+    uploadWithProgress<T>(endpoint, formData, onProgress),
 };

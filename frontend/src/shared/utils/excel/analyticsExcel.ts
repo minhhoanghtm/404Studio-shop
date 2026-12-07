@@ -1,4 +1,3 @@
-import ExcelJS from 'exceljs';
 import { sanitizeCellForExport } from './excelSecurity';
 import { formatCurrency } from '../formatters';
 
@@ -52,6 +51,7 @@ export const exportAnalyticsReportToExcel = async (
   data: AnalyticsExportData,
   filename?: string
 ): Promise<void> => {
+  const ExcelJS = (await import('exceljs')).default;
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Atelier Vérité E-Commerce Engine';
   workbook.lastModifiedBy = data.adminName || 'Admin Haute Couture';
@@ -374,10 +374,10 @@ export const exportAnalyticsReportToExcel = async (
   // Download trigger
   const buffer = await workbook.xlsx.writeBuffer();
   const dateStr = new Date().toISOString().split('T')[0];
-  triggerBrowserDownload(buffer, filename || `bao-cao-kinh-doanh-${dateStr}.xlsx`);
+  triggerBrowserDownload(buffer as BlobPart, filename || `bao-cao-kinh-doanh-${dateStr}.xlsx`);
 };
 
-const triggerBrowserDownload = (buffer: ExcelJS.Buffer, filename: string) => {
+const triggerBrowserDownload = (buffer: BlobPart, filename: string) => {
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });

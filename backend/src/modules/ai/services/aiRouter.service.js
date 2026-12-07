@@ -297,12 +297,24 @@ export class AIRouter {
   async executeChatWithFallback({ messages, tools = [], requestedProvider = "auto", mode = "auto", authContext = {} }) {
     const taskType = this.detectTaskType(messages[messages.length - 1]?.content || "", mode);
     let primary = await this.resolveProvider({ requestedProvider, taskType, requiredCapability: AI_CAPABILITIES.CHAT });
+    if (!primary) {
+      const noProviderErr = new Error("NO_AI_PROVIDER_AVAILABLE: Chưa cấu hình nhà cung cấp AI hợp lệ.");
+      noProviderErr.code = "NO_AI_PROVIDER_AVAILABLE";
+      noProviderErr.provider = "none";
+      throw noProviderErr;
+    }
 
     const settings = await AdminAiSettings.getSettings();
     const startTime = Date.now();
 
     try {
       const result = await primary.chat({ messages, tools });
+      if (!result || typeof result !== "object" || (!String(result.message || "").trim() && !(result.toolCalls?.length > 0))) {
+        const invalidErr = new Error(`INVALID_PROVIDER_RESPONSE: ${primary.id} trả về dữ liệu rỗng.`);
+        invalidErr.code = "INVALID_PROVIDER_RESPONSE";
+        invalidErr.provider = primary.id;
+        throw invalidErr;
+      }
       const latencyMs = Date.now() - startTime;
 
       await usageCostTracker.recordUsage({
@@ -323,50 +335,72 @@ export class AIRouter {
         latencyMs,
       };
     } catch (err) {
-      console.warn(`[AIRouter] Provider ${primary.id} thất bại (${err.message}). Đang kiểm tra fallback...`);
-
-      if (!settings.fallbackEnabled) {
-        throw err;
+      const checkedProviders = [primary.id];
+      if (err && typeof err === "object" && !err.provider) {
+        err.provider = primary.id;
       }
+      logAiFailure("chat-provider", err, primary.id);
 
-      // Find alternative provider
-      const fallbackCandidates = ["openrouter", "gemini", "openai", "claude", "deepseek"].filter((id) => id !== primary.id);
-      for (const altId of fallbackCandidates) {
-        const altProvider = providerRegistry.getProvider(altId);
-        const altStatus = altProvider ? await altProvider.getStatus() : PROVIDER_STATUS.NOT_CONFIGURED;
-        if (altProvider && [PROVIDER_STATUS.CONNECTED, PROVIDER_STATUS.CONFIGURED_UNVERIFIED].includes(altStatus)) {
-          try {
-            console.log(`[AIRouter] Đang fallback sang provider: ${altProvider.id}...`);
-            const fallbackResult = await altProvider.chat({ messages, tools });
-            const latencyMs = Date.now() - startTime;
+      if (settings.fallbackEnabled) {
+        // Find alternative provider
+        const fallbackCandidates = ["openrouter", "gemini", "openai", "claude", "deepseek"].filter((id) => id !== primary.id);
+        for (const altId of fallbackCandidates) {
+          const altProvider = providerRegistry.getProvider(altId);
+          const altStatus = altProvider ? await altProvider.getStatus() : PROVIDER_STATUS.NOT_CONFIGURED;
+          if (altProvider && [PROVIDER_STATUS.CONNECTED, PROVIDER_STATUS.CONFIGURED_UNVERIFIED].includes(altStatus)) {
+            checkedProviders.push(altProvider.id);
+            try {
+              const fallbackResult = await altProvider.chat({ messages, tools });
+              if (!fallbackResult || typeof fallbackResult !== "object" || (!String(fallbackResult.message || "").trim() && !(fallbackResult.toolCalls?.length > 0))) {
+                const emptyAltErr = new Error(`INVALID_PROVIDER_RESPONSE: ${altProvider.id} trả về dữ liệu rỗng.`);
+                emptyAltErr.code = "INVALID_PROVIDER_RESPONSE";
+                emptyAltErr.provider = altProvider.id;
+                throw emptyAltErr;
+              }
+              const latencyMs = Date.now() - startTime;
 
-            await usageCostTracker.recordUsage({
-              adminId: authContext.userId,
-              provider: altProvider.id,
-              model: fallbackResult.model,
-              taskType,
-              inputTokens: fallbackResult.usage?.inputTokens || 0,
-              outputTokens: fallbackResult.usage?.outputTokens || 0,
-              latencyMs,
-              status: "fallback",
-              errorReason: err.message,
-            });
+              await usageCostTracker.recordUsage({
+                adminId: authContext.userId,
+                provider: altProvider.id,
+                model: fallbackResult.model,
+                taskType,
+                inputTokens: fallbackResult.usage?.inputTokens || 0,
+                outputTokens: fallbackResult.usage?.outputTokens || 0,
+                latencyMs,
+                status: "fallback",
+                errorReason: err.message,
+              });
 
-            return {
-              ...fallbackResult,
-              primaryProvider: primary.id,
-              actualProvider: altProvider.id,
-              fallbackUsed: true,
-              fallbackReason: err.message,
-              latencyMs,
-            };
-          } catch (altErr) {
-            console.warn(`[AIRouter] Fallback provider ${altId} cũng thất bại: ${altErr.message}`);
+              return {
+                ...fallbackResult,
+                primaryProvider: primary.id,
+                actualProvider: altProvider.id,
+                fallbackUsed: true,
+                fallbackReason: err.message,
+                latencyMs,
+              };
+            } catch (altErr) {
+              logAiFailure("chat-fallback-provider", altErr, altId);
+            }
           }
         }
       }
 
-      throw err;
+      const errMsg = String(err?.message || "");
+      const isMissingKey = /NOT_CONFIGURED|MISSING_API_KEY/i.test(errMsg) || err?.code === "NOT_CONFIGURED";
+      const isTimeout = err?.code === "TIMEOUT" || /timed?\s*out|abort/i.test(errMsg);
+      const wrappedErr = new Error(
+        isMissingKey
+          ? `Nhà cung cấp AI (${checkedProviders.join(", ")}) chưa được cấu hình khóa API tại máy chủ.`
+          : isTimeout
+            ? `Nhà cung cấp AI (${primary.id}) phản hồi quá thời gian chờ. Vui lòng thử lại.`
+            : errMsg || `Nhà cung cấp AI (${primary.id}) tạm thời gặp sự cố.`
+      );
+      wrappedErr.provider = primary.id;
+      wrappedErr.code = isMissingKey ? "PROVIDER_NOT_CONFIGURED" : isTimeout ? "PROVIDER_TIMEOUT" : err?.code || "PROVIDER_ERROR";
+      wrappedErr.statusCode = isTimeout ? 504 : isMissingKey ? 503 : err?.statusCode || 502;
+      wrappedErr.isOperational = true;
+      throw wrappedErr;
     }
   }
 

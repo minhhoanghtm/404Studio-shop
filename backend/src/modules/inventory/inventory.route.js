@@ -13,6 +13,7 @@ import {
   createSupplierController,
   deleteSupplierController,
   exportStockMovementsController,
+  getInventoryConfigController,
   getStockReceiptDetailController,
   listStockMovementsController,
   listStockReceiptsController,
@@ -38,7 +39,9 @@ checkoutReservationRouter.get("/reservations/:id", optionalProtectedRoute, getRe
 checkoutReservationRouter.post("/reservations/:id/cancel", optionalProtectedRoute, releaseReservation);
 
 export const adminInventoryRouter = express.Router();
-adminInventoryRouter.use(requireStockReceiptsFeature, authenticate);
+adminInventoryRouter.use(authenticate);
+adminInventoryRouter.get("/config", getInventoryConfigController);
+adminInventoryRouter.use(requireStockReceiptsFeature);
 
 adminInventoryRouter.get("/skus", authorize("inventory:view"), searchSkusController);
 adminInventoryRouter.get("/stock-receipts", authorize("inventory:view"), listStockReceiptsController);

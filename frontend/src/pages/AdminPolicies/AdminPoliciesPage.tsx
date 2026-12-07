@@ -20,7 +20,7 @@ import { AdminLayout } from '../Admin/AdminLayout';
 import { adminPoliciesApi, PolicyDocument } from '@/shared/api';
 import { useToastStore } from '@/shared/stores/useToastStore';
 import { POLICY_CATEGORIES, PolicyStatusFilter } from './types';
-import { useModal, ModalPortal } from '@/shared/context/ModalContext';
+import { AtelierButton, AtelierModal } from '@/shared/components/AtelierPrimitives';
 import { TablePagination } from '@/shared/components/TablePagination';
 import { StatusToggle } from '@/shared/components/StatusToggle';
 import {
@@ -50,12 +50,6 @@ export const AdminPoliciesPage: React.FC = () => {
   // Deletion modal state
   const [deletingPolicy, setDeletingPolicy] = useState<PolicyDocument | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  const { overlayZIndex, contentZIndex } = useModal({
-    id: 'admin-delete-policy-modal',
-    isOpen: Boolean(deletingPolicy),
-    onClose: () => setDeletingPolicy(null),
-  });
 
   const fetchPolicies = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -490,66 +484,58 @@ export const AdminPoliciesPage: React.FC = () => {
         </div>
 
         {/* Delete Confirmation Modal */}
-        {deletingPolicy && (
-          <ModalPortal>
-            <div
-              className="fixed inset-0 flex items-center justify-center p-4 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm pointer-events-auto"
-              style={{ zIndex: overlayZIndex }}
-              onClick={(e) => {
-                if (e.target === e.currentTarget && !isDeleting) setDeletingPolicy(null);
-              }}
-              role="dialog"
-              aria-modal="true"
-              aria-label="Xác nhận xóa chính sách"
-            >
-              <div
-                className="w-full max-w-md bg-[var(--surface)] border border-[var(--border)] rounded-sm p-6 space-y-4 shadow-2xl max-h-[calc(100dvh-32px)] overflow-y-auto text-[var(--text)] admin-content-scrollbar"
-                style={{ zIndex: contentZIndex }}
+        <AtelierModal
+          id="admin-delete-policy-modal"
+          isOpen={Boolean(deletingPolicy)}
+          onClose={() => setDeletingPolicy(null)}
+          role="alertdialog"
+          size="sm"
+          title="Xác nhận xóa chính sách"
+          subtitle="Thao tác này sẽ xóa vĩnh viễn khỏi CSDL."
+          preventClose={isDeleting}
+          closeOnBackdrop={!isDeleting}
+          headerIcon={
+            <div className="w-10 h-10 rounded-xl bg-[var(--status-error)]/10 border border-[var(--status-error)]/25 text-[var(--status-error)] flex items-center justify-center">
+              <Trash2 className="w-5 h-5" />
+            </div>
+          }
+          footer={
+            <div className="flex items-center justify-end gap-2.5">
+              <AtelierButton
+                variant="outline"
+                size="md"
+                disabled={isDeleting}
+                onClick={() => setDeletingPolicy(null)}
               >
-              <div className="flex items-center gap-3 text-red-500">
-                <div className="w-10 h-10 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center shrink-0">
-                  <Trash2 className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-display text-base font-semibold text-[var(--text)] uppercase tracking-wider">Xác nhận xóa chính sách</h3>
-                  <p className="text-xs text-[var(--text-muted)] mt-0.5">Thao tác này sẽ xóa vĩnh viễn khỏi CSDL.</p>
-                </div>
-              </div>
-
-              <div className="p-3 bg-[var(--bg-alt)] border border-[var(--border)] rounded-sm text-xs space-y-1">
-                <div className="text-[var(--text)] font-medium">{deletingPolicy.title}</div>
+                Hủy Bỏ
+              </AtelierButton>
+              <AtelierButton
+                variant="destructive"
+                size="md"
+                loading={isDeleting}
+                loadingText="Đang xóa..."
+                onClick={confirmDelete}
+              >
+                Xác Nhận Xóa
+              </AtelierButton>
+            </div>
+          }
+        >
+          {deletingPolicy && (
+            <div className="space-y-4 text-xs">
+              <div className="p-3 bg-[var(--bg-alt)] border border-[var(--border)] rounded-xl space-y-1">
+                <div className="text-[var(--text-heading)] font-semibold">{deletingPolicy.title}</div>
                 <div className="text-[var(--text-muted)] font-mono">/{deletingPolicy.slug}</div>
               </div>
 
               {deletingPolicy.status === 'published' && (
-                <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-sm text-[11px] text-amber-700 dark:text-amber-200">
-                  <strong>Cảnh báo pháp lý:</strong> Chính sách này đang có hiệu lực công khai. Việc xóa có thể ảnh hưởng đến bằng chứng đồng thuận pháp lý của khách hàng. Khuyến nghị chuyển sang trạng thái <em>Lưu trữ (archived)</em> thay vì xóa vĩnh viễn.
+                <div className="p-3.5 bg-[var(--status-warning)]/10 border border-[var(--status-warning)]/30 rounded-xl text-[11px] text-[var(--text-primary)] leading-relaxed">
+                  <strong className="text-[var(--status-warning)]">Cảnh báo pháp lý:</strong> Chính sách này đang có hiệu lực công khai. Việc xóa có thể ảnh hưởng đến bằng chứng đồng thuận pháp lý của khách hàng. Khuyến nghị chuyển sang trạng thái <em>Lưu trữ (archived)</em> thay vì xóa vĩnh viễn.
                 </div>
               )}
-
-              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[var(--border)]">
-                <button
-                  type="button"
-                  disabled={isDeleting}
-                  onClick={() => setDeletingPolicy(null)}
-                  className="px-4 py-2 border border-[var(--border)] text-[var(--text)] rounded-sm text-xs font-mono uppercase tracking-wider hover:bg-[var(--bg-alt)] transition-colors"
-                >
-                  Hủy Bỏ
-                </button>
-                <button
-                  type="button"
-                  disabled={isDeleting}
-                  onClick={confirmDelete}
-                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-sm text-xs font-mono uppercase tracking-wider shadow-sm transition-colors flex items-center gap-2"
-                >
-                  {isDeleting && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Xác Nhận Xóa</span>
-                </button>
-              </div>
             </div>
-          </div>
-          </ModalPortal>
-        )}
+          )}
+        </AtelierModal>
       </div>
     </AdminLayout>
   );

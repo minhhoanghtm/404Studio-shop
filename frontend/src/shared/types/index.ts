@@ -191,6 +191,7 @@ export interface User {
 
 export interface JournalArticle {
   id: string;
+  _id?: string;
   slug: string;
   title: string;
   excerpt: string;
@@ -199,6 +200,12 @@ export interface JournalArticle {
   date: string;
   readTime: string;
   coverImage: string;
+  is_featured?: boolean;
+  is_active?: boolean;
+  order?: number;
+  seoTitle?: string;
+  metaDescription?: string;
+  relatedArticles?: JournalArticle[];
   sections: {
     heading?: string;
     paragraph: string;

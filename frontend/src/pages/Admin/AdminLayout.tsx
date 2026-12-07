@@ -26,8 +26,11 @@ import {
   ChevronsRight,
   Star,
   Ruler,
+  PackageCheck,
+  AlertTriangle,
 } from 'lucide-react';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
+import { useWebsiteSettingsStore } from '@/shared/stores/useWebsiteSettingsStore';
 import { useThemeStore } from '@/shared/stores/useThemeStore';
 import { motion, useReducedMotion } from 'motion/react';
 import { Z_INDEX } from '@/shared/config/zIndex';
@@ -35,6 +38,8 @@ import { PERMISSIONS } from '@/shared/config/routePermissions';
 import { UserProfileModal } from '@/shared/components/profile';
 import { AdminAiSidebar } from '@/shared/components/adminAi/AdminAiSidebar';
 import { useAdminAiStore } from '@/shared/stores/useAdminAiStore';
+import { inventoryApi, type InventoryConfig } from '@/shared/api/inventoryApi';
+import { InventoryConfigContext } from '@/shared/contexts/InventoryConfigContext';
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -50,6 +55,9 @@ const AdminChrome: React.FC<AdminLayoutProps> = ({
   fullHeight = false,
 }) => {
   const { user, permissions, logout } = useAuthStore();
+  const siteName = useWebsiteSettingsStore((s) => s.siteName) || 'Atelier Vérité';
+  const logoUrl = useWebsiteSettingsStore((s) => s.logoUrl);
+  const brandInitial = siteName.trim().charAt(0).toUpperCase() || 'A';
   const { theme, toggleTheme } = useThemeStore();
   const { toggleSidebar: toggleAdminAi } = useAdminAiStore();
   const navigate = useNavigate();
@@ -58,6 +66,34 @@ const AdminChrome: React.FC<AdminLayoutProps> = ({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [inventoryConfig, setInventoryConfig] = useState<InventoryConfig>({
+    enabled: false,
+    remoteDatabase: false,
+    allowRemoteWrites: false,
+    lowStockThreshold: 5,
+    environment: 'development',
+  });
+  const [inventoryConfigLoading, setInventoryConfigLoading] = useState(true);
+  const [remoteWriteConfirmed, setRemoteWriteConfirmed] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    inventoryApi
+      .getConfig()
+      .then((cfg) => {
+        if (mounted && cfg) setInventoryConfig(cfg);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (mounted) setInventoryConfigLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const remoteWriteRequired = Boolean(inventoryConfig.remoteDatabase && inventoryConfig.allowRemoteWrites);
+  const remoteWriteBlocked = remoteWriteRequired && !remoteWriteConfirmed;
 
   const contentScrollRef = useRef<HTMLDivElement>(null);
   const sidebarNavRef = useRef<HTMLElement>(null);
@@ -133,37 +169,52 @@ const AdminChrome: React.FC<AdminLayoutProps> = ({
       }
     };
 
+    let rafId = 0;
+    const scheduleCheckModalState = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        checkModalState();
+      });
+    };
+
     checkModalState();
 
-    const observer = new MutationObserver(checkModalState);
+    const observer = new MutationObserver(scheduleCheckModalState);
     observer.observe(container, { childList: true, subtree: true });
     observer.observe(document.body, { childList: true });
 
-    return () => observer.disconnect();
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
   }, [fullHeight, isMobileMenuOpen]);
 
   const allNavLinks = [
-    { group: 'OVERVIEW', label: 'Thống Kê Doanh Thu', to: '/admin', icon: LayoutDashboard, end: true, permission: PERMISSIONS.DASHBOARD_VIEW, roles: ['admin', 'manager', 'staff'] },
-    { group: 'OVERVIEW', label: 'Admin AI Copilot', to: '/admin/ai-assistant', icon: Sparkles, permission: PERMISSIONS.DASHBOARD_VIEW, roles: ['admin', 'manager', 'staff'] },
-    { group: 'COMMERCE', label: 'Quản Lý Đơn Hàng', to: '/admin/orders', icon: ShoppingBag, permission: PERMISSIONS.ORDER_VIEW, roles: ['admin', 'manager', 'staff'] },
-    { group: 'COMMERCE', label: 'Quản Lý Sản Phẩm', to: '/admin/products', icon: Shirt, permission: PERMISSIONS.PRODUCT_VIEW, roles: ['admin', 'manager', 'staff'] },
-    { group: 'COMMERCE', label: 'Danh Mục Thời Trang', to: '/admin/categories', icon: FolderTree, permission: PERMISSIONS.PRODUCT_VIEW, roles: ['admin', 'manager', 'staff'] },
-    { group: 'COMMERCE', label: 'Bảng Size Chuẩn', to: '/admin/size-charts', icon: Ruler, permission: PERMISSIONS.PRODUCT_VIEW, roles: ['admin', 'manager', 'staff'] },
-    { group: 'CUSTOMER RELATIONSHIP', label: 'Hồ Sơ Khách Hàng', to: '/admin/customers', icon: Users, permission: PERMISSIONS.USER_VIEW, roles: ['admin', 'manager', 'staff'] },
-    { group: 'CUSTOMER RELATIONSHIP', label: 'Kiểm Duyệt Đánh Giá', to: '/admin/reviews', icon: Star, roles: ['admin', 'manager', 'staff'] },
-    { group: 'CUSTOMER RELATIONSHIP', label: 'Hội Viên & Điểm Thưởng', to: '/admin/loyalty', icon: Award, permission: PERMISSIONS.DASHBOARD_VIEW, roles: ['admin', 'manager', 'staff'] },
-    { group: 'CUSTOMER RELATIONSHIP', label: 'Chiến Dịch & Popup Sale', to: '/admin/campaigns', icon: Sparkles, permission: PERMISSIONS.COUPON_MANAGE, roles: ['admin', 'manager', 'staff'] },
-    { group: 'CUSTOMER RELATIONSHIP', label: 'Mã Giảm Giá & Ưu Đãi', to: '/admin/coupons', icon: Ticket, permission: PERMISSIONS.COUPON_MANAGE, roles: ['admin', 'manager', 'staff'] },
-    { group: 'CUSTOMER RELATIONSHIP', label: 'Trò Chuyện CSKH', to: '/admin/chats', icon: MessageSquare, permission: PERMISSIONS.CHAT_REPLY, roles: ['admin', 'manager', 'staff'] },
-    { group: 'CONTENT & GOVERNANCE', label: 'Thiết Kế Trang & Layouts', to: '/admin/page-builder', icon: Palette, permission: PERMISSIONS.CONTENT_MANAGE, roles: ['admin', 'manager'] },
-    { group: 'CONTENT & GOVERNANCE', label: 'Phân Tích & Tracking', to: '/admin/tracking', icon: Activity, permission: PERMISSIONS.ROLE_MANAGE, roles: ['admin'] },
-    { group: 'CONTENT & GOVERNANCE', label: 'Chính Sách Doanh Nghiệp', to: '/admin/policies', icon: FileText, permission: PERMISSIONS.ROLE_MANAGE, roles: ['admin'] },
-    { group: 'CONTENT & GOVERNANCE', label: 'Phân Quyền & Vai Trò', to: '/admin/roles', icon: ShieldCheck, permission: PERMISSIONS.ROLE_MANAGE, roles: ['admin'] },
-    { group: 'SYSTEM', label: 'Cấu Hình Hệ Thống', to: '/admin/settings', icon: Settings, permission: PERMISSIONS.ROLE_MANAGE, roles: ['admin'] },
+    { group: 'TỔNG QUAN', label: 'Thống Kê Doanh Thu', to: '/admin', icon: LayoutDashboard, end: true, permission: PERMISSIONS.DASHBOARD_VIEW, roles: ['admin', 'manager', 'staff'] },
+    { group: 'TỔNG QUAN', label: 'Trung Tâm Trí Tuệ AI', to: '/admin/ai-intelligence', icon: Sparkles, permission: PERMISSIONS.DASHBOARD_VIEW, roles: ['admin', 'manager', 'staff'] },
+    { group: 'THƯƠNG MẠI & KHO', label: 'Quản Lý Đơn Hàng', to: '/admin/orders', icon: ShoppingBag, permission: PERMISSIONS.ORDER_VIEW, roles: ['admin', 'manager', 'staff'] },
+    { group: 'THƯƠNG MẠI & KHO', label: 'Quản Lý Sản Phẩm', to: '/admin/products', icon: Shirt, permission: PERMISSIONS.PRODUCT_VIEW, roles: ['admin', 'manager', 'stockkeeper', 'staff'] },
+    { group: 'THƯƠNG MẠI & KHO', label: 'Kho Hàng', to: '/admin/inventory', icon: PackageCheck, permission: PERMISSIONS.INVENTORY_VIEW, roles: ['admin', 'manager', 'stockkeeper', 'staff'], requiresInventoryEnabled: true },
+    { group: 'THƯƠNG MẠI & KHO', label: 'Danh Mục Thời Trang', to: '/admin/categories', icon: FolderTree, permission: PERMISSIONS.PRODUCT_VIEW, roles: ['admin', 'manager', 'staff'] },
+    { group: 'THƯƠNG MẠI & KHO', label: 'Bảng Size Chuẩn', to: '/admin/size-charts', icon: Ruler, permission: PERMISSIONS.PRODUCT_VIEW, roles: ['admin', 'manager', 'staff'] },
+    { group: 'KHÁCH HÀNG & ƯU ĐÃI', label: 'Hồ Sơ Khách Hàng', to: '/admin/customers', icon: Users, permission: PERMISSIONS.USER_VIEW, roles: ['admin', 'manager', 'staff'] },
+    { group: 'KHÁCH HÀNG & ƯU ĐÃI', label: 'Kiểm Duyệt Đánh Giá', to: '/admin/reviews', icon: Star, roles: ['admin', 'manager', 'staff'] },
+    { group: 'KHÁCH HÀNG & ƯU ĐÃI', label: 'Hội Viên & Điểm Thưởng', to: '/admin/loyalty', icon: Award, permission: PERMISSIONS.DASHBOARD_VIEW, roles: ['admin', 'manager', 'staff'] },
+    { group: 'KHÁCH HÀNG & ƯU ĐÃI', label: 'Chiến Dịch & Popup Sale', to: '/admin/campaigns', icon: Sparkles, permission: PERMISSIONS.COUPON_MANAGE, roles: ['admin', 'manager', 'staff'] },
+    { group: 'KHÁCH HÀNG & ƯU ĐÃI', label: 'Mã Giảm Giá & Ưu Đãi', to: '/admin/coupons', icon: Ticket, permission: PERMISSIONS.COUPON_MANAGE, roles: ['admin', 'manager', 'staff'] },
+    { group: 'KHÁCH HÀNG & ƯU ĐÃI', label: 'Trò Chuyện CSKH', to: '/admin/chats', icon: MessageSquare, permission: PERMISSIONS.CHAT_REPLY, roles: ['admin', 'manager', 'staff'] },
+    { group: 'NỘI DUNG & HỆ THỐNG', label: 'Quản Lý Tạp Chí (Journal)', to: '/admin/journal', icon: FileText, permission: PERMISSIONS.CONTENT_MANAGE, roles: ['admin', 'manager'] },
+    { group: 'NỘI DUNG & HỆ THỐNG', label: 'Thiết Kế Trang & Bố Cục', to: '/admin/page-builder', icon: Palette, permission: PERMISSIONS.CONTENT_MANAGE, roles: ['admin', 'manager'] },
+    { group: 'NỘI DUNG & HỆ THỐNG', label: 'Phân Tích & Tracking', to: '/admin/tracking', icon: Activity, permission: PERMISSIONS.ROLE_MANAGE, roles: ['admin'] },
+    { group: 'NỘI DUNG & HỆ THỐNG', label: 'Chính Sách Doanh Nghiệp', to: '/admin/policies', icon: FileText, permission: PERMISSIONS.ROLE_MANAGE, roles: ['admin'] },
+    { group: 'NỘI DUNG & HỆ THỐNG', label: 'Phân Quyền & Vai Trò', to: '/admin/roles', icon: ShieldCheck, permission: PERMISSIONS.ROLE_MANAGE, roles: ['admin'] },
+    { group: 'HỆ THỐNG', label: 'Cấu Hình Hệ Thống', to: '/admin/settings', icon: Settings, permission: PERMISSIONS.ROLE_MANAGE, roles: ['admin'] },
   ];
 
   // RBAC & Role Filtering: Only render menu items matching user role and sufficient permissions (Admins always see all)
-  const navLinks = allNavLinks.filter((link) => {
+  const navLinks = allNavLinks.filter((link: any) => {
+    if (link.requiresInventoryEnabled && !inventoryConfig.enabled) return false;
     if (user?.role === 'admin' || user?.vipTier === 'admin') return true;
     if (link.roles && user?.role && !link.roles.includes(user.role)) return false;
     if (!link.permission) return true;
@@ -171,11 +222,21 @@ const AdminChrome: React.FC<AdminLayoutProps> = ({
   });
 
   return (
+    <InventoryConfigContext.Provider
+      value={{
+        config: inventoryConfig,
+        loading: inventoryConfigLoading,
+        remoteWriteRequired,
+        remoteWriteConfirmed,
+        setRemoteWriteConfirmed,
+        remoteWriteBlocked,
+      }}
+    >
     <div className="admin-shell h-screen h-[100dvh] max-h-screen max-h-[100dvh] w-full overflow-hidden bg-[var(--bg)] text-[var(--text)] flex flex-row">
       {/* Mobile Drawer Backdrop (<= 1024px) */}
       {isMobileMenuOpen && (
         <div
-          className="fixed inset-0 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm lg:hidden transition-opacity"
+          className="fixed inset-0 bg-[var(--bg-overlay)] backdrop-blur-sm lg:hidden transition-opacity"
           style={{ zIndex: Z_INDEX.drawerOverlay }}
           onClick={() => setIsMobileMenuOpen(false)}
           aria-label="Đóng menu điều hướng"
@@ -196,16 +257,20 @@ const AdminChrome: React.FC<AdminLayoutProps> = ({
         {/* Sidebar Header: Brand & Logo (Fixed at top) */}
         <div className="p-4 border-b border-[var(--border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--bg-sidebar)]">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-[4px] bg-[var(--accent)]/15 border border-[var(--accent)]/40 flex items-center justify-center text-[var(--accent)] font-serif text-lg font-bold shrink-0">
-              V
+            <div className="av-brand-wordmark w-9 h-9 rounded-[4px] bg-[var(--color-sage-light)] dark:bg-[var(--accent)]/15 border border-[var(--color-sage-fresh)] dark:border-[var(--accent)]/40 flex items-center justify-center text-[var(--text-heading)] dark:text-[var(--accent)] font-serif text-lg font-semibold shrink-0 overflow-hidden">
+              {logoUrl ? (
+                <img src={logoUrl} alt={siteName} className="w-full h-full object-contain p-0.5" />
+              ) : (
+                brandInitial
+              )}
             </div>
             {!isSidebarCollapsed && (
               <div className="min-w-0">
-                <span className="font-serif text-[14px] tracking-[0.14em] text-[var(--text)] uppercase block leading-tight whitespace-nowrap">
-                  Atelier Vérité
+                <span className="av-brand-wordmark font-serif text-[15px] tracking-[0.14em] text-[var(--text-heading)] uppercase block leading-tight whitespace-nowrap font-medium truncate max-w-[148px]">
+                  {siteName}
                 </span>
-                <span className="text-[9.5px] font-mono tracking-[0.12em] text-[var(--accent)] uppercase block font-semibold whitespace-nowrap">
-                  404 Studio · Ops OS
+                <span className="text-[9.5px] font-sans tracking-[0.1em] text-[var(--accent)] uppercase block font-semibold whitespace-nowrap">
+                  Điều Hành Hệ Thống
                 </span>
               </div>
             )}
@@ -348,6 +413,25 @@ const AdminChrome: React.FC<AdminLayoutProps> = ({
 
       {/* Main Content Area Column (Flex-1, min-w-0, height 100%, independent scroll) */}
       <main className="flex-1 flex flex-col min-w-0 min-h-0 h-full bg-[var(--bg-page)] overflow-hidden relative">
+        {remoteWriteRequired && (
+          <div
+            role="alert"
+            className="bg-red-700 text-white px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 shrink-0 z-20 border-b border-red-900"
+          >
+            <div className="flex items-center gap-2 font-semibold">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>ĐANG GHI VÀO DATABASE TỪ XA: mọi thao tác kho là dữ liệu thật</span>
+            </div>
+            <label className="inline-flex items-center gap-2 cursor-pointer font-mono text-[11px] bg-red-900/60 px-2.5 py-1 rounded-sm">
+              <input
+                type="checkbox"
+                checked={remoteWriteConfirmed}
+                onChange={(e) => setRemoteWriteConfirmed(e.target.checked)}
+              />
+              <span>Tôi hiểu đây là dữ liệu thật</span>
+            </label>
+          </div>
+        )}
         {/* Topbar: Fixed at top of column */}
         <header className="px-4 lg:px-6 py-3.5 lg:py-4 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 lg:gap-4 bg-[var(--bg-card)] shrink-0 z-10">
           <div className="flex items-center gap-3">
@@ -363,7 +447,7 @@ const AdminChrome: React.FC<AdminLayoutProps> = ({
               <Menu className="w-4 h-4 text-[var(--accent)]" />
             </button>
             <div>
-              <h1 className="font-display text-xl md:text-2xl text-[var(--text)] tracking-wide">{title}</h1>
+              <h1 className="font-sans text-lg md:text-xl font-semibold text-[var(--text-heading)] tracking-tight">{title}</h1>
               <p className="text-xs text-[var(--text-muted)] mt-0.5">{subtitle}</p>
             </div>
           </div>
@@ -371,7 +455,7 @@ const AdminChrome: React.FC<AdminLayoutProps> = ({
             <button
               type="button"
               onClick={toggleAdminAi}
-              className="flex items-center gap-2 px-3.5 py-1.5 bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[#9E7B15] rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-sm hover:scale-105 active:scale-95 cursor-pointer"
+              className="flex items-center gap-2 px-3.5 py-1.5 bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[var(--color-accent-hover)] rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-xs cursor-pointer"
               title="Mở Trợ Lý Admin AI Copilot"
             >
               <Sparkles className="w-4 h-4" />
@@ -393,9 +477,9 @@ const AdminChrome: React.FC<AdminLayoutProps> = ({
         >
           <motion.div
             key={location.pathname}
-            initial={prefersReducedMotion === false ? { opacity: 0, y: 8 } : false}
+            initial={prefersReducedMotion === false ? { opacity: 0, y: 4 } : false}
             animate={{ opacity: 1, y: 0 }}
-            transition={prefersReducedMotion === false ? { duration: 0.38, ease: 'easeOut' } : { duration: 0 }}
+            transition={prefersReducedMotion === false ? { duration: 0.2, ease: [0.22, 1, 0.36, 1] } : { duration: 0 }}
             className={fullHeight ? 'flex-1 min-h-0 flex flex-col' : 'p-4 sm:p-6 lg:p-8 min-h-full flex flex-col'}
           >
             {children}
@@ -411,6 +495,7 @@ const AdminChrome: React.FC<AdminLayoutProps> = ({
         onClose={() => setIsProfileModalOpen(false)}
       />
     </div>
+    </InventoryConfigContext.Provider>
   );
 };
 
@@ -420,7 +505,10 @@ interface AdminShellConfig {
   fullHeight?: boolean;
 }
 
-const AdminShellContext = React.createContext<((cfg: AdminShellConfig) => void) | null>(null);
+const ADMIN_SHELL_CTX_KEY = '__ATELIER_ADMIN_SHELL_CONTEXT__';
+const AdminShellContext: React.Context<((cfg: AdminShellConfig) => void) | null> =
+  ((globalThis as Record<string, any>)[ADMIN_SHELL_CTX_KEY] ??=
+    React.createContext<((cfg: AdminShellConfig) => void) | null>(null));
 
 /**
  * Persistent shell used as a layout route: sidebar/topbar stay mounted across

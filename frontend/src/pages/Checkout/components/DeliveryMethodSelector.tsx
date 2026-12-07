@@ -20,10 +20,10 @@ export const DeliveryMethodSelector: React.FC<DeliveryMethodSelectorProps> = ({
     className="p-6 sm:p-8 bg-[var(--bg-card)] border border-[var(--border)] space-y-5"
   >
     <div className="border-b border-[var(--border)] pb-4">
-      <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--accent)] block">
+      <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)] block">
         02 · GIAO NHẬN WHITE-GLOVE
       </span>
-      <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text-primary)] mt-1">
+      <h2 className="font-sans text-xl sm:text-2xl font-semibold text-[var(--text-heading)] mt-1">
         {vi.checkout.step2}
       </h2>
     </div>
@@ -50,7 +50,7 @@ export const DeliveryMethodSelector: React.FC<DeliveryMethodSelectorProps> = ({
         </div>
       </div>
 
-      <span className="font-mono av-num-tabular text-xs sm:text-sm text-[var(--accent)] font-semibold shrink-0">
+      <span className="font-sans av-num-tabular text-xs sm:text-sm text-[var(--accent)] font-semibold shrink-0">
         {baseShipping === 0 ? vi.cart.complimentary : formatCurrency(baseShipping)}
       </span>
     </div>

@@ -3,6 +3,10 @@ import fsp from "fs/promises";
 import path from "path";
 import crypto from "crypto";
 import sharp from "sharp";
+import mongoose from "mongoose";
+import { isCloudinaryConfigured } from "../../configs/cloudinary.config.js";
+import { uploadBufferToCloudinary } from "./cloudinary.service.js";
+import MediaAsset from "./mediaAsset.model.js";
 
 export const RESPONSIVE_WIDTHS = [400, 800, 1200, 1600];
 export const MAX_IMAGE_PIXELS = 40_000_000;
@@ -268,6 +272,11 @@ export async function processAndStoreImage(
     focalPoint = { x: 50, y: 50 },
     publicBaseUrl = "",
     uploadRoot = path.resolve("uploads"),
+    uploadedBy = null,
+    originalName = "",
+    mimeType = "",
+    deduplicateInDb = true,
+    forceLocal = false,
   } = {}
 ) {
   const inspected = await validateAndInspectImage(buffer, type);
@@ -290,8 +299,130 @@ export async function processAndStoreImage(
     };
   }
 
+  const normalizedFocalPoint = {
+    x: Number.isFinite(Number(focalPoint?.x)) ? Math.max(0, Math.min(100, Number(focalPoint.x))) : 50,
+    y: Number.isFinite(Number(focalPoint?.y)) ? Math.max(0, Math.min(100, Number(focalPoint.y))) : 50,
+  };
+
   const stats = await sharp(normalizedPngBuffer).stats();
   const dominantColor = rgbToHex(stats.dominant);
+
+  const dbConnected = mongoose.connection.readyState === 1;
+  const useCloudinary = !forceLocal && isCloudinaryConfigured();
+
+  // Deduplicate against active Cloudinary MediaAsset in MongoDB when enabled
+  if (useCloudinary && deduplicateInDb && dbConnected) {
+    const existingAsset = await MediaAsset.findOne({
+      hash,
+      mediaGroup: inspected.type,
+      storage: "cloudinary",
+      status: "active",
+    }).lean();
+
+    if (existingAsset?.secure_url) {
+      return {
+        duplicate: false,
+        deduplicated: true,
+        url: existingAsset.secure_url,
+        secure_url: existingAsset.secure_url,
+        public_id: existingAsset.public_id,
+        resource_type: existingAsset.resource_type || "image",
+        folder: existingAsset.folder,
+        format: existingAsset.format,
+        bytes: existingAsset.bytes,
+        storage: "cloudinary",
+        assetId: existingAsset._id?.toString(),
+        hash,
+        width: existingAsset.width || inspected.width,
+        height: existingAsset.height || inspected.height,
+        aspectRatio: existingAsset.aspectRatio || inspected.aspectRatio,
+        fit: existingAsset.fit || inspected.fit,
+        dominantColor: existingAsset.dominantColor || dominantColor,
+        blurUrl: existingAsset.blurUrl,
+        focalPoint: normalizedFocalPoint,
+        lowRes: inspected.lowRes,
+        offRatio: inspected.offRatio,
+        warnings: inspected.warnings,
+        variants: Array.isArray(existingAsset.variants) ? existingAsset.variants : [],
+      };
+    }
+  }
+
+  if (useCloudinary) {
+    const webpUploadBuffer = await sharp(normalizedPngBuffer)
+      .resize({ width: 2048, withoutEnlargement: true })
+      .webp({ quality: 86 })
+      .toBuffer();
+
+    const cloudResult = await uploadBufferToCloudinary(webpUploadBuffer, {
+      type: inspected.type,
+      publicId: `${inspected.type}_${hash}`,
+      resourceType: "image",
+      overwrite: false,
+      tags: ["404studio", inspected.type],
+    });
+
+    let savedAssetId = null;
+    if (dbConnected) {
+      const assetDoc = await MediaAsset.findOneAndUpdate(
+        { public_id: cloudResult.public_id },
+        {
+          $set: {
+            secure_url: cloudResult.url,
+            public_id: cloudResult.public_id,
+            resource_type: "image",
+            folder: cloudResult.folder,
+            mediaGroup: inspected.type,
+            format: cloudResult.format || "webp",
+            mimeType: mimeType || "image/webp",
+            originalName: originalName || undefined,
+            width: cloudResult.width || inspected.width,
+            height: cloudResult.height || inspected.height,
+            bytes: cloudResult.bytes || webpUploadBuffer.length,
+            hash,
+            aspectRatio: inspected.aspectRatio,
+            fit: inspected.fit,
+            dominantColor,
+            blurUrl: cloudResult.blurUrl,
+            focalPoint: normalizedFocalPoint,
+            lowRes: inspected.lowRes,
+            offRatio: inspected.offRatio,
+            variants: cloudResult.variants,
+            storage: "cloudinary",
+            status: "active",
+            uploadedBy: uploadedBy || null,
+          },
+        },
+        { upsert: true, new: true }
+      );
+      savedAssetId = assetDoc?._id?.toString() || null;
+    }
+
+    return {
+      duplicate: false,
+      url: cloudResult.url,
+      secure_url: cloudResult.url,
+      public_id: cloudResult.public_id,
+      resource_type: "image",
+      folder: cloudResult.folder,
+      format: cloudResult.format || "webp",
+      bytes: cloudResult.bytes || webpUploadBuffer.length,
+      storage: "cloudinary",
+      assetId: savedAssetId,
+      hash,
+      width: cloudResult.width || inspected.width,
+      height: cloudResult.height || inspected.height,
+      aspectRatio: inspected.aspectRatio,
+      fit: inspected.fit,
+      dominantColor,
+      blurUrl: cloudResult.blurUrl,
+      focalPoint: normalizedFocalPoint,
+      lowRes: inspected.lowRes,
+      offRatio: inspected.offRatio,
+      warnings: inspected.warnings,
+      variants: cloudResult.variants,
+    };
+  }
 
   const blurBuf = await sharp(normalizedPngBuffer)
     .resize({ width: 16, withoutEnlargement: true })

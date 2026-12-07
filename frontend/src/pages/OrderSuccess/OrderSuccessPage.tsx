@@ -64,7 +64,7 @@ export const OrderSuccessPage: React.FC = () => {
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
           <Link
             to="/orders"
-            className="w-full sm:w-auto px-8 py-4 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold text-xs uppercase tracking-widest transition-colors flex items-center justify-center gap-2 rounded-lg"
+            className="w-full sm:w-auto px-8 py-4 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-semibold text-xs uppercase tracking-widest transition-colors flex items-center justify-center gap-2 rounded-lg"
           >
             <span>{vi.orderSuccess.viewOrders}</span>
             <ArrowRight className="w-4 h-4" />

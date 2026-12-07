@@ -1,14 +1,16 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useCurtainNavigate } from '@/shared/motion';
 import { useCartStore } from '@/shared/stores/useCartStore';
 import { CartItemList } from './components/CartItemList';
 import { CouponBox } from './components/CouponBox';
 import { CartSummary } from './components/CartSummary';
+import { CartRecommendationsSection } from './components/CartRecommendationsSection';
 import { ArrowRight, ShoppingBag, AlertTriangle, Trash2 } from 'lucide-react';
 import { vi } from '@/shared/locales/vi/common';
 
 export const CartPage: React.FC = () => {
-  const navigate = useNavigate();
+  const navigate = useCurtainNavigate();
   const {
     items,
     removeItem,
@@ -53,7 +55,7 @@ export const CartPage: React.FC = () => {
           <div>
             <Link
               to="/products"
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-[2px] bg-[var(--inverse-bg)] hover:bg-[var(--accent)] text-[var(--inverse-text)] hover:text-[var(--accent-contrast)] font-mono font-semibold text-xs uppercase tracking-[0.16em] transition-colors"
+              className="inline-flex items-center gap-2 px-8 py-4 rounded-[2px] bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-sans font-semibold text-xs uppercase tracking-[0.12em] transition-colors"
             >
               <span>{vi.cart.discoverCta}</span>
               <ArrowRight className="w-4 h-4" />
@@ -148,6 +150,12 @@ export const CartPage: React.FC = () => {
             />
           </div>
         </div>
+
+        {/* AI Cart Recommendations ("Hoàn thiện bộ sản phẩm / Có thể bạn quan tâm") */}
+        <CartRecommendationsSection
+          cartProductIds={items.map((it) => it.productId)}
+          subtotal={subtotal}
+        />
       </div>
     </div>
   );

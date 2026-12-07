@@ -81,14 +81,14 @@ export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({
     >
       <div className="border-b border-[var(--border)] pb-4 flex items-center justify-between gap-2">
         <div>
-          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--accent)] block">
+          <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)] block">
             04 · ĐỐI SOÁT MÁY CHỦ
           </span>
-          <h2 className="font-serif text-2xl font-normal text-[var(--text-primary)] mt-0.5">
+          <h2 className="font-sans text-xl font-semibold text-[var(--text-heading)] mt-0.5">
             Tóm Tắt Đơn Hàng
           </h2>
         </div>
-        <span className="font-mono av-num-tabular text-[11px] text-[var(--text-muted)]">
+        <span className="font-sans av-num-tabular text-xs font-medium text-[var(--text-muted)]">
           {items.reduce((acc, it) => acc + it.quantity, 0)} sản phẩm
         </span>
       </div>
@@ -105,13 +105,13 @@ export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({
               />
             </div>
             <div className="flex-1 min-w-0 text-xs space-y-1">
-              <h3 className="font-serif text-sm font-medium text-[var(--text-primary)] truncate">
+              <h3 className="font-sans text-sm font-semibold text-[var(--text-heading)] truncate">
                 {item.name}
               </h3>
-              <p className="font-mono text-[10.5px] text-[var(--text-muted)]">
+              <p className="font-sans text-[11.5px] text-[var(--text-muted)]">
                 {item.selectedColor} · Size {item.selectedSize} × {item.quantity}
               </p>
-              <p className="font-mono av-num-tabular text-[var(--accent)] text-xs font-semibold">
+              <p className="font-sans av-num-tabular text-[var(--accent)] text-xs font-semibold">
                 {formatCurrency(item.price * item.quantity)}
               </p>
             </div>
@@ -124,7 +124,7 @@ export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({
         <div className="space-y-2 pt-3 border-t border-[var(--border)]">
           <label
             htmlFor="checkout-voucher-input"
-            className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]"
+            className="flex items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]"
           >
             <Tag className="w-3.5 h-3.5 text-[var(--accent)]" />
             <span>Mã Ưu Đãi Atelier</span>
@@ -159,7 +159,7 @@ export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({
                 type="button"
                 disabled={voucherValidating || !voucherInput.trim()}
                 onClick={handleVoucherClick}
-                className="min-h-[44px] px-4 border border-[var(--border)] bg-[var(--bg-alt)] hover:border-[var(--accent)] hover:text-[var(--accent)] font-mono text-[11px] uppercase tracking-[0.12em] font-semibold disabled:opacity-45"
+                className="min-h-[44px] px-4 border border-[var(--border)] bg-[var(--bg-alt)] hover:border-[var(--accent)] hover:text-[var(--accent)] font-sans text-xs uppercase tracking-[0.08em] font-semibold disabled:opacity-45"
               >
                 {voucherValidating ? 'Đang kiểm...' : 'Áp dụng'}
               </button>
@@ -177,34 +177,34 @@ export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({
       )}
 
       {/* Cost Ledger (Strictly from Server Quote) */}
-      <div className="space-y-2.5 text-xs text-[var(--text-secondary)] pt-4 border-t border-[var(--border)]">
+      <div className="space-y-2.5 text-xs font-sans text-[var(--text-secondary)] pt-4 border-t border-[var(--border)]">
         <div className="flex justify-between">
           <span>{vi.cart.subtotal}</span>
-          <span className="font-mono av-num-tabular text-[var(--text-primary)]">{formatCurrency(subtotal)}</span>
+          <span className="font-sans av-num-tabular font-medium text-[var(--text-primary)]">{formatCurrency(subtotal)}</span>
         </div>
 
         {discount > 0 && (
           <div className="flex justify-between text-[var(--status-success)] font-semibold">
             <span>{vi.cart.courtesyDiscount}</span>
-            <span className="font-mono av-num-tabular">-{formatCurrency(discount)}</span>
+            <span className="font-sans av-num-tabular">-{formatCurrency(discount)}</span>
           </div>
         )}
 
         <div className="flex justify-between">
           <span>{vi.cart.shipping}</span>
-          <span className="font-mono av-num-tabular text-[var(--text-primary)]">
+          <span className="font-sans av-num-tabular font-medium text-[var(--text-primary)]">
             {shipping === 0 ? vi.cart.complimentary : formatCurrency(shipping)}
           </span>
         </div>
 
         <div className="flex justify-between">
           <span>{vi.cart.tax}</span>
-          <span className="font-mono av-num-tabular text-[var(--text-primary)]">{formatCurrency(tax)}</span>
+          <span className="font-sans av-num-tabular font-medium text-[var(--text-primary)]">{formatCurrency(tax)}</span>
         </div>
 
         <div className="flex justify-between items-baseline text-base font-semibold text-[var(--text-primary)] pt-3 border-t border-[var(--border)]">
-          <span className="font-serif tracking-wide uppercase">{vi.cart.total}</span>
-          <span className="font-mono av-num-tabular text-lg text-[var(--accent)] font-bold">
+          <span className="font-sans font-semibold text-[var(--text-heading)] uppercase tracking-[0.04em]">{vi.cart.total}</span>
+          <span className="font-sans av-num-tabular text-lg text-[var(--accent)] font-bold">
             {formatCurrency(total)}
           </span>
         </div>
@@ -284,7 +284,7 @@ export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({
         type="submit"
         onClick={handleValidatedSubmit}
         disabled={isProcessing}
-        className="w-full min-h-[48px] py-3.5 px-6 bg-[var(--accent)] hover:opacity-90 text-[var(--accent-contrast)] font-mono font-semibold text-xs uppercase tracking-[0.18em] transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full min-h-[48px] py-3.5 px-6 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-sans font-semibold text-xs uppercase tracking-[0.12em] transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         <span>
           {isProcessing ? vi.checkout.authorizing : vi.checkout.confirmAndAuthorize}

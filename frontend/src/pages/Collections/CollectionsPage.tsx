@@ -43,7 +43,7 @@ export const CollectionsPage: React.FC = () => {
         ) : (
           <div className="space-y-24">
             {collections.map((col, index) => (
-              <CollectionCard key={col.id} collection={col} index={index} />
+              <CollectionCard key={col.id || (col as { _id?: string })._id || index} collection={col} index={index} />
             ))}
           </div>
         )}

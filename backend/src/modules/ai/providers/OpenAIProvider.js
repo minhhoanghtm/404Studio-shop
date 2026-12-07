@@ -1,4 +1,4 @@
-import BaseAIProvider, { AI_CAPABILITIES, PROVIDER_STATUS } from "./BaseAIProvider.js";
+import BaseAIProvider, { AI_CAPABILITIES, PROVIDER_STATUS, classifyProviderFailure } from "./BaseAIProvider.js";
 import { resolveVisionImages } from "./visionImageHelper.js";
 
 export class OpenAIProvider extends BaseAIProvider {
@@ -106,12 +106,22 @@ export class OpenAIProvider extends BaseAIProvider {
     });
 
     if (!res.ok) {
-      const errBody = await res.text();
-      throw new Error(`OpenAI Chat API Error (${res.status}): ${errBody}`);
+      const errBody = await res.text().catch(() => "");
+      const classified = classifyProviderFailure(new Error(`OpenAI Chat API Error (${res.status}): ${errBody}`));
+      const wrapped = new Error(`OPENAI_${classified.status}: ${classified.message}`);
+      wrapped.code = classified.status;
+      wrapped.provider = "openai";
+      throw wrapped;
     }
 
-    const data = await res.json();
-    const choice = data.choices?.[0];
+    const data = await res.json().catch(() => null);
+    if (!data || typeof data !== "object" || !Array.isArray(data.choices)) {
+      const invalidErr = new Error("OPENAI_INVALID_RESPONSE: Phản hồi không đúng định dạng OpenAI.");
+      invalidErr.code = "INVALID_RESPONSE";
+      invalidErr.provider = "openai";
+      throw invalidErr;
+    }
+    const choice = data.choices[0];
     return {
       provider: "openai",
       model: targetModel,
@@ -124,11 +134,13 @@ export class OpenAIProvider extends BaseAIProvider {
     };
   }
 
-  async analyzeVision({ imageUrls = [], prompt, model = "gpt-4o" }) {
+  async analyzeVision({ imageUrls = [], imageUrl = null, prompt, model = "gpt-4o" }) {
     const key = this.getApiKey();
     if (!key) throw new Error("OPENAI_NOT_CONFIGURED: Thiếu OPENAI_API_KEY");
 
-    const resolvedImages = await resolveVisionImages(imageUrls);
+    const resolvedImages = await resolveVisionImages(
+      Array.isArray(imageUrls) && imageUrls.length ? imageUrls : imageUrl ? [imageUrl] : []
+    );
     const contentParts = [{ type: "text", text: prompt || "Phân tích hình ảnh này cho mục đích thiết kế thời trang và quảng cáo." }];
     for (const img of resolvedImages) {
       contentParts.push({

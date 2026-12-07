@@ -186,7 +186,7 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
             };
             onChange(initialProject);
           }}
-          className="studio-button bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[#9E7B15] font-semibold px-4 py-2"
+          className="studio-button bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[var(--color-accent-hover)] font-semibold px-4 py-2"
         >
           <Plus size={15} />
           Khởi tạo thiết kế Atelier mẫu
@@ -383,7 +383,7 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
       {['shape', 'badge', 'button', 'logo'].includes(layer.type) && <rect width={layer.width} height={layer.height} rx={Number(styles.borderRadius || (layer.type === 'button' ? 28 : 0))} fill={String(styles.backgroundColor || (layer.type === 'shape' ? '#D4AF37' : '#111111'))} stroke={String(styles.borderColor || 'transparent')} strokeWidth={Number(styles.borderWidth || 0)} />}
       {isImage(layer) && layer.content && <><clipPath id={`crop-${layer.id}`}><rect width={layer.width} height={layer.height} /></clipPath><g clipPath={`url(#crop-${layer.id})`}><image href={layer.content} x={imageX} y={imageY} width={cropWidth} height={cropHeight} preserveAspectRatio={styles.objectFit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'} style={{ filter: `brightness(${styles.brightness || 100}%) contrast(${styles.contrast || 100}%) saturate(${styles.saturation || 100}%)` }} /></g></>}
       {TEXT_TYPES.has(layer.type) && <text x={textX} y={layer.height / 2} dominantBaseline="middle" textAnchor={textAnchor as any} fill={String(styles.color || '#111111')} fontFamily={String(styles.fontFamily || 'Inter')} fontSize={Number(styles.fontSize || 24)} fontWeight={String(styles.fontWeight || 'normal')} letterSpacing={Number(styles.letterSpacing || 0)} style={{ textTransform: styles.textTransform as any }}>{layer.content}</text>}
-      {selectedLayer && <><rect data-selection="true" x={-7} y={-7} width={layer.width + 14} height={layer.height + 14} fill="none" stroke="#B9922D" strokeWidth={4} vectorEffect="non-scaling-stroke" pointerEvents="none" />{!isEffectivelyLocked(layer) && <g data-transform-handles="true"><line x1={layer.width / 2} y1={0} x2={layer.width / 2} y2={-30} stroke="#B9922D" strokeWidth={3} pointerEvents="none" /><circle data-handle="rotate" cx={layer.width / 2} cy={-36} r={10} fill="#FFFFFF" stroke="#B9922D" strokeWidth={4} onPointerDown={(event) => startTransform(event, layer, 'rotate')} /><circle data-handle="resize" cx={layer.width} cy={layer.height} r={10} fill="#FFFFFF" stroke="#B9922D" strokeWidth={4} onPointerDown={(event) => startTransform(event, layer, 'resize')} /></g>}</>}
+      {selectedLayer && <><rect data-selection="true" x={-7} y={-7} width={layer.width + 14} height={layer.height + 14} fill="none" stroke="#536B5B" strokeWidth={4} vectorEffect="non-scaling-stroke" pointerEvents="none" />{!isEffectivelyLocked(layer) && <g data-transform-handles="true"><line x1={layer.width / 2} y1={0} x2={layer.width / 2} y2={-30} stroke="#536B5B" strokeWidth={3} pointerEvents="none" /><circle data-handle="rotate" cx={layer.width / 2} cy={-36} r={10} fill="#FFFFFF" stroke="#536B5B" strokeWidth={4} onPointerDown={(event) => startTransform(event, layer, 'rotate')} /><circle data-handle="resize" cx={layer.width} cy={layer.height} r={10} fill="#FFFFFF" stroke="#536B5B" strokeWidth={4} onPointerDown={(event) => startTransform(event, layer, 'resize')} /></g>}</>}
     </g>;
   };
   const exportImage = async (format: 'png' | 'jpeg' | 'webp') => {
@@ -493,10 +493,10 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
         />
         <span className="text-[var(--text-muted)] font-mono text-[11px] shrink-0">{width} × {height}</span>
         <div className="h-4 w-px bg-[var(--border)] mx-0.5 hidden sm:block" />
-        <button onClick={undo} disabled={!history.length} title="Undo (Ctrl+Z)" className="studio-button"><Undo2 size={14} /></button>
-        <button onClick={redo} disabled={!future.length} title="Redo (Ctrl+Shift+Z)" className="studio-button"><Redo2 size={14} /></button>
+        <button onClick={undo} disabled={!history.length} title="Hoàn tác (Ctrl+Z)" className="studio-button"><Undo2 size={14} /></button>
+        <button onClick={redo} disabled={!future.length} title="Làm lại (Ctrl+Shift+Z)" className="studio-button"><Redo2 size={14} /></button>
         <div className="h-4 w-px bg-[var(--border)] mx-0.5 hidden sm:block" />
-        <button onClick={handleFit} className="studio-button" title="Fit màn hình">Fit</button>
+        <button onClick={handleFit} className="studio-button" title="Vừa màn hình">Vừa khung</button>
         <select value={zoom} onChange={(event) => setZoom(Number(event.target.value))} className="studio-select text-xs" aria-label="Tỷ lệ thu phóng">
           <option value={0.25}>25%</option>
           <option value={0.32}>32%</option>
@@ -538,16 +538,16 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
           <p className="studio-label">Thêm vào thiết kế</p>
           <button onClick={() => addLayer('text')} className="studio-tool"><Type size={14} />Văn bản</button>
           <button onClick={() => addLayer('shape')} className="studio-tool"><Plus size={14} />Hình khối</button>
-          <button onClick={() => addLayer('badge')} className="studio-tool"><Plus size={14} />Badge</button>
-          <button onClick={() => addLayer('button')} className="studio-tool"><Plus size={14} />CTA</button>
-          <button onClick={() => addLayer('image')} className="studio-tool"><ImageIcon size={14} />Ảnh / asset</button>
+          <button onClick={() => addLayer('badge')} className="studio-tool"><Plus size={14} />Nhãn nổi bật</button>
+          <button onClick={() => addLayer('button')} className="studio-tool"><Plus size={14} />Nút hành động</button>
+          <button onClick={() => addLayer('image')} className="studio-tool"><ImageIcon size={14} />Hình ảnh / Tài nguyên</button>
           <input ref={uploadInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={uploadAsset} className="hidden" aria-label="Chọn ảnh để tải lên" />
           <button onClick={() => uploadInputRef.current?.click()} disabled={uploadingAsset} className="studio-tool" aria-label="Tải ảnh lên"><ImageIcon size={14} />{uploadingAsset ? 'Đang tải ảnh...' : 'Tải ảnh lên'}</button>
           {uploadError && <p role="alert" className="text-[10px] leading-4 text-amber-600 dark:text-amber-300">{uploadError}</p>}
 
           {/* Product Assets */}
           <div className="pt-3 border-t border-[var(--border)] space-y-2">
-            <p className="studio-label">Product Assets</p>
+            <p className="studio-label">Tài nguyên sản phẩm</p>
             <input
               value={productQuery}
               onChange={(event) => setProductQuery(event.target.value)}
@@ -557,8 +557,8 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
               aria-label="Tìm sản phẩm"
             />
             <select aria-label="Danh mục sản phẩm" value={categoryId} onFocus={() => { if (!categories.length) void loadCategories(); }} onChange={(event) => setCategoryId(event.target.value)} className="studio-select w-full"><option value="">Tất cả danh mục</option>{categories.map((category) => <option key={category._id || category.id} value={category._id || category.id}>{category.name}</option>)}</select>
-            <button onClick={() => void loadProducts()} className="studio-tool" aria-label="Tải Product Assets">
-              {productsLoading ? 'Đang tải...' : 'Tìm Product Assets'}
+            <button onClick={() => void loadProducts()} className="studio-tool" aria-label="Tải tài nguyên sản phẩm">
+              {productsLoading ? 'Đang tải...' : 'Tìm tài nguyên sản phẩm'}
             </button>
             {selectedProductIds.length > 0 && <button onClick={addSelectedProducts} className="studio-tool" aria-label="Thêm sản phẩm đã chọn">Thêm {selectedProductIds.length} sản phẩm đã chọn</button>}
             {products.map((product) => {
@@ -578,13 +578,13 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
 
           {/* Asset Library: only API-backed assets the authenticated admin may read. */}
           <div className="pt-3 border-t border-[var(--border)] space-y-2">
-            <p className="studio-label">Asset Library</p>
-            <p className="text-[10px] leading-4 text-[var(--text-muted)]">Banner và thumbnail Design Project theo quyền admin hiện tại.</p>
-            <input value={libraryQuery} onChange={(event) => setLibraryQuery(event.target.value)} placeholder="Tìm tài nguyên..." className="studio-input" aria-label="Tìm asset" />
-            <select aria-label="Loại asset" value={librarySource} onChange={(event) => setLibrarySource(event.target.value as 'all' | LibrarySource)} className="studio-select w-full">
-              <option value="all">Tất cả nguồn</option><option value="banner">Banner</option><option value="design">Design Project</option>
+            <p className="studio-label">Thư viện tài nguyên</p>
+            <p className="text-[10px] leading-4 text-[var(--text-muted)]">Banner và ảnh thu nhỏ dự án thiết kế theo quyền quản trị hiện tại.</p>
+            <input value={libraryQuery} onChange={(event) => setLibraryQuery(event.target.value)} placeholder="Tìm tài nguyên..." className="studio-input" aria-label="Tìm tài nguyên" />
+            <select aria-label="Loại tài nguyên" value={librarySource} onChange={(event) => setLibrarySource(event.target.value as 'all' | LibrarySource)} className="studio-select w-full">
+              <option value="all">Tất cả nguồn</option><option value="banner">Biểu ngữ (Banner)</option><option value="design">Dự án thiết kế</option>
             </select>
-            <button onClick={() => void loadAssetLibrary()} className="studio-tool" aria-label="Tải Asset Library">{libraryLoading ? 'Đang tải...' : 'Tải Asset Library'}</button>
+            <button onClick={() => void loadAssetLibrary()} className="studio-tool" aria-label="Tải thư viện tài nguyên">{libraryLoading ? 'Đang tải...' : 'Tải thư viện tài nguyên'}</button>
             {libraryError && <p role="alert" className="text-[10px] leading-4 text-amber-600 dark:text-amber-300">{libraryError}</p>}
             {brandKitLoaded && <p className="text-[10px] leading-4 text-[var(--text-muted)]">Brand Kit đã tải (màu/chữ). API chưa có logo hoặc ảnh để thêm vào canvas.</p>}
             {!libraryLoading && libraryAssets.length > 0 && filteredLibraryAssets.length === 0 && <p className="text-[10px] text-[var(--text-muted)]">Không có tài nguyên khớp bộ lọc.</p>}
@@ -652,7 +652,7 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
                 <image href={design.background.value} width={width} height={height} preserveAspectRatio="xMidYMid slice" />
               )}
               {sorted(design.layers).map(renderLayer)}
-              {selectionBounds && <rect data-multi-selection="true" x={selectionBounds.left - 10} y={selectionBounds.top - 10} width={selectionBounds.width + 20} height={selectionBounds.height + 20} fill="none" stroke="#7C5C14" strokeDasharray="12 8" strokeWidth={4} pointerEvents="none" />}
+              {selectionBounds && <rect data-multi-selection="true" x={selectionBounds.left - 10} y={selectionBounds.top - 10} width={selectionBounds.width + 20} height={selectionBounds.height + 20} fill="none" stroke="#34483B" strokeDasharray="12 8" strokeWidth={4} pointerEvents="none" />}
             </svg>
           </div>
         </section>
@@ -661,14 +661,14 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
         <aside className="order-3 lg:h-full min-h-0 rounded-[6px] border border-[var(--border)] bg-[var(--bg-card)] flex flex-col overflow-hidden">
           {/* Layers Header */}
           <div className="shrink-0 p-2.5 px-3 border-b border-[var(--border)] flex items-center justify-between bg-[var(--surface)]/40">
-            <p className="studio-label flex items-center gap-1.5"><Layers size={14} />Layers ({design.layers.length})</p>
+            <p className="studio-label flex items-center gap-1.5"><Layers size={14} />Các lớp ({design.layers.length})</p>
           </div>
 
           {/* Scrollable Middle: Layers list + Selected Properties */}
           <div className="flex-1 min-h-0 overflow-y-auto admin-content-scrollbar divide-y divide-[var(--border)] pb-24">
-            {selectedIds.length > 1 && <div className="p-2 space-y-1.5 bg-[var(--accent)]/10 border-b border-[var(--border)]" aria-label="Multi-selection controls">
-              <p className="studio-label">Đã chọn {selectedIds.length} layer</p>
-              <div className="grid grid-cols-3 gap-1"><button onClick={group} className="studio-button">Group</button><button onClick={ungroup} className="studio-button">Ungroup</button><button onClick={duplicate} className="studio-button">Nhân bản</button></div>
+            {selectedIds.length > 1 && <div className="p-2 space-y-1.5 bg-[var(--accent)]/10 border-b border-[var(--border)]" aria-label="Điều khiển chọn nhiều lớp">
+              <p className="studio-label">Đã chọn {selectedIds.length} lớp</p>
+              <div className="grid grid-cols-3 gap-1"><button onClick={group} className="studio-button">Nhóm</button><button onClick={ungroup} className="studio-button">Tách nhóm</button><button onClick={duplicate} className="studio-button">Nhân bản</button></div>
               <div className="grid grid-cols-3 gap-1"><button onClick={() => align('left')} className="studio-button">Trái</button><button onClick={() => align('center')} className="studio-button">Giữa</button><button onClick={() => align('right')} className="studio-button">Phải</button><button onClick={() => align('top')} className="studio-button">Trên</button><button onClick={() => align('middle')} className="studio-button">Giữa dọc</button><button onClick={() => align('bottom')} className="studio-button">Dưới</button><button onClick={() => align('distributeH')} className="studio-button">Dàn ngang</button><button onClick={() => align('distributeV')} className="studio-button">Dàn dọc</button><button onClick={() => align('canvasCenter')} className="studio-button">Tâm canvas</button></div>
             </div>}
             {/* Layers List */}
@@ -794,7 +794,7 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
                 )}
                 <div className="flex gap-1 pt-2">
                   <button onClick={duplicate} className="studio-button"><Copy size={13} />Nhân bản</button>
-                  {selected.type === 'group' && <button onClick={ungroup} className="studio-button">Ungroup</button>}
+                  {selected.type === 'group' && <button onClick={ungroup} className="studio-button">Tách nhóm</button>}
                   <button onClick={() => reorder(selected.id, 1)} className="studio-icon" title="Lên trên"><ChevronUp size={14} /></button>
                   <button onClick={() => reorder(selected.id, -1)} className="studio-icon" title="Xuống dưới"><ChevronDown size={14} /></button>
                   <button onClick={remove} disabled={selected.locked} className="studio-icon text-red-500" title="Xóa"><Trash2 size={14} /></button>
@@ -805,12 +805,12 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
 
           {/* AI Designer Quick Edit */}
           <div className="shrink-0 border-t border-[var(--border)] p-2.5 bg-[var(--bg-card)] space-y-1.5">
-            <p className="studio-label">AI Designer Quick Edit</p>
+            <p className="studio-label">Chỉnh sửa nhanh bằng Trợ lý AI</p>
             <div className="flex gap-1">
               <input
                 value={aiRequest}
                 onChange={(event) => setAiRequest(event.target.value)}
-                placeholder="VD: đổi title thành Winter Collection"
+                placeholder="VD: đổi tiêu đề thành Bộ Sưu Tập Mùa Đông"
                 className="studio-input text-xs"
                 onKeyDown={async (e) => {
                   if (e.key === 'Enter' && aiRequest.trim()) {
@@ -826,7 +826,7 @@ export const CreativeStudioEditor: React.FC<Props> = ({ design, onChange, onSave
                   await onAiEdit(aiRequest, selectedId || undefined);
                   setAiRequest('');
                 }}
-                className="studio-icon bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[#9E7B15]"
+                className="studio-icon bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[var(--color-accent-hover)]"
                 title="Gửi lệnh AI"
               >
                 <RotateCcw size={14} />

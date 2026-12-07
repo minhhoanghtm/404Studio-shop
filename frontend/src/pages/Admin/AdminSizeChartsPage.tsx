@@ -1,9 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Ruler, Trash2, Upload, Edit3, X, Save } from 'lucide-react';
+import { Plus, Ruler, Trash2, Save } from 'lucide-react';
 import { AdminLayout } from './AdminLayout';
 import { api } from '@/shared/api/client';
 import { useToastStore } from '@/shared/stores/useToastStore';
-import { ImportDialog } from '@/shared/components/import/ImportDialog';
+import {
+  AtelierButton,
+  AtelierInput,
+  AtelierModal,
+  AtelierSelect,
+  ConfirmDialog,
+} from '@/shared/components/AtelierPrimitives';
+import {
+  AdminActionGroup,
+  DeleteActionButton,
+  EditActionButton,
+} from '@/shared/components/AdminActionButton';
 
 interface SizeChartRow {
   size: string;
@@ -37,10 +48,11 @@ export const AdminSizeChartsPage: React.FC = () => {
   const { addToast } = useToastStore();
   const [charts, setCharts] = useState<SizeChartItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isImportOpen, setIsImportOpen] = useState(false);
 
   const [editing, setEditing] = useState<Partial<SizeChartItem> | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<SizeChartItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchCharts = useCallback(async () => {
     setLoading(true);
@@ -104,14 +116,22 @@ export const AdminSizeChartsPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (chart: SizeChartItem) => {
-    if (!window.confirm(`Xóa bảng size "${chart.name}" (${chart.code})?`)) return;
+  const handleDelete = (chart: SizeChartItem) => {
+    setConfirmDelete(chart);
+  };
+
+  const executeDelete = async () => {
+    if (!confirmDelete) return;
+    setDeleting(true);
     try {
-      await api.delete(`/admin/size-charts/${chart._id}`);
+      await api.delete(`/admin/size-charts/${confirmDelete._id}`);
       addToast('Đã xóa bảng size', 'success');
+      setConfirmDelete(null);
       fetchCharts();
     } catch (err: any) {
       addToast(err?.response?.data?.message || 'Xóa bảng size thất bại', 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -127,14 +147,6 @@ export const AdminSizeChartsPage: React.FC = () => {
             <span>Tổng {charts.length} bảng size</span>
           </div>
           <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setIsImportOpen(true)}
-              className="px-3.5 py-2 border border-[var(--border)] bg-[var(--bg-card)] hover:border-[var(--accent)] text-xs font-mono uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Upload className="w-3.5 h-3.5 text-[var(--accent)]" />
-              <span>Nhập Excel</span>
-            </button>
             <button
               type="button"
               onClick={handleOpenCreate}
@@ -181,25 +193,20 @@ export const AdminSizeChartsPage: React.FC = () => {
                     <td className="p-3 text-[var(--text-secondary)] max-w-xs truncate">
                       {c.notes || '—'}
                     </td>
-                    <td className="p-3 text-right space-x-2 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => setEditing({ ...c, rows: c.rows ? [...c.rows] : [] })}
-                        className="p-1.5 border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text-primary)] cursor-pointer inline-flex items-center"
-                        aria-label={`Sửa ${c.code}`}
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(c)}
-                        disabled={c.inUse}
-                        className="p-1.5 border border-[var(--border)] enabled:hover:border-red-500 text-red-400 enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 inline-flex items-center"
-                        title={c.inUse ? 'Có sản phẩm đang sử dụng bảng size này' : 'Xóa bảng size'}
-                        aria-label={c.inUse ? `${c.code} đang được sản phẩm sử dụng` : `Xóa ${c.code}`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                    <td className="p-3 text-right whitespace-nowrap">
+                      <AdminActionGroup>
+                        <EditActionButton
+                          onClick={() => setEditing({ ...c, rows: c.rows ? [...c.rows] : [] })}
+                          title={`Sửa ${c.code}`}
+                          ariaLabel={`Sửa ${c.code}`}
+                        />
+                        <DeleteActionButton
+                          onClick={() => handleDelete(c)}
+                          disabled={c.inUse}
+                          title={c.inUse ? 'Có sản phẩm đang sử dụng bảng size này' : 'Xóa bảng size'}
+                          ariaLabel={c.inUse ? `${c.code} đang được sản phẩm sử dụng` : `Xóa ${c.code}`}
+                        />
+                      </AdminActionGroup>
                     </td>
                   </tr>
                 ))
@@ -209,91 +216,96 @@ export const AdminSizeChartsPage: React.FC = () => {
         </div>
       </div>
 
-      {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <form
-            onSubmit={handleSave}
-            className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-[var(--bg-card)] border border-[var(--border)] p-5 space-y-4 text-xs"
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
-              <h3 className="font-serif text-lg text-[var(--text-primary)]">
-                {editing._id ? `Sửa bảng size ${editing.code}` : 'Thêm bảng size mới'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEditing(null)}
-                className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
+      <AtelierModal
+        id="admin-size-chart-modal"
+        isOpen={Boolean(editing)}
+        onClose={() => setEditing(null)}
+        size="lg"
+        mobileVariant="sheet"
+        title={editing?._id ? `Sửa Bảng Size ${editing.code}` : 'Thêm Bảng Size Mới'}
+        subtitle="Thiết lập thông số kích cỡ chuẩn áp dụng cho sản phẩm"
+        preventClose={saving}
+        closeOnBackdrop={!saving}
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <AtelierButton
+              variant="outline"
+              size="md"
+              onClick={() => setEditing(null)}
+              disabled={saving}
+            >
+              Hủy
+            </AtelierButton>
+            <AtelierButton
+              type="submit"
+              form="admin-size-chart-form"
+              variant="primary"
+              size="md"
+              loading={saving}
+              loadingText="Đang lưu..."
+              leftIcon={<Save className="w-3.5 h-3.5" />}
+            >
+              Lưu Bảng Size
+            </AtelierButton>
+          </div>
+        }
+      >
+        {editing && (
+          <form id="admin-size-chart-form" onSubmit={handleSave} className="space-y-4 text-xs">
             <div className="grid sm:grid-cols-3 gap-3">
-              <label className="space-y-1">
-                <span className="font-mono uppercase text-[10px] text-[var(--text-muted)]">Mã *</span>
-                <input
-                  type="text"
-                  required
-                  value={editing.code || ''}
-                  onChange={(e) => setEditing({ ...editing, code: e.target.value })}
-                  placeholder="ATELIER-NU"
-                  className="w-full px-3 py-2 bg-[var(--bg-alt)] border border-[var(--border)] text-[var(--text-primary)]"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="font-mono uppercase text-[10px] text-[var(--text-muted)]">Tên *</span>
-                <input
-                  type="text"
-                  required
-                  value={editing.name || ''}
-                  onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                  placeholder="Bảng size Nữ chuẩn"
-                  className="w-full px-3 py-2 bg-[var(--bg-alt)] border border-[var(--border)] text-[var(--text-primary)]"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="font-mono uppercase text-[10px] text-[var(--text-muted)]">Đơn vị</span>
-                <select
-                  value={editing.unit || 'cm'}
-                  onChange={(e) => setEditing({ ...editing, unit: e.target.value as 'cm' | 'inch' })}
-                  className="w-full px-3 py-2 bg-[var(--bg-alt)] border border-[var(--border)] text-[var(--text-primary)]"
-                >
-                  <option value="cm">cm</option>
-                  <option value="inch">inch</option>
-                </select>
-              </label>
+              <AtelierInput
+                label="Mã"
+                required
+                value={editing.code || ''}
+                onChange={(e) => setEditing({ ...editing, code: e.target.value })}
+                placeholder="ATELIER-NU"
+                className="font-mono"
+              />
+              <AtelierInput
+                label="Tên"
+                required
+                value={editing.name || ''}
+                onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+                placeholder="Bảng size Nữ chuẩn"
+              />
+              <AtelierSelect
+                label="Đơn vị"
+                value={editing.unit || 'cm'}
+                onChange={(e) => setEditing({ ...editing, unit: e.target.value as 'cm' | 'inch' })}
+                options={[
+                  { value: 'cm', label: 'cm' },
+                  { value: 'inch', label: 'inch' },
+                ]}
+              />
             </div>
 
-            <label className="block space-y-1">
-              <span className="font-mono uppercase text-[10px] text-[var(--text-muted)]">Ghi chú</span>
-              <input
-                type="text"
-                value={editing.notes || ''}
-                onChange={(e) => setEditing({ ...editing, notes: e.target.value })}
-                className="w-full px-3 py-2 bg-[var(--bg-alt)] border border-[var(--border)] text-[var(--text-primary)]"
-              />
-            </label>
+            <AtelierInput
+              label="Ghi chú"
+              value={editing.notes || ''}
+              onChange={(e) => setEditing({ ...editing, notes: e.target.value })}
+            />
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-mono uppercase text-[10px] text-[var(--text-muted)]">
+                <span className="font-sans uppercase font-semibold text-[11px] text-[var(--text-secondary)]">
                   Các dòng thông số
                 </span>
-                <button
-                  type="button"
+                <AtelierButton
+                  variant="secondary"
+                  size="sm"
                   onClick={() =>
                     setEditing({ ...editing, rows: [...(editing.rows || []), EMPTY_ROW()] })
                   }
-                  className="px-2.5 py-1 border border-[var(--border)] hover:border-[var(--accent)] text-[11px] cursor-pointer"
+                  leftIcon={<Plus className="w-3.5 h-3.5" />}
                 >
-                  + Thêm dòng
-                </button>
+                  Thêm dòng
+                </AtelierButton>
               </div>
-              <div className="overflow-x-auto border border-[var(--border)]">
+              <div className="overflow-x-auto border border-[var(--border)] rounded-xl">
                 <table className="w-full text-[11px]">
                   <thead className="bg-[var(--bg-alt)] text-[var(--text-muted)] font-mono">
                     <tr>
-                      <th className="p-2">Size</th>
+                      <th className="p-2">Kích cỡ</th>
                       <th className="p-2">Ngực</th>
                       <th className="p-2">Eo</th>
                       <th className="p-2">Mông</th>
@@ -307,7 +319,7 @@ export const AdminSizeChartsPage: React.FC = () => {
                       <tr key={idx}>
                         {(['size', 'bust', 'waist', 'hips', 'height', 'length'] as const).map(
                           (field) => (
-                            <td key={field} className="p-1">
+                            <td key={field} className="p-1.5">
                               <input
                                 type="text"
                                 value={row[field] || ''}
@@ -316,22 +328,21 @@ export const AdminSizeChartsPage: React.FC = () => {
                                   next[idx] = { ...next[idx], [field]: e.target.value };
                                   setEditing({ ...editing, rows: next });
                                 }}
-                                className="w-full px-2 py-1 bg-[var(--bg-alt)] border border-[var(--border)]"
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--input-bg)] border border-[var(--border)]"
                               />
                             </td>
                           )
                         )}
-                        <td className="p-1 text-center">
-                          <button
-                            type="button"
+                        <td className="p-1.5 text-center">
+                          <DeleteActionButton
+                            size="sm"
+                            title="Xóa dòng"
+                            ariaLabel={`Xóa dòng ${idx + 1}`}
                             onClick={() => {
                               const next = (editing.rows || []).filter((_, i) => i !== idx);
                               setEditing({ ...editing, rows: next });
                             }}
-                            className="p-1 text-red-400 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          />
                         </td>
                       </tr>
                     ))}
@@ -339,35 +350,28 @@ export const AdminSizeChartsPage: React.FC = () => {
                 </table>
               </div>
             </div>
-
-            <div className="flex justify-end gap-2.5 pt-2 border-t border-[var(--border)]">
-              <button
-                type="button"
-                onClick={() => setEditing(null)}
-                className="px-4 py-2 border border-[var(--border)] cursor-pointer"
-              >
-                Hủy
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-5 py-2 bg-[var(--accent)] text-[var(--accent-contrast)] font-bold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Save className="w-3.5 h-3.5" />
-                <span>{saving ? 'Đang lưu...' : 'Lưu bảng size'}</span>
-              </button>
-            </div>
           </form>
-        </div>
-      )}
+        )}
+      </AtelierModal>
 
-      <ImportDialog
-        isOpen={isImportOpen}
-        onClose={() => setIsImportOpen(false)}
-        feature="size-charts"
-        title="Nhập Bảng Size từ Excel"
-        onSuccess={fetchCharts}
+      <ConfirmDialog
+        id="confirm-delete-size-chart"
+        isOpen={Boolean(confirmDelete)}
+        onClose={() => setConfirmDelete(null)}
+        onConfirm={executeDelete}
+        title="Xác Nhận Xóa Bảng Size"
+        description={
+          <>
+            Bạn có chắc chắn muốn xóa bảng size{' '}
+            <strong className="text-[var(--text-heading)]">"{confirmDelete?.name}"</strong> ({confirmDelete?.code})?
+          </>
+        }
+        confirmText="Xóa Bảng Size"
+        cancelText="Hủy Bỏ"
+        variant="danger"
+        isLoading={deleting}
       />
+
     </AdminLayout>
   );
 };

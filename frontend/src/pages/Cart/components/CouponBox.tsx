@@ -96,7 +96,7 @@ export const CouponBox: React.FC<CouponBoxProps> = ({
         <button
           type="submit"
           disabled={isApplying || !code.trim()}
-          className="min-h-[44px] px-5 py-2 bg-[var(--inverse-bg)] hover:bg-[var(--accent)] text-[var(--inverse-text)] hover:text-[var(--accent-contrast)] text-xs font-mono font-semibold uppercase tracking-[0.14em] rounded-[2px] transition-colors disabled:bg-[var(--bg-alt)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border)] disabled:cursor-not-allowed cursor-pointer shrink-0"
+          className="min-h-[44px] px-5 py-2 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] text-xs font-mono font-semibold uppercase tracking-[0.14em] rounded-[2px] transition-colors disabled:bg-[var(--bg-alt)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border)] disabled:cursor-not-allowed cursor-pointer shrink-0"
         >
           {isApplying ? 'Đang kiểm...' : vi.cart.apply}
         </button>

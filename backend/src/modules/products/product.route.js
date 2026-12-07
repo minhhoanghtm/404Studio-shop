@@ -2,6 +2,7 @@ import express from "express";
 import { checkAvailability } from "../inventory/inventory.controller.js";
 import validate from "../../middlewares/validateZod.js";
 import { protectedRoute, optionalProtectedRoute, adminOnly } from "../../middlewares/auth.middleware.js";
+import { completeTheLookLimiter } from "../../middlewares/rateLimiter.middleware.js";
 import { authenticate, authorize } from "../../middlewares/rbac.middleware.js";
 import {
   createProductSchema,
@@ -20,6 +21,7 @@ import {
   getProductBySlug,
   getProductDetail,
   getProductOutfit,
+  getCompleteTheLook,
   getProductRecommendations,
   getSlugByProductId,
   searchProducts,
@@ -76,6 +78,7 @@ productRouter.get("/search", validate(searchProductSchema), searchProducts);
 productRouter.get("/category/:categoryid", getProductByCategory);
 productRouter.get("/detail/:id", getProductDetail);
 productRouter.get("/:id/outfit", getProductOutfit);
+productRouter.get("/:id/complete-the-look", completeTheLookLimiter, getCompleteTheLook);
 productRouter.get("/:id/recommendations", optionalProtectedRoute, getProductRecommendations);
 productRouter.get("/:id/availability", checkAvailability);
 productRouter.get("/:id/reviews", getProductReviewsController);

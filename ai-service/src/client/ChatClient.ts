@@ -2,6 +2,7 @@ import {
   ChatResponsePayload,
   CandidateProduct,
   CustomerIntent,
+  PageProductContext,
   StructuredConstraints,
 } from '../types/index.js';
 import { ShoppingMemoryAdvisor } from '../memory/ShoppingMemoryAdvisor.js';
@@ -164,6 +165,7 @@ export class ChatClientPromptRequest {
   private customSystemPrompt?: string;
   private conversationId = 'default';
   private authContext: BackendAuthContext = { role: 'guest' };
+  private currentPageProduct?: PageProductContext;
   private confirmAction?: Record<string, unknown>;
   private cancelAction?: boolean | Record<string, unknown>;
 
@@ -191,6 +193,11 @@ export class ChatClientPromptRequest {
     return this;
   }
 
+  public pageContext(context?: PageProductContext): this {
+    this.currentPageProduct = context;
+    return this;
+  }
+
   public confirmation(confirmAction?: Record<string, unknown>, cancelAction?: boolean | Record<string, unknown>): this {
     this.confirmAction = confirmAction;
     this.cancelAction = cancelAction;
@@ -203,6 +210,7 @@ export class ChatClientPromptRequest {
       systemPrompt: this.customSystemPrompt,
       conversationId: this.conversationId,
       authContext: this.authContext,
+      currentPageProduct: this.currentPageProduct,
       confirmAction: this.confirmAction,
       cancelAction: this.cancelAction,
     });
@@ -242,10 +250,11 @@ export class ChatClient {
     systemPrompt?: string;
     conversationId: string;
     authContext: BackendAuthContext;
+    currentPageProduct?: PageProductContext;
     confirmAction?: Record<string, unknown>;
     cancelAction?: boolean | Record<string, unknown>;
   }): Promise<ChatResponsePayload> {
-    const { userText, conversationId, authContext } = params;
+    const { userText, conversationId, authContext, currentPageProduct } = params;
     const llmConfig = this.getLlmConfig();
 
     // 1. Safety Guardrails evaluation
@@ -371,6 +380,10 @@ export class ChatClient {
       }
 
       if (execResult.success && actionId) {
+        if (this.executedActionIds.size >= 2000) {
+          const oldest = this.executedActionIds.values().next().value;
+          if (oldest) this.executedActionIds.delete(oldest);
+        }
         this.executedActionIds.add(actionId);
       }
 
@@ -407,8 +420,14 @@ export class ChatClient {
 
     // 5. Semantic Intent Planning (Live LLM Planner -> transparent deterministic fallback when offline)
     const plan: SemanticPlan = llmConfig.apiKey
-      ? await planIntentWithLlm({ userText, history, memoryState, llmConfig })
-      : planDeterministicFallback(userText, memoryState, 'MISSING_CONFIG', 'No LLM API key configured');
+      ? await planIntentWithLlm({ userText, history, memoryState, llmConfig, currentPageProduct })
+      : planDeterministicFallback(
+          userText,
+          memoryState,
+          'MISSING_CONFIG',
+          'No LLM API key configured',
+          currentPageProduct
+        );
 
     const intent: CustomerIntent = plan.intent;
     const executedTools: string[] = [];
@@ -464,8 +483,13 @@ export class ChatClient {
     let orderData: any = null;
     let policySources: Array<{ id: string; title?: string; snippet?: string; score?: number }> = [];
     let productDetailsList: any[] = [];
+    let productSummaryData: any = null;
+    let reviewSummaryData: any = null;
+    let sizeConsultationData: any = null;
     let quickReplies: Array<{ label: string; action?: string; url?: string; payload?: any }> | undefined;
     let handoffReady = false;
+
+    const currentPageIdentifier = currentPageProduct?.id || currentPageProduct?.slug || null;
 
     // 6. Execute Tools based on Semantic Intent
     const registry = this.options.toolRegistry;
@@ -675,6 +699,31 @@ export class ChatClient {
       }
 
       // 1. Identify target product (never re-search unnecessarily during variant follow-ups)
+      if (!selectedProduct && !effectiveConstraints.productName && currentPageIdentifier) {
+        const pageDetail: any = await registry.executeTool(
+          'getProductDetails',
+          { product_id: currentPageIdentifier },
+          authContext
+        );
+        executedTools.push('getProductDetails');
+        if (pageDetail && typeof pageDetail === 'object' && pageDetail.id) {
+          selectedProduct = {
+            id: String(pageDetail.id),
+            name: pageDetail.name || currentPageProduct?.name || 'Sản phẩm',
+            slug: pageDetail.slug || currentPageProduct?.slug || undefined,
+            description: pageDetail.description,
+            price: pageDetail.price_number,
+            finalPrice: pageDetail.price_number,
+            stock: pageDetail.total_stock,
+            image: pageDetail.image,
+            available_colors: pageDetail.available_colors || [],
+            available_sizes: pageDetail.available_sizes || [],
+            variants: pageDetail.variants || [],
+          };
+          candidateProducts = [selectedProduct];
+        }
+      }
+
       if (!selectedProduct) {
         const queryName = effectiveConstraints.productName || plan.searchQueries[0] || userText;
         const searchArgs: Record<string, unknown> = { keyword: queryName, limit: 4 };
@@ -859,17 +908,177 @@ export class ChatClient {
         candidateProducts = targets;
       }
 
-      for (const item of targets.slice(0, 3)) {
-        const det = await registry.executeTool('getProductDetails', { product_id: item.id }, authContext);
-        executedTools.push('getProductDetails');
+      const detailResults = await Promise.all(
+        targets.slice(0, 3).map(async (item) => {
+          executedTools.push('getProductDetails');
+          return registry.executeTool('getProductDetails', { product_id: item.id }, authContext);
+        })
+      );
+      for (const det of detailResults) {
         if (det && typeof det === 'object' && (det as any).name) {
           productDetailsList.push(det);
         }
       }
+    } else if (intent === 'SIZE_CONSULTATION' && registry) {
+      const hMatch = userText.match(/(?:cao\s*)?(\d\s*m\s*\d{1,2}|\d{3}\s*cm|\d\.\d{2}\s*m?)/iu);
+      const wMatch = userText.match(/(?:nặng|nang)?\s*(\d{2,3}(?:[.,]\d+)?)\s*kg/iu);
+      const bustMatch = userText.match(/(?:ngực|nguc|bust)\s*[:=]?\s*(\d{2,3})/iu);
+      const waistMatch = userText.match(/(?:eo|waist)\s*[:=]?\s*(\d{2,3})/iu);
+      const hipsMatch = userText.match(/(?:hông|hong|mông|mong|hips?)\s*[:=]?\s*(\d{2,3})/iu);
+      const fitMatch = userText.match(/(?:rộng|rong|thoải\s*mái|thoai\s*mai|oversize|ôm|om|gọn|gon|slim|vừa\s*vặn|vua\s*van)/iu);
+
+      const consultArgs: Record<string, unknown> = {
+        height: hMatch?.[1] || undefined,
+        weight: wMatch?.[1] || undefined,
+        bust: bustMatch ? Number(bustMatch[1]) : undefined,
+        waist: waistMatch ? Number(waistMatch[1]) : undefined,
+        hips: hipsMatch ? Number(hipsMatch[1]) : undefined,
+        gender: effectiveConstraints.gender || undefined,
+        fit_preference: fitMatch?.[0] || undefined,
+        product_id: currentPageIdentifier || selectedProduct?.id || effectiveConstraints.productName || undefined,
+      };
+
+      const sizeRes: any = await registry.executeTool('consultSize', consultArgs, authContext);
+      executedTools.push('consultSize');
+      sizeConsultationData = sizeRes;
+
+      if (Array.isArray(sizeRes?.matching_products) && sizeRes.matching_products.length > 0) {
+        candidateProducts = sizeRes.matching_products;
+      }
+      if (sizeRes?.recommended_size) {
+        selectedSize = sizeRes.recommended_size;
+        quickReplies = [
+          {
+            label: `Tìm đồ còn size ${sizeRes.recommended_size}`,
+            action: 'send_prompt',
+            payload: `Tìm trang phục còn hàng size ${sizeRes.recommended_size}`,
+          },
+          ...(currentPageIdentifier
+            ? [
+                {
+                  label: `Thêm size ${sizeRes.recommended_size} vào giỏ`,
+                  action: 'send_prompt',
+                  payload: `Thêm sản phẩm này size ${sizeRes.recommended_size} vào giỏ hàng`,
+                },
+              ]
+            : []),
+        ];
+      }
+    } else if (intent === 'REVIEW_SUMMARY' && registry) {
+      const requestedName = effectiveConstraints.productName || plan.searchQueries[0] || null;
+      const explicitOtherProduct =
+        requestedName &&
+        (!currentPageProduct?.name ||
+          !normalizeStr(currentPageProduct.name).includes(normalizeStr(requestedName)));
+
+      let targetIdentifier: string | null = null;
+      if (explicitOtherProduct) {
+        targetIdentifier = requestedName;
+      } else if (currentPageIdentifier) {
+        targetIdentifier = currentPageIdentifier;
+      } else if (selectedProduct?.id) {
+        targetIdentifier = selectedProduct.id;
+      } else if (candidateProducts[0]?.id) {
+        targetIdentifier = candidateProducts[0].id;
+      } else if (requestedName) {
+        targetIdentifier = requestedName;
+      }
+
+      if (targetIdentifier) {
+        const summaryRes: any = await registry.executeTool(
+          'getProductReviewSummary',
+          { product_id: targetIdentifier },
+          authContext
+        );
+        executedTools.push('getProductReviewSummary');
+        reviewSummaryData = summaryRes;
+
+        if (summaryRes?.success && summaryRes.product_id) {
+          if (!selectedProduct || selectedProduct.id !== String(summaryRes.product_id)) {
+            selectedProduct = {
+              id: String(summaryRes.product_id),
+              name: summaryRes.product_name || selectedProduct?.name || currentPageProduct?.name || 'Sản phẩm',
+              slug: summaryRes.product_slug || selectedProduct?.slug || currentPageProduct?.slug || undefined,
+            };
+          }
+          quickReplies = [
+            { label: 'Tóm tắt sản phẩm này', action: 'send_prompt', payload: `Tóm tắt sản phẩm ${summaryRes.product_name}` },
+            { label: 'Xem màu & size còn hàng', action: 'send_prompt', payload: `Chi tiết màu và size của ${summaryRes.product_name}` },
+          ];
+        }
+      }
+    } else if (intent === 'PRODUCT_SUMMARY' && registry) {
+      const requestedName = effectiveConstraints.productName || plan.searchQueries[0] || null;
+      const explicitOtherProduct =
+        requestedName &&
+        (!currentPageProduct?.name ||
+          !normalizeStr(currentPageProduct.name).includes(normalizeStr(requestedName)));
+
+      let targetIdentifier: string | null = null;
+      if (explicitOtherProduct) {
+        targetIdentifier = requestedName;
+      } else if (currentPageIdentifier) {
+        targetIdentifier = currentPageIdentifier;
+      } else if (selectedProduct?.id) {
+        targetIdentifier = selectedProduct.id;
+      } else if (candidateProducts[0]?.id) {
+        targetIdentifier = candidateProducts[0].id;
+      } else if (requestedName) {
+        targetIdentifier = requestedName;
+      }
+
+      if (targetIdentifier) {
+        const summaryRes: any = await registry.executeTool(
+          'getProductSummary',
+          { product_id: targetIdentifier },
+          authContext
+        );
+        executedTools.push('getProductSummary');
+        productSummaryData = summaryRes;
+
+        if (summaryRes?.success && summaryRes.id) {
+          const resolvedCandidate: CandidateProduct = {
+            id: String(summaryRes.id),
+            name: summaryRes.name,
+            slug: summaryRes.slug,
+            categoryName: summaryRes.category_name,
+            description: summaryRes.short_description || summaryRes.description,
+            price: summaryRes.price_number,
+            finalPrice: summaryRes.price_number,
+            stock: summaryRes.total_stock,
+            image: summaryRes.image,
+            available_colors: summaryRes.available_colors || [],
+            available_sizes: summaryRes.available_sizes || [],
+            variants: summaryRes.variants || [],
+          };
+          selectedProduct = resolvedCandidate;
+          candidateProducts = [resolvedCandidate];
+          suggestedVariants = {
+            colors: resolvedCandidate.available_colors,
+            sizes: resolvedCandidate.available_sizes,
+          };
+          quickReplies = [
+            { label: 'Tóm tắt đánh giá', action: 'send_prompt', payload: `Tóm tắt đánh giá sản phẩm ${summaryRes.name}` },
+            { label: 'Thêm vào giỏ hàng', action: 'send_prompt', payload: `Thêm ${summaryRes.name} vào giỏ hàng` },
+          ];
+        }
+      }
     } else if (intent === 'PRODUCT_DETAILS' && registry) {
-      let target = selectedProduct || candidateProducts[0] || null;
       const requestedName = effectiveConstraints.productName || plan.searchQueries[0];
-      if (!target || (requestedName && !normalizeStr(target.name).includes(normalizeStr(requestedName)))) {
+      const explicitOtherProduct =
+        requestedName &&
+        (!currentPageProduct?.name ||
+          !normalizeStr(currentPageProduct.name).includes(normalizeStr(requestedName)));
+
+      let target = !explicitOtherProduct && currentPageIdentifier
+        ? ({
+            id: currentPageIdentifier,
+            name: currentPageProduct?.name || '',
+            slug: currentPageProduct?.slug || undefined,
+          } as CandidateProduct)
+        : selectedProduct || candidateProducts[0] || null;
+
+      if (!target || (requestedName && (!target.name || !normalizeStr(target.name).includes(normalizeStr(requestedName))))) {
         const res = await registry.executeTool(
           'searchProducts',
           { keyword: requestedName || userText, limit: 4 },
@@ -882,33 +1091,52 @@ export class ChatClient {
       }
       if (target) {
         selectedProduct = target;
-        const det = await registry.executeTool('getProductDetails', { product_id: target.id }, authContext);
+        const det: any = await registry.executeTool('getProductDetails', { product_id: target.id }, authContext);
         executedTools.push('getProductDetails');
-        if (det && typeof det === 'object') {
+        if (det && typeof det === 'object' && det.id) {
           productDetailsList.push(det);
+          selectedProduct = {
+            ...target,
+            id: String(det.id),
+            name: det.name || target.name,
+            slug: det.slug || target.slug,
+            price: det.price_number ?? target.price,
+            finalPrice: det.price_number ?? target.finalPrice,
+            stock: det.total_stock ?? target.stock,
+            image: det.image || target.image,
+            available_colors: det.available_colors || [],
+            available_sizes: det.available_sizes || [],
+            variants: det.variants || [],
+          };
+          suggestedVariants = {
+            colors: det.available_colors || [],
+            sizes: det.available_sizes || [],
+          };
         }
-        try {
-          const varRes = await registry.executeTool('getProductVariants', { product_id: target.id }, authContext);
-          executedTools.push('getProductVariants');
-          if (Array.isArray(varRes)) {
-            const inStockVars = varRes.filter((v: any) => Number(v.stock ?? 1) > 0);
-            const availColors = [...new Set(inStockVars.map((v: any) => v.color).filter((c: any): c is string => Boolean(c && String(c).trim())))];
-            const availSizes = [...new Set(inStockVars.map((v: any) => v.size).filter((s: any): s is string => Boolean(s && String(s).trim())))];
-            suggestedVariants = { colors: availColors, sizes: availSizes };
-            selectedProduct = {
-              ...target,
-              available_colors: availColors,
-              available_sizes: availSizes,
-              variants: inStockVars.map((v: any) => ({
-                variant_id: String(v.variant_id || ''),
-                color: v.color,
-                size: v.size,
-                stock: Number(v.stock || 0),
-              })),
-            };
+        if (!suggestedVariants?.colors?.length && !suggestedVariants?.sizes?.length) {
+          try {
+            const varRes = await registry.executeTool('getProductVariants', { product_id: selectedProduct.id }, authContext);
+            executedTools.push('getProductVariants');
+            if (Array.isArray(varRes)) {
+              const inStockVars = varRes.filter((v: any) => Number(v.stock ?? 1) > 0);
+              const availColors = [...new Set(inStockVars.map((v: any) => v.color).filter((c: any): c is string => Boolean(c && String(c).trim())))];
+              const availSizes = [...new Set(inStockVars.map((v: any) => v.size).filter((s: any): s is string => Boolean(s && String(s).trim())))];
+              suggestedVariants = { colors: availColors, sizes: availSizes };
+              selectedProduct = {
+                ...selectedProduct,
+                available_colors: availColors,
+                available_sizes: availSizes,
+                variants: inStockVars.map((v: any) => ({
+                  variant_id: String(v.variant_id || ''),
+                  color: v.color,
+                  size: v.size,
+                  stock: Number(v.stock || 0),
+                })),
+              };
+            }
+          } catch {
+            // non-blocking
           }
-        } catch {
-          // non-blocking
         }
         candidateProducts = [selectedProduct];
       }
@@ -923,38 +1151,42 @@ export class ChatClient {
       const queries = plan.searchQueries.length > 0 ? plan.searchQueries : [userText];
       const combinedMap = new Map<string, CandidateProduct>();
 
-      for (const q of queries.slice(0, 3)) {
-        // Strip leaked price/budget clauses so keyword fallback matches actual catalog attributes
-        const cleanedKeyword = String(q || '')
-          .replace(/(?:dưới|duoi|trên|tren|từ|tu|tối\s*đa|toi\s*da|không\s*quá|khong\s*qua|khoảng|khoang|ngân\s*sách|ngan\s*sach|tầm|tam)\s*\d+(?:[.,]\d+)?\s*(?:k|nghìn|ngàn|nghin|ngan|tr|triệu|trieu|đ|d|vnd)?(?:\s*(?:đến|den|tới|toi|-|~)\s*\d+(?:[.,]\d+)?\s*(?:k|nghìn|ngàn|nghin|ngan|tr|triệu|trieu|đ|d|vnd)?)?/giu, ' ')
-          .replace(/\b(?:quần\s*bò|quan\s*bo)\b/giu, 'quần jean')
-          .replace(/\s+/g, ' ')
-          .trim() || (effectiveConstraints.category ? effectiveConstraints.category.replace(/_/g, ' ') : q);
+      const searchResults = await Promise.all(
+        queries.slice(0, 3).map(async (q) => {
+          // Strip leaked price/budget clauses so keyword fallback matches actual catalog attributes
+          const cleanedKeyword = String(q || '')
+            .replace(/(?:dưới|duoi|trên|tren|từ|tu|tối\s*đa|toi\s*da|không\s*quá|khong\s*qua|khoảng|khoang|ngân\s*sách|ngan\s*sach|tầm|tam)\s*\d+(?:[.,]\d+)?\s*(?:k|nghìn|ngàn|nghin|ngan|tr|triệu|trieu|đ|d|vnd)?(?:\s*(?:đến|den|tới|toi|-|~)\s*\d+(?:[.,]\d+)?\s*(?:k|nghìn|ngàn|nghin|ngan|tr|triệu|trieu|đ|d|vnd)?)?/giu, ' ')
+            .replace(/\b(?:quần\s*bò|quan\s*bo)\b/giu, 'quần jean')
+            .replace(/\s+/g, ' ')
+            .trim() || (effectiveConstraints.category ? effectiveConstraints.category.replace(/_/g, ' ') : q);
 
-        const searchArgs: Record<string, unknown> = {
-          keyword: cleanedKeyword,
-          limit: queries.length > 1 ? 2 : 4,
-        };
-        if (queries.length === 1 && effectiveConstraints.category) searchArgs.category = effectiveConstraints.category;
-        if (effectiveConstraints.gender) searchArgs.gender = effectiveConstraints.gender;
-        if (effectiveConstraints.occasion) searchArgs.occasion = effectiveConstraints.occasion;
-        if (effectiveConstraints.style) searchArgs.style = effectiveConstraints.style;
-        if (effectiveConstraints.material) searchArgs.material = effectiveConstraints.material;
-        if (effectiveConstraints.minPrice !== null && effectiveConstraints.minPrice !== undefined) {
-          searchArgs.min_price = effectiveConstraints.minPrice;
-        }
-        if (effectiveConstraints.maxPrice !== null && effectiveConstraints.maxPrice !== undefined) {
-          searchArgs.max_price = effectiveConstraints.maxPrice;
-        }
-        if (effectiveConstraints.maxPriceExclusive) {
-          searchArgs.max_price_exclusive = true;
-        }
-        if (effectiveConstraints.color && queries.length === 1) searchArgs.color = effectiveConstraints.color;
-        if (effectiveConstraints.size) searchArgs.size = effectiveConstraints.size;
-        if (effectiveConstraints.inStock) searchArgs.in_stock = true;
+          const searchArgs: Record<string, unknown> = {
+            keyword: cleanedKeyword,
+            limit: queries.length > 1 ? 2 : 4,
+          };
+          if (queries.length === 1 && effectiveConstraints.category) searchArgs.category = effectiveConstraints.category;
+          if (effectiveConstraints.gender) searchArgs.gender = effectiveConstraints.gender;
+          if (effectiveConstraints.occasion) searchArgs.occasion = effectiveConstraints.occasion;
+          if (effectiveConstraints.style) searchArgs.style = effectiveConstraints.style;
+          if (effectiveConstraints.material) searchArgs.material = effectiveConstraints.material;
+          if (effectiveConstraints.minPrice !== null && effectiveConstraints.minPrice !== undefined) {
+            searchArgs.min_price = effectiveConstraints.minPrice;
+          }
+          if (effectiveConstraints.maxPrice !== null && effectiveConstraints.maxPrice !== undefined) {
+            searchArgs.max_price = effectiveConstraints.maxPrice;
+          }
+          if (effectiveConstraints.maxPriceExclusive) {
+            searchArgs.max_price_exclusive = true;
+          }
+          if (effectiveConstraints.color && queries.length === 1) searchArgs.color = effectiveConstraints.color;
+          if (effectiveConstraints.size) searchArgs.size = effectiveConstraints.size;
+          if (effectiveConstraints.inStock) searchArgs.in_stock = true;
 
-        const searchResult = await registry.executeTool('searchProducts', searchArgs, authContext);
-        executedTools.push('searchProducts');
+          executedTools.push('searchProducts');
+          return registry.executeTool('searchProducts', searchArgs, authContext);
+        })
+      );
+      for (const searchResult of searchResults) {
         for (const item of extractSearchItems(searchResult)) {
           if (!combinedMap.has(item.id)) {
             combinedMap.set(item.id, item);
@@ -984,6 +1216,10 @@ export class ChatClient {
       orderData,
       policySources,
       productDetailsList,
+      productSummaryData,
+      reviewSummaryData,
+      sizeConsultationData,
+      currentPageProduct: currentPageProduct || null,
       executedTools,
     };
 
@@ -1028,7 +1264,8 @@ export class ChatClient {
         intent === 'ORDER_TRACKING' ||
         intent === 'REMOVE_FROM_CART' ||
         intent === 'UPDATE_CART' ||
-        intent === 'UPDATE_CART_VARIANT'
+        intent === 'UPDATE_CART_VARIANT' ||
+        intent === 'REVIEW_SUMMARY'
           ? []
           : candidateProducts,
       selectedProduct,
