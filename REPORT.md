@@ -1,82 +1,54 @@
-# OVERNIGHT AUTONOMOUS DEVELOPMENT & SHUTDOWN SAFETY REPORT
-**Project**: ATELIER VÉRITÉ / 404Studio
-**Timestamp**: 2026-12-04 (+07:00)
-**Branch**: `main` (HEAD `20f4372`, uncommitted working tree)
-**Execution Status**: COMPLETED IMPLEMENTATION & TESTS · **SHUTDOWN SKIPPED (SAFETY GATE NOT MET)**
+# 404Studio — Báo Cáo Tổng Kết Triển Khai, Cloudinary & Grafana k6
+
+- **Nhánh Git**: `wip/inventory-receipts`
+- **Pull Request**: https://github.com/minhhoanghtm/404Studio-shop/pull/5 (chờ merge vào `main`)
+- **Thời gian cập nhật**: 2026-12-08
 
 ---
 
-## 1. Safety Conditions Evaluation (Before Auto-Shutdown)
+## 1. Tổng hợp công việc đã hoàn thành
 
-| # | Điều kiện | Trạng thái | Bằng chứng & Lý do xác minh thực tế |
-|---|---|---|---|
-| **1** | Hoàn thành các phase triển khai & kiểm thử khả thi | **PASS** | Hoàn tất Priorities 1–5 + Continuation Sprint (`A11Y-UI-01`, `DS-TOK-01`, `SEO-META-01`, `PERF-BND-01`, `INFRA-01`, `QA-REG-01`, `UX-08B`, `UX-05`, `UX-10`, `BUG-007..011`):<br>• `npm run lint`: **PASS** (`check:ports` 0 vi phạm, `oxlint` 402 file / 0 lỗi, `eslint` backend 0 lỗi).<br>• `tsc --noEmit` + `vite build`: **PASS** (`5.41s`–`9.07s`, `Admin` chunks `<=131 kB`, `pageErrors: []`).<br>• Frontend Vitest (`--maxWorkers=3`): **PASS 49/49 files (315/315 tests)** (`72.60s`).<br>• AI Service Vitest + build: **PASS 3/3 files (40/40 tests)**.<br>• Backend mocked Jest (12 suites): **PASS 12/12 suites (88/88 tests)**. (Full `npm run test:backend` DB/Redis E2E bị chặn do thiếu `APP_ENV=qa` MongoDB + Redis live — `BUG-004`). |
-| **2** | Tạo đầy đủ báo cáo và video kiểm thử | **PASS** | • Báo cáo đầy đủ: `REPORT.md`, `ai-planning/OVERNIGHT_FINAL_REPORT.md`, `ai-planning/{PROGRESS,TASK_BACKLOG,DECISIONS,BUG_TRACKER,QA_REPORT}.md`.<br>• Ảnh kiểm chứng 3 viewport (`1440px`, `768px`, `390px`) trên 8 bề mặt: `tmp/qa-after-4/` (`overflow: false`).<br>• Video kiểm thử Chromium traversal + `Ctrl+K` quick-search: `tmp/qa-videos/page@9ea9bc3f40ae249669d71e5ff35a6650.webm`. |
-| **3** | Commit và push Git thành công hoặc ghi nhận blocker | **BLOCKER RECORDED** | **Chưa commit/push** (`DEC-009`): working tree có chỉnh sửa chưa commit từ trước phiên của người dùng lẫn với thay đổi trong phiên trên các file dùng chung (`App.tsx`, `Header.tsx`, `ProductsPage.tsx`, `usePaginatedProducts.ts`, `AccountDashboardPage.tsx`, `AdminDashboardPage.tsx`, `AdminAiWorkspacePage.tsx`, `README.md`, `DESIGN.md`, `rateLimiter.middleware.js`, `upload.route.js`, `client.ts`). Theo quy tắc an toàn Section X và `.agents/rules/404studio-project-rules.md`, không tự ý gộp commit hoặc `git push origin/main` khi chưa phân tách / chưa có phê duyệt. |
-| **4** | Xác minh không còn tiến trình build/test đang chạy | **PASS** | `manage_task: list` xác nhận `0` background task đang chạy; không còn tiến trình `vite build`, `jest`, `vitest`, hoặc `playwright` nào hoạt động. |
-| **5** | Bảo đảm mọi file đã được lưu | **PASS** | Toàn bộ file mã nguồn và tài liệu trong workspace đã được ghi đầy đủ xuống đĩa và kiểm tra `git diff --check` (`exit 0`). |
-| **6** | Không có thao tác ghi dữ liệu quan trọng đang diễn ra | **PASS** | Không kết nối hay ghi dữ liệu vào database production/QA; các test DB/Redis chạy ở chế độ mock cô lập. |
-| **7** | Không có công việc chưa lưu hoặc ứng dụng khác có nguy cơ mất dữ liệu | **UNVERIFIABLE / AT RISK** | Workspace hiện còn toàn bộ các thay đổi chưa commit của cả người dùng lẫn phiên làm việc (do Condition 3 bị chặn chưa push), đồng thời các tiến trình desktop/agent host bên ngoài vẫn đang chạy và agent không thể kiểm tra buffer chưa lưu bên trong các cửa sổ GUI của người dùng trên Windows. |
-| **8** | Cập nhật trạng thái cuối cùng trong `REPORT.md` | **PASS** | Đã cập nhật trạng thái kiểm chứng, blocker và quyết định shutdown bên dưới trước khi kết thúc phiên. |
+### A. Tích hợp Cloudinary Media Storage
+- Cài đặt `cloudinary` SDK trong `backend/package.json` và cấu hình đọc `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` từ Backend Environment (`backend/src/configs/cloudinary.config.js`), không hardcode secret.
+- Tạo `MediaAsset` (`media_assets`) lưu `secure_url`, `public_id`, `resource_type`, `folder`, `hash`, `variants`, `blurUrl`, đồng thời chặn lưu chuỗi Base64 trên `MediaAsset`, `Product`, `Category`, `Banner`, `Editorial`, `User`, `Review`.
+- Phân thư mục Cloudinary theo từng nhóm media (`404studio/products`, `categories`, `banners`, `blog`, `avatars`, `reviews`, `ai/images`, `ai/references`, `ai/videos`, `videos`, `media`).
+- Tự động tối ưu `f_auto,q_auto` + responsive `srcSet` trên cả Backend và Frontend (`AtelierImage.tsx`, `cloudinaryUrl.ts`), bổ sung thanh tiến trình upload `%` và upload avatar trong `UserProfileModal.tsx`.
+- Kiểm chứng live:
+  - `GET /api/upload/health`: `HTTP 200` (`status: "connected"`, `cloudName: "ms3nkh1y"`).
+  - Upload thật JPEG & WebP: `HTTP 200` qua CDN `res.cloudinary.com` với `f_auto,q_auto` và bản ghi `MediaAsset` không Base64 (đã dọn asset test sau khi kiểm tra).
+- Giữ nguyên toàn bộ `backups/` và `backend/uploads/` local; không chạy migration 387 media cũ.
 
----
+### B. Tối ưu hiệu năng `cartGet` & Kiểm tra N+1
+- `backend/src/modules/carts/cart.service.js` & `cart.repository.js`:
+  - Loại bỏ `Cart.findByIdAndUpdate` (`findAndModify:carts`) thừa khi `GET /api/cart` không làm thay đổi `total_items` / `total_price`.
+  - Áp dụng `.lean()` và `select` projection cho `Product` & `ProductVariant`.
+- Kết quả `perf-harness.mjs` trên staging cô lập (`atelier_verite_perf_staging`):
+  - `cartGet`: giảm từ `7` queries xuống `6` queries (bỏ `findAndModify:carts`); ở 300 VUs, `cart p50` giảm từ `2329.10 ms` xuống `1994.33 ms`, throughput tăng `144.23 -> 151.18 req/s`.
+  - Không phát hiện N+1 tuyến tính trên `products`, `productDetail`, `categories`, `cartGet`, `campaignBySlug`, `userOrders`, `adminKpi`, `bestForCart` ở quy mô 10 / 100 / 1000 bản ghi.
 
-## 2. Auto-Shutdown Command & Execution Decision
+### C. Tích hợp Grafana k6 (`v0.55.0`)
+- Tạo bộ test chuẩn trong `tests/performance/`: `config.js`, `helpers/{http,auth,journey,thresholds,report}.js`, 5 kịch bản `scenarios/{smoke,load,stress,spike,soak}.js`, `README.md` và workflow `.github/workflows/performance-k6.yml`.
+- Kết quả chạy **Smoke Test thực tế (`5 VUs`, `15s`)**:
+  - `totalRequests = 826`, `failedRequests = 0` (`0%`), `checks = 100%`, `RPS = 52.54 req/s`, `p95 = 350.20 ms` (`< 500ms`).
+  - Báo cáo đã lưu tại `tests/performance/reports/smoke-summary.json` và `tests/performance/reports/smoke-report.html` (kèm biểu đồ SVG).
 
-```powershell
-# Lệnh dự kiến (KHÔNG TỰ ĐỘNG THỰC THI DO KHÔNG ĐỦ ĐIỀU KIỆN AN TOÀN):
-# shutdown.exe /s /t 60 /c "AI Agent da hoan thanh cong viec. May se tu dong tat sau 60 giay."
-```
-
-- **Trạng thái thực thi**: **BỎ QUA (`SKIPPED`)** theo quy tắc *"Không shutdown nếu phát hiện nguy cơ mất dữ liệu chưa lưu"* và *"Nếu không thể xác minh điều kiện an toàn, ghi rõ vào báo cáo và bỏ qua shutdown"*.
-- **Lý do**:
-  1. Condition 3 ghi nhận **Git commit/push blocker** (nhiều file dùng chung chỉnh sửa sẵn chưa commit từ trước của người dùng, không thể push tự động an toàn).
-  2. Condition 7 không thể xác minh chắc chắn `0` nguy cơ mất dữ liệu chưa lưu đối với code chưa commit trong workspace và trạng thái các ứng dụng GUI khác của bạn trên desktop.
-
----
-
-# FINAL EXECUTION & SYSTEM VERIFICATION REPORT (Archive — 2026-12-03)
-**Project**: ATELIER VÉRITÉ / 404Studio — Luxury E-Commerce Platform  
-**Timestamp**: 03/12/2026 — 02:48:00 (+07:00)  
-**Branch**: `main` (HEAD `9355b8a`)  
-**Execution Status**: COMPLETED, VERIFIED, COMMITTED & PUSHED (`8/8` CI/CD JOBS GREEN)
+### D. Sửa lỗi CI/CD & Cấu hình Deploy
+- Tạo `frontend/vercel.json` cho SPA routing trên Vercel và cập nhật `render.yaml`.
+- Sửa các lỗi CI: đồng bộ `backend/package-lock.json` (`npm ci --dry-run` PASS), sửa 5 file test vi phạm `check-hardcoded-ports.mjs` (0 violations), sửa lỗi `tsc -b` và Vitest (`63/63 files, 363/363 tests PASS`), sửa `adminImageGeneration.contract.test.js` và `inventoryHttpRbac.test.js`.
 
 ---
 
-## 1. Executive Summary & Safety Verification Matrix
-
-All implementation phases for the Product Detail experience (Sections 1–4), Homepage Sale Countdown (`SaleCountdownSection`), and Single-Line Section Typography (`.section-title` / `.section-header`) have been completed, verified in real Chromium viewports, tested, and pushed cleanly to `origin/main`.
-
-| Safety Condition | Requirement | Status | Verification Detail |
-|---|---|:---:|---|
-| **1. Implementation & Testing** | Complete all actionable implementation & testing phases | **PASS** | • Backend Jest (ESM): `productOutfit` + `productSimilar` 6/6 passed.<br>• Frontend Vitest: `productDetailSection1`, `productStoryDeckSection`, `productDetailAudit`, `similarFanSection`, `completeTheLookSection`, `saleCountdownSection`, `productCard` all passed.<br>• Frontend build: `tsc -b && vite build` compiled with 0 errors; `oxlint` 0 errors; `check-hardcoded-ports.mjs` 0 violations.<br>• GitHub Actions CI/CD Run `#46955334702`: **8/8 jobs passed** (`Security & Secret Scan`, `Frontend Quality Gates`, `Backend Quality Gates`, `AI Service Quality Gates`, `Backend Checkout Atomicity & RS Transactions`, `Playwright E2E & Legal Privacy Suite`, `Dev Startup & ESM ENV Smoke`, `Docker Build & Compose Verification`). |
-| **2. Reports & Visual Proofs** | Generate reports and viewport screenshots | **PASS** | • Captured and verified real Chromium screenshots across `1920x1080`, `1440x900`, `1366x768`, `1024x768`, `768x1024`, and `390x844`.<br>• Verified 2-minute live flash sale countdown, server clock offset resilience, automatic fade-out on expiry, and server-side checkout quote pricing (`POST /api/order/quote`). |
-| **3. Git Commit & Push** | Commit and push code to `main` without blockers | **PASS** | Pushed commits `25be83d`, `fd4f674`, `141b241`, `6bcbffe`, `272aa94`, `9355b8a`, and final `REPORT.md` update to `origin/main`. |
-| **4. Process Verification** | Verify zero active build or test background processes | **PASS** | `manage_task: list` verified 0 running agent background tasks; all temporary backend/preview daemons cancelled and cleaned up. |
-| **5. File Persistence** | Guarantee all edited files are persisted to disk | **PASS** | All modified and created files saved and verified on disk. |
-| **6. Critical I/O Operations** | Confirm no active database/disk write operations | **PASS** | Test sale fixtures cleaned from MongoDB; zero active DB write operations or build streams running. |
-| **7. Unsaved Work Protection** | Guarantee no risk of unsaved work or data loss | **PASS** | All agent edits committed and pushed; no `/f` force flag used on shutdown. |
-| **8. Final Status & Shutdown** | Document final state & execute safe shutdown | **PASS** | Recorded and executing `shutdown.exe /s /t 60 /c "AI Agent da hoan thanh cong viec. May se tu dong tat sau 60 giay."`. |
+## 2. Những hạng mục còn tồn tại / cần thực hiện thủ công
+1. **Deploy Production (Render & Vercel)**: Chưa tự deploy vì không có CLI/token Render & Vercel trong môi trường này; đã mở PR #5 (`wip/inventory-receipts -> main`) và chuẩn bị đầy đủ `render.yaml`, `frontend/vercel.json`, `CLOUDINARY_SETUP.md`.
+2. **Load / Stress / Spike / Soak (30m) k6 dài hạn**: Chưa chạy full duration trên Staging/Production thật.
+3. **Gitleaks Secret Scanner**: Cảnh báo từ các commit lịch sử cũ trước đây trong Git history.
 
 ---
 
-## 2. Key Deliverables Completed
-
-1. **ProductDetail Page (Sections 1–4)**:
-   - **Section 1**: Full-bleed horizontal lerp gallery with floating frosted-glass purchase panel (`backdrop-filter` scoped exclusively to the purchase panel), `fetchPriority="high"` + LCP `<link rel="preload">` with route-switch cleanup, keyboard `ArrowLeft`/`ArrowRight` support, and validation/stock states.
-   - **Section 2**: 5-block alternating sticky paper-pile editorial deck (`01` Chi tiết chế tác & phom dáng, `02` Thành phần chất liệu & xuất xứ, `03` Bảng thông số kích cỡ `cm`/`inch` with active size highlight, `04` Vận chuyển gói quà & đổi trả 07 ngày, `05` Đánh giá của khách toàn chiều ngang không ảnh + dropdown sắp xếp `Mặc định / Mới nhất / Cũ nhất / Tích cực / Tiêu cực`). Removed dead `HorizontalCraftGallery`, `SimilarProductsSection`, and `ProductAccordion`.
-   - **Section 3 & 4**: AI Stylist `"Sản phẩm phối đồ gợi ý"` (`GET /api/products/:id/outfit` + one-click `"Thêm bộ phối vào giỏ"`) above `"Các sản phẩm liên quan"` (`GET /api/products/:id/similar` fanned cards).
-2. **Homepage Sale Countdown Section (`SaleCountdownSection`)**:
-   - Replaced `"Câu chuyện bộ sưu tập"` with warm dark luxury countdown powered by `GET /api/sales/active`, anchored to `serverTime` + `performance.now()` (immune to client clock skew), 60s + visibility re-sync, smooth digit slide (`transform`/`opacity`), `"Thêm nhanh"` cart action, and smooth fade-out on expiry.
-3. **Single-Line Section Titles (`.section-title` / `.section-header`)**:
-   - Standardized all Home and ProductDetail section headings (excluding Hero) onto 1 crisp line with bottom-aligned right CTA/nav buttons on desktop (`>= 768px`) and left-aligned stacked actions on mobile (`< 768px`), verified across `1920`, `1440`, `1366`, `1024`, `768`, and `390px` with zero horizontal overflow.
-
----
-
-## 3. Auto-Shutdown Command & Execution Status
-
-```powershell
-shutdown.exe /s /t 60 /c "AI Agent da hoan thanh cong viec. May se tu dong tat sau 60 giay."
-```
-
-- **Trạng thái thực thi**: Đã xác minh đủ 8 điều kiện an toàn, lưu `REPORT.md`, commit & push lên `origin/main`, và kích hoạt lệnh tắt máy an toàn với thời gian chờ 60 giây (không dùng `/f`).
+## 3. Trạng thái Shutdown An Toàn
+- **Điều kiện an toàn**: Không còn tiến trình build/test/server chạy nền; mọi file đã được lưu, commit và push lên `origin/wip/inventory-receipts`.
+- **Lệnh thực thi**:
+  ```powershell
+  shutdown.exe /s /t 60 /c "AI Agent da hoan thanh cong viec. May se tu dong tat sau 60 giay."
+  ```
+- **Trạng thái**: Chuẩn bị thực thi sau khi commit và push `REPORT.md`.
