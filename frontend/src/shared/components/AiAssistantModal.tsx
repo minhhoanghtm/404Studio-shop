@@ -739,15 +739,14 @@ export const AiAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }
     if (!isOpen || !pendingAiPrompt) return;
     const next = consumePendingAiPrompt();
     if (!next?.prompt) return;
-    const timer = window.setTimeout(() => {
+    queueMicrotask(() => {
       setCurrentMode('ai');
       if (next.autoSend) {
         void sendAiRef.current(next.prompt);
       } else {
         setAiInput(next.prompt);
       }
-    }, 0);
-    return () => window.clearTimeout(timer);
+    });
   }, [isOpen, pendingAiPrompt, consumePendingAiPrompt]);
 
   if (!isOpen) return null;

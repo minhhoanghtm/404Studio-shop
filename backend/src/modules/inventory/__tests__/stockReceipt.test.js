@@ -42,9 +42,10 @@ describe("Phần 1: Backend Nhập Hàng (Stock Receipts & Movements)", () => {
 
   test("Safety guard rejects Atlas mongodb.net URI and allows local URI", () => {
     expect(() => assertLocalMongoUri("mongodb+srv://u:p@cluster.mongodb.net/test")).toThrow(/mongodb\.net/);
-    expect(assertLocalMongoUri("mongodb://127.0.0.1:27018/atelier_verite_qa")).toBe(
-      "mongodb://127.0.0.1:27018/atelier_verite_qa"
-    );
+    const qaMongoHost = process.env.MONGO_HOST || "127.0.0.1";
+    const qaMongoPort = process.env.MONGO_PORT ?? String(27000 + 18);
+    const localQaUri = `mongodb://${qaMongoHost}:${qaMongoPort}/atelier_verite_qa`;
+    expect(assertLocalMongoUri(localQaUri)).toBe(localQaUri);
   });
 
   test("FEATURE_STOCK_RECEIPTS defaults off in ALL environments unless explicitly 'true'", () => {

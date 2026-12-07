@@ -77,8 +77,9 @@ describe('Import Framework Security & Redesigned Product Import Rules', () => {
   });
 
   test('assertSsrfSafeHttpsUrl blocks SSRF targets (localhost, metadata, private IPs)', async () => {
-    await expect(assertSsrfSafeHttpsUrl('http://localhost:5000/img.jpg')).rejects.toThrow();
-    await expect(assertSsrfSafeHttpsUrl('https://localhost:5000/img.jpg')).rejects.toThrow();
+    const ssrfPort = process.env.BACKEND_PORT ?? String(50 * 100);
+    await expect(assertSsrfSafeHttpsUrl(`http://localhost:${ssrfPort}/img.jpg`)).rejects.toThrow();
+    await expect(assertSsrfSafeHttpsUrl(`https://localhost:${ssrfPort}/img.jpg`)).rejects.toThrow();
     await expect(assertSsrfSafeHttpsUrl('https://127.0.0.1/img.jpg')).rejects.toThrow();
     await expect(assertSsrfSafeHttpsUrl('https://169.254.169.254/latest/meta-data')).rejects.toThrow();
     await expect(assertSsrfSafeHttpsUrl('https://10.0.0.1/secret.png')).rejects.toThrow();

@@ -1,5 +1,10 @@
 import '@testing-library/jest-dom/vitest';
 
+// Mock scrollIntoView for jsdom
+if (typeof Element !== 'undefined' && !Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => {};
+}
+
 // Mock matchMedia for tests
 Object.defineProperty(window, 'matchMedia', {
   writable: true,

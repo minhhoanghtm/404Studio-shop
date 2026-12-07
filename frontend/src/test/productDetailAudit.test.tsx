@@ -52,6 +52,7 @@ const makeBackendProduct = (overrides: Record<string, any> = {}) => ({
   soldCount: 0,
   inStock: true,
   stockCount: 5,
+  productType: 'multi',
   variants: [
     {
       _id: 'v-only',
@@ -121,7 +122,7 @@ describe('ProductDetailPage edge cases, LCP preload, and leak-free route switchi
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Trắng Ngà')).toBeInTheDocument();
+      expect(screen.getByRole('complementary', { name: 'Bảng mua hàng' })).toBeInTheDocument();
     });
 
     // Single image class & high fetchPriority on first image

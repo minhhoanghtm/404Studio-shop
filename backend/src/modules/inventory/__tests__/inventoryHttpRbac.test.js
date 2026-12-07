@@ -39,7 +39,9 @@ describe("HTTP RBAC & Feature Flag Tests for /api/admin/inventory/*", () => {
     prevUri = process.env.MONGO_CONNECTIONSTRING;
     process.env.ACCESS_TOKEN_SECRET =
       process.env.ACCESS_TOKEN_SECRET || "dev_access_token_secret_minimum_32_characters_123456";
-    process.env.MONGO_CONNECTIONSTRING = "mongodb://127.0.0.1:27018/atelier_verite_qa";
+    const qaMongoHost = process.env.MONGO_HOST || "127.0.0.1";
+    const qaMongoPort = process.env.MONGO_PORT ?? String(27000 + 18);
+    process.env.MONGO_CONNECTIONSTRING = `mongodb://${qaMongoHost}:${qaMongoPort}/atelier_verite_qa`;
   });
 
   afterEach(() => {

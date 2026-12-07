@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import fs from "fs";
 import path from "path";
 import sharp from "sharp";
@@ -17,6 +17,17 @@ import aiRouter from "../services/aiRouter.service.js";
 import { AdminAiAgentService } from "../services/adminAiAgent.service.js";
 
 describe("Admin AI Image Generation, Validation, Cache & Image-Only Contract", () => {
+  let prevCloudName;
+
+  beforeEach(() => {
+    prevCloudName = process.env.CLOUDINARY_CLOUD_NAME;
+    delete process.env.CLOUDINARY_CLOUD_NAME;
+  });
+
+  afterEach(() => {
+    if (prevCloudName === undefined) delete process.env.CLOUDINARY_CLOUD_NAME;
+    else process.env.CLOUDINARY_CLOUD_NAME = prevCloudName;
+  });
   it("constructs distinct subject-grounded prompts without hallucinating discounts or Black Friday", () => {
     const shoesPrompt = buildGroundedImagePrompt({
       campaign: "12.12",

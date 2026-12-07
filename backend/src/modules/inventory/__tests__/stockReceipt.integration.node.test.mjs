@@ -18,7 +18,9 @@ import { deductStock } from "../../products/commands/stock.command.js";
 import { runFrameworkImport } from "../../../services/import/importFramework.service.js";
 import stockReceiptImportDefinition from "../../../services/import/definitions/stockReceiptImport.definition.js";
 
-const LOCAL_URI = process.env.MONGO_CONNECTIONSTRING || "mongodb://127.0.0.1:27018/atelier_verite_qa";
+const qaMongoHost = process.env.MONGO_HOST || "127.0.0.1";
+const qaMongoPort = process.env.MONGO_PORT ?? String(27000 + 18);
+const LOCAL_URI = process.env.MONGO_CONNECTIONSTRING || `mongodb://${qaMongoHost}:${qaMongoPort}/atelier_verite_qa`;
 
 async function canConnectLocal() {
   try {

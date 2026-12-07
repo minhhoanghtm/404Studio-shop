@@ -70,13 +70,15 @@ describe('PinnedCategoryHorizontalSection (Category Showcase)', () => {
     });
 
     const slugs = ['ao', 'quan', 'dam-vay', 'giay-dep', 'tui'];
-    const imgs = slugs.map((slug) => screen.getByTestId(`category-card-${slug}`).querySelector('img')!);
-    expect(imgs).toHaveLength(5);
-    expect(imgs[0]).toHaveAttribute('loading', 'lazy');
-    expect(imgs[1]).toHaveAttribute('loading', 'eager');
-    expect(imgs[2]).toHaveAttribute('loading', 'eager');
-    expect(imgs[3]).toHaveAttribute('loading', 'eager');
-    expect(imgs[4]).toHaveAttribute('loading', 'lazy');
+    await waitFor(() => {
+      const imgs = slugs.map((slug) => screen.getByTestId(`category-card-${slug}`).querySelector('img')!);
+      expect(imgs).toHaveLength(5);
+      expect(imgs[0]).toHaveAttribute('loading', 'lazy');
+      expect(imgs[1]).toHaveAttribute('loading', 'eager');
+      expect(imgs[2]).toHaveAttribute('loading', 'eager');
+      expect(imgs[3]).toHaveAttribute('loading', 'eager');
+      expect(imgs[4]).toHaveAttribute('loading', 'lazy');
+    });
   });
 
   it('shows empty state when no categories exist in DB', async () => {

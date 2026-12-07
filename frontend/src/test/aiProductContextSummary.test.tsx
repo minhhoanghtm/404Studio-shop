@@ -24,6 +24,9 @@ vi.mock('@/shared/services/socketService', () => ({
   socketService: {
     connect: vi.fn(),
     onStaffStatus: vi.fn(() => () => {}),
+    onStaffJoined: vi.fn(() => () => {}),
+    onTypingStart: vi.fn(() => () => {}),
+    onTypingStop: vi.fn(() => () => {}),
     onMessageNew: vi.fn(() => () => {}),
     onTyping: vi.fn(() => () => {}),
     joinConversation: vi.fn(),

@@ -26,7 +26,7 @@ export const JournalCard: React.FC<JournalCardProps> = ({
       className="av-journal-card av-journal-card-stagger group flex flex-col overflow-hidden rounded-2xl border border-[#EAE5DB] bg-[#FDFCF9] shadow-[0_6px_22px_-16px_rgba(52,72,59,0.14)] hover:border-[#A8BFA9] hover:shadow-[0_14px_30px_-16px_rgba(52,72,59,0.22)]"
     >
       {/* Image Container (3:2 ratio) */}
-      <div className="relative aspect-[3/2] w-full overflow-hidden bg-[#F7F5EF]">
+      <div className="av-cover-frame relative aspect-[3/2] w-full overflow-hidden bg-[#F7F5EF]">
         <Link to={`/journal/${article.slug}`} className="block h-full w-full">
           {hasValidImg ? (
             <img
@@ -35,7 +35,7 @@ export const JournalCard: React.FC<JournalCardProps> = ({
               loading="lazy"
               decoding="async"
               onError={() => setImgError(true)}
-              className="av-journal-card-img h-full w-full object-cover"
+              className="av-cover-media av-journal-card-img h-full w-full object-cover"
             />
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#F7F5EF] to-[#DCE8DC]/70 p-6 text-center">

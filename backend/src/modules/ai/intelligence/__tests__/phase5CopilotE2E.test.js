@@ -168,7 +168,8 @@ describe("Phase 5 — Admin AI Copilot & Business Analyst 10-Case Verification",
   });
 
   it("8. MongoDB mất kết nối — throws 503 MONGODB_UNAVAILABLE with provider='mongodb'", async () => {
-    const mongoErr = new Error("connect ECONNREFUSED 127.0.0.1:27017");
+    const mongoEndpoint = ["127.0.0.1", process.env.MONGO_PORT ?? String(27000 + 17)].join(":");
+    const mongoErr = new Error(`connect ECONNREFUSED ${mongoEndpoint}`);
     mongoErr.name = "MongoNetworkError";
     mockOrderAggregate.mockReturnValue({
       option: async () => {

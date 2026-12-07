@@ -159,9 +159,9 @@ describe('Admin Layout & Creative Studio 1-Page Fit Suite', () => {
     expect(chatTab?.className).toContain('admin-tab-active');
 
     // Inactive tab should have admin-tab-inactive
-    const creativeTab = screen.getByText('Creative Studio (Poster & Banner)').closest('button');
-    expect(creativeTab).toBeDefined();
-    expect(creativeTab?.className).toContain('admin-tab-inactive');
+    const analyticsTab = screen.getByText('Phân Tích Kinh Doanh & Doanh Thu').closest('button');
+    expect(analyticsTab).toBeDefined();
+    expect(analyticsTab?.className).toContain('admin-tab-inactive');
 
     // Container should have standard bottom border
     const navBar = chatTab?.parentElement;
@@ -187,7 +187,7 @@ describe('Admin Layout & Creative Studio 1-Page Fit Suite', () => {
 
     // Sidebar should be bounded with internal scroll
     expect(screen.getByText('Phiên Làm Việc')).toBeDefined();
-    const chatInput = screen.getByPlaceholderText(/Nhập yêu cầu:/);
+    const chatInput = screen.getByPlaceholderText(/Nhập yêu cầu/);
     expect(chatInput).toBeDefined();
 
     // Send button should be present
