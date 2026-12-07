@@ -43,7 +43,15 @@ const ALLOWED_TOOLS = new Set([
   // 18. Search Published Policies
   "searchPublishedPolicies", "search_published_policies", "search_knowledge_base",
   // Utility & Backward-compatible tool names
-  "get_my_cart", "cancel_checkout", "check_order_status", "get_vouchers", "get_categories", "get_product_reviews"
+  "get_my_cart", "get_cart", "cancel_checkout", "check_order_status", "get_order_status",
+  "get_vouchers", "get_categories", "get_customer_profile",
+  "get_product_price", "getProductPrice",
+  "get_shipping_info", "getShippingInfo",
+  "get_return_policy", "getReturnPolicy",
+  "consult_size", "consultSize",
+  "get_product_reviews", "getProductReviews",
+  "getProductSummary", "get_product_summary", "summarize_product",
+  "getProductReviewSummary", "get_product_review_summary", "summarize_product_reviews"
 ]);
 
 function validSignature(req) {

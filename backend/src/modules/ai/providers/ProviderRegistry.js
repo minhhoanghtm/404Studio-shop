@@ -53,29 +53,40 @@ export class ProviderRegistry {
   }
 
   /**
-   * Return metadata and live status of all registered providers
+   * Return metadata and live status of all registered providers (parallelized + 15s cache)
    */
-  async getProvidersStatus() {
-    const list = [];
-    for (const p of this.providers.values()) {
-      let status = PROVIDER_STATUS.NOT_CONFIGURED;
-      try {
-        status = await p.getStatus();
-      } catch {
-        status = PROVIDER_STATUS.UNAVAILABLE;
-      }
-
-      list.push({
-        id: p.id,
-        name: p.name,
-        defaultModel: p.defaultModel,
-        capabilities: p.getCapabilities(),
-        imageCostProfile: p.hasCapability("IMAGE_GENERATION") ? p.getImageCostProfile() : null,
-        status,
-        configured: status === PROVIDER_STATUS.CONNECTED || status === PROVIDER_STATUS.CONFIGURED_UNVERIFIED,
-        verified: status === PROVIDER_STATUS.CONNECTED,
-      });
+  async getProvidersStatus({ bypassCache = false } = {}) {
+    const now = Date.now();
+    if (!bypassCache && this._statusCache && now - this._statusCacheAt < 15000) {
+      return this._statusCache;
     }
+
+    const list = await Promise.all(
+      [...this.providers.values()].map(async (p) => {
+        let status = PROVIDER_STATUS.NOT_CONFIGURED;
+        try {
+          status = await p.getStatus();
+        } catch {
+          status = PROVIDER_STATUS.UNAVAILABLE;
+        }
+
+        return {
+          id: p.id,
+          name: p.name,
+          defaultModel: p.defaultModel,
+          capabilities: p.getCapabilities(),
+          imageCostProfile: p.hasCapability("IMAGE_GENERATION") ? p.getImageCostProfile() : null,
+          status,
+          configured:
+            status === PROVIDER_STATUS.CONNECTED ||
+            status === PROVIDER_STATUS.CONFIGURED_UNVERIFIED,
+          verified: status === PROVIDER_STATUS.CONNECTED,
+        };
+      })
+    );
+
+    this._statusCache = list;
+    this._statusCacheAt = now;
     return list;
   }
 

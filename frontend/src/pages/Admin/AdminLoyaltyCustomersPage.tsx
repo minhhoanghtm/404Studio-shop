@@ -18,8 +18,8 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useModal, ModalPortal } from '@/shared/context/ModalContext';
 import { AdminActionGroup, ViewActionButton } from '@/shared/components/AdminActionButton';
+import { AtelierButton, AtelierModal } from '@/shared/components/AtelierPrimitives';
 
 export const AdminLoyaltyCustomersPage: React.FC = () => {
   const { profiles, isLoading, error, refetch } = useAdminLoyalty();
@@ -27,12 +27,6 @@ export const AdminLoyaltyCustomersPage: React.FC = () => {
   const [familyFilter, setFamilyFilter] = useState<'ALL' | TierFamily>('ALL');
   const [tierFilter, setTierFilter] = useState<string>('ALL');
   const [selectedCustomer, setSelectedCustomer] = useState<any | null>(null);
-
-  const { overlayZIndex, contentZIndex } = useModal({
-    id: 'admin-loyalty-ledger-modal',
-    isOpen: Boolean(selectedCustomer),
-    onClose: () => setSelectedCustomer(null),
-  });
 
   const filteredProfiles = profiles.filter((p) => {
     // Search filter
@@ -235,51 +229,37 @@ export const AdminLoyaltyCustomersPage: React.FC = () => {
         </div>
 
         {/* Modal: Customer Ledger History */}
-        {selectedCustomer && (
-          <ModalPortal>
-            <div
-              className="fixed inset-0 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto"
-              style={{ zIndex: overlayZIndex }}
-              onClick={(e) => {
-                if (e.target === e.currentTarget) setSelectedCustomer(null);
-              }}
-              role="dialog"
-              aria-modal="true"
-              aria-label={`Sổ Cái Điểm: ${selectedCustomer.customerName}`}
-            >
-              <div
-                className="bg-[var(--surface)] border border-[var(--border)] rounded-sm w-full max-w-3xl max-h-[calc(100dvh-32px)] flex flex-col overflow-hidden shadow-2xl text-[var(--text)] admin-content-scrollbar"
-                style={{ zIndex: contentZIndex }}
-              >
-              {/* Modal Header */}
-              <div className="p-5 border-b border-[var(--border)] flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-[var(--accent)]/15 border border-[var(--accent)]/40 flex items-center justify-center text-[var(--accent)] font-bold font-serif">
-                    {selectedCustomer.customerName ? selectedCustomer.customerName.charAt(0) : 'P'}
-                  </div>
-                  <div>
-                    <h3 className="text-base font-semibold text-[var(--text)] font-sans uppercase tracking-wider">
-                      Sổ Cái Điểm: {selectedCustomer.customerName}
-                    </h3>
-                    <p className="text-xs text-[var(--text-muted)] font-sans mt-0.5">
-                      Cấp hạng: <strong className="text-[var(--accent)]">{selectedCustomer.currentTier.nameVi}</strong> • Điểm xét hạng: {selectedCustomer.qualifyingPoints.toLocaleString('vi-VN')} điểm
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedCustomer(null)}
-                  className="p-1 text-[var(--text-muted)] hover:text-[var(--text)] rounded transition-colors"
-                  aria-label="Đóng"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+        <AtelierModal
+          id="admin-loyalty-ledger-modal"
+          isOpen={Boolean(selectedCustomer)}
+          onClose={() => setSelectedCustomer(null)}
+          size="lg"
+          mobileVariant="sheet"
+          title={selectedCustomer ? `Sổ Cái Điểm: ${selectedCustomer.customerName}` : 'Sổ Cái Điểm'}
+          subtitle={
+            selectedCustomer
+              ? `Cấp hạng: ${selectedCustomer.currentTier.nameVi} • Điểm xét hạng: ${selectedCustomer.qualifyingPoints.toLocaleString('vi-VN')} điểm`
+              : undefined
+          }
+          headerIcon={
+            selectedCustomer ? (
+              <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-fresh)]/60 flex items-center justify-center text-[var(--text-heading)] font-bold">
+                {selectedCustomer.customerName ? selectedCustomer.customerName.charAt(0) : 'P'}
               </div>
-
-              {/* Modal Body: Transaction Ledger */}
-              <div className="p-5 overflow-y-auto space-y-4 flex-1">
-                {selectedCustomer.transactions && selectedCustomer.transactions.length > 0 ? (
-                  <div className="overflow-x-auto border border-[var(--border)] rounded-sm">
+            ) : undefined
+          }
+          footer={
+            <div className="flex justify-end">
+              <AtelierButton variant="outline" size="md" onClick={() => setSelectedCustomer(null)}>
+                Đóng
+              </AtelierButton>
+            </div>
+          }
+        >
+          {selectedCustomer && (
+            <div className="space-y-4">
+              {selectedCustomer.transactions && selectedCustomer.transactions.length > 0 ? (
+                <div className="overflow-x-auto border border-[var(--border)] rounded-xl">
                     <table className="w-full text-left text-xs font-sans">
                       <thead className="bg-[var(--bg-alt)] border-b border-[var(--border)] text-[var(--text-muted)] text-[10px] uppercase font-mono">
                         <tr>
@@ -337,27 +317,14 @@ export const AdminLoyaltyCustomersPage: React.FC = () => {
                       </tbody>
                     </table>
                   </div>
-                ) : (
-                  <div className="p-8 text-center text-[var(--text-muted)] text-xs bg-[var(--bg-alt)] border border-[var(--border)] rounded-sm">
-                    Chưa có lịch sử giao dịch điểm nào được ghi nhận cho thành viên này.
-                  </div>
-                )}
-              </div>
-
-              {/* Modal Footer */}
-              <div className="p-4 border-t border-[var(--border)] flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setSelectedCustomer(null)}
-                  className="px-4 py-2 border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:text-[var(--accent)] bg-[var(--bg-card)] rounded-lg text-xs font-mono uppercase tracking-wider transition-all shadow-xs hover:shadow-sm cursor-pointer"
-                >
-                  Đóng
-                </button>
-              </div>
+              ) : (
+                <div className="p-8 text-center text-[var(--text-muted)] text-xs bg-[var(--bg-alt)] border border-[var(--border)] rounded-xl">
+                  Chưa có lịch sử giao dịch điểm nào được ghi nhận cho thành viên này.
+                </div>
+              )}
             </div>
-          </div>
-          </ModalPortal>
-        )}
+          )}
+        </AtelierModal>
       </div>
     </AdminLayout>
   );

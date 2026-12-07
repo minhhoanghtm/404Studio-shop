@@ -73,7 +73,7 @@ export const DataPrivacyPage: React.FC = () => {
             </div>
             <Link
               to="/data-privacy/request"
-              className="px-5 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[#9E7B15] transition-all text-xs tracking-wider uppercase font-semibold flex items-center justify-center gap-2 self-start sm:self-center shrink-0 shadow-md"
+              className="px-5 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[var(--color-accent-hover)] transition-all text-xs tracking-wider uppercase font-semibold flex items-center justify-center gap-2 self-start sm:self-center shrink-0 shadow-md"
             >
               Gửi Yêu Cầu Quyền Dữ Liệu <ArrowRight className="w-4 h-4" />
             </Link>

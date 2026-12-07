@@ -263,7 +263,7 @@ export const PAGE_TEMPLATES: PageTemplate[] = [
             ...createBlockInstance('banner'),
             content: {
               imageUrl: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=1600&auto=format&fit=crop',
-              title: 'PRIVATE VIP SALE 2026',
+              title: 'ƯU ĐÃI ĐẶC QUYỀN VIP 2026',
               subtitle: 'Đặc quyền trải nghiệm may đo dành riêng cho khách hàng thân thiết hạng Vàng và Kim Cương.',
               buttonText: 'Xem Ưu Đãi Ngay',
               buttonLink: '#sale-products',

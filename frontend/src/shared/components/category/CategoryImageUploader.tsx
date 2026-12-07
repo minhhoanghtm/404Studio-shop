@@ -19,6 +19,7 @@ export const CategoryImageUploader: React.FC<CategoryImageUploaderProps> = ({
 
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [isUrlMode, setIsUrlMode] = useState(false);
   const [urlInput, setUrlInput] = useState('');
   const [previewError, setPreviewError] = useState(false);
@@ -42,10 +43,14 @@ export const CategoryImageUploader: React.FC<CategoryImageUploaderProps> = ({
     if (!validateFile(file)) return;
 
     setIsUploading(true);
+    setUploadProgress(0);
     setPreviewError(false);
 
     try {
-      const res = await uploadApi.uploadImage(file);
+      const res = await uploadApi.uploadImage(file, {
+        type: 'category',
+        onProgress: (pct) => setUploadProgress(pct),
+      });
       const uploadedUrl = res.url || res.data?.url;
       if (uploadedUrl) {
         onChange(uploadedUrl);
@@ -213,7 +218,15 @@ export const CategoryImageUploader: React.FC<CategoryImageUploaderProps> = ({
           {isUploading ? (
             <div className="flex flex-col items-center justify-center space-y-2 py-4">
               <Loader2 className="w-6 h-6 animate-spin text-champagne" />
-              <span className="text-xs text-platinum-light">Đang xử lý và tải ảnh lên máy chủ...</span>
+              <span className="text-xs text-platinum-light">
+                Đang xử lý và tải ảnh lên Cloudinary ({uploadProgress}%)...
+              </span>
+              <div className="w-full max-w-xs h-1.5 bg-white/10 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-champagne transition-all duration-150"
+                  style={{ width: `${Math.max(5, uploadProgress)}%` }}
+                />
+              </div>
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center space-y-2 py-2">

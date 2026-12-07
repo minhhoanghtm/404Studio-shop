@@ -1,0 +1,46 @@
+# Bug Tracker
+
+## Poster request timeout — 2026-12-04
+
+- `BUG-016` (Fixed; full UI retest pending): AI Copilot and image regeneration used the generic frontend 15 s abort timer, producing `Yêu cầu đã hết thời gian chờ` while backend poster generation could continue. AI request callers now use 120 s. Backend image adapters now default to 120 s and Cloudflare is first; unconfigured ComfyUI/Pollinations are excluded. Targeted tests pass; authenticated end-to-end poster request not available in this session. Related task: `AI-IMG-TIMEOUT-01`.
+- `BUG-017` (Investigating): Live Cloudflare image probe failed once quickly without a captured HTTP status and succeeded on a repeat (HTTP 200, one image). HF image fallback returned HTTP 403, not a timeout. Do not infer a reliable HF fallback from token status alone; capture HTTP status/code for any future Cloudflare failure without printing credentials or response bodies.
+
+## AI image provider findings — 2026-12-04
+
+- `BUG-013` (Verified): Cloudflare Workers AI adapter encoded the entire model ID as one URL segment, producing HTTP 400/code 7000 on image generation. Changed to encode each segment while retaining `/`; live Cloudflare generation and backend router generation returned one image each, and a focused regression test passes. Related task: `AI-IMG-CF-01`.
+- `BUG-014` (Open, configuration): Requested image credentials and `AI_IMAGE_*` budget flags are absent from `backend/.env`; they are present once each in root `.env` and effective through `env.bootstrap.js`. No duplicate keys in `backend/.env`. Move secrets only with explicit authorization and without printing them.
+- `BUG-015` (Open, provider compatibility): Configured `GEMINI_IMAGE_MODEL` is `imagen-3.0-generate-002`; model metadata request returned HTTP 404. The current Gemini image adapter uses Imagen `:predict`, so paid Gemini image fallback is unverified and likely fails until a supported model/API is selected. HF token test succeeded, but HF image generation remains unverified.
+
+## Local development outage report — 2026-12-04
+
+- `BUG-012` (Investigating, local runtime): Browser reported 502 on `/api/user/me`, `/api/settings`, `/api/auth/me/permissions`, and `/api/admin/ai/conversations`, plus a failed `/socket.io` WebSocket connection via Vite on port 5173. Checks first found backend and proxy health 200, reported routes 200 or expected unauthenticated 401, and proxied WebSocket connected. A later check reproduced 502 on three proxied routes; direct and proxied health returned 200 on eight subsequent samples. Backend and Vite listener processes had near-identical 14:12:50–51 start times. A temporary dev-stack restart is consistent with the observations, but its trigger was not captured. Capture backend/Vite terminal logs and direct health at next recurrence. Related task: `OPS-LOCAL-01`.
+
+| ID | Severity | Area | Reproduction | Expected | Actual | Status | Related task |
+|---|---|---|---|---|---|---|---|
+| BUG-001 | High | AI service identity boundary | With the optional AI service reachable, submit `/api/v1/chat` with arbitrary `X-AI-End-User-Id` and `X-AI-End-User-Role`; trace `NodeBackendClient.executeTool` to backend `/api/internal/ai/tools/:tool` | Public callers cannot assert another user's identity or privileged role | Public chat route trusts caller headers; AI service signs tool request; backend tool HMAC covers body/path/time but not forwarded identity. Actual exploitability depends on deployment reachability and tool behavior; no live probe performed. | Open; implementation approval required | SEC-AI-01, SEC-AI-02 |
+| BUG-002 | Medium | Frontend test reliability | Initial root `npm run test` with concurrent build/lint | Presence status assertion completes within default test timeout | Importing full admin page from a pure formatter test exceeded 5 s: 1 failed / 304 passed. Pure formatter module extracted; focused 12/12 and full frontend 305/305 passed. | Verified | QA-BASE-01 |
+| BUG-004 | Medium | Root test command / QA isolation | Run root `npm run test` without an isolated QA environment | Local baseline runs safe unit suites; real integration remains behind QA guard | Backend Jest includes guarded QA suites and fails `APP_ENV must be 'qa'`; attempted Redis connection was denied by sandbox. This predates this session's edits. | Open | DISC-002, INFRA-01 |
+| BUG-005 | High | Payment initiation ownership | As an authenticated user, request `POST /api/payments/{momo,vnpay}/create/:orderId` for an order owned by someone else (static trace; no live request sent) | Server verifies order ownership before creating payment URL | `payment.route.js` requires login, but `payment.controller.js` passes only order ID and `payment.service.js` reads by ID without comparing `req.user`; ownership is checked in the separate `/api/order/payment` path. | Open; approval required for auth/payment change | STORE-PUR-01, STORE-PUR-03 |
+| BUG-006 | High | Guest online checkout | As guest, choose MoMo/VNPay on `/checkout` after creating an order (static trace) | Offered payment method can be initiated and status verified using guest authorization, or is clearly unavailable before order creation | UI offers both methods; `paymentsApi` calls endpoints guarded by `protectedRoute`; `/api/order/:id/payment` is also guarded. Guest COD path can succeed, but online path appears blocked after order creation. | Open; approval required for payment/API change | STORE-PUR-01, STORE-PUR-03 |
+| BUG-003 | Medium | Compose configuration | Inspect base `compose.yaml` plus production override | Production services use explicit strong secrets and network exposure is reviewed | Base Compose defines development secret defaults and publishes AI/Mongo/Redis ports; production override requires backend auth secrets but AI shared-secret override and port exposure need release review. No deployment performed. | Open | SEC-CFG-01 |
+
+Severity: Critical, High, Medium, Low.
+
+| ID | Priority | Area and evidence | Status |
+|---|---|---|---|
+| UX-01 | P1 | Generic catalog 503 incorrectly activated global maintenance in Chromium. API tests and mocked render confirm explicit maintenance still works and generic 503 stays local. | Verified |
+| UX-02 | P1 | Catalog failure collapsed into an empty grid. Error panel and retry now recover the same filters at 390, 768 and 1440px. | Verified |
+| UX-03 | P1 | Mobile menu left keyboard focus outside the modal. Chromium at 390px verifies initial focus, both Tab wrap directions, Escape and opener focus. | Verified |
+| UX-04 | P1 | Account overview used a fallback tier while data was unavailable. Mock browser verifies loading, failure, no false tier and successful retry at three widths. | Verified |
+| UX-08A | P2 | Revenue panel did not distinguish errors from an empty period. Mock browser verifies hidden totals on error and confirmed zero on a successful empty retry. | Verified |
+| UX-08B | P2 | KPI, inventory and order list requests still have independent fallbacks to review. | Verified |
+| UX-09 | P2 | Creative Studio silenced list loading failures. Mock browser verifies loading, retry and retention of the current design on failed refresh. | Verified |
+| BUG-007 | P1 | Tailwind `/95` opacity modifier on CSS hex variable (`bg-[var(--bg-page)]/95` & `bg-[var(--surface)]/95`) compiled to invalid transparent CSS, causing dark-on-dark unreadable `ConsentBanner` over Hero/Footer/CTAs. Replaced with solid opaque theme tokens + `data-consent-banner-open` FAB offset across `1440/768/390px`. | Verified |
+| BUG-008 | P1 | `CheckoutPage.tsx` accessed `quote?.items.find(...)` without checking `Array.isArray(quote?.items)` when malformed/empty response arrived, risking blank white screen crash; guarded quote item lookup and null-safe address/name reads. | Verified |
+| BUG-009 | P2 | `order.query.js` (`getAllOrders`) and `product.query.js` (`searchProducts`) interpolated unescaped search/category regex strings and allowed unbounded `limit` values; added regex escaping and pagination clamping (`1..100`). | Verified |
+| BUG-010 | P2 | `ChatClient.ts` (`ragAdvisor.retrieveContext`) and `RagService.answerQuestion` propagated retrieval exceptions without fallback, and `SafetyGuardrails` lacked direct prompt-injection patterns; wrapped retrieval with safe fallbacks and added injection + `ShoppingTools` pre-flight auth/role checks. | Verified |
+| BUG-011 | P0 | `frontend/vite.config.ts` `manualChunks` split `lucide-react`/`zustand` without normalizing Windows backslashes or grouping `use-sync-external-store` & `zustand` into `vendor-react`, causing `vendor-icons` to embed a null-dispatcher React copy (`TypeError: Cannot read properties of null (reading 'useCallback')` on `/checkout` production bundle). Fixed chunk grouping & verified `pageErrors: []` in Chromium. | Verified |
+| BUG-017 | P1 | `/admin/products/new` initialized gallery, variant images, and submit fallback with hard-coded Unsplash portraits even when the administrator supplied no image. Defaults and implicit submit fallback were removed. | Fixed; static/type/test verified |
+
+Status: Open, Investigating, Fixed, Verified, Won't Fix.
+Record pre-existing failures separately from regressions introduced by current work.

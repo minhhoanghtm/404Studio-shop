@@ -45,7 +45,7 @@ const variantStyles: Record<BadgeVariant, { container: string; dot: string }> = 
   },
   accent: {
     container:
-      'bg-[var(--accent)]/15 text-[#856404] dark:text-[var(--accent)] border-[var(--accent)]/35',
+      'bg-[var(--color-sage-light)]/80 dark:bg-[var(--accent)]/15 text-[var(--text-heading)] dark:text-[var(--accent)] border-[var(--color-sage-fresh)]/70 dark:border-[var(--accent)]/35',
     dot: 'bg-[var(--accent)]',
   },
   info: {

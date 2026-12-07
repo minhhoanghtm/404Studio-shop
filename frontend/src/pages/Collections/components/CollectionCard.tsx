@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Collection } from '../../../shared/types';
 import { ArrowRight } from 'lucide-react';
 import { CoverImageFrame } from '../../../shared/components/CoverImageFrame';
+import { SectionReveal } from '../../../shared/motion';
 
 interface CollectionCardProps {
   collection: Collection;
@@ -19,24 +20,33 @@ export const CollectionCard: React.FC<CollectionCardProps> = ({ collection, inde
       }`}
     >
       {/* Visual Image Stage */}
-      <div className={`lg:col-span-7 ${isReversed ? 'lg:order-2' : 'lg:order-1'}`}>
+      <SectionReveal
+        variant="image"
+        immediate={index === 0}
+        className={`lg:col-span-7 ${isReversed ? 'lg:order-2' : 'lg:order-1'}`}
+      >
         <Link to={`/collections/${collection.slug}`} className="block">
           <CoverImageFrame
             src={collection.heroImage}
             alt={collection.title}
             className="aspect-[16/10] sm:aspect-[16/9] rounded-2xl bg-[var(--bg-alt)] border border-[var(--border)] shadow-xl"
           >
-            <div className="av-cover-scrim absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-6 sm:p-8 pointer-events-none">
-              <span className="av-cover-caption text-xs font-mono uppercase tracking-widest text-[#d4af37]">
+            <div className="av-cover-scrim absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent flex items-end p-6 sm:p-8 pointer-events-none">
+              <span className="av-cover-caption text-xs font-mono uppercase tracking-widest text-[#DCE8DC]">
                 {collection.season} • {collection.year}
               </span>
             </div>
           </CoverImageFrame>
         </Link>
-      </div>
+      </SectionReveal>
 
       {/* Text Metadata */}
-      <div className={`lg:col-span-5 space-y-6 ${isReversed ? 'lg:order-1' : 'lg:order-2'}`}>
+      <SectionReveal
+        variant="line"
+        immediate={index === 0}
+        staggerIndex={1}
+        className={`lg:col-span-5 space-y-6 ${isReversed ? 'lg:order-1' : 'lg:order-2'}`}
+      >
         <div>
           <span className="text-[10px] font-mono uppercase tracking-widest text-[var(--accent)] block mb-2">
             Ấn bản số 0{index + 1} • {collection.season}
@@ -60,13 +70,13 @@ export const CollectionCard: React.FC<CollectionCardProps> = ({ collection, inde
         <div className="pt-2">
           <Link
             to={`/collections/${collection.slug}`}
-            className="inline-flex items-center gap-2 px-6 py-3.5 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold text-xs uppercase tracking-widest transition-colors shadow-lg rounded-lg"
+            className="inline-flex items-center gap-2 px-6 py-3.5 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-semibold text-xs uppercase tracking-widest transition-colors rounded-lg"
           >
             <span>Khám phá toàn bộ Runway</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
-      </div>
+      </SectionReveal>
     </div>
   );
 };

@@ -114,7 +114,7 @@ export const AdminCampaignCreatePage: React.FC = () => {
     else setUploadingDesktop(true);
 
     try {
-      const res = await uploadApi.uploadImage(file);
+      const res = await uploadApi.uploadImage(file, { type: 'banner' });
       const url = res?.data?.url || (res as any)?.url;
       if (url) {
         if (isMobile) setMobileImage(url);

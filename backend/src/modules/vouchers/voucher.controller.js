@@ -84,15 +84,41 @@ export const getUserWallet = async (req, res, next) => {
   try {
     const userId = req.user.userId;
     const { status } = req.query; // Optional filter: CLAIMED, USED, EXPIRED
-    const wallet = (await voucherService.getUserWallet(userId)).flatMap((row) => {
+    const rows = (await voucherService.getUserWallet(userId)).flatMap((row) => {
       const voucher = normalizeVoucherDto(row.voucherId);
       if (!voucher) return [];
       const displayStatus = row.status === "CLAIMED" && Date.parse(voucher.endAt) <= Date.now() ? "EXPIRED" : row.status;
       return !status || status === displayStatus ? [{ ...row.toObject(), voucherId: voucher, status: displayStatus }] : [];
     });
+    const categoryIds = [...new Set(rows.flatMap((r) => (r.voucherId?.applicableCategories || []).map(String)))];
+    if (categoryIds.length > 0) {
+      const categories = await Category.find({ _id: { $in: categoryIds } }).select("name").lean();
+      const names = new Map(categories.map((c) => [String(c._id), c.name]));
+      rows.forEach((r) => {
+        if (r.voucherId) {
+          r.voucherId.categoryNames = (r.voucherId.applicableCategories || [])
+            .map((id) => names.get(String(id)))
+            .filter(Boolean);
+        }
+      });
+    }
     return res.status(200).json({
       success: true,
-      data: wallet,
+      data: rows,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const checkVoucherByCode = async (req, res, next) => {
+  try {
+    const userId = req.user?.userId || null;
+    const code = typeof req.query?.code === "string" ? req.query.code : "";
+    const result = await voucherService.checkVoucherByCode(userId, code);
+    return res.status(200).json({
+      success: true,
+      data: result,
     });
   } catch (error) {
     next(error);
@@ -117,6 +143,15 @@ export const getBestForCart = async (req, res, next) => {
     const data = await voucherService.getBestForCart(req.user?.userId || null, items);
     return res.json({ success: true, data });
   } catch (error) { next(error); }
+};
+
+export const getEligibleProducts = async (req, res, next) => {
+  try {
+    const data = await voucherService.getEligibleProducts(req.params.id);
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const validateVoucher = async (req, res, next) => {

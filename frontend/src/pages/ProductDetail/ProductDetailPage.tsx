@@ -1,16 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
+import { useCurtainNavigate } from '@/shared/motion';
 import { productsApi } from '@/shared/api';
 import { adaptBackendProduct } from '@/shared/utils/productAdapter';
 import { Product, ProductVariant } from '@/shared/types';
 import { useCartStore } from '@/shared/stores/useCartStore';
 import { useWishlistStore } from '@/shared/stores/useWishlistStore';
 import { useToastStore } from '@/shared/stores/useToastStore';
+import { useProductContextStore } from '@/shared/stores/useProductContextStore';
 import { vi } from '@/shared/locales/vi/common';
 import { ProductHeroSection } from './components/ProductHeroSection';
 import { ProductStoryDeckSection } from './components/ProductStoryDeckSection';
 import {
   CompleteTheLookSection,
+  FrequentlyBoughtTogetherSection,
   ProductRecommendationsSection,
 } from './components/discovery';
 import { AlertCircle, ShoppingBag } from 'lucide-react';
@@ -26,7 +29,7 @@ function getInitialSelectedSize(variant?: ProductVariant): string {
 
 export const ProductDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
-  const navigate = useNavigate();
+  const navigate = useCurtainNavigate();
 
   const [product, setProduct] = useState<Product | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -95,8 +98,21 @@ export const ProductDetailPage: React.FC = () => {
   useEffect(() => {
     if (product?.id) {
       trackProductView(product.id, product.category, product.name);
+      useProductContextStore.getState().setCurrentProduct({
+        id: product.id,
+        slug: product.slug || slug || '',
+        name: product.name,
+        price: product.price,
+        category: product.category,
+        rating: product.rating,
+        reviewCount: product.reviewsCount,
+        image: product.featuredImage,
+      });
     }
-  }, [product?.id]);
+    return () => {
+      useProductContextStore.getState().clearCurrentProduct();
+    };
+  }, [product?.id, product?.slug, product?.name, product?.price, product?.category, product?.rating, product?.reviewsCount, product?.featuredImage, slug]);
 
   useEffect(() => {
     return () => {
@@ -181,15 +197,27 @@ export const ProductDetailPage: React.FC = () => {
     }
     if (!isAvailable) return false;
 
-    const sizeToUse = selectedSize || 'F';
+    const sizeToUse = selectedSize || 'FREE';
     const matchedSizeObj = activeVariant.sizes.find((s) => s.size === sizeToUse);
+    const now = Date.now();
+    const variantSaleActive =
+      typeof activeVariant.salePrice === 'number' &&
+      activeVariant.salePrice > 0 &&
+      activeVariant.salePrice < (activeVariant.price ?? product.price) &&
+      (!activeVariant.saleStartAt || new Date(activeVariant.saleStartAt).getTime() <= now) &&
+      (!activeVariant.saleEndAt || new Date(activeVariant.saleEndAt).getTime() >= now);
+    const effectivePrice = variantSaleActive
+      ? Number(activeVariant.salePrice)
+      : activeVariant.price && activeVariant.price > 0
+      ? activeVariant.price
+      : product.price;
 
     const added = await addItem({
       productId: product.id,
       variantId: matchedSizeObj?.variantId || activeVariant.id,
       productSlug: product.slug,
       name: product.name,
-      price: product.price,
+      price: effectivePrice,
       quantity,
       selectedColor: activeVariant.colorName,
       selectedColorHex: activeVariant.colorHex,
@@ -320,25 +348,25 @@ export const ProductDetailPage: React.FC = () => {
   if (notFound || !product) {
     return (
       <div className="w-full bg-[var(--bg-page)] text-[var(--text-primary)] min-h-[75vh] flex items-center justify-center py-20 px-4">
-        <div className="max-w-md w-full text-center space-y-6 border border-[var(--border)] bg-[var(--bg-card)] p-8 shadow-sm rounded-[12px]">
+        <div className="max-w-md w-full text-center space-y-6 border border-[var(--border)] bg-[var(--bg-card)] p-8 shadow-sm rounded-[2px]">
           <div className="w-14 h-14 mx-auto rounded-full border border-dashed border-[var(--accent)]/40 flex items-center justify-center text-[var(--accent)]">
             <AlertCircle className="w-6 h-6" />
           </div>
           <div className="space-y-2">
-            <span className="text-[10px] font-mono uppercase tracking-widest text-[var(--accent)] font-semibold">
+            <span className="text-xs font-mono uppercase tracking-widest text-[var(--accent)] font-semibold">
               Mã sản phẩm: {slug}
             </span>
-            <h1 className="font-serif text-2xl text-[var(--text-primary)]">
+            <h1 className="font-serif text-2xl text-[var(--text-primary)] font-normal">
               Thiết Kế Không Khả Dụng
             </h1>
-            <p className="text-xs text-[var(--text-secondary)] leading-relaxed font-light">
+            <p className="text-sm sm:text-[15px] text-[var(--text-secondary)] leading-relaxed">
               Thiết kế này hiện không tồn tại trên hệ thống hoặc đã kết thúc đợt phát hành. Mời quý khách khám phá các sản phẩm mới nhất trong danh mục chính thức.
             </p>
           </div>
           <div className="pt-2">
             <Link
               to="/products"
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-[6px] bg-[var(--text-primary)] text-[var(--bg-page)] text-xs font-medium uppercase tracking-[0.2em] hover:opacity-90 transition-opacity"
+              className="inline-flex min-h-[44px] items-center gap-2 px-6 py-3 rounded-[2px] bg-[var(--inverse-bg)] text-[var(--inverse-text)] hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] text-xs font-mono font-semibold uppercase tracking-[0.16em] transition-colors"
             >
               <ShoppingBag className="w-4 h-4" /> Khám Phá Danh Mục Sản Phẩm
             </Link>
@@ -398,6 +426,11 @@ export const ProductDetailPage: React.FC = () => {
           SECTION 3: AI OUTFIT SUGGESTIONS ("Các sản phẩm phối đồ gợi ý")
           ========================================================================= */}
       <CompleteTheLookSection key={`outfit-${product.id}`} currentProduct={product} />
+
+      {/* =========================================================================
+          SECTION 3B: FREQUENTLY BOUGHT TOGETHER ("Thường được mua cùng")
+          ========================================================================= */}
+      <FrequentlyBoughtTogetherSection key={`fbt-${product.id}`} currentProduct={product} />
 
       {/* =========================================================================
           SECTION 4: PRODUCT RECOMMENDATIONS ("Sản phẩm bạn có thể thích")

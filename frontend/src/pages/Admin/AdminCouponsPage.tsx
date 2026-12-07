@@ -22,7 +22,6 @@ import {
 import { adminApi, categoriesApi, productsApi } from '@/shared/api';
 import { formatCurrency, formatDate } from '@/shared/utils/formatters';
 import { useToastStore } from '@/shared/stores/useToastStore';
-import { useModal, ModalPortal } from '@/shared/context/ModalContext';
 import { StatusToggle } from '@/shared/components';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { TablePagination } from '@/shared/components/TablePagination';
@@ -31,6 +30,7 @@ import {
   EditActionButton,
   DeleteActionButton,
 } from '@/shared/components/AdminActionButton';
+import { AtelierButton, AtelierModal, ConfirmDialog } from '@/shared/components/AtelierPrimitives';
 
 interface CouponItem {
   _id?: string;
@@ -106,12 +106,6 @@ export const AdminCouponsPage: React.FC = () => {
   const [prodSearch, setProdSearch] = useState('');
 
   const { addToast } = useToastStore();
-
-  const { overlayZIndex, contentZIndex } = useModal({
-    id: 'admin-coupon-form-modal',
-    isOpen: isModalOpen,
-    onClose: () => setIsModalOpen(false),
-  });
 
   // Fetch initial data
   const loadData = useCallback(async (silent = false) => {
@@ -329,13 +323,21 @@ export const AdminCouponsPage: React.FC = () => {
   };
 
   // Delete Voucher
-  const handleDelete = async (id: string, cpCode: string) => {
-    if (!window.confirm(`Bạn có chắc chắn muốn xóa vĩnh viễn mã ưu đãi ${cpCode}?`)) return;
+  const [confirmDeleteCoupon, setConfirmDeleteCoupon] = useState<{ id: string; code: string } | null>(null);
+
+  const handleDelete = (id: string, cpCode: string) => {
+    setConfirmDeleteCoupon({ id, code: cpCode });
+  };
+
+  const executeDeleteCoupon = async () => {
+    if (!confirmDeleteCoupon) return;
+    const { id, code: cpCode } = confirmDeleteCoupon;
     setDeletingId(id);
     try {
       await adminApi.deleteVoucher(id);
       setCoupons((prev) => prev.filter((c) => (c._id || c.id) !== id));
       addToast(`Đã xóa thành công mã ưu đãi ${cpCode}`, 'success');
+      setConfirmDeleteCoupon(null);
     } catch (err: any) {
       addToast(err?.message || 'Không thể xóa voucher', 'error');
     } finally {
@@ -759,54 +761,57 @@ export const AdminCouponsPage: React.FC = () => {
         </div>
 
         {/* Modal Khởi Tạo & Chỉnh Sửa Voucher */}
-        {isModalOpen && (
-          <ModalPortal>
-            <div
-              className="fixed inset-0 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 pointer-events-auto"
-              style={{ zIndex: overlayZIndex }}
-              onClick={(e) => {
-                if (e.target === e.currentTarget && !isSubmitting) setIsModalOpen(false);
-              }}
-              role="dialog"
-              aria-modal="true"
-              aria-label={editingCoupon ? 'Chỉnh Sửa Mã Ưu Đãi' : 'Khởi Tạo Mã Ưu Đãi'}
-            >
-              <div
-                className="bg-[var(--surface)] border border-[var(--border)] w-full max-w-2xl rounded-sm text-[var(--text)] max-h-[calc(100dvh-32px)] flex flex-col shadow-2xl overflow-hidden admin-content-scrollbar"
-                style={{ zIndex: contentZIndex }}
+        <AtelierModal
+          id="admin-coupon-form-modal"
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          size="lg"
+          mobileVariant="sheet"
+          title={
+            editingCoupon ? (
+              <span>
+                Chỉnh Sửa Mã Ưu Đãi: <span className="font-mono text-[var(--accent)]">{editingCoupon.code}</span>
+              </span>
+            ) : (
+              'Khởi Tạo Mã Ưu Đãi Mới'
+            )
+          }
+          subtitle={
+            editingCoupon
+              ? 'Cập nhật điều kiện áp dụng, thời hạn, phạm vi danh mục và mức giảm giá'
+              : 'Điền đầy đủ thông tin để phát hành mã voucher cho khách hàng'
+          }
+          preventClose={isSubmitting}
+          closeOnBackdrop={!isSubmitting}
+          headerIcon={
+            <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-fresh)]/60 flex items-center justify-center text-[var(--text-heading)]">
+              <Ticket className="w-5 h-5" />
+            </div>
+          }
+          footer={
+            <div className="flex items-center justify-end gap-2.5">
+              <AtelierButton
+                variant="outline"
+                size="md"
+                disabled={isSubmitting}
+                onClick={() => setIsModalOpen(false)}
               >
-                {/* Modal Header */}
-                <div className="px-6 py-4 border-b border-[var(--border)] flex justify-between items-center">
-                  <div>
-                    <h3 className="font-display text-base font-bold text-[var(--text)] flex items-center gap-2">
-                      <Ticket className="w-4 h-4 text-[var(--accent)]" />
-                      {editingCoupon ? (
-                        <span>
-                          Chỉnh Sửa Mã Ưu Đãi: <span className="font-mono text-[var(--accent)]">{editingCoupon.code}</span>
-                        </span>
-                      ) : (
-                        'Khởi Tạo Mã Ưu Đãi Mới'
-                      )}
-                    </h3>
-                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                      {editingCoupon
-                        ? 'Cập nhật điều kiện áp dụng, thời hạn, phạm vi danh mục và mức giảm giá'
-                        : 'Điền đầy đủ thông tin để phát hành mã voucher cho khách hàng'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsModalOpen(false)}
-                    disabled={isSubmitting}
-                    className="p-1 text-[var(--text-muted)] hover:text-[var(--text)] rounded-sm transition-colors"
-                    aria-label="Đóng"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                {/* Modal Body */}
-                <form onSubmit={handleSubmit} className="overflow-y-auto p-6 space-y-5 text-xs flex-1">
+                Hủy
+              </AtelierButton>
+              <AtelierButton
+                type="submit"
+                form="admin-coupon-form"
+                variant="primary"
+                size="md"
+                loading={isSubmitting}
+                loadingText="Đang Lưu..."
+              >
+                {editingCoupon ? 'Cập Nhật Voucher' : 'Kích Hoạt Mã'}
+              </AtelierButton>
+            </div>
+          }
+        >
+          <form id="admin-coupon-form" onSubmit={handleSubmit} className="space-y-5 text-xs">
                   {/* PHẦN 1: Phân Loại Voucher (Đơn hàng vs Phí ship vs Sản phẩm) */}
                   <div className="space-y-2">
                     <label className="block text-[11px] font-semibold text-[var(--text-primary)] uppercase tracking-wider">
@@ -1278,38 +1283,26 @@ export const AdminCouponsPage: React.FC = () => {
                       ariaLabel="Trạng thái kích hoạt mã giảm giá"
                     />
                   </div>
-
-                  {/* Modal Footer */}
-                  <div className="pt-4 flex justify-end gap-2 border-t border-[var(--border)]">
-                    <button
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={() => setIsModalOpen(false)}
-                      className="px-4 py-2.5 border border-[var(--border)] hover:border-[var(--accent)] bg-[var(--bg-card)] text-[var(--text)] hover:text-[var(--accent)] rounded-lg text-xs font-mono uppercase tracking-wider transition-all shadow-xs hover:shadow-sm cursor-pointer"
-                    >
-                      Hủy
-                    </button>
-
-                    <button
-                      type="submit"
-                      disabled={isSubmitting}
-                      className="px-5 py-2.5 bg-[var(--accent)] text-[var(--accent-contrast)] border border-[var(--accent)] font-bold rounded-lg text-xs font-mono uppercase tracking-wider hover:brightness-105 shadow-md hover:shadow-lg transition-all flex items-center gap-2 disabled:opacity-50 cursor-pointer"
-                    >
-                      {isSubmitting ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Đang Lưu...</span>
-                        </>
-                      ) : (
-                        <span>{editingCoupon ? 'Cập Nhật Voucher' : 'Kích Hoạt Mã'}</span>
-                      )}
-                    </button>
-                  </div>
                 </form>
-              </div>
-            </div>
-          </ModalPortal>
-        )}
+        </AtelierModal>
+
+        <ConfirmDialog
+          id="confirm-delete-coupon"
+          isOpen={Boolean(confirmDeleteCoupon)}
+          onClose={() => setConfirmDeleteCoupon(null)}
+          onConfirm={executeDeleteCoupon}
+          title="Xác Nhận Xóa Mã Ưu Đãi"
+          description={
+            <>
+              Bạn có chắc chắn muốn xóa vĩnh viễn mã ưu đãi{' '}
+              <strong className="font-mono text-[var(--text-heading)]">{confirmDeleteCoupon?.code}</strong>?
+            </>
+          }
+          confirmText="Xóa Mã Ưu Đãi"
+          cancelText="Hủy Bỏ"
+          variant="danger"
+          isLoading={Boolean(deletingId)}
+        />
       </div>
     </AdminLayout>
   );

@@ -15,13 +15,14 @@ import {
   KeyRound,
   Sparkles,
   Loader2,
+  Camera,
 } from 'lucide-react';
 import { useAuthStore, toUser, persistUserToStorage } from '@/shared/stores/useAuthStore';
 import { useToastStore } from '@/shared/stores/useToastStore';
-import { authApi } from '@/shared/api';
-import { useModal, ModalPortal } from '@/shared/context/ModalContext';
+import { authApi, uploadApi } from '@/shared/api';
 import { OtpInput } from '@/shared/components/security/OtpInput';
 import { StatusBadge } from '@/shared/components/StatusBadge';
+import { AtelierButton, AtelierInput, AtelierModal, AtelierPasswordInput } from '@/shared/components/AtelierPrimitives';
 
 export interface UserProfileModalProps {
   isOpen: boolean;
@@ -52,6 +53,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [isLoadingProfile, setIsLoadingProfile] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [profileSuccessMessage, setProfileSuccessMessage] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
 
   // Tab 2: Password with OTP State
   const [passwordPhase, setPasswordPhase] = useState<PasswordPhase>('REQUEST_OTP');
@@ -65,12 +67,51 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [showNewPassword, setShowNewPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isSubmittingPassword, setIsSubmittingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [avatarUploadProgress, setAvatarUploadProgress] = useState(0);
+  const avatarInputRef = React.useRef<HTMLInputElement>(null);
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setIsUploadingAvatar(true);
+    setAvatarUploadProgress(0);
+    setProfileError(null);
+    setProfileSuccessMessage(null);
+
+    try {
+      const uploadRes = await uploadApi.uploadImage(file, {
+        type: 'avatar',
+        onProgress: (pct) => setAvatarUploadProgress(pct),
+      });
+      const avatarUrl = uploadRes?.secure_url || uploadRes?.url || uploadRes?.data?.url;
+      if (!avatarUrl) {
+        throw new Error('Không nhận được URL ảnh đại diện.');
+      }
+
+      const updateRes = await authApi.updateProfile({ avatar_url: avatarUrl });
+      const rawUser = updateRes?.data?.user || updateRes?.data;
+      const updatedUser = rawUser ? toUser(rawUser) : user ? { ...user, avatar: avatarUrl } : null;
+      if (updatedUser) {
+        useAuthStore.setState({ user: updatedUser });
+        persistUserToStorage(updatedUser);
+      }
+      setProfileSuccessMessage('Đã cập nhật ảnh đại diện thành công.');
+      addToast('Đã cập nhật ảnh đại diện.', 'success');
+    } catch (err: any) {
+      const msg = err?.data?.message || err?.message || 'Không thể tải ảnh đại diện lên.';
+      setProfileError(msg);
+      addToast(msg, 'error');
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
 
   // Fetch / Sync user state when modal opens
   useEffect(() => {
@@ -158,13 +199,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     }
   }, [passwordPhase, ttlSeconds]);
 
-  const { overlayZIndex, contentZIndex } = useModal({
-    id: 'user-profile-modal',
-    isOpen,
-    onClose,
-  });
+  const isProfileDirty =
+    activeTab === 'profile' &&
+    !isLoadingProfile &&
+    (fullName.trim() !== (user?.name || '').trim() || phone.trim() !== (user?.phone || '').trim());
 
-  if (!isOpen) return null;
+  const isBusy = isSavingProfile || isSendingOtp || isSubmittingPassword;
 
   // Mask identifier for safe UI display
   const maskIdentifier = (value: string) => {
@@ -195,10 +235,14 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   // Handler: Update Personal Info
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName.trim()) return;
+    if (!fullName.trim()) {
+      setProfileError('Vui lòng nhập họ và tên.');
+      return;
+    }
 
     setIsSavingProfile(true);
     setProfileSuccessMessage(null);
+    setProfileError(null);
     try {
       const success = await updateProfile({ name: fullName.trim(), phone: phone.trim() });
       if (success) {
@@ -209,6 +253,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
           type: 'success',
         });
       } else {
+        setProfileError('Không thể cập nhật thông tin lúc này. Vui lòng thử lại sau.');
         addToast({
           title: 'Cập nhật thất bại',
           message: 'Không thể cập nhật thông tin lúc này. Vui lòng thử lại sau.',
@@ -216,6 +261,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         });
       }
     } catch {
+      setProfileError('Đã xảy ra lỗi khi lưu thông tin. Vui lòng thử lại.');
       addToast({
         title: 'Lỗi',
         message: 'Đã xảy ra lỗi khi lưu thông tin.',
@@ -349,125 +395,129 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   };
 
   return (
-    <ModalPortal>
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
-        style={{ zIndex: overlayZIndex }}
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Modal Dialog */}
-      <div
-        className="fixed inset-0 flex items-center justify-center p-4 overflow-y-auto"
-        style={{ zIndex: contentZIndex }}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="user-profile-modal-title"
-      >
-        <div
-          className="w-full max-w-xl bg-[var(--surface)] text-[var(--text)] border border-[var(--border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col my-auto transition-all animate-in fade-in zoom-in-95 duration-200"
-          onClick={(e) => e.stopPropagation()}
+    <AtelierModal
+      id="user-profile-modal"
+      isOpen={isOpen}
+      onClose={onClose}
+      size="md"
+      mobileVariant="sheet"
+      title="Hồ Sơ & Bảo Mật Tài Khoản"
+      subtitle="Quản lý thông tin định danh và cài đặt mật khẩu xác thực OTP"
+      preventClose={isBusy}
+      hasUnsavedChanges={isProfileDirty}
+      bodyClassName="!p-0"
+      headerIcon={
+        <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-fresh)]/60 flex items-center justify-center text-[var(--text-heading)] font-semibold text-base shrink-0 overflow-hidden">
+          {user?.avatar ? (
+            <img
+              src={user.avatar}
+              alt={user.name || 'Avatar'}
+              className="w-full h-full object-cover"
+            />
+          ) : user?.name ? (
+            user.name.charAt(0).toUpperCase()
+          ) : (
+            <User className="w-5 h-5" />
+          )}
+        </div>
+      }
+    >
+      {/* Navigation Tabs */}
+      <div className="sticky top-0 z-10 flex border-b border-[var(--modal-border)] bg-[var(--bg-alt)] px-4 sm:px-6 py-2.5 gap-2 text-xs font-sans">
+        <button
+          type="button"
+          onClick={() => setActiveTab('profile')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium tracking-wide uppercase transition-colors ${
+            activeTab === 'profile' ? 'admin-tab-active' : 'admin-tab-inactive'
+          }`}
         >
-          {/* Modal Header */}
-          <div className="p-5 md:p-6 border-b border-[var(--border)] flex items-center justify-between bg-[var(--bg-card)]">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[var(--accent)]/15 border border-[var(--accent)]/40 flex items-center justify-center text-[var(--accent)] font-semibold text-base shrink-0">
-                {user?.avatar ? (
-                  <img
-                    src={user.avatar}
-                    alt={user.name || 'Avatar'}
-                    className="w-full h-full rounded-xl object-cover"
-                  />
-                ) : user?.name ? (
-                  user.name.charAt(0).toUpperCase()
-                ) : (
-                  <User className="w-5 h-5" />
-                )}
+          <User className="w-4 h-4" />
+          <span>Thông Tin Cá Nhân</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('password')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium tracking-wide uppercase transition-colors ${
+            activeTab === 'password' ? 'admin-tab-active' : 'admin-tab-inactive'
+          }`}
+        >
+          <KeyRound className="w-4 h-4" />
+          <span>Mật Khẩu & Bảo Mật OTP</span>
+        </button>
+      </div>
+
+      {/* Tab Content Body */}
+      <div className="p-4 sm:p-6">
+        {/* ── TAB 1: THÔNG TIN CÁ NHÂN ─────────────────────────────────── */}
+        {activeTab === 'profile' && (
+          <form onSubmit={handleSaveProfile} className="space-y-5 text-xs font-sans av-tab-panel">
+            {profileSuccessMessage && (
+              <div
+                role="status"
+                className="p-3.5 rounded-xl bg-[var(--accent-soft)]/70 border border-[var(--accent-fresh)] text-[var(--text-heading)] text-xs flex items-center gap-2.5"
+              >
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--status-success)]" />
+                <span>{profileSuccessMessage}</span>
               </div>
-              <div>
-                <h2
-                  id="user-profile-modal-title"
-                  className="font-display text-lg md:text-xl text-[var(--text)] tracking-wide flex items-center gap-2"
-                >
-                  <span>Hồ Sơ & Bảo Mật Tài Khoản</span>
-                </h2>
-                <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                  Quản lý thông tin định danh và cài đặt mật khẩu xác thực OTP
-                </p>
+            )}
+
+            {profileError && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-xl bg-[var(--status-error)]/10 border border-[var(--status-error)]/30 text-[var(--status-error)] text-xs flex items-center gap-2.5"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{profileError}</span>
               </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2 text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg-alt)] rounded-lg transition-colors"
-              aria-label="Đóng cửa sổ"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* Navigation Tabs */}
-          <div className="flex border-b border-[var(--border)] bg-[var(--bg-page)] px-4 pt-3 pb-2 gap-2 text-xs font-sans">
-            <button
-              type="button"
-              onClick={() => setActiveTab('profile')}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium tracking-wide uppercase transition-all ${
-                activeTab === 'profile' ? 'admin-tab-active' : 'admin-tab-inactive'
-              }`}
-            >
-              <User className="w-4 h-4" />
-              <span>Thông Tin Cá Nhân</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('password')}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium tracking-wide uppercase transition-all ${
-                activeTab === 'password' ? 'admin-tab-active' : 'admin-tab-inactive'
-              }`}
-            >
-              <KeyRound className="w-4 h-4" />
-              <span>Mật Khẩu & Bảo Mật OTP</span>
-            </button>
-          </div>
-
-          {/* Tab Content Body */}
-          <div className="p-6 md:p-7 overflow-y-auto max-h-[75vh]">
-            {/* ── TAB 1: THÔNG TIN CÁ NHÂN ─────────────────────────────────── */}
-            {activeTab === 'profile' && (
-              <form onSubmit={handleSaveProfile} className="space-y-5 text-xs font-sans">
-                {profileSuccessMessage && (
-                  <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs flex items-center gap-2.5">
-                    <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                    <span>{profileSuccessMessage}</span>
-                  </div>
-                )}
+            )}
 
                 {/* Identity Header Card */}
                 <div className="p-4 rounded-xl bg-[var(--bg-alt)] border border-[var(--border)] flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-full bg-[var(--accent)]/15 border-2 border-[var(--accent)] flex items-center justify-center font-display text-lg text-[var(--accent)] shrink-0 overflow-hidden">
-                      {user?.avatar ? (
-                        <img
-                          src={user.avatar}
-                          alt={user.name || 'Avatar'}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : user?.name ? (
-                        user.name.charAt(0).toUpperCase()
-                      ) : (
-                        <Shield className="w-6 h-6" />
-                      )}
+                    <div className="relative group">
+                      <div className="w-12 h-12 rounded-full bg-[var(--accent)]/15 border-2 border-[var(--accent)] flex items-center justify-center font-display text-lg text-[var(--accent)] shrink-0 overflow-hidden">
+                        {user?.avatar ? (
+                          <img
+                            src={user.avatar}
+                            alt={user.name || 'Avatar'}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : user?.name ? (
+                          user.name.charAt(0).toUpperCase()
+                        ) : (
+                          <Shield className="w-6 h-6" />
+                        )}
+                      </div>
+                      <input
+                        ref={avatarInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/avif"
+                        onChange={handleAvatarUpload}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        disabled={isUploadingAvatar}
+                        onClick={() => avatarInputRef.current?.click()}
+                        title="Đổi ảnh đại diện"
+                        className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center text-[var(--text)] hover:text-[var(--accent)] shadow-sm transition-colors"
+                      >
+                        {isUploadingAvatar ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Camera className="w-3 h-3" />
+                        )}
+                      </button>
                     </div>
                     <div>
                       <div className="font-semibold text-sm text-[var(--text)]">
                         {user?.name || (isLoadingProfile ? 'Đang tải...' : 'Chưa cập nhật tên')}
                       </div>
                       <div className="text-[11px] text-[var(--text-muted)] font-mono">
-                        {user?.email || (isLoadingProfile ? 'Đang tải...' : 'Chưa cập nhật email')}
+                        {isUploadingAvatar
+                          ? `Đang tải ảnh đại diện (${avatarUploadProgress}%)...`
+                          : user?.email || (isLoadingProfile ? 'Đang tải...' : 'Chưa cập nhật email')}
                       </div>
                     </div>
                   </div>
@@ -572,38 +622,37 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </div>
 
                 {/* Footer Actions */}
-                <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--border)]">
-                  <button
-                    type="button"
+                <div className="sticky bottom-0 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3.5 pb-1 bg-[var(--modal-surface)] flex items-center justify-end gap-2.5 border-t border-[var(--modal-border)]">
+                  <AtelierButton
+                    variant="outline"
+                    size="md"
+                    disabled={isSavingProfile}
                     onClick={onClose}
-                    className="px-5 py-2.5 rounded-xl border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-alt)] text-xs font-medium uppercase tracking-wider transition-colors"
                   >
                     Đóng
-                  </button>
-                  <button
+                  </AtelierButton>
+                  <AtelierButton
                     type="submit"
-                    disabled={isSavingProfile}
-                    className="px-6 py-2.5 rounded-xl bg-[var(--accent)] hover:opacity-90 text-[var(--accent-contrast)] text-xs font-semibold uppercase tracking-wider transition-all shadow-md disabled:opacity-50 flex items-center gap-2"
+                    variant="primary"
+                    size="md"
+                    loading={isSavingProfile}
+                    loadingText="Đang lưu..."
                   >
-                    {isSavingProfile ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>Đang lưu...</span>
-                      </>
-                    ) : (
-                      <span>Lưu Thay Đổi</span>
-                    )}
-                  </button>
+                    Lưu Thay Đổi
+                  </AtelierButton>
                 </div>
               </form>
             )}
 
             {/* ── TAB 2: MẬT KHẨU & BẢO MẬT OTP ───────────────────────────── */}
             {activeTab === 'password' && (
-              <div className="space-y-6 text-xs font-sans">
+              <div className="space-y-6 text-xs font-sans av-tab-panel">
                 {passwordError && (
-                  <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-2.5">
-                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                  <div
+                    role="alert"
+                    className="p-3.5 rounded-xl bg-[var(--status-error)]/10 border border-[var(--status-error)]/30 text-[var(--status-error)] text-xs flex items-start gap-2.5"
+                  >
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>{passwordError}</span>
                   </div>
                 )}
@@ -611,9 +660,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 {/* ── PHASE 1: YÊU CẦU GỬI OTP ── */}
                 {passwordPhase === 'REQUEST_OTP' && (
                   <div className="space-y-5">
-                    <div className="p-4 rounded-xl bg-[var(--accent)]/10 border border-[var(--accent)]/25 space-y-2">
-                      <div className="flex items-center gap-2 text-[var(--accent)] font-semibold text-xs uppercase tracking-wider font-serif">
-                        <ShieldCheck className="w-4 h-4" />
+                    <div className="p-4 rounded-xl bg-[var(--bg-sage-tint)] border border-[var(--accent-fresh)]/60 space-y-2">
+                      <div className="flex items-center gap-2 text-[var(--text-heading)] font-semibold text-xs uppercase tracking-wider font-sans">
+                        <ShieldCheck className="w-4 h-4 text-[var(--accent)]" />
                         <span>Xác Minh Danh Tính Hai Lớp (OTP)</span>
                       </div>
                       <p className="text-[11px] text-[var(--text)] leading-relaxed">
@@ -679,31 +728,20 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       </div>
                     </div>
 
-                    <div className="pt-2 flex items-center justify-end gap-3 border-t border-[var(--border)]">
-                      <button
-                        type="button"
-                        onClick={onClose}
-                        className="px-5 py-2.5 rounded-xl border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-alt)] text-xs font-medium uppercase tracking-wider transition-colors"
-                      >
+                    <div className="pt-3.5 flex items-center justify-end gap-2.5 border-t border-[var(--modal-border)]">
+                      <AtelierButton variant="outline" size="md" onClick={onClose}>
                         Hủy
-                      </button>
-                      <button
-                        type="button"
+                      </AtelierButton>
+                      <AtelierButton
+                        variant="primary"
+                        size="md"
+                        loading={isSendingOtp}
+                        loadingText="Đang gửi mã..."
+                        disabled={cooldown > 0 || isLocked}
                         onClick={handleSendOtp}
-                        disabled={isSendingOtp || cooldown > 0 || isLocked}
-                        className="px-6 py-2.5 rounded-xl bg-[var(--accent)] hover:opacity-90 text-[var(--accent-contrast)] text-xs font-semibold uppercase tracking-wider transition-all shadow-md disabled:opacity-50 flex items-center gap-2"
                       >
-                        {isSendingOtp ? (
-                          <>
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            <span>Đang gửi mã...</span>
-                          </>
-                        ) : cooldown > 0 ? (
-                          <span>Gửi lại sau ({cooldown}s)</span>
-                        ) : (
-                          <span>Gửi Mã Xác Nhận OTP</span>
-                        )}
-                      </button>
+                        {cooldown > 0 ? `Gửi lại sau (${cooldown}s)` : 'Gửi Mã Xác Nhận OTP'}
+                      </AtelierButton>
                     </div>
                   </div>
                 )}
@@ -775,64 +813,33 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     </div>
 
                     {/* New Password */}
-                    <div className="space-y-1.5">
-                      <label className="block text-xs uppercase tracking-wider font-medium text-[var(--text-secondary)]">
-                        Mật khẩu mới <span className="text-[var(--accent)]">*</span>
-                      </label>
-                      <div className="relative">
-                        <input
-                          type={showNewPassword ? 'text' : 'password'}
-                          required
-                          value={newPassword}
-                          onChange={(e) => setNewPassword(e.target.value)}
-                          placeholder="Nhập mật khẩu mới"
-                          className="w-full bg-[var(--input-bg)] border border-[var(--border)] rounded-xl px-4 py-3 pr-11 text-xs text-[var(--text)] placeholder-[var(--text-muted)]/50 focus:outline-none focus:border-[var(--accent)] transition-colors"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowNewPassword(!showNewPassword)}
-                          className="absolute right-3.5 top-3.5 text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
-                          aria-label={showNewPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                        >
-                          {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
-                      </div>
-                    </div>
+                    <AtelierPasswordInput
+                      label="Mật khẩu mới"
+                      required
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Nhập mật khẩu mới"
+                    />
 
                     {/* Confirm Password */}
-                    <div className="space-y-1.5">
-                      <label className="block text-xs uppercase tracking-wider font-medium text-[var(--text-secondary)]">
-                        Xác nhận mật khẩu mới <span className="text-[var(--accent)]">*</span>
-                      </label>
-                      <div className="relative">
-                        <input
-                          type={showConfirmPassword ? 'text' : 'password'}
-                          required
-                          value={confirmPassword}
-                          onChange={(e) => setConfirmPassword(e.target.value)}
-                          placeholder="Nhập lại mật khẩu mới"
-                          className="w-full bg-[var(--input-bg)] border border-[var(--border)] rounded-xl px-4 py-3 pr-11 text-xs text-[var(--text)] placeholder-[var(--text-muted)]/50 focus:outline-none focus:border-[var(--accent)] transition-colors"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                          className="absolute right-3.5 top-3.5 text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
-                          aria-label={showConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                        >
-                          {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
-                      </div>
-                    </div>
+                    <AtelierPasswordInput
+                      label="Xác nhận mật khẩu mới"
+                      required
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Nhập lại mật khẩu mới"
+                      error={confirmPassword.length > 0 && !isMatch ? 'Mật khẩu xác nhận chưa trùng khớp.' : undefined}
+                    />
 
                     {/* Password criteria checklist */}
-                    <div className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border)] space-y-2 text-[11px]">
-                      <div className="font-semibold text-[var(--text-secondary)] uppercase font-mono text-[10px] tracking-wider">
+                    <div className="p-3.5 rounded-xl bg-[var(--bg-alt)] border border-[var(--border)] space-y-2 text-[11px]">
+                      <div className="font-semibold text-[var(--text-secondary)] uppercase font-sans text-[10px] tracking-wider">
                         Tiêu chuẩn bảo mật mật khẩu:
                       </div>
                       <div className="grid grid-cols-2 gap-2 text-[var(--text-muted)]">
                         <div
                           className={`flex items-center gap-1.5 ${
-                            hasMinLength ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''
+                            hasMinLength ? 'text-[var(--status-success)] font-medium' : ''
                           }`}
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
@@ -840,7 +847,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         </div>
                         <div
                           className={`flex items-center gap-1.5 ${
-                            hasUpper ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''
+                            hasUpper ? 'text-[var(--status-success)] font-medium' : ''
                           }`}
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
@@ -848,7 +855,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         </div>
                         <div
                           className={`flex items-center gap-1.5 ${
-                            hasLower ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''
+                            hasLower ? 'text-[var(--status-success)] font-medium' : ''
                           }`}
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
@@ -856,7 +863,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         </div>
                         <div
                           className={`flex items-center gap-1.5 ${
-                            hasNumber ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''
+                            hasNumber ? 'text-[var(--status-success)] font-medium' : ''
                           }`}
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
@@ -864,7 +871,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         </div>
                         <div
                           className={`flex items-center gap-1.5 ${
-                            hasSpecial ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''
+                            hasSpecial ? 'text-[var(--status-success)] font-medium' : ''
                           }`}
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
@@ -872,7 +879,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         </div>
                         <div
                           className={`flex items-center gap-1.5 ${
-                            isMatch ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''
+                            isMatch ? 'text-[var(--status-success)] font-medium' : ''
                           }`}
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
@@ -882,46 +889,43 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     </div>
 
                     {/* Action buttons */}
-                    <div className="flex items-center justify-between pt-2 border-t border-[var(--border)]">
-                      <button
-                        type="button"
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3.5 border-t border-[var(--modal-border)]">
+                      <AtelierButton
+                        variant="ghost"
+                        size="md"
+                        disabled={isSubmittingPassword}
                         onClick={() => {
                           setPasswordPhase('REQUEST_OTP');
                           setPasswordError(null);
                         }}
-                        className="px-4 py-2.5 rounded-xl border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-alt)] text-xs font-medium uppercase tracking-wider transition-colors"
                       >
                         Quay Lại
-                      </button>
+                      </AtelierButton>
 
-                      <div className="flex items-center gap-3">
-                        <button
-                          type="button"
+                      <div className="flex items-center gap-2.5">
+                        <AtelierButton
+                          variant="outline"
+                          size="md"
+                          disabled={isSubmittingPassword}
                           onClick={onClose}
-                          className="px-4 py-2.5 rounded-xl border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-alt)] text-xs font-medium uppercase tracking-wider transition-colors"
                         >
                           Hủy
-                        </button>
-                        <button
+                        </AtelierButton>
+                        <AtelierButton
                           type="submit"
+                          variant="primary"
+                          size="md"
+                          loading={isSubmittingPassword}
+                          loadingText="Đang xác nhận..."
                           disabled={
-                            isSubmittingPassword ||
                             isLocked ||
                             otpValue.length !== 6 ||
                             !isPasswordStrong ||
                             !isMatch
                           }
-                          className="px-6 py-2.5 rounded-xl bg-[var(--accent)] hover:opacity-90 text-[var(--accent-contrast)] text-xs font-semibold uppercase tracking-wider transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                         >
-                          {isSubmittingPassword ? (
-                            <>
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              <span>Đang xác nhận...</span>
-                            </>
-                          ) : (
-                            <span>Xác Nhận Đổi Mật Khẩu</span>
-                          )}
-                        </button>
+                          Xác Nhận Đổi Mật Khẩu
+                        </AtelierButton>
                       </div>
                     </div>
                   </form>
@@ -929,13 +933,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
                 {/* ── PHASE 3: THÀNH CÔNG ── */}
                 {passwordPhase === 'SUCCESS' && (
-                  <div className="py-6 space-y-5 text-center">
-                    <div className="w-16 h-16 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 mx-auto flex items-center justify-center">
+                  <div className="py-6 space-y-5 text-center av-tab-panel">
+                    <div className="w-16 h-16 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-fresh)] text-[var(--status-success)] mx-auto flex items-center justify-center">
                       <CheckCircle2 className="w-8 h-8" />
                     </div>
 
                     <div className="space-y-1.5">
-                      <h3 className="font-display text-lg text-[var(--text)] tracking-wide">
+                      <h3 className="font-sans text-lg font-semibold text-[var(--text-heading)]">
                         Đổi Mật Khẩu Thành Công!
                       </h3>
                       <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto leading-relaxed">
@@ -944,29 +948,23 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       </p>
                     </div>
 
-                    <div className="pt-4 flex items-center justify-center gap-3">
-                      <button
-                        type="button"
+                    <div className="pt-4 flex items-center justify-center gap-2.5">
+                      <AtelierButton
+                        variant="outline"
+                        size="md"
                         onClick={() => setActiveTab('profile')}
-                        className="px-5 py-2.5 rounded-xl border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-alt)] text-xs font-medium uppercase tracking-wider transition-colors"
                       >
                         Về Thông Tin Cá Nhân
-                      </button>
-                      <button
-                        type="button"
-                        onClick={onClose}
-                        className="px-6 py-2.5 rounded-xl bg-[var(--accent)] hover:opacity-90 text-[var(--accent-contrast)] text-xs font-semibold uppercase tracking-wider transition-all shadow-md"
-                      >
+                      </AtelierButton>
+                      <AtelierButton variant="primary" size="md" onClick={onClose}>
                         Hoàn Tất & Đóng
-                      </button>
+                      </AtelierButton>
                     </div>
                   </div>
                 )}
               </div>
             )}
-          </div>
-        </div>
       </div>
-    </ModalPortal>
+    </AtelierModal>
   );
 };

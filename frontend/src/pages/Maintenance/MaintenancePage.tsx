@@ -8,6 +8,7 @@ export const MaintenancePage: React.FC = () => {
     maintenanceMessage,
     maintenanceUntil,
     siteName,
+    logoUrl,
     hotline,
     email,
     fetchSettings,
@@ -84,6 +85,9 @@ export const MaintenancePage: React.FC = () => {
       {/* Top Brand Header */}
       <header className="w-full max-w-4xl flex items-center justify-between z-10">
         <div className="flex items-center gap-3">
+          {logoUrl && (
+            <img src={logoUrl} alt={siteName || 'Atelier Vérité'} className="h-8 w-auto object-contain shrink-0" />
+          )}
           <span className="font-serif text-lg tracking-widest text-[var(--accent)] font-semibold uppercase">
             {siteName || 'Atelier Vérité'}
           </span>
@@ -123,7 +127,7 @@ export const MaintenancePage: React.FC = () => {
             Không Gian Tạm Đóng Cửa Để Bảo Trì
           </h1>
           <p className="text-sm text-[var(--text-muted)] font-serif italic max-w-md mx-auto">
-            Maison Atelier Vérité đang tiến hành nâng cấp hệ thống máy chủ để mang đến trải nghiệm thượng lưu trọn vẹn nhất cho quý khách.
+            Maison {siteName || 'Atelier Vérité'} đang tiến hành nâng cấp hệ thống máy chủ để mang đến trải nghiệm thượng lưu trọn vẹn nhất cho quý khách.
           </p>
         </div>
 

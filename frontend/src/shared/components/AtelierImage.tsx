@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { buildCloudinarySrcSet, optimizeCloudinaryUrl } from '../utils/cloudinaryUrl';
 
 interface AtelierImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   src?: string;
@@ -41,9 +42,14 @@ export const AtelierImage: React.FC<AtelierImageProps> = ({
     );
   }
 
+  const resolvedSrc = optimizeCloudinaryUrl(src);
+  const resolvedSrcSet = rest.srcSet ?? buildCloudinarySrcSet(src);
+
   return (
     <img
-      src={src}
+      src={resolvedSrc}
+      srcSet={resolvedSrcSet}
+      sizes={resolvedSrcSet && !rest.sizes ? '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw' : rest.sizes}
       alt={alt}
       className={className}
       onError={() => setFailedSrc(src || '')}

@@ -25,7 +25,7 @@ export const restoreOrderStock = async (order, session = null) => {
 
   const orderItems = await OrderItem.find({ order_id: order._id }).session(session);
   if (orderItems && orderItems.length > 0) {
-    await productFacade.restoreStock(orderItems, session);
+    await productFacade.restoreStock(orderItems, session, { orderId: order._id });
 
     // Hoàn lại suất Flash Sale và giải phóng hạn mức mua
     for (const item of orderItems) {
@@ -56,40 +56,56 @@ export const restoreOrderStock = async (order, session = null) => {
 };
 
 export const cancelExpiredOrder = async (orderId) => {
-  const order = await orderRepository.findById(orderId);
-  if (!order) {
+  const existingOrder = await orderRepository.findById(orderId, { lean: true });
+  if (!existingOrder) {
     throw new AppError("Đơn hàng không tồn tại", 404);
   }
 
-  if (order.status !== "pending") {
-    return order; // Already processed
+  if (existingOrder.status !== "pending" || existingOrder.payment_status === "paid") {
+    return existingOrder; // Already processed or paid
+  }
+
+  // Atomic claim so a concurrent VNPay/MoMo IPN payment cannot be overwritten back to cancelled/failed
+  const updatedOrder = await Order.findOneAndUpdate(
+    {
+      _id: orderId,
+      status: "pending",
+      payment_status: { $ne: "paid" },
+    },
+    {
+      $set: {
+        status: "cancelled",
+        payment_status: "failed",
+      },
+    },
+    { returnDocument: "after" }
+  );
+
+  if (!updatedOrder) {
+    return await orderRepository.findById(orderId);
   }
 
   console.log(`⏰ [Expired Check] Auto cancelling expired order ${orderId}...`);
-  order.status = "cancelled";
-  order.payment_status = "failed";
-
-  await restoreOrderStock(order);
-  await order.save();
+  await restoreOrderStock(updatedOrder);
 
   // Ghi nhận sự kiện order_cancelled vào tracking
   import("../../tracking/tracking.service.js")
     .then(({ default: trackingService }) => {
-      trackingService.trackOrderCancelled(order);
+      trackingService.trackOrderCancelled(updatedOrder);
     })
     .catch(() => {});
 
   // Trigger socket notification
   import("../../../sockets/events.js")
     .then(({ emitOrderStatusChanged, emitPaymentUpdated }) => {
-      emitOrderStatusChanged(order);
-      emitPaymentUpdated(order);
+      emitOrderStatusChanged(updatedOrder);
+      emitPaymentUpdated(updatedOrder);
     })
     .catch((err) =>
       console.error("Failed to emit order socket notification:", err.message),
     );
 
-  return order;
+  return updatedOrder;
 };
 
 export const deleteOrder = async (id) => {

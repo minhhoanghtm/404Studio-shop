@@ -44,19 +44,34 @@ export function selectSalePage(offers, query = {}, now = Date.now()) {
     const discount = offer.discountPercent;
     return (!query.category || offer.categoryId === query.category) &&
       (!query.size || offer.sizes.includes(query.size)) &&
+      (!query.color ||
+        (Array.isArray(offer.colors) &&
+          offer.colors.some((c) => c.name === query.color || c.hex === query.color))) &&
       (min === null || offer.salePrice >= min) && (max === null || offer.salePrice <= max) &&
       (query.stock !== "1" || offer.inStock) &&
+      (query.discount !== "under-20" || discount < 20) &&
       (query.discount !== "10-20" || (discount >= 10 && discount < 20)) &&
       (query.discount !== "20-30" || (discount >= 20 && discount < 30)) &&
-      (query.discount !== "30+" || discount >= 30);
+      (query.discount !== "30-50" || (discount >= 30 && discount <= 50)) &&
+      (query.discount !== "30+" || discount >= 30) &&
+      (query.discount !== "50+" || discount > 50);
   });
   const ending = (a, b) => Date.parse(a.saleEndAt) - Date.parse(b.saleEndAt) || a.productId.localeCompare(b.productId);
   rows.sort((a, b) => {
     if (query.sort === "discount") return b.discountPercent - a.discountPercent || ending(a, b);
-    if (query.sort === "price") return a.salePrice - b.salePrice || ending(a, b);
+    if (query.sort === "price" || query.sort === "price_asc") return a.salePrice - b.salePrice || ending(a, b);
+    if (query.sort === "price_desc") return b.salePrice - a.salePrice || ending(a, b);
+    if (query.sort === "newest") return Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0) || ending(a, b);
+    if (query.sort === "rating") return (b.rating || 0) - (a.rating || 0) || ending(a, b);
     if (query.sort === "popular") return b.soldCount - a.soldCount || ending(a, b);
     return ending(a, b);
   });
+  const colorMap = new Map();
+  for (const row of active) {
+    for (const c of row.colors || []) {
+      if (c?.name && !colorMap.has(c.name)) colorMap.set(c.name, c);
+    }
+  }
   const totalPages = Math.max(1, Math.ceil(rows.length / SALE_PAGE_SIZE));
   const page = Math.min(totalPages, Math.max(1, Number.parseInt(query.page, 10) || 1));
   const endingSoon = [...active].sort(ending).slice(0, 5);
@@ -71,6 +86,7 @@ export function selectSalePage(offers, query = {}, now = Date.now()) {
       endsAt: endingSoon[0]?.saleEndAt ?? null,
     },
     sizes: [...new Set(active.flatMap((row) => row.sizes))].sort(),
+    colors: [...colorMap.values()],
   };
 }
 
@@ -117,13 +133,22 @@ async function loadOffers(now) {
     const { price } = first;
     const sameOffer = options.filter((option) => option.price.finalPrice === price.finalPrice &&
       option.price.saleEndAt === price.saleEndAt);
+    const colorEntries = new Map();
+    for (const option of sameOffer) {
+      const name = option.variant?.color;
+      if (name && !colorEntries.has(name)) {
+        colorEntries.set(name, { name, hex: option.variant?.color_code || "#536B5B" });
+      }
+    }
     offers.push({
       productId, categoryId: String(product.category_id), salePrice: price.finalPrice,
       price: price.originalPrice, discountPercent: price.discountPercentage,
       savings: price.originalPrice - price.finalPrice, saleStartAt: price.saleStartAt, saleEndAt: price.saleEndAt,
       saleStock: price.saleStock ?? null, saleSold: price.cpConfig?.sold ?? null,
-      soldCount: product.soldCount ?? product.sold ?? 0, inStock: first.stock > 0,
+      soldCount: product.soldCount ?? product.sold ?? 0, rating: Number(product.rating || 0),
+      createdAt: product.createdAt || null, inStock: first.stock > 0,
       sizes: sameOffer.filter((option) => option.stock > 0).map((option) => option.variant?.size).filter(Boolean),
+      colors: [...colorEntries.values()],
       product: { ...product, variants: sameOffer.map((option) => option.variant).filter(Boolean),
         price: price.originalPrice, salePrice: price.finalPrice, old_price: 0, originalPrice: price.originalPrice },
     });

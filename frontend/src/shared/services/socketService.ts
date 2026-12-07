@@ -38,6 +38,14 @@ export interface StaffJoinedPayload {
   message: string;
 }
 
+export interface AdminAiProgressPayload {
+  conversationId?: string | null;
+  stage: 'analyzing' | 'fetching_data' | 'synthesizing' | 'completed' | 'failed';
+  label: string;
+  status: 'in_progress' | 'done' | 'error';
+  timestamp?: string;
+}
+
 class SocketService {
   private socket: Socket | null = null;
   private currentConversationId: string | null = null;
@@ -197,6 +205,14 @@ class SocketService {
     s.on('presence:leave', handler);
     return () => {
       s.off('presence:leave', handler);
+    };
+  }
+
+  public onAdminAiProgress(handler: (data: AdminAiProgressPayload) => void): () => void {
+    const s = this.connect();
+    s.on('ai:admin:progress', handler);
+    return () => {
+      s.off('ai:admin:progress', handler);
     };
   }
 }

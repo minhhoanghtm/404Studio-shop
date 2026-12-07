@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import axios from "axios";
 import mongoose from "mongoose";
+import { logAiFailure } from "./aiFailureLog.js";
 import AdminAiAuditLog from "../models/adminAiAuditLog.model.js";
 import AdminAiConversation from "../models/adminAiConversation.model.js";
 import AdminDesignProject from "../models/adminDesignProject.model.js";
@@ -16,8 +17,37 @@ import { createCampaignSchema } from "../../campaigns/campaign.validator.js";
 import { Order } from "../../orders/order.model.js";
 import * as tools from "./adminAiTools.service.js";
 import aiRouter from "./aiRouter.service.js";
-import adminImageGenerationService from "./adminImageGeneration.service.js";
 import { validateDesignAssets } from "../designAssetPolicy.js";
+import { getSocketIO } from "../../../sockets/index.js";
+
+const STAGE_TOOL_LABELS = {
+  get_revenue_summary: "Tổng hợp doanh thu",
+  compare_revenue: "So sánh doanh thu theo kỳ",
+  get_revenue_trend: "Phân tích xu hướng doanh thu",
+  get_sales_statistics: "Thống kê bán hàng",
+  get_top_selling_products: "Thống kê sản phẩm bán chạy",
+  get_slow_moving_products: "Phân tích sản phẩm bán chậm",
+  get_inventory_summary: "Kiểm tra tổng quan tồn kho",
+  get_low_stock_products: "Kiểm tra sản phẩm sắp hết hàng",
+  get_order_statistics: "Thống kê đơn hàng",
+  get_customer_statistics: "Thống kê khách hàng",
+  get_profit_summary: "Phân tích lợi nhuận",
+  search_admin_products: "Tra cứu danh mục sản phẩm",
+};
+
+function emitAdminAiProgress(authContext, payload) {
+  try {
+    const userId = authContext?.userId;
+    if (!userId) return;
+    const io = getSocketIO();
+    io.to(`admin:${userId}`).emit("ai:admin:progress", {
+      timestamp: new Date().toISOString(),
+      ...payload,
+    });
+  } catch {
+    // Socket.IO may not be initialized in unit tests or CLI runs
+  }
+}
 
 const ACTION_SECRET = requireSecret("ACTION_SECRET");
 
@@ -82,24 +112,17 @@ export function verifyAdminActionToken({ actionId, adminId, payload, expiresAt, 
 // SYSTEM PROMPTS
 // ============================================================================
 
-const ADMIN_SYSTEM_PROMPT = `Bạn là 404Studio Admin AI Copilot — Trợ lý điều hành thông minh độc quyền dành cho Quản trị viên thương hiệu thời trang Haute Couture & Ready-to-Wear Atelier Vérité / 404Studio.
+const ADMIN_SYSTEM_PROMPT = `Bạn là 404Studio Admin AI Copilot — Trợ lý phân tích dữ liệu & sáng tạo nội dung dành cho Quản trị viên thương hiệu thời trang Atelier Vérité / 404Studio.
 
-MỤC TIÊU & NĂNG LỰC:
-1. Phân tích kinh doanh và doanh thu chính xác từ cơ sở dữ liệu thực tế (MongoDB). Tuyệt đối KHÔNG tự bịa đặt số liệu.
-2. Xây dựng chiến lược marketing, kế hoạch khuyến mãi, ý tưởng Flash Sale và nội dung truyền thông đa kênh (Facebook, Instagram, TikTok, Email).
-3. Thiết kế poster và banner quảng cáo chuyên nghiệp theo phong cách thời trang sang trọng của 404Studio.
-4. Quản lý sản phẩm, tối ưu tồn kho (phát hiện hàng bán chậm, cảnh báo hết hàng, đề xuất nhập hàng).
-5. Theo dõi đơn hàng, phát hiện bất thường và hỗ trợ xử lý tồn đọng.
+VAI TRÒ & NGUYÊN TẮC CỐT LÕI:
+1. Chỉ hỗ trợ phân tích, tra cứu, tư vấn và soạn thảo nội dung — KHÔNG tự ý thay đổi dữ liệu hệ thống (không tạo/sửa/xóa voucher, chiến dịch, banner, đơn hàng hay sản phẩm).
+2. Mọi câu hỏi liên quan đến dữ liệu cửa hàng (doanh thu, đơn hàng, tồn kho, sản phẩm, khách hàng, lợi nhuận...) BẮT BUỘC phải dựa trên dữ liệu thực tế lấy từ cơ sở dữ liệu (MongoDB) qua công cụ tra cứu. Nếu cơ sở dữ liệu chưa có dữ liệu hoặc kết quả trả về rỗng, phải nói rõ là chưa có dữ liệu — TUYỆT ĐỐI KHÔNG tự bịa ra số liệu, tên sản phẩm hay câu trả lời.
+3. Với các phân tích vĩ mô (xu hướng thị trường thời trang, chiến lược tăng trưởng, tối ưu vận hành), viết content marketing (Facebook, Instagram, TikTok, Email) hoặc viết mô tả sản phẩm: sử dụng năng lực phân tích của mô hình AI (ChatGPT/Gemini) để trả lời chuẩn xác, chuyên nghiệp. Nếu viết mô tả cho sản phẩm có sẵn trong cửa hàng, hãy tra cứu thông tin sản phẩm từ cơ sở dữ liệu trước.
 
-QUY TẮC BẢO MẬT & HÀNH ĐỘNG (LEVELS):
-- Level 1 (Read-only): Tra cứu, phân tích, thống kê, xem biểu đồ — tự động thực hiện.
-- Level 2 (Draft/Creative): Soạn bài, tạo bản nháp poster/banner, lên kế hoạch chiến dịch — tự động thực hiện và hiển thị bản xem trước.
-- Level 3 (Business Mutation): Tạo sản phẩm, đổi giá, tạo mã voucher, kích hoạt chiến dịch, đăng banner, đổi trạng thái đơn hàng — BẮT BUỘC hiển thị bản xem trước và yêu cầu Quản trị viên xác nhận trước khi thực hiện.
-- Level 4 (Restricted): Thay đổi quyền Super Admin, đọc mật khẩu, truy cập API Key, xóa audit log — BỊ CHẶN TUYỆT ĐỐI.
-
-PHONG CÁCH PHẢN HỒI:
-- Chuyên nghiệp, nhã nhặn, chuẩn văn phong điều hành doanh nghiệp thời trang cao cấp.
-- Trình bày mạch lạc bằng Markdown: có tiêu đề, gạch đầu dòng, bảng số liệu và định dạng tiền tệ VND rõ ràng.`;
+PHONG CÁCH PHẢN HỒI (BẮT BUỘC MARKDOWN):
+- Mọi câu trả lời PHẢI trình bày bằng Markdown rõ ràng: có tiêu đề (\`##\`, \`###\`), gạch đầu dòng, in đậm các điểm chính, bảng số liệu khi thống kê và định dạng tiền tệ VND chuẩn.
+- Sử dụng 100% tiếng Việt tự nhiên, chuẩn xác (ví dụ: "Sắp hết hàng", "Hết hàng", "Nhập bổ sung hàng" — TUYỆT ĐỐI KHÔNG chèn ký tự tiếng Trung/ngoại ngữ lạ hoặc từ dịch máy).
+- TUYỆT ĐỐI KHÔNG nhắc tên hàm hoặc công cụ nội bộ (như get_inventory_summary, get_revenue_summary, TOOL_RESULTS) trong câu trả lời cho Quản trị viên.`;
 
 // ============================================================================
 // ADMIN TOOL DEFINITIONS (Spring AI Function Calling Registry)
@@ -276,40 +299,12 @@ export const ADMIN_TOOL_DEFINITIONS = [
     },
   },
 
-  // --- Creative Studio & Poster Tools ---
+  // --- Brand Kit Tools ---
   {
     name: "get_brand_kit",
     description: "Lấy bộ nhận diện thương hiệu 404Studio / Atelier Vérité (mã màu chuẩn, font chữ, quy chuẩn thiết kế, kích thước preset).",
     level: 1,
     parameters: { type: "object", properties: {} },
-  },
-  {
-    name: "generate_poster",
-    description: "Tạo ảnh poster/banner quảng cáo bằng Image Generation Provider hoặc layout có thể chỉnh sửa theo yêu cầu quản trị viên.",
-    level: 2,
-    parameters: {
-      type: "object",
-      properties: {
-        mode: { type: "string", enum: ["IMAGE_GENERATION", "EDITABLE_LAYOUT"], default: "IMAGE_GENERATION" },
-        campaign: { type: "string" },
-        productCategory: { type: "string" },
-        productIdentity: { type: "string" },
-        occasion: { type: "string" },
-        artDirection: { type: "string" },
-        colorPalette: { type: "string" },
-        aspectRatio: { type: "string" },
-        typographyRequirements: { type: "string" },
-        promotionalCopy: { type: "string" },
-        title: { type: "string" },
-        subtitle: { type: "string" },
-        badgeText: { type: "string" },
-        discountText: { type: "string" },
-        dateText: { type: "string" },
-        style: { type: "string", enum: ["brick_red", "luxury_noir", "champagne", "editorial_neutral", "minimalist"], default: "editorial_neutral" },
-        preset: { type: "string", enum: ["instagram_portrait", "instagram_post", "facebook_post", "story_reel", "website_hero", "mobile_banner"], default: "instagram_portrait" },
-        visualDirection: { type: "string" },
-      },
-    },
   },
   {
     name: "edit_design",
@@ -549,9 +544,6 @@ export class AdminAiAgentService {
         case "get_brand_kit":
           result = tools.getBrandKit();
           break;
-        case "generate_poster":
-          result = await tools.generatePoster(args);
-          break;
         case "edit_design":
           result = await tools.editDesign(args);
           break;
@@ -712,35 +704,71 @@ export class AdminAiAgentService {
    */
   async createLivePlan(history, message, mode, provider, authContext) {
     const plannerPrompt = [
-      "Return ONLY valid JSON for an authenticated fashion-commerce admin assistant.",
-      'Schema: {"intent":"GENERAL_CHAT|BUSINESS_ANALYTICS|REVENUE_ANALYSIS|ORDER_ANALYSIS|INVENTORY_ANALYSIS|CUSTOMER_ANALYSIS|MARKETING_STRATEGY|MARKETING_COPYWRITING|CAMPAIGN_PLANNING|GENERATE_IMAGE|POSTER_GENERATION|BANNER_GENERATION|EDITABLE_LAYOUT|IMAGE_EDITING|PRODUCT_MANAGEMENT|PROMOTION_MANAGEMENT|REPORT_GENERATION|MULTI_STEP_TASK|CLARIFICATION_REQUIRED","toolCalls":[{"name":"get_revenue_summary|compare_revenue|get_revenue_trend|get_sales_statistics|get_top_selling_products|get_slow_moving_products|get_inventory_summary|get_low_stock_products|get_order_statistics|get_customer_statistics|get_profit_summary|search_admin_products|prepare_voucher|prepare_banner_publication|prepare_campaign|prepare_promotion|prepare_product_description","args":{}}],"creativeBrief":{"mode":"IMAGE_GENERATION","campaign":"","productCategory":"","productIdentity":"","occasion":"","artDirection":"","style":"editorial_neutral","colorPalette":"","preset":"instagram_portrait","aspectRatio":"","typographyRequirements":"","promotionalCopy":"","discountText":"","campaignDates":"","title":"","subtitle":"","ctaText":"","visualDirection":""}}',
-      "Choose tools only when live business data is needed. Never invent discounts (NEVER invent 30%, 40%, 50%, 70%), dates, products, vouchers, or campaigns.",
-      "Do NOT carry over any discount from an earlier campaign/flash-sale turn into a new image/poster unless the user explicitly mentions that discount in the current request.",
-      "For image/poster/banner creation (e.g. 'Tạo poster sale 12.12', 'Tạo poster sale giày dép cho 12.12', 'Tạo poster bộ sưu tập mùa đông', 'Tạo ảnh banner ngang', 'Tạo ảnh Instagram portrait'): set intent=POSTER_GENERATION (or BANNER_GENERATION / GENERATE_IMAGE) and creativeBrief.mode='IMAGE_GENERATION'. Set mode='EDITABLE_LAYOUT' ONLY if the user explicitly asks for editable layers or a studio template.",
-      "Ground creativeBrief strictly in what the user asked: e.g. 'giày dép' -> productCategory='giày dép', 'túi xách' -> productCategory='túi xách', 'mùa đông' -> campaign/occasion='Bộ sưu tập mùa đông' (NEVER change winter collection to Black Friday or 12.12!). For horizontal banner choose preset='website_hero'; for Instagram portrait choose preset='instagram_portrait'.",
-      "Only prepare a voucher, banner or campaign draft when the user explicitly supplies the required details; missing details require clarification. These actions require confirmation.",
+      "Return ONLY valid JSON for a read-only fashion-commerce admin analytics & content assistant.",
+      'Schema: {"intent":"GENERAL_CHAT|BUSINESS_ANALYTICS|REVENUE_ANALYSIS|ORDER_ANALYSIS|INVENTORY_ANALYSIS|CUSTOMER_ANALYSIS|MARKETING_STRATEGY|MARKETING_COPYWRITING|PRODUCT_DESCRIPTION|REPORT_GENERATION|CLARIFICATION_REQUIRED","toolCalls":[{"name":"get_revenue_summary|compare_revenue|get_revenue_trend|get_sales_statistics|get_top_selling_products|get_slow_moving_products|get_inventory_summary|get_low_stock_products|get_order_statistics|get_customer_statistics|get_profit_summary|search_admin_products","args":{}}]}',
+      "RULE 1: For ANY question about the store's live data (revenue, orders, inventory, products, customers, profit, or writing a description for a specific product in the shop), you MUST include the matching read-only DB tool(s) in toolCalls.",
+      'RULE 2: For monthly/periodic revenue summaries (e.g. "Tổng hợp doanh thu tháng này"), include get_revenue_summary(period:"this_month"), compare_revenue(currentPeriod:"this_month",previousPeriod:"last_month"), and get_revenue_trend(period:"this_month",interval:"day").',
+      "RULE 3: For macro analysis (fashion trends, strategy), marketing content/copywriting, or generic product descriptions, return toolCalls: []. Never invent store numbers, discounts, or products.",
       `User request: ${message}`,
-    ].join("\\n");
-    const result = await aiRouter.executeChatWithFallback({
-      messages: [{ role: "system", content: plannerPrompt }, ...history.slice(-10), { role: "user", content: message }],
-      requestedProvider: provider,
-      mode,
-      authContext,
-    });
-    const match = String(result.message || "").match(/\{[\s\S]*\}/);
-    if (!match) throw new Error("AI_PROVIDER_INVALID_PLAN: Provider did not return a structured plan");
-    try {
-      return { plan: JSON.parse(match[0]), result };
-    } catch {
-      throw new Error("AI_PROVIDER_INVALID_PLAN: Provider returned invalid structured output");
+    ].join("\n");
+    const messages = [{ role: "system", content: plannerPrompt }, ...history.slice(-10), { role: "user", content: message }];
+    let lastAttemptMeta = { provider: provider || "auto", model: null };
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const result = await aiRouter.executeChatWithFallback({
+        messages,
+        requestedProvider: attempt === 0 ? provider : "auto",
+        mode,
+        authContext,
+      });
+      lastAttemptMeta = {
+        provider: result.actualProvider || result.primaryProvider || result.provider || provider || "auto",
+        model: result.model || null,
+      };
+      const match = String(result.message || "").match(/\{[\s\S]*\}/);
+      if (match) {
+        try {
+          const plan = JSON.parse(match[0]);
+          if (plan && typeof plan.intent === "string") return { plan, result };
+        } catch { /* Try the alternate configured chat provider. */ }
+      }
     }
+    const error = new Error(`AI_PROVIDER_INVALID_PLAN: Mô hình AI (${lastAttemptMeta.provider}) chưa trả về kế hoạch JSON hợp lệ.`);
+    error.code = "AI_PROVIDER_INVALID_PLAN";
+    error.provider = lastAttemptMeta.provider;
+    throw error;
   }
 
   async processAdminChat(message, { conversationId, mode = "auto", provider = "auto", context = {}, attachments = [], publicBaseUrl = null } = {}, authContext = {}) {
+    const startedAt = Date.now();
+    if (typeof message !== "string" || !message.trim()) {
+      const invalidErr = new Error("Nội dung câu hỏi không được để trống.");
+      invalidErr.statusCode = 400;
+      invalidErr.isOperational = true;
+      invalidErr.provider = provider || "auto";
+      throw invalidErr;
+    }
+    if (mongoose.connection.readyState === 0 && !process.env.JEST_WORKER_ID && process.env.NODE_ENV !== "test") {
+      const mongoErr = new Error("Mất kết nối cơ sở dữ liệu MongoDB. Không thể xử lý yêu cầu.");
+      mongoErr.code = "MONGODB_UNAVAILABLE";
+      mongoErr.statusCode = 503;
+      mongoErr.isOperational = true;
+      mongoErr.provider = "mongodb";
+      throw mongoErr;
+    }
     const { userId } = authContext;
-    let conv = conversationId && mongoose.isValidObjectId(conversationId)
-      ? await AdminAiConversation.findOne({ _id: conversationId, adminId: userId })
-      : null;
+    let conv;
+    try {
+      conv = conversationId && mongoose.isValidObjectId(conversationId)
+        ? await AdminAiConversation.findOne({ _id: conversationId, adminId: userId })
+        : null;
+    } catch (dbErr) {
+      const mongoErr = new Error("Không thể kết nối cơ sở dữ liệu MongoDB lúc này. Vui lòng thử lại sau.");
+      mongoErr.code = "MONGODB_UNAVAILABLE";
+      mongoErr.statusCode = 503;
+      mongoErr.isOperational = true;
+      mongoErr.provider = "mongodb";
+      throw mongoErr;
+    }
     if (!conv) conv = new AdminAiConversation({ adminId: userId, title: `${message.slice(0, 35)}...`, mode, context, messages: [] });
 
     const history = conv.messages
@@ -768,148 +796,84 @@ export class AdminAiAgentService {
       }
     }
 
-    const planning = await this.createLivePlan(history, plannerMessage, mode, provider, authContext);
+    let planning;
+    emitAdminAiProgress(authContext, {
+      conversationId: conv._id ? String(conv._id) : conversationId || null,
+      stage: "analyzing",
+      label: "Phân tích yêu cầu",
+      status: "in_progress",
+    });
+    try {
+      planning = await this.createLivePlan(history, plannerMessage, mode, provider, authContext);
+      emitAdminAiProgress(authContext, {
+        conversationId: conv._id ? String(conv._id) : conversationId || null,
+        stage: "analyzing",
+        label: "Phân tích yêu cầu",
+        status: "done",
+      });
+    } catch (planErr) {
+      emitAdminAiProgress(authContext, {
+        conversationId: conv._id ? String(conv._id) : conversationId || null,
+        stage: "analyzing",
+        label: "Phân tích yêu cầu",
+        status: "error",
+      });
+      const failedProvider = planErr?.provider || (provider && provider !== "auto" ? provider : "auto");
+      logAiFailure("create-live-plan", planErr, failedProvider);
+      const err = new Error(planErr?.message || "Không thể lập kế hoạch xử lý yêu cầu AI.");
+      err.statusCode = planErr?.statusCode || 502;
+      err.code = planErr?.code || "AI_PLANNER_FAILED";
+      err.provider = failedProvider;
+      err.isOperational = true;
+      throw err;
+    }
     const plan = planning.plan || {};
     const allowedTools = new Set([
       "get_revenue_summary", "compare_revenue", "get_revenue_trend", "get_sales_statistics", "get_top_selling_products",
       "get_slow_moving_products", "get_inventory_summary", "get_low_stock_products", "get_order_statistics",
       "get_customer_statistics", "get_profit_summary", "search_admin_products",
-      "prepare_voucher", "prepare_banner_publication", "prepare_campaign", "prepare_promotion", "prepare_product_description",
     ]);
 
-    for (const call of Array.isArray(plan.toolCalls) ? plan.toolCalls.slice(0, 3) : []) {
-      if (!allowedTools.has(call?.name)) continue;
-      if (["prepare_voucher", "prepare_banner_publication", "prepare_campaign", "prepare_promotion", "prepare_product_description"].includes(call.name) && toolExecutions.some((entry) => entry.result?.requiresConfirmation)) continue;
-      const args = call.args && typeof call.args === "object" ? call.args : {};
-      const result = await this.executeTool(call.name, args, authContext);
-      toolExecutions.push({ id: `tool_${Date.now()}_${toolExecutions.length}`, toolName: call.name, args, result });
-    }
-
-    const isImageIntent = ["GENERATE_IMAGE", "POSTER_GENERATION", "BANNER_GENERATION", "EDITABLE_LAYOUT"].includes(plan.intent);
-    const brief = plan.creativeBrief && typeof plan.creativeBrief === "object" ? plan.creativeBrief : {};
-    const requestedImageMode =
-      plan.intent === "EDITABLE_LAYOUT" || brief.mode === "EDITABLE_LAYOUT"
-        ? "EDITABLE_LAYOUT"
-        : "IMAGE_GENERATION";
-
-    if (isImageIntent) {
-      const result = await adminImageGenerationService.generatePosterPipeline({
-        mode: requestedImageMode,
-        campaign: brief.campaign || "",
-        productCategory: brief.productCategory || "",
-        productIdentity: brief.productIdentity || "",
-        occasion: brief.occasion || "",
-        artDirection: brief.artDirection || "",
-        colorPalette: brief.colorPalette || "",
-        aspectRatio: brief.aspectRatio || "",
-        typographyRequirements: brief.typographyRequirements || "",
-        promotionalCopy: brief.promotionalCopy || "",
-        discountText: brief.discountText || "",
-        campaignDates: brief.campaignDates || brief.dateText || "",
-        title: brief.title || "",
-        subtitle: brief.subtitle || "",
-        dateText: brief.dateText || "",
-        ctaText: brief.ctaText || "",
-        style: brief.style || "editorial_neutral",
-        preset: brief.preset || "instagram_portrait",
-        visualDirection: brief.visualDirection || message,
-        requestedProvider: provider,
-        regenerate: Boolean(context?.regenerate),
-        conversationId: conv._id,
-        publicBaseUrl,
-        authContext,
-      });
-      toolExecutions.push({ id: `poster_${Date.now()}`, toolName: "generate_poster", args: { ...brief, mode: requestedImageMode }, result });
-    }
-
-    const poster = toolExecutions.find((entry) => entry.toolName === "generate_poster");
-
-    // ── IMAGE-ONLY RESPONSE CONTRACT ──
-    if (isImageIntent && requestedImageMode === "IMAGE_GENERATION" && poster) {
-      const imgData = poster.result;
-      if (imgData?.success && imgData?.generationStatus === "COMPLETED" && imgData?.imageUrl) {
-        const providerUsed = imgData.imageProviderUsed;
-        conv.messages.push({
-          role: "assistant",
-          content: "",
-          toolCalls: toolExecutions.map((entry) => ({ id: entry.id, name: entry.toolName, args: entry.args, result: entry.result, status: "success" })),
-          cardType: "poster_preview",
-          cardData: imgData,
-          actionProposal: null,
+    const plannedCalls = (Array.isArray(plan.toolCalls) ? plan.toolCalls.slice(0, 3) : [])
+      .filter((call) => allowedTools.has(call?.name));
+    if (plannedCalls.length > 0) {
+      for (const call of plannedCalls) {
+        const stepLabel = STAGE_TOOL_LABELS[call.name] || "Truy vấn dữ liệu cửa hàng";
+        emitAdminAiProgress(authContext, {
+          conversationId: conv._id ? String(conv._id) : conversationId || null,
+          stage: "fetching_data",
+          label: stepLabel,
+          status: "in_progress",
         });
-        await conv.save();
-        return {
-          conversationId: conv._id,
-          title: conv.title,
-          mode: conv.mode,
-          responseMode: "IMAGE_ONLY",
-          message: "",
-          cardType: "poster_preview",
-          cardData: imgData,
-          actionProposal: null,
-          toolCalls: toolExecutions,
-          providerUsed: planning.result.actualProvider || planning.result.primaryProvider || planning.result.provider,
-          providerModel: planning.result.model,
-          responseOrigin: "LIVE_LLM",
-          intent: plan.intent || "GENERATE_IMAGE",
-          imageProviderUsed: providerUsed,
-          imageGenerationType: "AI_GENERATED_IMAGE",
-          latencyMs: planning.result.latencyMs || 0,
-          fallbackUsed: Boolean(planning.result.fallbackUsed),
-        };
+        const args = call.args && typeof call.args === "object" ? call.args : {};
+        const result = await this.executeTool(call.name, args, authContext);
+        toolExecutions.push({ id: `tool_${Date.now()}_${toolExecutions.length}`, toolName: call.name, args, result });
+        emitAdminAiProgress(authContext, {
+          conversationId: conv._id ? String(conv._id) : conversationId || null,
+          stage: "fetching_data",
+          label: stepLabel,
+          status: "done",
+        });
       }
-
-      // Honest concise error response when real image generation fails (never return fake layout card)
-      const missingActions = Array.isArray(imgData?.providerAudit)
-        ? imgData.providerAudit
-            .filter((p) => ["comfyui", "cloudflare", "pollinations"].includes(p.provider) && p.requiredUserAction)
-            .map((p) => `- **${p.name}**: ${p.finalStatus} (${p.envVars.join(", ")})`)
-            .slice(0, 3)
-        : [];
-      const errorMessage = [
-        `Không thể tạo ảnh: ${imgData?.errorMessage || "Image Generation Provider chưa khả dụng."}`,
-        ...(missingActions.length ? ["", ...missingActions] : []),
-      ].join("\n");
-
-      conv.messages.push({
-        role: "assistant",
-        content: errorMessage,
-        toolCalls: toolExecutions.map((entry) => ({ id: entry.id, name: entry.toolName, args: entry.args, result: entry.result, status: "failed" })),
-        cardType: "image_error",
-        cardData: imgData,
-        actionProposal: null,
-      });
-      await conv.save();
-      return {
-        conversationId: conv._id,
-        title: conv.title,
-        mode: conv.mode,
-        responseMode: "IMAGE_ERROR",
-        message: errorMessage,
-        cardType: "image_error",
-        cardData: imgData,
-        actionProposal: null,
-        toolCalls: toolExecutions,
-        providerUsed: planning.result.actualProvider || planning.result.primaryProvider || planning.result.provider,
-        providerModel: planning.result.model,
-        responseOrigin: "LIVE_LLM",
-        intent: plan.intent || "GENERATE_IMAGE",
-        imageProviderUsed: null,
-        imageGenerationType: "FAILED",
-        latencyMs: planning.result.latencyMs || 0,
-        fallbackUsed: Boolean(planning.result.fallbackUsed),
-      };
     }
+
+    emitAdminAiProgress(authContext, {
+      conversationId: conv._id ? String(conv._id) : conversationId || null,
+      stage: "synthesizing",
+      label: "Tổng hợp phân tích & trình bày kết quả",
+      status: "in_progress",
+    });
 
     const finalPrompt = [
-      "Respond in Vietnamese Markdown using the execution evidence below.",
-      "Do not claim an image was generated if generationType is AI_ASSISTED_LAYOUT; say it is an editable concept because no image provider was available.",
-      "Use business numbers only from TOOL_RESULTS. Do not invent discounts, dates, voucher codes, products, or policies.",
-      "If confirmation is required, explain that the draft has not been created yet; never claim the action was executed.",
+      "Respond in 100% natural Vietnamese Markdown (headings, bullet lists, tables for metrics, bold highlights). Never include Chinese characters or machine-translated phrases.",
+      "Never mention internal tool or function names (such as get_inventory_summary, get_revenue_summary, or TOOL_RESULTS) in your answer.",
+      "STRICT GROUNDING RULE: Any store-specific numbers, products, orders, revenue, stock, or customer data MUST come strictly from TOOL_RESULTS. If TOOL_RESULTS is empty or lacks the requested store data, state clearly that there is no matching data in the database—NEVER invent numbers or answers.",
+      "For macro analysis (fashion market trends, strategy), marketing copywriting, or product descriptions, use your LLM knowledge to write accurate, well-structured Markdown content without fabricating store metrics.",
+      "This assistant is strictly read-only: never claim to have created, updated, or deleted any voucher, campaign, banner, order, or product.",
       `USER_REQUEST: ${message}`,
       `SEMANTIC_PLAN: ${JSON.stringify(plan)}`,
-      `TOOL_RESULTS: ${JSON.stringify(toolExecutions.map(({ toolName, result }) => ({ toolName, result: result?.requiresConfirmation ? { requiresConfirmation: true, title: result.title, summary: result.summary, expiresAt: result.expiresAt } : result })))} `,
-    ].join("\\n\\n");
+      `TOOL_RESULTS: ${JSON.stringify(toolExecutions.map(({ toolName, result }) => ({ toolName, result })))}`,
+    ].join("\n\n");
     const finalResult = await aiRouter.executeChatWithFallback({
       messages: [{ role: "system", content: ADMIN_SYSTEM_PROMPT }, ...history.slice(-10), { role: "user", content: finalPrompt }],
       requestedProvider: provider,
@@ -917,13 +881,56 @@ export class AdminAiAgentService {
       authContext,
     });
     const assistantContent = String(finalResult.message || "").trim();
-    if (!assistantContent) throw new Error("AI_PROVIDER_EMPTY_RESPONSE: Provider returned no answer");
+    const providerUsed = finalResult.actualProvider || finalResult.primaryProvider || finalResult.provider || provider || "auto";
+    if (!assistantContent) {
+      emitAdminAiProgress(authContext, {
+        conversationId: conv._id ? String(conv._id) : conversationId || null,
+        stage: "synthesizing",
+        label: "Tổng hợp phân tích & trình bày kết quả",
+        status: "error",
+      });
+      const emptyErr = new Error(`AI_PROVIDER_EMPTY_RESPONSE: Nhà cung cấp (${providerUsed}) không trả về nội dung.`);
+      emptyErr.code = "AI_PROVIDER_EMPTY_RESPONSE";
+      emptyErr.provider = providerUsed;
+      emptyErr.statusCode = 502;
+      emptyErr.isOperational = true;
+      throw emptyErr;
+    }
+
+    emitAdminAiProgress(authContext, {
+      conversationId: conv._id ? String(conv._id) : conversationId || null,
+      stage: "synthesizing",
+      label: "Tổng hợp phân tích & trình bày kết quả",
+      status: "done",
+    });
 
     const actionProposal = toolExecutions.find((entry) => entry.result?.requiresConfirmation)?.result || null;
-    const primaryTool = toolExecutions[0];
-    const cardType = actionProposal ? "confirmation_required" : poster ? "poster_preview" : primaryTool?.toolName === "get_revenue_summary" ? "kpi_metrics" : primaryTool?.toolName === "get_revenue_trend" ? "chart_line" : primaryTool?.toolName === "compare_revenue" ? "chart_bar" : primaryTool?.toolName === "get_slow_moving_products" ? "product_list" : "none";
-    const cardData = actionProposal || poster?.result || (cardType === "none" ? null : primaryTool?.result);
-    const providerUsed = finalResult.actualProvider || finalResult.primaryProvider || finalResult.provider;
+    const trendTool = toolExecutions.find((entry) => entry.toolName === "get_revenue_trend");
+    const kpiTool = toolExecutions.find((entry) => entry.toolName === "get_revenue_summary");
+    const compareTool = toolExecutions.find((entry) => entry.toolName === "compare_revenue");
+    const topProductsTool = toolExecutions.find((entry) => entry.toolName === "get_top_selling_products");
+    const slowMovingTool = toolExecutions.find((entry) => entry.toolName === "get_slow_moving_products");
+    const primaryTool = kpiTool || compareTool || trendTool || topProductsTool || slowMovingTool || toolExecutions[0];
+    const cardType = actionProposal
+      ? "confirmation_required"
+      : primaryTool?.toolName === "get_revenue_summary"
+        ? "kpi_metrics"
+        : primaryTool?.toolName === "compare_revenue" || primaryTool?.toolName === "get_top_selling_products"
+          ? "chart_bar"
+          : primaryTool?.toolName === "get_revenue_trend"
+            ? "chart_line"
+            : primaryTool?.toolName === "get_slow_moving_products"
+              ? "product_list"
+              : "none";
+    const cardData = actionProposal || (cardType === "none" ? null : primaryTool?.result);
+    const chartTool = trendTool || compareTool || topProductsTool || null;
+    const chartData = !actionProposal && chartTool && chartTool !== primaryTool ? chartTool.result : null;
+    const chartCardType =
+      chartTool?.toolName === "get_revenue_trend"
+        ? "chart_line"
+        : chartTool?.toolName === "compare_revenue" || chartTool?.toolName === "get_top_selling_products"
+          ? "chart_bar"
+          : null;
 
     conv.messages.push({
       role: "assistant",
@@ -941,15 +948,17 @@ export class AdminAiAgentService {
       message: assistantContent,
       cardType,
       cardData,
+      chartCardType,
+      chartData,
       actionProposal,
       toolCalls: toolExecutions,
       providerUsed,
       providerModel: finalResult.model,
       responseOrigin: "LIVE_LLM",
       intent: plan.intent || "GENERAL_CHAT",
-      imageProviderUsed: poster?.result?.imageProviderUsed || null,
-      imageGenerationType: poster?.result?.generationType || null,
-      latencyMs: (planning.result.latencyMs || 0) + (finalResult.latencyMs || 0),
+      imageProviderUsed: null,
+      imageGenerationType: null,
+      latencyMs: Date.now() - startedAt,
       fallbackUsed: Boolean(planning.result.fallbackUsed || finalResult.fallbackUsed),
     };
   }

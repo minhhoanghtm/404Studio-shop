@@ -23,7 +23,8 @@ import {
 } from 'lucide-react';
 import { AdminLayout } from '@/pages/Admin/AdminLayout';
 import { cmsPagesApi, PolicyDocument } from '@/shared/api';
-import { useModal, ModalPortal } from '@/shared/context/ModalContext';
+import { useToastStore } from '@/shared/stores/useToastStore';
+import { ConfirmDialog } from '@/shared/components/AtelierPrimitives';
 import { TablePagination } from '@/shared/components/TablePagination';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import {
@@ -35,6 +36,7 @@ import {
 
 export const AdminPageBuilderListPage: React.FC = () => {
   const navigate = useNavigate();
+  const { addToast } = useToastStore();
   const [pages, setPages] = useState<PolicyDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,12 +52,6 @@ export const AdminPageBuilderListPage: React.FC = () => {
   // Delete modal state
   const [deleteTarget, setDeleteTarget] = useState<PolicyDocument | null>(null);
   const [deleting, setDeleting] = useState(false);
-
-  const { overlayZIndex, contentZIndex } = useModal({
-    id: 'admin-page-builder-delete-modal',
-    isOpen: Boolean(deleteTarget),
-    onClose: () => setDeleteTarget(null),
-  });
 
   const fetchPages = async (silent = false) => {
     if (!silent) setLoading(true);
@@ -109,7 +105,7 @@ export const AdminPageBuilderListPage: React.FC = () => {
       setPages((prev) =>
         prev.map((p) => (p._id === id ? { ...p, isFeatured: !nextFeatured } : p))
       );
-      alert(err?.message || 'Không thể thay đổi trạng thái nổi bật');
+      addToast(err?.message || 'Không thể thay đổi trạng thái nổi bật', 'error');
     }
   };
 
@@ -127,7 +123,7 @@ export const AdminPageBuilderListPage: React.FC = () => {
       setDeleteTarget(null);
       void fetchPages(true);
     } catch (err: any) {
-      alert(err?.message || 'Lỗi khi xóa trang');
+      addToast(err?.message || 'Lỗi khi xóa trang', 'error');
       void fetchPages();
     } finally {
       setDeleting(false);
@@ -345,64 +341,24 @@ export const AdminPageBuilderListPage: React.FC = () => {
       </div>
 
       {/* Delete Confirmation Modal */}
-      {deleteTarget && (
-        <ModalPortal>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Xác Nhận Xóa Trang"
-            className="fixed inset-0 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto"
-            style={{ zIndex: overlayZIndex }}
-            onClick={(e) => {
-              if (e.target === e.currentTarget && !deleting) setDeleteTarget(null);
-            }}
-          >
-            <div
-              className="w-full max-w-md bg-[var(--surface)] border border-[var(--border)] rounded-sm p-6 space-y-5 text-[var(--text)] shadow-2xl max-h-[calc(100dvh-32px)] overflow-y-auto admin-content-scrollbar"
-              style={{ zIndex: contentZIndex }}
-            >
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
-                <div className="flex items-center gap-2">
-                  <Trash2 className="w-4 h-4 text-rose-500" />
-                  <h3 className="font-display text-base font-semibold uppercase tracking-wider text-[var(--text)]">
-                    Xác Nhận Xóa Trang
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setDeleteTarget(null)}
-                  className="p-1 text-[var(--text-muted)] hover:text-[var(--text)] transition-colors rounded-sm"
-                  aria-label="Đóng"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                Bạn có chắc chắn muốn xóa trang <strong className="text-[var(--text)]">"{deleteTarget.title}"</strong> (/{deleteTarget.slug})? Toàn bộ các phân vùng và khối nội dung đính kèm sẽ bị xóa vĩnh viễn khỏi hệ thống.
-              </p>
-
-              <div className="pt-3 border-t border-[var(--border)] flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDeleteTarget(null)}
-                  className="px-4 py-2 border border-[var(--border)] text-[var(--text)] rounded-lg text-xs font-mono uppercase tracking-wider hover:bg-[var(--bg-alt)] shadow-xs hover:shadow-sm transition-all cursor-pointer"
-                >
-                  Hủy Bỏ
-                </button>
-                <button
-                  type="button"
-                  disabled={deleting}
-                  onClick={handleDelete}
-                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold border border-red-500 rounded-lg text-xs font-mono uppercase tracking-wider shadow-md hover:shadow-lg transition-all disabled:opacity-50 cursor-pointer"
-                >
-                  {deleting ? 'Đang Xóa...' : 'Xác Nhận Xóa'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
+      <ConfirmDialog
+        id="admin-page-builder-delete-modal"
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDelete}
+        title="Xác Nhận Xóa Trang"
+        description={
+          deleteTarget ? (
+            <>
+              Bạn có chắc chắn muốn xóa trang <strong className="text-[var(--text-heading)]">"{deleteTarget.title}"</strong> (/{deleteTarget.slug})? Toàn bộ các phân vùng và khối nội dung đính kèm sẽ bị xóa vĩnh viễn khỏi hệ thống.
+            </>
+          ) : null
+        }
+        confirmText="Xác Nhận Xóa"
+        cancelText="Hủy Bỏ"
+        variant="danger"
+        isLoading={deleting}
+      />
     </AdminLayout>
   );
 };

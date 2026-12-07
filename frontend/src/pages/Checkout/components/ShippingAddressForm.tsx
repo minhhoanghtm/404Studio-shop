@@ -103,7 +103,7 @@ export const ShippingAddressForm: React.FC<ShippingAddressFormProps> = ({
   const inputCls =
     'w-full min-h-[46px] px-4 py-2.5 bg-[var(--input-bg)] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] outline-none transition-colors text-sm';
   const labelCls =
-    'block font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)] mb-1.5';
+    'block font-sans text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)] mb-1.5';
 
   return (
     <section
@@ -113,10 +113,10 @@ export const ShippingAddressForm: React.FC<ShippingAddressFormProps> = ({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border)] pb-4">
         <div>
-          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--accent)] block">
+          <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)] block">
             01 · KHÁCH HÀNG &amp; ĐỊA CHỈ
           </span>
-          <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text-primary)] mt-1">
+          <h2 className="font-sans text-xl sm:text-2xl font-semibold text-[var(--text-heading)] mt-1">
             {vi.checkout.step1}
           </h2>
         </div>
@@ -137,6 +137,7 @@ export const ShippingAddressForm: React.FC<ShippingAddressFormProps> = ({
             value={formData.firstName}
             onChange={onChange}
             required
+            placeholder="Nguyễn"
             className={inputCls}
           />
         </div>
@@ -152,6 +153,7 @@ export const ShippingAddressForm: React.FC<ShippingAddressFormProps> = ({
             value={formData.lastName}
             onChange={onChange}
             required
+            placeholder="Minh Anh"
             className={inputCls}
           />
         </div>
@@ -167,6 +169,7 @@ export const ShippingAddressForm: React.FC<ShippingAddressFormProps> = ({
             value={formData.email}
             onChange={onChange}
             required
+            placeholder="patron@verite-atelier.com"
             className={inputCls}
           />
         </div>

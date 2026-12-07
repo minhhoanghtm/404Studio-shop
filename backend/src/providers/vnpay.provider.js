@@ -52,18 +52,21 @@ class VNPAYProvider {
   }
 
   verifyReturn(query) {
-    const vnp_SecureHash = query.vnp_SecureHash;
-    
-    delete query.vnp_SecureHash;
-    delete query.vnp_SecureHashType;
+    const payload = { ...(query || {}) };
+    const vnp_SecureHash = String(payload.vnp_SecureHash || "");
 
-    const sortedparams = this.sortObject(query);
+    delete payload.vnp_SecureHash;
+    delete payload.vnp_SecureHashType;
+
+    const sortedparams = this.sortObject(payload);
     const signData = qs.stringify(sortedparams, { encode: false });
     const secureHash = crypto
       .createHmac("sha512", process.env.VNP_HASHSECRET)
       .update(signData, "utf-8")
       .digest("hex");
-    return secureHash === vnp_SecureHash;
+    const a = Buffer.from(secureHash, "utf8");
+    const b = Buffer.from(vnp_SecureHash, "utf8");
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 }
 

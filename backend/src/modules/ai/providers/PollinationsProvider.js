@@ -39,7 +39,7 @@ export class PollinationsProvider extends BaseAIProvider {
         method: "POST",
         headers: { Authorization: `Bearer ${this.apiKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({ prompt, model: targetModel, size: `${width}x${height}`, n, response_format: "b64_json" }),
-        signal: AbortSignal.timeout(90_000),
+        signal: AbortSignal.timeout(120_000),
       });
       if (!response.ok) throw new Error(`Pollinations HTTP ${response.status}`);
       const payload = await response.json();

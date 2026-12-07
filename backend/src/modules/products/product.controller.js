@@ -7,6 +7,10 @@ import { getRedisConnection } from "../../configs/redis.js";
 import { invalidatePopularRecommendationsCache } from "../recommendations/recommendation.service.js";
 import { invalidateAllProductRecCache } from "../tracking/interest.service.js";
 import { getProductDetailRecommendations } from "./productRecommendations.service.js";
+import {
+  getCompleteTheLook as getCompleteTheLookService,
+  invalidateCompleteTheLookCache,
+} from "./completeTheLook.service.js";
 import { createAdminFormProduct, updateAdminFormProduct as updateAdminFormProductService } from "./productAdminForm.service.js";
 import { invalidateProductStatsCache } from "./productStats.service.js";
 import {
@@ -41,6 +45,7 @@ const clearProductCache = async () => {
     logger.info("Cleared product cache keys in Redis");
     await invalidatePopularRecommendationsCache();
     await invalidateAllProductRecCache();
+    await invalidateCompleteTheLookCache();
     const redis = getRedisConnection();
     if (redis) await redis.del(HOME_NEW_ARRIVALS_CACHE_KEY);
   } catch (err) {
@@ -115,6 +120,15 @@ export const getProductOutfit = async (req, res, next) => {
   try {
     const outfit = await productFacade.getProductOutfit(req.params.id);
     return successResponse(res, outfit);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getCompleteTheLook = async (req, res, next) => {
+  try {
+    const data = await getCompleteTheLookService(req.params.id);
+    return successResponse(res, data, "Lấy gợi ý hoàn thiện outfit thành công");
   } catch (error) {
     next(error);
   }
@@ -217,7 +231,6 @@ export const getProductVariantById = async (req, res, next) => {
 };
 
 export const getProducts = async (req, res, next) => {
-  console.log("HANDLER REACHED: getProducts, query:", req.query);
   const redis = getRedisConnection();
   const CACHE_TTL = 600; // seconds
   const { limit } = req.query;
@@ -248,7 +261,7 @@ export const getProducts = async (req, res, next) => {
     return successResponse(res, products);
   } catch (err) {
     logger.error('getProducts error: %s', err);
-    return res.status(500).json({ success: false, message: 'Internal server error' });
+    return res.status(500).json({ success: false, message: 'Lỗi máy chủ nội bộ' });
   }
 };
 
@@ -326,6 +339,6 @@ export const getRandomProducts = async (req, res, next) => {
     return successResponse(res, products);
   } catch (err) {
     logger.error('getRandomProducts error: %s', err);
-    return res.status(500).json({ success: false, message: 'Internal server error' });
+    return res.status(500).json({ success: false, message: 'Lỗi máy chủ nội bộ' });
   }
 };

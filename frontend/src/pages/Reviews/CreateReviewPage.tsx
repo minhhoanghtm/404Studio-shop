@@ -70,7 +70,7 @@ export const CreateReviewPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/products')}
-                className="px-6 py-2.5 bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-semibold uppercase tracking-widest rounded-xl hover:bg-[#9E7B15] transition-all shadow-md"
+                className="px-6 py-2.5 bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-semibold uppercase tracking-widest rounded-xl hover:bg-[var(--color-accent-hover)] transition-all shadow-md"
               >
                 Tiếp tục khám phá
               </button>
@@ -211,7 +211,7 @@ export const CreateReviewPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full py-3.5 bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[#9E7B15] uppercase text-xs tracking-widest font-semibold transition-all rounded-xl shadow-lg flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full py-3.5 bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[var(--color-accent-hover)] uppercase text-xs tracking-widest font-semibold transition-all rounded-xl shadow-lg flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {isLoading ? (
                   <RotateCw className="w-4 h-4 animate-spin" />

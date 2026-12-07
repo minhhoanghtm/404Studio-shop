@@ -1,0 +1,68 @@
+/* Light Sage Luxury Editorial Magazine — Atelier Journal */
+
+.av-journal-fade-up {
+  animation: av-journal-fade-up 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes av-journal-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.av-journal-reveal {
+  animation: av-journal-reveal 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes av-journal-reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.av-journal-card-stagger {
+  animation: av-journal-fade-up 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.av-journal-card {
+  transition:
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 280ms ease,
+    box-shadow 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.av-journal-card:hover {
+  transform: translate3d(0, -4px, 0);
+}
+
+.av-journal-card-img {
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.av-journal-card:hover .av-journal-card-img {
+  transform: scale(1.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .av-journal-fade-up,
+  .av-journal-reveal,
+  .av-journal-card-stagger {
+    animation: none !important;
+  }
+
+  .av-journal-card,
+  .av-journal-card-img {
+    transition: none !important;
+    transform: none !important;
+  }
+}

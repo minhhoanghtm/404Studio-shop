@@ -6,6 +6,7 @@ import { validateDesignAssets } from "./designAssetPolicy.js";
 import campaignService from "../campaigns/campaign.service.js";
 import AdminAiAuditLog from "./models/adminAiAuditLog.model.js";
 import AdminAiSettings from "./models/adminAiSettings.model.js";
+import { logAiFailure } from "./services/aiFailureLog.js";
 import providerRegistry from "./providers/ProviderRegistry.js";
 import aiRouter from "./services/aiRouter.service.js";
 import usageCostTracker from "./services/usageCostTracker.service.js";
@@ -18,6 +19,9 @@ import path from "path";
 import { readFile, rename, unlink } from "node:fs/promises";
 import sharp from "sharp";
 import mongoose from "mongoose";
+import { isCloudinaryConfigured } from "../../configs/cloudinary.config.js";
+import { uploadBufferToCloudinary } from "../uploads/cloudinary.service.js";
+import MediaAsset from "../uploads/mediaAsset.model.js";
 
 const ENCRYPTION_SECRET = process.env.ACTION_SECRET || "atelier_verite_ai_default_secret_32_chars";
 const CIPHER_KEY = crypto.createHash("sha256").update(ENCRYPTION_SECRET).digest();
@@ -76,6 +80,8 @@ export const adminAiChatController = async (req, res, next) => {
       data: responseData,
     });
   } catch (error) {
+    const provider = error?.provider || (req.body?.provider && req.body.provider !== "auto" ? req.body.provider : "auto");
+    logAiFailure("chat", error, provider, { requestId: req.traceId || null, module: "admin-ai-chat" });
     next(error);
   }
 };
@@ -426,6 +432,24 @@ export const getAdminAiSettingsController = async (req, res, next) => {
   }
 };
 
+// Chat and Creative can show image readiness without requiring a Settings DB read.
+export const getAdminAiImageProviderStatusController = (req, res) => {
+  const cloudflare = providerRegistry.getProvider("cloudflare");
+  const configured = Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN);
+  const allowedByPolicy = Boolean(cloudflare && aiRouter.isImageProviderAllowed(cloudflare, aiRouter.getImageRoutingPolicy()));
+  const ready = configured && allowedByPolicy;
+  res.status(200).json({
+    success: true,
+    data: {
+      provider: "cloudflare",
+      configured,
+      allowedByPolicy,
+      ready,
+      status: !configured ? "NOT_CONFIGURED" : !allowedByPolicy ? "BUDGET_BLOCKED" : "CONFIGURED_UNVERIFIED",
+    },
+  });
+};
+
 export const updateAdminAiSettingsController = async (req, res, next) => {
   try {
     const {
@@ -610,6 +634,7 @@ export const generateAdminAiImageController = async (req, res, next) => {
       data: posterResult,
     });
   } catch (error) {
+    logAiFailure("direct-image-endpoint", error);
     next(error);
   }
 };
@@ -620,15 +645,66 @@ export const uploadAiReferenceController = async (req, res, next) => {
       return res.status(400).json({ success: false, message: "Chưa chọn file hình ảnh tải lên" });
     }
     const expectedFormat = { "image/jpeg": "jpeg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" }[req.file.mimetype];
+    let fileBuffer;
+    let imgMeta;
     try {
-      const image = sharp(await readFile(req.file.path), { limitInputPixels: 40000000, failOn: "error" });
-      const metadata = await image.metadata();
-      if (!expectedFormat || metadata.format !== expectedFormat || !metadata.width || !metadata.height) throw new Error("Invalid image");
+      fileBuffer = await readFile(req.file.path);
+      const image = sharp(fileBuffer, { limitInputPixels: 40000000, failOn: "error" });
+      imgMeta = await image.metadata();
+      if (!expectedFormat || imgMeta.format !== expectedFormat || !imgMeta.width || !imgMeta.height) throw new Error("Invalid image");
       await image.toBuffer();
     } catch {
       await unlink(req.file.path).catch(() => {});
       return res.status(400).json({ success: false, message: "Nội dung ảnh không hợp lệ hoặc vượt giới hạn kích thước." });
     }
+
+    if (isCloudinaryConfigured()) {
+      const cloudResult = await uploadBufferToCloudinary(fileBuffer, {
+        type: "ai_reference",
+        resourceType: "image",
+        tags: ["404studio", "ai_reference"],
+      });
+      await unlink(req.file.path).catch(() => {});
+      if (mongoose.connection.readyState === 1) {
+        await MediaAsset.findOneAndUpdate(
+          { public_id: cloudResult.public_id },
+          {
+            $set: {
+              secure_url: cloudResult.url,
+              public_id: cloudResult.public_id,
+              resource_type: "image",
+              folder: cloudResult.folder,
+              mediaGroup: "ai",
+              format: cloudResult.format,
+              mimeType: req.file.mimetype,
+              originalName: req.file.originalname,
+              width: cloudResult.width || imgMeta.width,
+              height: cloudResult.height || imgMeta.height,
+              bytes: cloudResult.bytes || req.file.size,
+              hash: cloudResult.hash,
+              storage: "cloudinary",
+              status: "active",
+              uploadedBy: req.user?.userId || req.user?._id || null,
+            },
+          },
+          { upsert: true }
+        ).catch(() => {});
+      }
+      return res.status(200).json({
+        success: true,
+        message: "Tải lên hình ảnh tham chiếu thành công",
+        data: {
+          filename: req.file.filename,
+          originalName: req.file.originalname,
+          size: cloudResult.bytes || req.file.size,
+          mimeType: req.file.mimetype,
+          url: cloudResult.url,
+          secure_url: cloudResult.url,
+          public_id: cloudResult.public_id,
+        },
+      });
+    }
+
     try { await rename(req.file.path, path.resolve(process.cwd(), "uploads", "ai_references", req.file.filename)); }
     catch (error) { await unlink(req.file.path).catch(() => {}); throw error; }
     const configuredPublicBaseUrl = process.env.PUBLIC_BASE_URL?.replace(/\/$/, "");

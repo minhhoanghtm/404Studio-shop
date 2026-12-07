@@ -7,6 +7,7 @@ import { ProductCard } from '@/shared/components/ProductCard';
 import { useCartStore } from '@/shared/stores/useCartStore';
 import { useToastStore } from '@/shared/stores/useToastStore';
 import { formatCurrency } from '@/shared/utils/formatters';
+import { SectionReveal } from '@/shared/motion';
 
 export interface OutfitSlotItem {
   slot: string;
@@ -127,9 +128,9 @@ export const CompleteTheLookSection: React.FC<CompleteTheLookProps> = ({ current
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16 space-y-8">
         {/* Header */}
-        <div className="section-header pb-6 border-b border-[var(--border)]/80">
+        <SectionReveal variant="up" className="section-header pb-6 border-b border-[var(--border)]/80">
           <div className="section-header-copy space-y-2">
-            <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.22em] text-[var(--accent)] font-semibold">
+            <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.2em] text-[var(--accent)] font-semibold">
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
               <span>AI STYLIST · PHỐI TRỌN BỘ</span>
             </div>
@@ -140,7 +141,7 @@ export const CompleteTheLookSection: React.FC<CompleteTheLookProps> = ({ current
               Sản phẩm phối đồ gợi ý
             </h2>
             {stylistNote && (
-              <p className="section-subtitle text-sm text-[var(--text-secondary)] leading-relaxed">
+              <p className="section-subtitle text-base text-[var(--text-secondary)] leading-relaxed">
                 {stylistNote}
               </p>
             )}
@@ -150,7 +151,7 @@ export const CompleteTheLookSection: React.FC<CompleteTheLookProps> = ({ current
           {!loading && items.length > 0 && (
             <div className="section-header-actions flex-wrap">
               <div className="text-left lg:text-right">
-                <p className="text-[10px] font-mono uppercase tracking-[0.16em] text-[var(--text-muted)]">
+                <p className="text-xs font-mono uppercase tracking-[0.14em] text-[var(--text-muted)]">
                   Trọn bộ ({items.length + 1} món)
                 </p>
                 <p className="text-lg font-semibold text-[var(--text-primary)] tabular-nums">
@@ -174,7 +175,7 @@ export const CompleteTheLookSection: React.FC<CompleteTheLookProps> = ({ current
               </button>
             </div>
           )}
-        </div>
+        </SectionReveal>
 
         {/* Outfit Grid */}
         {loading ? (
@@ -185,20 +186,20 @@ export const CompleteTheLookSection: React.FC<CompleteTheLookProps> = ({ current
           </div>
         ) : (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-            {items.map((entry) => (
-              <div key={entry.product.id} className="flex flex-col gap-2.5">
+            {items.map((entry, idx) => (
+              <SectionReveal key={entry.product.id} variant="up" staggerIndex={idx} className="flex flex-col gap-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-alt)] text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--accent)] font-semibold">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg-alt)] text-[11px] font-mono uppercase tracking-[0.14em] text-[var(--accent)] font-semibold">
                     {entry.slotLabel}
                   </span>
                 </div>
                 <ProductCard product={entry.product} />
                 {entry.reason && (
-                  <p className="text-[11px] text-[var(--text-muted)] leading-snug line-clamp-2">
+                  <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed line-clamp-2">
                     {entry.reason}
                   </p>
                 )}
-              </div>
+              </SectionReveal>
             ))}
           </div>
         )}

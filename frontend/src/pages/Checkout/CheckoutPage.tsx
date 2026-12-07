@@ -183,7 +183,12 @@ export const CheckoutPage: React.FC = () => {
     void ordersApi
       .quote(input)
       .then((response) => {
-        if (active && response.data) setQuote(response.data);
+        if (!active) return;
+        if (response?.data && Array.isArray(response.data.items)) {
+          setQuote(response.data);
+        } else {
+          setQuoteError('Không thể xác thực báo giá từ máy chủ.');
+        }
       })
       .catch((error) => {
         if (!active) return;
@@ -212,16 +217,16 @@ export const CheckoutPage: React.FC = () => {
   const invalidItems = checkoutItems.filter((item) => !objectId.test(item.productId));
 
   const [formData, setFormData] = useState<ShippingAddress>({
-    firstName: user?.name.split(' ')[0] || '',
-    lastName: user?.name.split(' ').slice(1).join(' ') || '',
+    firstName: user?.name?.split(' ')?.[0] || '',
+    lastName: user?.name?.split(' ')?.slice(1)?.join(' ') || '',
     email: user?.email || '',
     phone: user?.phone || '',
-    addressLine1: user?.addresses[0]?.addressLine1 || '',
-    addressLine2: user?.addresses[0]?.addressLine2 || '',
-    city: user?.addresses[0]?.city || '',
-    state: user?.addresses[0]?.state || '',
-    postalCode: user?.addresses[0]?.postalCode || '',
-    country: user?.addresses[0]?.country || 'Việt Nam',
+    addressLine1: user?.addresses?.[0]?.addressLine1 || '',
+    addressLine2: user?.addresses?.[0]?.addressLine2 || '',
+    city: user?.addresses?.[0]?.city || '',
+    state: user?.addresses?.[0]?.state || '',
+    postalCode: user?.addresses?.[0]?.postalCode || '',
+    country: user?.addresses?.[0]?.country || 'Việt Nam',
   });
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
@@ -233,10 +238,11 @@ export const CheckoutPage: React.FC = () => {
   const shipping = quote?.shipping ?? 0;
   const tax = quote?.tax ?? 0;
   const total = quote?.total ?? 0;
+  const safeQuoteItems = Array.isArray(quote?.items) ? quote.items : [];
   const quotedItems = checkoutItems.map((item) => ({
     ...item,
     price:
-      quote?.items.find(
+      safeQuoteItems.find(
         (line) =>
           line.product_id === item.productId &&
           String(line.variant_id || '') ===
@@ -327,7 +333,7 @@ export const CheckoutPage: React.FC = () => {
           </p>
           <Link
             to="/products"
-            className="inline-flex min-h-[44px] items-center justify-center px-6 py-3 bg-[var(--accent)] text-[var(--accent-contrast)] font-mono font-semibold text-xs uppercase tracking-widest"
+            className="inline-flex min-h-[44px] items-center justify-center px-6 py-3 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-mono font-semibold text-xs uppercase tracking-widest transition-colors"
           >
             Quay lại kho lưu trữ
           </Link>
@@ -444,7 +450,7 @@ export const CheckoutPage: React.FC = () => {
   };
 
   return (
-    <div className="w-full bg-[var(--bg-page)] text-[var(--text-primary)] min-h-screen py-10 sm:py-14 px-4 sm:px-6 lg:px-8">
+    <div className="w-full bg-[var(--bg-page)] text-[var(--text-primary)] min-h-screen pt-10 sm:pt-14 pb-40 lg:pb-20 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto space-y-8">
         {/* Top Editorial Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border)] pb-6">
@@ -468,19 +474,28 @@ export const CheckoutPage: React.FC = () => {
         {/* 4-Step Editorial Progress Bar */}
         <nav
           aria-label="Tiến trình hoàn tất đơn hàng"
-          className="bg-[var(--bg-alt)] border border-[var(--border)] p-3.5 sm:p-4"
+          className="bg-[var(--bg-alt)] border border-[var(--border)] p-2.5 sm:p-4"
         >
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
             {CHECKOUT_STEPS.map((st, idx) => (
               <a
                 key={st.num}
                 href={st.anchor}
-                className="flex flex-col gap-1.5 text-left p-2.5 bg-[var(--bg-card)] border border-[var(--border)] hover:border-[var(--accent)] transition-colors"
+                className="flex flex-col gap-1 text-left p-2 sm:p-2.5 bg-[var(--bg-card)] border border-[var(--border)] hover:border-[var(--accent)] transition-colors min-w-0"
               >
-                <span className="font-mono av-num-tabular text-[10px] tracking-[0.14em] text-[var(--accent)] font-semibold">
-                  BƯỚC {st.num}
+                <span className="font-mono av-num-tabular text-[9.5px] sm:text-[10px] tracking-[0.12em] text-[var(--accent)] font-semibold">
+                  <span className="hidden sm:inline">BƯỚC </span>{st.num}
                 </span>
-                <span className="text-xs font-medium text-[var(--text-primary)]">{st.label}</span>
+                <span className="text-[10.5px] sm:text-xs font-medium text-[var(--text-primary)] leading-tight">
+                  {st.num === '01' ? (
+                    <>
+                      <span className="sm:hidden">Giao hàng</span>
+                      <span className="hidden sm:inline">{st.label}</span>
+                    </>
+                  ) : (
+                    st.label
+                  )}
+                </span>
                 <span
                   className={`h-0.5 w-full ${
                     idx === 0 ? 'bg-[var(--accent)]' : 'bg-[var(--border)]'

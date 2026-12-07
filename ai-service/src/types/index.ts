@@ -11,6 +11,9 @@ export interface ChatMessage {
 export type CustomerIntent =
   | 'SEARCH_PRODUCT'
   | 'PRODUCT_DETAILS'
+  | 'PRODUCT_SUMMARY'
+  | 'REVIEW_SUMMARY'
+  | 'SIZE_CONSULTATION'
   | 'PRODUCT_COMPARISON'
   | 'FASHION_ADVICE'
   | 'OCCASION_RECOMMENDATION'
@@ -125,9 +128,18 @@ export interface ToolExecutionResult {
   [key: string]: unknown;
 }
 
+export interface PageProductContext {
+  id?: string | null;
+  slug?: string | null;
+  name?: string | null;
+  price?: number | null;
+}
+
 export interface ChatRequestPayload {
   content: string;
   conversationId?: string | null;
+  currentProductId?: string | null;
+  currentProductSlug?: string | null;
   metadata?: Record<string, unknown>;
   confirmAction?: Record<string, unknown>;
   cancelAction?: boolean | Record<string, unknown>;

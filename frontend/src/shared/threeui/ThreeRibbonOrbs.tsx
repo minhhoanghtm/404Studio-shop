@@ -36,7 +36,7 @@ export const ThreeRibbonOrbs: React.FC<ThreeRibbonOrbsProps> = ({ className = "h
         {canRenderWebGL && !prefersReducedMotion ? (
           <BrandOrbs className="w-full h-full" />
         ) : (
-          <div className="w-full h-full bg-[radial-gradient(ellipse_at_top,rgba(212,175,55,0.15),transparent_70%)]" />
+          <div className="w-full h-full bg-[radial-gradient(ellipse_at_top,rgba(168,191,169,0.18),transparent_70%)]" />
         )}
       </WebGLErrorBoundary>
     </div>

@@ -1,31 +1,30 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { AdminLayout } from './AdminLayout';
-import { Plus, FolderTree, Upload, AlertCircle, Loader2, X } from 'lucide-react';
+import { Plus, FolderTree, AlertCircle, Loader2 } from 'lucide-react';
 import { categoriesApi, adminApi, productsApi } from '@/shared/api';
 import { useToastStore } from '@/shared/stores/useToastStore';
 import { CategoryImageUploader } from '@/shared/components/category/CategoryImageUploader';
-import { ExcelTemplateButton } from '@/shared/components/excel/ExcelTemplateButton';
-import { ExcelExportButton } from '@/shared/components/excel/ExcelExportButton';
-import { ExcelImportModal } from '@/shared/components/excel/ExcelImportModal';
-import { useModal, ModalPortal } from '@/shared/context/ModalContext';
 import { TablePagination } from '@/shared/components/TablePagination';
 import { StatusBadge } from '@/shared/components/StatusBadge';
+import { ErrorState } from '@/shared/components/StatePanel';
 import { AdminActionGroup, EditActionButton, DeleteActionButton } from '@/shared/components/AdminActionButton';
+import {
+  AtelierButton,
+  AtelierInput,
+  AtelierModal,
+  AtelierTextarea,
+  ConfirmDialog,
+} from '@/shared/components/AtelierPrimitives';
 
 export const AdminCategoriesPage: React.FC = () => {
   const [categories, setCategories] = useState<any[]>([]);
   const [productCounts, setProductCounts] = useState<Record<string, number>>({});
+  const [productStocks, setProductStocks] = useState<Record<string, number>>({});
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   // Modal form states
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-
-  const { overlayZIndex, contentZIndex } = useModal({
-    id: 'admin-category-form-modal',
-    isOpen: isModalOpen,
-    onClose: () => setIsModalOpen(false),
-  });
   const [editingCat, setEditingCat] = useState<any | null>(null);
   const [formName, setFormName] = useState('');
   const [formSlug, setFormSlug] = useState('');
@@ -33,6 +32,7 @@ export const AdminCategoriesPage: React.FC = () => {
   const [formDescription, setFormDescription] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
   const [page, setPage] = useState(1);
 
   const { addToast } = useToastStore();
@@ -44,6 +44,7 @@ export const AdminCategoriesPage: React.FC = () => {
 
   const fetchCategories = useCallback(async (silent = false) => {
     if (!silent) setIsLoading(true);
+    setLoadError(false);
     try {
       const [catRes, prodRes] = await Promise.all([
         categoriesApi.getCategories(),
@@ -57,7 +58,7 @@ export const AdminCategoriesPage: React.FC = () => {
         setCategories([]);
       }
 
-      // Calculate product count per category
+      // Calculate product count and total stock per category
       const rawProd = prodRes?.data ?? (prodRes as any);
       const prods = Array.isArray(rawProd)
         ? rawProd
@@ -65,14 +66,28 @@ export const AdminCategoriesPage: React.FC = () => {
           ? rawProd.products
           : [];
       const counts: Record<string, number> = {};
+      const stocks: Record<string, number> = {};
       prods.forEach((p: any) => {
         const key = typeof p.category_id === 'object' ? (p.category_id?._id || p.category_id?.id) : p.category_id;
         if (key) {
-          counts[String(key)] = (counts[String(key)] || 0) + 1;
+          const k = String(key);
+          counts[k] = (counts[k] || 0) + 1;
+          const pStock = Number(p.totalStock ?? p.available_stock ?? p.stock ?? 0);
+          stocks[k] = (stocks[k] || 0) + (Number.isFinite(pStock) ? pStock : 0);
         }
       });
+      if (Array.isArray(catData)) {
+        catData.forEach((c: any) => {
+          const cid = String(c._id || c.id || '');
+          if (!cid) return;
+          if (typeof c.productCount === 'number') counts[cid] = c.productCount;
+          if (typeof c.totalStock === 'number') stocks[cid] = c.totalStock;
+        });
+      }
       setProductCounts(counts);
+      setProductStocks(stocks);
     } catch (_err: any) {
+      setLoadError(true);
       addToast('Không thể tải danh sách danh mục từ máy chủ.', 'error');
     } finally {
       if (!silent) setIsLoading(false);
@@ -151,21 +166,24 @@ export const AdminCategoriesPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: string, name: string) => {
+  const handleDelete = (id: string, name: string) => {
     const count = productCounts[id] || 0;
     if (count > 0) {
       addToast(`Không thể xóa danh mục "${name}" vì đang có ${count} sản phẩm thuộc danh mục này.`, 'error');
       return;
     }
+    setConfirmDelete({ id, name });
+  };
 
-    if (!window.confirm(`Quý khách có chắc chắn muốn xóa danh mục "${name}"?`)) return;
-
+  const executeDeleteCategory = async () => {
+    if (!confirmDelete) return;
+    const { id, name } = confirmDelete;
     setDeletingId(id);
     try {
       await adminApi.deleteCategory(id);
       addToast(`Đã xóa danh mục "${name}" thành công!`, 'success');
-      // Loại bỏ mục trực tiếp khỏi danh sách, không reload lại toàn bộ bảng
       setCategories((prev) => prev.filter((c) => c._id !== id && c.id !== id));
+      setConfirmDelete(null);
       void fetchCategories(true);
     } catch (err: any) {
       const msg = err?.data?.message || err?.message || 'Lỗi khi xóa danh mục';
@@ -178,7 +196,7 @@ export const AdminCategoriesPage: React.FC = () => {
   return (
     <AdminLayout
       title="Quản Lý Danh Mục Thời Trang"
-      subtitle="Quản lý cấu trúc cây danh mục, hình ảnh đại diện, xuất nhập dữ liệu Excel"
+      subtitle="Quản lý cấu trúc cây danh mục và hình ảnh đại diện"
     >
       <div className="space-y-6">
         {/* Action Header & Toolbar */}
@@ -188,23 +206,6 @@ export const AdminCategoriesPage: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Download Template */}
-            <ExcelTemplateButton type="category" />
-
-            {/* Import Excel */}
-            <button
-              type="button"
-              onClick={() => setIsImportModalOpen(true)}
-              className="px-3 py-2 text-xs font-mono uppercase tracking-wider text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-card-muted)] hover:bg-[var(--table-row-hover)] border border-[var(--border)] rounded-sm transition-all flex items-center gap-1.5 shadow-sm"
-              title="Nhập danh mục từ tệp Excel"
-            >
-              <Upload className="w-3.5 h-3.5 text-[var(--accent)]" />
-              <span>Nhập Excel</span>
-            </button>
-
-            {/* Export Excel */}
-            <ExcelExportButton type="category" />
-
             {/* Add Category */}
             <button
               type="button"
@@ -224,12 +225,20 @@ export const AdminCategoriesPage: React.FC = () => {
               <Loader2 className="w-8 h-8 text-[var(--accent)] animate-spin mx-auto" />
               <p className="text-xs text-[var(--text-muted)]">Đang nạp dữ liệu danh mục thời trang từ máy chủ...</p>
             </div>
+          ) : loadError ? (
+            <div className="p-8">
+              <ErrorState
+                title="Không thể tải danh sách danh mục"
+                message="Đã xảy ra lỗi khi kết nối máy chủ. Vui lòng thử lại."
+                onRetry={() => fetchCategories(false)}
+              />
+            </div>
           ) : categories.length === 0 ? (
             <div className="p-16 text-center space-y-3">
               <FolderTree className="w-10 h-10 text-[var(--text-muted)]/40 mx-auto" />
               <h4 className="text-xs font-medium text-[var(--text-primary)]">Chưa có danh mục nào</h4>
               <p className="text-[11px] text-[var(--text-muted)] max-w-sm mx-auto">
-                Quý khách có thể thêm danh mục đầu tiên hoặc nhập hàng loạt từ tệp Excel.
+                Quý khách có thể thêm danh mục đầu tiên để bắt đầu phân loại sản phẩm.
               </p>
               <button
                 type="button"
@@ -257,7 +266,10 @@ export const AdminCategoriesPage: React.FC = () => {
                   <tbody className="divide-y divide-white/5">
                     {paginatedCategories.map((cat, idx) => {
                       const id = cat._id || cat.id;
-                      const count = productCounts[id] || productCounts[cat.slug] || 0;
+                      const count = productCounts[id] ?? productCounts[cat.slug] ?? cat.productCount ?? 0;
+                      const stockTotal = productStocks[id] ?? productStocks[cat.slug] ?? cat.totalStock ?? 0;
+                      const hasRemainingStock = count > 0 && stockTotal > 0;
+                      const deleteBlockedMsg = `Không thể xóa: danh mục còn ${count} sản phẩm (tổng ${stockTotal} sản phẩm trong kho)`;
                       return (
                         <tr key={id} className="hover:bg-white/5 transition-colors">
                           <td className="py-3 px-3 text-center font-mono text-xs text-[var(--text-muted)]">
@@ -284,7 +296,7 @@ export const AdminCategoriesPage: React.FC = () => {
                             )}
                           </td>
 
-                          <td className="py-3.5 px-4 font-serif font-medium text-[var(--text-primary)] text-sm">
+                          <td className="py-3.5 px-4 font-sans font-medium text-[var(--text-primary)] text-sm">
                             {cat.name}
                           </td>
                           <td className="py-3.5 px-4 font-mono text-[var(--accent)]">{cat.slug}</td>
@@ -302,12 +314,32 @@ export const AdminCategoriesPage: React.FC = () => {
                                 onClick={() => handleOpenEdit(cat)}
                                 title="Chỉnh sửa danh mục"
                               />
-                              <DeleteActionButton
-                                onClick={() => handleDelete(id, cat.name)}
-                                disabled={deletingId === id}
-                                loading={deletingId === id}
-                                title="Xóa danh mục"
-                              />
+                              {hasRemainingStock ? (
+                                <span
+                                  className="relative inline-flex group cursor-not-allowed"
+                                  title={deleteBlockedMsg}
+                                >
+                                  <DeleteActionButton
+                                    onClick={() => {}}
+                                    disabled
+                                    title={deleteBlockedMsg}
+                                    ariaLabel={deleteBlockedMsg}
+                                  />
+                                  <span
+                                    role="tooltip"
+                                    className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute right-0 bottom-full mb-2 z-30 w-max max-w-[260px] whitespace-normal text-left px-2.5 py-1.5 rounded-sm bg-[var(--text-primary)] text-[var(--bg-page)] text-[11px] font-sans leading-snug shadow-lg"
+                                  >
+                                    {deleteBlockedMsg}
+                                  </span>
+                                </span>
+                              ) : (
+                                <DeleteActionButton
+                                  onClick={() => handleDelete(id, cat.name)}
+                                  disabled={deletingId === id}
+                                  loading={deletingId === id}
+                                  title="Xóa danh mục"
+                                />
+                              )}
                             </AdminActionGroup>
                           </td>
                         </tr>
@@ -329,119 +361,90 @@ export const AdminCategoriesPage: React.FC = () => {
         </div>
 
         {/* Modal Create / Edit */}
-        {isModalOpen && (
-          <ModalPortal>
-            <div
-              className="fixed inset-0 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto"
-              style={{ zIndex: overlayZIndex }}
-              onClick={(e) => {
-                if (e.target === e.currentTarget && !isSaving) setIsModalOpen(false);
-              }}
-              role="dialog"
-              aria-modal="true"
-              aria-label={editingCat ? 'Chỉnh Sửa Danh Mục' : 'Tạo Danh Mục Mới'}
-            >
-              <div
-                className="bg-[var(--surface)] border border-[var(--border)] w-full max-w-md p-6 rounded-sm text-[var(--text)] space-y-4 max-h-[calc(100dvh-32px)] overflow-y-auto shadow-2xl admin-content-scrollbar"
-                style={{ zIndex: contentZIndex }}
+        <AtelierModal
+          id="admin-category-form-modal"
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          size="md"
+          mobileVariant="sheet"
+          title={editingCat ? 'Chỉnh Sửa Danh Mục Thời Trang' : 'Tạo Danh Mục Thời Trang Mới'}
+          subtitle="Quản lý tên hiển thị, ảnh đại diện và đường dẫn danh mục"
+          preventClose={isSaving}
+          closeOnBackdrop={!isSaving}
+          footer={
+            <div className="flex items-center justify-end gap-2.5">
+              <AtelierButton
+                variant="outline"
+                size="md"
+                onClick={() => setIsModalOpen(false)}
+                disabled={isSaving}
               >
-                <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
-                  <h3 className="font-display text-base font-semibold text-[var(--text)] uppercase tracking-wider">
-                    {editingCat ? 'Chỉnh Sửa Danh Mục Thời Trang' : 'Tạo Danh Mục Thời Trang Mới'}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setIsModalOpen(false)}
-                    className="p-1 text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
-                    aria-label="Đóng"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-              <form onSubmit={handleSave} className="space-y-4 text-xs">
-                {/* Category Name */}
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-[var(--text)] mb-1">
-                    Tên Danh Mục <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
-                    placeholder="Ví dụ: Đầm Dạ Tiệc"
-                    className="w-full px-3 py-2 bg-[var(--bg-alt)] border border-[var(--border)] focus:border-[var(--accent)] outline-none text-[var(--text)] rounded-sm"
-                  />
-                </div>
-
-                {/* Category Image Uploader */}
-                <CategoryImageUploader
-                  value={formImage}
-                  onChange={setFormImage}
-                  required={true}
-                />
-
-                {/* Slug */}
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-[var(--text)] mb-1">
-                    Đường Dẫn Slug (Tùy chọn)
-                  </label>
-                  <input
-                    type="text"
-                    value={formSlug}
-                    onChange={(e) => setFormSlug(e.target.value)}
-                    placeholder="Tuỳ chọn (hệ thống tự động sinh từ tên nếu để trống)"
-                    className="w-full px-3 py-2 bg-[var(--bg-alt)] border border-[var(--border)] focus:border-[var(--accent)] outline-none font-mono text-[var(--text)] rounded-sm"
-                  />
-                </div>
-
-                {/* Description */}
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-[var(--text)] mb-1">
-                    Mô Tả Định Hướng
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={formDescription}
-                    onChange={(e) => setFormDescription(e.target.value)}
-                    placeholder="Mô tả phong cách, kiểu dáng hoặc chất liệu..."
-                    className="w-full px-3 py-2 bg-[var(--bg-alt)] border border-[var(--border)] focus:border-[var(--accent)] outline-none text-[var(--text)] rounded-sm"
-                  />
-                </div>
-
-                {/* Action buttons */}
-                <div className="pt-4 flex justify-end gap-2 border-t border-[var(--border)]">
-                  <button
-                    type="button"
-                    onClick={() => setIsModalOpen(false)}
-                    disabled={isSaving}
-                    className="px-4 py-2 border border-[var(--border)] hover:border-[var(--accent)] bg-[var(--bg-card)] text-[var(--text)] hover:text-[var(--accent)] rounded-lg text-xs font-mono uppercase tracking-wider transition-all shadow-xs hover:shadow-sm cursor-pointer"
-                  >
-                    Hủy
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSaving}
-                    className="px-5 py-2 bg-[var(--accent)] text-[var(--accent-contrast)] border border-[var(--accent)] font-bold rounded-lg text-xs font-mono uppercase tracking-wider hover:brightness-105 shadow-md hover:shadow-lg transition-all flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                  >
-                    {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    <span>{isSaving ? 'Đang Lưu...' : editingCat ? 'Cập Nhật' : 'Tạo Mới'}</span>
-                  </button>
-                </div>
-              </form>
+                Hủy
+              </AtelierButton>
+              <AtelierButton
+                type="submit"
+                form="admin-category-form"
+                variant="primary"
+                size="md"
+                loading={isSaving}
+                loadingText="Đang Lưu..."
+              >
+                {editingCat ? 'Cập Nhật' : 'Tạo Mới'}
+              </AtelierButton>
             </div>
-          </div>
-          </ModalPortal>
-        )}
+          }
+        >
+          <form id="admin-category-form" onSubmit={handleSave} className="space-y-4 text-xs">
+            <AtelierInput
+              label="Tên Danh Mục"
+              required
+              value={formName}
+              onChange={(e) => setFormName(e.target.value)}
+              placeholder="Ví dụ: Đầm Dạ Tiệc"
+            />
 
-        {/* Excel Import Modal */}
-        <ExcelImportModal
-          isOpen={isImportModalOpen}
-          onClose={() => setIsImportModalOpen(false)}
-          type="category"
-          onSuccess={fetchCategories}
+            <CategoryImageUploader
+              value={formImage}
+              onChange={setFormImage}
+              required={true}
+            />
+
+            <AtelierInput
+              label="Đường Dẫn Slug (Tùy chọn)"
+              value={formSlug}
+              onChange={(e) => setFormSlug(e.target.value)}
+              placeholder="Tuỳ chọn (hệ thống tự động sinh từ tên nếu để trống)"
+              className="font-mono"
+            />
+
+            <AtelierTextarea
+              label="Mô Tả Định Hướng"
+              rows={3}
+              value={formDescription}
+              onChange={(e) => setFormDescription(e.target.value)}
+              placeholder="Mô tả phong cách, kiểu dáng hoặc chất liệu..."
+            />
+          </form>
+        </AtelierModal>
+
+        <ConfirmDialog
+          id="confirm-delete-category"
+          isOpen={Boolean(confirmDelete)}
+          onClose={() => setConfirmDelete(null)}
+          onConfirm={executeDeleteCategory}
+          title="Xác Nhận Xóa Danh Mục"
+          description={
+            <>
+              Quý khách có chắc chắn muốn xóa danh mục{' '}
+              <strong className="text-[var(--text-heading)]">"{confirmDelete?.name}"</strong>?
+            </>
+          }
+          confirmText="Xóa Danh Mục"
+          cancelText="Hủy Bỏ"
+          variant="danger"
+          isLoading={Boolean(deletingId)}
         />
+
       </div>
     </AdminLayout>
   );

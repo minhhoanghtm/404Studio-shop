@@ -39,6 +39,23 @@ describe('useCartStore', () => {
     expect(state.getSubtotal()).toBe(58500000);
   });
 
+  it.each(['admin', 'manager', 'staff'])('blocks add-to-cart for the %s role', async (role) => {
+    localStorage.setItem('atelier_patron_auth', JSON.stringify({ state: { user: { id: VALID_ID_2, role } } }));
+    const ok = await useCartStore.getState().addItem({
+      productId: VALID_ID_1,
+      productSlug: 'chan-vay-chu-a-midi-nu',
+      name: 'Chân Váy Chữ A Midi Nữ',
+      price: 58500000,
+      quantity: 1,
+      selectedColor: 'Đen',
+      selectedColorHex: '#000000',
+      selectedSize: '38 FR',
+      image: '/test.jpg',
+    });
+    expect(ok).toBe(false);
+    expect(useCartStore.getState().items.length).toBe(0);
+  });
+
   it('should reject adding an item if productId is not a valid 24-hex ObjectId', () => {
     const { addItem } = useCartStore.getState();
     addItem({

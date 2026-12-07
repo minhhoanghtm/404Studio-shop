@@ -38,6 +38,21 @@ const cartItemSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "product_variants",
     },
+    size: {
+      type: String,
+      default: "",
+      trim: true,
+      uppercase: true,
+    },
+    color_name: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    image_url: {
+      type: String,
+      default: "",
+    },
     quantity: {
       type: Number,
       default: 1,
@@ -58,6 +73,7 @@ cartItemSchema.index(
     cart_id: 1,
     product_id: 1,
     variant_id: 1,
+    size: 1,
   },
   {
     unique: true,

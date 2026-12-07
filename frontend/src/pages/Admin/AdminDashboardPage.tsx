@@ -15,10 +15,16 @@ import {
   X,
 } from 'lucide-react';
 import { adminApi, adminAiApi, AdminAiInsight } from '@/shared/api';
-import { formatCurrency, formatDate } from '@/shared/utils/formatters';
+import {
+  formatCurrency,
+  formatDate,
+  translateOrderStatus,
+  translatePaymentStatus,
+  translateSeverity,
+} from '@/shared/utils/formatters';
 import { AnalyticsExportButton } from '@/shared/components/excel/AnalyticsExportButton';
 import { StatusBadge } from '@/shared/components/StatusBadge';
-import { EmptyState, LoadingState } from '@/shared/components/StatePanel';
+import { EmptyState, ErrorState, LoadingState } from '@/shared/components/StatePanel';
 import { MEMBERSHIP_TIERS, getTierForPoints } from '@/shared/loyalty';
 import { useAdminAiStore } from '@/shared/stores/useAdminAiStore';
 
@@ -64,7 +70,10 @@ export const AdminDashboardPage: React.FC = () => {
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');
   const [revenueSeries, setRevenueSeries] = useState<RevenuePoint[]>([]);
-  const [revenueLoading, setRevenueLoading] = useState(false);
+  const [revenueLoading, setRevenueLoading] = useState(true);
+  const [revenueLoadError, setRevenueLoadError] = useState(false);
+  const [revenueLoadAttempt, setRevenueLoadAttempt] = useState(0);
+  const hasRevenueRange = period !== 'custom' || Boolean(customStart && customEnd);
   const [selectedBucketIdx, setSelectedBucketIdx] = useState<number>(0);
   const [showNumericTable, setShowNumericTable] = useState(false);
 
@@ -81,6 +90,14 @@ export const AdminDashboardPage: React.FC = () => {
   // Inventory & Customers (real backend collections)
   const [products, setProducts] = useState<any[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
+  const [overviewLoading, setOverviewLoading] = useState(true);
+  const [kpiError, setKpiError] = useState(false);
+  const [orderStatsError, setOrderStatsError] = useState(false);
+  const [inventoryError, setInventoryError] = useState(false);
+  const [customersError, setCustomersError] = useState(false);
+  const [overviewAttempt, setOverviewAttempt] = useState(0);
+  const [ordersLoadError, setOrdersLoadError] = useState(false);
+  const [ordersAttempt, setOrdersAttempt] = useState(0);
 
   // AI Insights
   const [insights, setInsights] = useState<AdminAiInsight[]>([]);
@@ -103,6 +120,11 @@ export const AdminDashboardPage: React.FC = () => {
 
   useEffect(() => {
     let active = true;
+    setOverviewLoading(true);
+    setKpiError(false);
+    setOrderStatsError(false);
+    setInventoryError(false);
+    setCustomersError(false);
 
     Promise.allSettled([
       adminApi.getStats(),
@@ -114,9 +136,13 @@ export const AdminDashboardPage: React.FC = () => {
 
       if (kpiRes.status === 'fulfilled' && kpiRes.value?.data) {
         setKpi((prev) => ({ ...prev, ...kpiRes.value.data }));
+      } else {
+        setKpiError(true);
       }
       if (statsRes.status === 'fulfilled' && statsRes.value?.data) {
         setOrderStats((prev) => ({ ...prev, ...statsRes.value.data }));
+      } else {
+        setOrderStatsError(true);
       }
       if (prodRes.status === 'fulfilled') {
         const list = Array.isArray(prodRes.value?.data?.products)
@@ -125,6 +151,9 @@ export const AdminDashboardPage: React.FC = () => {
           ? prodRes.value.data
           : [];
         setProducts(list);
+      } else {
+        setProducts([]);
+        setInventoryError(true);
       }
       if (custRes.status === 'fulfilled') {
         const cList = Array.isArray(custRes.value?.data?.items)
@@ -133,20 +162,26 @@ export const AdminDashboardPage: React.FC = () => {
           ? custRes.value.data
           : [];
         setCustomers(cList);
+      } else {
+        setCustomers([]);
+        setCustomersError(true);
       }
+    }).finally(() => {
+      if (active) setOverviewLoading(false);
     });
 
     void loadInsights();
     return () => {
       active = false;
     };
-  }, []);
+  }, [overviewAttempt]);
 
   // Load Revenue Analytics on period or custom date change
   useEffect(() => {
-    if (period === 'custom' && (!customStart || !customEnd)) return;
+    if (!hasRevenueRange) return;
     let active = true;
     setRevenueLoading(true);
+    setRevenueLoadError(false);
     adminApi
       .getRevenue(period, period === 'custom' ? { startDate: customStart, endDate: customEnd } : undefined)
       .then((res) => {
@@ -156,7 +191,9 @@ export const AdminDashboardPage: React.FC = () => {
         setSelectedBucketIdx(Math.max(0, pts.length - 1));
       })
       .catch(() => {
-        if (active) setRevenueSeries([]);
+        if (!active) return;
+        setRevenueSeries([]);
+        setRevenueLoadError(true);
       })
       .finally(() => {
         if (active) setRevenueLoading(false);
@@ -164,12 +201,13 @@ export const AdminDashboardPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [period, customStart, customEnd]);
+  }, [period, customStart, customEnd, hasRevenueRange, revenueLoadAttempt]);
 
   // Load Orders on filter/search/page change
   useEffect(() => {
     let active = true;
     setOrdersLoading(true);
+    setOrdersLoadError(false);
     adminApi
       .getAllOrders({
         page: orderPage,
@@ -185,7 +223,9 @@ export const AdminDashboardPage: React.FC = () => {
         setOrderTotalPages(data?.pagination?.totalPages || 1);
       })
       .catch(() => {
-        if (active) setOrders([]);
+        if (!active) return;
+        setOrders([]);
+        setOrdersLoadError(true);
       })
       .finally(() => {
         if (active) setOrdersLoading(false);
@@ -193,7 +233,7 @@ export const AdminDashboardPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [orderPage, orderStatusFilter, orderSearch]);
+  }, [orderPage, orderStatusFilter, orderSearch, ordersAttempt]);
 
   const handleInspectOrder = async (ord: any) => {
     setInspectedOrder(ord);
@@ -208,35 +248,69 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
-  const totalSystemOrders = orderStats.totalOrders || kpi.totalOrders || 0;
+  const totalSystemOrders = !orderStatsError
+    ? orderStats.totalOrders || (!kpiError ? kpi.totalOrders : 0)
+    : !kpiError
+    ? kpi.totalOrders
+    : 0;
   const completionRate =
-    totalSystemOrders > 0
+    !orderStatsError && totalSystemOrders > 0
       ? Math.round((orderStats.deliveredOrders / totalSystemOrders) * 1000) / 10
       : 0;
 
   const metricCards = [
     {
       label: 'Tổng Doanh Thu Thực Nhận',
-      value: formatCurrency(kpi.totalRevenue),
-      sub: `AOV: ${formatCurrency(kpi.avgOrderValue || 0)} · Đơn delivered hợp lệ`,
+      value: overviewLoading ? 'Đang tải...' : kpiError ? 'Chưa xác nhận' : formatCurrency(kpi.totalRevenue),
+      sub: overviewLoading
+        ? 'Đang đồng bộ số liệu doanh thu...'
+        : kpiError
+        ? 'Không thể tải số liệu doanh thu từ máy chủ.'
+        : `AOV: ${formatCurrency(kpi.avgOrderValue || 0)} · Đơn delivered hợp lệ`,
+      unavailable: kpiError,
       icon: DollarSign,
     },
     {
       label: 'Tổng Đơn Hàng Hệ Thống',
-      value: `${totalSystemOrders} đơn`,
-      sub: `${orderStats.pendingOrders} chờ xử lý · ${orderStats.shippingOrders} đang giao`,
+      value: overviewLoading
+        ? 'Đang tải...'
+        : orderStatsError && kpiError
+        ? 'Chưa xác nhận'
+        : `${totalSystemOrders} đơn`,
+      sub: overviewLoading
+        ? 'Đang đồng bộ trạng thái đơn...'
+        : orderStatsError
+        ? !kpiError
+          ? 'Đã có tổng đơn; chi tiết trạng thái xử lý chưa khả dụng.'
+          : 'Không thể tải thống kê đơn hàng.'
+        : `${orderStats.pendingOrders} chờ xử lý · ${orderStats.shippingOrders} đang giao`,
+      unavailable: orderStatsError && kpiError,
       icon: ShoppingBag,
     },
     {
       label: 'Khách Hàng & Haute Circle',
-      value: `${customers.length || kpi.totalCustomers} khách`,
-      sub: `${kpi.totalCustomers} khách đã phát sinh đơn`,
+      value: overviewLoading
+        ? 'Đang tải...'
+        : customersError && kpiError
+        ? 'Chưa xác nhận'
+        : `${!customersError ? customers.length || (!kpiError ? kpi.totalCustomers : 0) : kpi.totalCustomers} khách`,
+      sub: overviewLoading
+        ? 'Đang đồng bộ hồ sơ khách hàng...'
+        : kpiError
+        ? 'Danh sách hồ sơ đã tải; số đơn phát sinh chưa xác nhận.'
+        : `${kpi.totalCustomers} khách đã phát sinh đơn`,
+      unavailable: customersError && kpiError,
       icon: Users,
     },
     {
       label: 'Tỷ Lệ Hoàn Thành Đơn',
-      value: `${completionRate}%`,
-      sub: `${orderStats.deliveredOrders} / ${totalSystemOrders} đơn đã giao thành công`,
+      value: overviewLoading ? 'Đang tải...' : orderStatsError ? 'Chưa xác nhận' : `${completionRate}%`,
+      sub: overviewLoading
+        ? 'Đang tính tỷ lệ hoàn thành...'
+        : orderStatsError
+        ? 'Chưa có thống kê giao thành công từ máy chủ.'
+        : `${orderStats.deliveredOrders} / ${totalSystemOrders} đơn đã giao thành công`,
+      unavailable: orderStatsError,
       icon: TrendingUp,
     },
   ];
@@ -312,9 +386,21 @@ export const AdminDashboardPage: React.FC = () => {
       <div className="space-y-6">
         {/* Top Action Strip */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
-          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
-            CSDL Thời Gian Thực · /order/admin/kpi · /order/admin/revenue
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+              Dữ Liệu Đối Soát Thời Gian Thực · Đồng Bộ Máy Chủ
+            </span>
+            {(kpiError || orderStatsError || inventoryError || customersError) && !overviewLoading && (
+              <button
+                type="button"
+                onClick={() => setOverviewAttempt((n) => n + 1)}
+                className="min-h-[32px] px-2.5 rounded-[4px] border border-[var(--status-error)]/40 text-[var(--status-error)] hover:bg-[var(--status-error)]/10 font-mono text-[10.5px] uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>Tải lại chỉ số lỗi</span>
+              </button>
+            )}
+          </div>
           <AnalyticsExportButton periodLabel={`Báo cáo ${period}`} />
         </div>
 
@@ -327,7 +413,9 @@ export const AdminDashboardPage: React.FC = () => {
             return (
               <article
                 key={card.label}
-                className="p-5 bg-[var(--bg-card)] border border-[var(--border)] hover:border-[var(--accent)] transition-colors space-y-2.5"
+                className={`p-5 rounded-[6px] bg-[var(--bg-card)] border transition-colors space-y-2.5 ${
+                  card.unavailable ? 'border-[var(--status-warning)]/45' : 'border-[var(--border)] hover:border-[var(--accent)]'
+                }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
@@ -335,7 +423,11 @@ export const AdminDashboardPage: React.FC = () => {
                   </span>
                   <Icon className="w-4 h-4 text-[var(--accent)] shrink-0" />
                 </div>
-                <strong className="block font-mono av-num-tabular text-xl sm:text-2xl font-semibold text-[var(--text-primary)]">
+                <strong
+                  className={`block font-mono av-num-tabular text-xl sm:text-2xl font-semibold ${
+                    card.unavailable ? 'text-[var(--status-warning)] text-base sm:text-lg' : 'text-[var(--text-primary)]'
+                  }`}
+                >
                   {card.value}
                 </strong>
                 <p className="text-[11px] text-[var(--text-secondary)] border-t border-[var(--border)] pt-2">
@@ -358,7 +450,7 @@ export const AdminDashboardPage: React.FC = () => {
               <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent)] block">
                 DOANH THU &amp; ĐƠN HÀNG ĐÃ GIAO
               </span>
-              <h2 className="font-serif text-2xl text-[var(--text-primary)]">
+              <h2 className="font-sans text-lg sm:text-xl font-semibold text-[var(--text-heading)] tracking-tight">
                 Biểu Đồ Tăng Trưởng Theo Chu Kỳ
               </h2>
             </div>
@@ -374,8 +466,9 @@ export const AdminDashboardPage: React.FC = () => {
                 <button
                   key={t.id}
                   type="button"
+                  aria-pressed={period === t.id}
                   onClick={() => setPeriod(t.id as RevenuePeriod)}
-                  className={`min-h-[36px] px-3 font-mono text-[11px] uppercase border transition-colors ${
+                  className={`min-h-[36px] px-3 rounded-[4px] font-mono text-[11px] uppercase border transition-colors cursor-pointer ${
                     period === t.id
                       ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)] font-semibold'
                       : 'bg-[var(--bg-page)] text-[var(--text-secondary)] border-[var(--border)] hover:border-[var(--accent)]'
@@ -387,7 +480,7 @@ export const AdminDashboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowNumericTable((v) => !v)}
-                className="min-h-[36px] px-3 font-mono text-[11px] uppercase border border-[var(--border)] bg-[var(--bg-page)] text-[var(--text-primary)] hover:border-[var(--accent)]"
+                className="min-h-[36px] px-3 rounded-[4px] font-mono text-[11px] uppercase border border-[var(--border)] bg-[var(--bg-page)] text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer"
               >
                 {showNumericTable ? 'Ẩn bảng' : 'Xem bảng'}
               </button>
@@ -417,30 +510,39 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           )}
 
-          {/* Summary Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="p-3 bg-[var(--bg-page)] border border-[var(--border)]">
-              <span className="font-mono text-[10px] uppercase text-[var(--text-muted)] block">Tổng doanh thu kỳ chọn</span>
-              <strong className="font-mono av-num-tabular text-base text-[var(--text-primary)]">
-                {formatCurrency(periodTotals.revSum)}
-              </strong>
+          {hasRevenueRange && !revenueLoading && !revenueLoadError && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-3 bg-[var(--bg-page)] border border-[var(--border)]">
+                <span className="font-mono text-[10px] uppercase text-[var(--text-muted)] block">Tổng doanh thu kỳ chọn</span>
+                <strong className="font-mono av-num-tabular text-base text-[var(--text-primary)]">
+                  {formatCurrency(periodTotals.revSum)}
+                </strong>
+              </div>
+              <div className="p-3 bg-[var(--bg-page)] border border-[var(--border)]">
+                <span className="font-mono text-[10px] uppercase text-[var(--text-muted)] block">Số đơn hợp lệ kỳ chọn</span>
+                <strong className="font-mono av-num-tabular text-base text-[var(--text-primary)]">
+                  {periodTotals.ordSum} đơn
+                </strong>
+              </div>
+              <div className="p-3 bg-[var(--bg-page)] border border-[var(--border)]">
+                <span className="font-mono text-[10px] uppercase text-[var(--text-muted)] block">AOV kỳ chọn</span>
+                <strong className="font-mono av-num-tabular text-base text-[var(--accent)]">
+                  {formatCurrency(periodTotals.aov)}
+                </strong>
+              </div>
             </div>
-            <div className="p-3 bg-[var(--bg-page)] border border-[var(--border)]">
-              <span className="font-mono text-[10px] uppercase text-[var(--text-muted)] block">Số đơn hợp lệ kỳ chọn</span>
-              <strong className="font-mono av-num-tabular text-base text-[var(--text-primary)]">
-                {periodTotals.ordSum} đơn
-              </strong>
-            </div>
-            <div className="p-3 bg-[var(--bg-page)] border border-[var(--border)]">
-              <span className="font-mono text-[10px] uppercase text-[var(--text-muted)] block">AOV kỳ chọn</span>
-              <strong className="font-mono av-num-tabular text-base text-[var(--accent)]">
-                {formatCurrency(periodTotals.aov)}
-              </strong>
-            </div>
-          </div>
+          )}
 
-          {revenueLoading ? (
+          {!hasRevenueRange ? (
+            <EmptyState title="Chọn ngày bắt đầu và ngày kết thúc" />
+          ) : revenueLoading ? (
             <LoadingState label="Đang tổng hợp doanh thu từ máy chủ..." />
+          ) : revenueLoadError ? (
+            <ErrorState
+              title="Không thể tải doanh thu"
+              message="Chưa có số liệu xác nhận cho kỳ đã chọn. Hãy thử tải lại."
+              onRetry={() => setRevenueLoadAttempt((attempt) => attempt + 1)}
+            />
           ) : revenueSeries.length === 0 ? (
             <EmptyState
               title="Chưa có dữ liệu doanh thu trong kỳ"
@@ -527,12 +629,12 @@ export const AdminDashboardPage: React.FC = () => {
               <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent)] block">
                 ĐỐI SOÁT ĐƠN HÀNG
               </span>
-              <h2 className="font-serif text-2xl text-[var(--text-primary)]">Sổ Theo Dõi Đơn Hàng</h2>
+              <h2 className="font-sans text-lg sm:text-xl font-semibold text-[var(--text-heading)] tracking-tight">Sổ Theo Dõi Đơn Hàng</h2>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
                   value={orderSearch}
@@ -542,8 +644,21 @@ export const AdminDashboardPage: React.FC = () => {
                   }}
                   placeholder="Tìm mã đơn hoặc khách..."
                   aria-label="Tìm kiếm đơn hàng"
-                  className="min-h-[38px] pl-8 pr-3 text-xs border border-[var(--border)] bg-[var(--input-bg)]"
+                  className="min-h-[38px] pl-8 pr-8 text-xs border border-[var(--border)] bg-[var(--input-bg)]"
                 />
+                {orderSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOrderSearch('');
+                      setOrderPage(1);
+                    }}
+                    aria-label="Xóa từ khóa tìm kiếm đơn hàng"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
               <Link
                 to="/admin/orders"
@@ -584,6 +699,12 @@ export const AdminDashboardPage: React.FC = () => {
 
           {ordersLoading ? (
             <LoadingState label="Đang tải danh sách đơn hàng..." />
+          ) : ordersLoadError ? (
+            <ErrorState
+              title="Không thể tải danh sách đơn hàng"
+              message="Số liệu đơn hàng theo bộ lọc hiện tại chưa tải được. Vui lòng thử lại."
+              onRetry={() => setOrdersAttempt((n) => n + 1)}
+            />
           ) : orders.length === 0 ? (
             <EmptyState
               title="Chưa có đơn hàng phù hợp"
@@ -622,7 +743,7 @@ export const AdminDashboardPage: React.FC = () => {
                             variant={o.payment_status === 'paid' ? 'success' : o.payment_status === 'refunded' ? 'danger' : 'warning'}
                             size="sm"
                           >
-                            {(o.payment_method || 'cod').toUpperCase()} · {o.payment_status || 'unpaid'}
+                            {(o.payment_method || 'cod').toUpperCase()} · {translatePaymentStatus(o.payment_status)}
                           </StatusBadge>
                         </td>
                         <td className="py-3 px-3">
@@ -638,7 +759,7 @@ export const AdminDashboardPage: React.FC = () => {
                             }
                             size="sm"
                           >
-                            {o.status}
+                            {translateOrderStatus(o.status)}
                           </StatusBadge>
                         </td>
                         <td className="py-3 px-3 text-right">
@@ -721,19 +842,29 @@ export const AdminDashboardPage: React.FC = () => {
             ================================================================= */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* D. Inventory Intelligence */}
-          <section className="p-5 sm:p-6 bg-[var(--bg-card)] border border-[var(--border)] space-y-4">
+          <section className="p-5 sm:p-6 rounded-[6px] bg-[var(--bg-card)] border border-[var(--border)] space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <div>
                 <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent)] block">
                   KHO HÀNG &amp; SKU (NGƯỠNG CẢNH BÁO 1–5)
                 </span>
-                <h2 className="font-serif text-2xl text-[var(--text-primary)]">Tình Trạng Tồn Kho Thực Tế</h2>
+                <h2 className="font-sans text-lg sm:text-xl font-semibold text-[var(--text-heading)] tracking-tight">Tình Trạng Tồn Kho Thực Tế</h2>
               </div>
               <Link to="/admin/products" className="font-mono text-[10.5px] text-[var(--accent)] hover:underline">
                 Quản lý SKU →
               </Link>
             </div>
 
+            {overviewLoading ? (
+              <LoadingState label="Đang kiểm tra tồn kho thực tế..." />
+            ) : inventoryError ? (
+              <ErrorState
+                title="Không thể tải dữ liệu tồn kho"
+                message="Danh sách SKU và ngưỡng cảnh báo tồn kho chưa được xác nhận từ máy chủ."
+                onRetry={() => setOverviewAttempt((n) => n + 1)}
+              />
+            ) : (
+            <>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
               <div className="p-3 bg-[var(--bg-page)] border border-[var(--border)]">
                 <span className="font-mono text-[9.5px] uppercase text-[var(--text-muted)] block">SKU Đang Bán</span>
@@ -779,22 +910,34 @@ export const AdminDashboardPage: React.FC = () => {
                 ))}
               </div>
             )}
+            </>
+            )}
           </section>
 
           {/* E. Customer & 12-Tier Haute Circle Distribution */}
-          <section className="p-5 sm:p-6 bg-[var(--bg-card)] border border-[var(--border)] space-y-4">
+          <section className="p-5 sm:p-6 rounded-[6px] bg-[var(--bg-card)] border border-[var(--border)] space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <div>
                 <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent)] block">
                   HAUTE CIRCLE · 12 BẬC HỘI VIÊN
                 </span>
-                <h2 className="font-serif text-2xl text-[var(--text-primary)]">Phân Tầng Khách Hàng Thực Tế</h2>
+                <h2 className="font-sans text-lg sm:text-xl font-semibold text-[var(--text-heading)] tracking-tight">Phân Tầng Khách Hàng Thực Tế</h2>
               </div>
               <Link to="/admin/loyalty" className="font-mono text-[10.5px] text-[var(--accent)] hover:underline">
                 Chi tiết Loyalty →
               </Link>
             </div>
 
+            {overviewLoading ? (
+              <LoadingState label="Đang tải phân tầng hội viên..." />
+            ) : customersError ? (
+              <ErrorState
+                title="Không thể tải phân tầng khách hàng"
+                message="Danh sách hồ sơ khách hàng chưa đồng bộ được từ máy chủ."
+                onRetry={() => setOverviewAttempt((n) => n + 1)}
+              />
+            ) : (
+            <>
             <div className="grid grid-cols-2 gap-3">
               {Object.entries(loyaltyDistribution).map(([key, fam]) => (
                 <div key={key} className="p-3.5 bg-[var(--bg-page)] border border-[var(--border)] space-y-1">
@@ -812,8 +955,10 @@ export const AdminDashboardPage: React.FC = () => {
               ))}
             </div>
             <p className="text-[11px] font-mono text-[var(--text-muted)]">
-              Quy đổi chính thức từ loyaltyConstants.ts: 10.000 ₫ = 1 điểm · Tính trên {customers.length} hồ sơ khách hàng từ máy chủ.
+              Quy đổi chính thức: 10.000 ₫ = 1 điểm · Tính trên {customers.length} hồ sơ khách hàng từ máy chủ.
             </p>
+            </>
+            )}
           </section>
         </div>
 
@@ -825,7 +970,7 @@ export const AdminDashboardPage: React.FC = () => {
             <div className="flex items-center gap-2.5">
               <Sparkles className="w-4 h-4 text-[var(--accent)]" />
               <div>
-                <h2 className="font-serif text-xl text-[var(--text-primary)] flex items-center gap-2">
+                <h2 className="font-sans text-lg font-semibold text-[var(--text-heading)] tracking-tight flex items-center gap-2">
                   <span>AI Business Insights — Phân Tích Chủ Động</span>
                   <StatusBadge variant="accent" size="sm">{insights.length} Phát Hiện</StatusBadge>
                 </h2>
@@ -845,13 +990,6 @@ export const AdminDashboardPage: React.FC = () => {
                 <RefreshCw className={`w-3.5 h-3.5 ${isScanningInsights ? 'animate-spin' : ''}`} />
                 <span>Quét Lại</span>
               </button>
-              <Link
-                to="/admin/ai-assistant"
-                className="min-h-[38px] px-4 bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-mono font-semibold flex items-center gap-1.5"
-              >
-                <span>Mở Workspace</span>
-                <ArrowRightIcon className="w-3.5 h-3.5" />
-              </Link>
             </div>
           </div>
 
@@ -867,7 +1005,7 @@ export const AdminDashboardPage: React.FC = () => {
                     size="sm"
                     uppercase
                   >
-                    {ins.severity}
+                    {translateSeverity(ins.severity)}
                   </StatusBadge>
                   <h3 className="font-semibold text-xs text-[var(--text-primary)]">{ins.title}</h3>
                   <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">{ins.explanation}</p>

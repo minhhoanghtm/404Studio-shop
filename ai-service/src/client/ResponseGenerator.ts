@@ -2,10 +2,12 @@ import {
   CandidateProduct,
   ChatMessage,
   CustomerIntent,
+  PageProductContext,
   StructuredConstraints,
 } from '../types/index.js';
 import {
   classifyProviderError,
+  clipHistoryWindow,
   LlmConfig,
   ProviderFailureCode,
 } from './IntentPlanner.js';
@@ -27,6 +29,10 @@ export interface ResponseContext {
   orderData?: any;
   policySources?: Array<{ id: string; title?: string; snippet?: string }>;
   productDetailsList?: any[];
+  productSummaryData?: any;
+  reviewSummaryData?: any;
+  sizeConsultationData?: any;
+  currentPageProduct?: PageProductContext | null;
   executedTools: string[];
 }
 
@@ -65,7 +71,28 @@ function buildIntentInstructions(ctx: ResponseContext): string {
         'So sánh các sản phẩm theo dữ liệu thực tế (giá bán, danh mục, chất liệu/mô tả, màu sắc, kích cỡ, tồn kho) bằng bảng Markdown gọn gàng hoặc gạch đầu dòng rõ ràng, và gợi ý cách chọn phù hợp.'
       );
     case 'PRODUCT_DETAILS':
-      return 'Cung cấp thông tin chi tiết chính xác về sản phẩm (giá, màu sắc, kích cỡ, tồn kho, mô tả thực tế).';
+      return 'Cung cấp thông tin chi tiết chính xác về sản phẩm (giá, chất liệu, phom dáng, màu sắc, kích cỡ, tồn kho, mô tả thực tế).';
+    case 'PRODUCT_SUMMARY':
+      return (
+        'Tóm tắt sản phẩm một cách súc tích, dễ đọc bằng gạch đầu dòng dựa hoàn toàn trên `productSummary` trong GROUNDED_DATA: ' +
+        '1) Giá bán (và ưu đãi nếu có), 2) Chất liệu & phom dáng / chi tiết chế tác nổi bật, 3) Màu sắc & size hiện còn hàng + tình trạng kho, 4) Điểm đánh giá thực tế nếu có (`review_count > 0`), 5) Gợi ý bảo quản / chọn size nếu có trong dữ liệu. ' +
+        'Nếu không tìm thấy sản phẩm (`productSummary` null hoặc `success: false`), lịch sự hỏi khách tên sản phẩm muốn tóm tắt. TUYỆT ĐỐI KHÔNG bịa thuộc tính.'
+      );
+    case 'SIZE_CONSULTATION':
+      return (
+        'Dựa hoàn toàn trên `sizeConsultation` từ bảng size thật trong GROUNDED_DATA: ' +
+        '1) Đề xuất size phù hợp (`recommended_size` / `recommended_row_label`) và giải thích lý do từ `reasons`, ' +
+        '2) Nêu rõ mức độ chắc chắn (`confidence` / `confidence_percent`) — KHÔNG khẳng định chắc chắn 100% nếu thiếu số đo 3 vòng, ' +
+        '3) Nếu `needs_more_measurements` là true, lịch sự mời khách cung cấp thêm số đo trong `missing_measurements` để tư vấn sát hơn, ' +
+        '4) Thông báo tình trạng còn hàng của size đó cho sản phẩm đang xem (nếu có `product_availability`) hoặc giới thiệu nhanh các sản phẩm có size phù hợp bên dưới.'
+      );
+    case 'REVIEW_SUMMARY':
+      return (
+        'Tổng hợp và tóm tắt đánh giá khách hàng một cách khách quan, chính xác dựa hoàn toàn trên `reviewSummary` trong GROUNDED_DATA: ' +
+        'nêu rõ điểm trung bình (/5), tổng số đánh giá, phân bố sao và tỷ lệ hài lòng (4-5★), các chủ đề được nhắc nhiều nhất trong `aspect_insights`, điểm khách khen (`pros`) và lưu ý/góp ý (`cons`) nếu có. ' +
+        'Nếu `has_reviews === false` hoặc `total_reviews === 0`, thông báo trung thực rằng sản phẩm hiện chưa có đánh giá nào từ khách hàng — TUYỆT ĐỐI KHÔNG bịa nhận xét. ' +
+        'Nếu `reviewSummary` null hoặc `success: false`, hỏi khách tên sản phẩm cần xem đánh giá.'
+      );
     case 'ADD_TO_CART':
       return (
         'Khi người dùng đã chọn rõ một sản phẩm (`selectedProduct`), giữ nguyên sản phẩm đó và CHỈ hỏi đúng trường biến thể còn thiếu trong `missingFields` (ví dụ: nếu đã có size thì CHỈ hỏi màu sắc; nếu đã có màu thì CHỈ hỏi size; KHÔNG hỏi lại thông tin đã cung cấp). ' +
@@ -320,6 +347,166 @@ export function buildFallbackResponse(
     };
   }
 
+  if (intent === 'SIZE_CONSULTATION') {
+    const sc = ctx.sizeConsultationData;
+    if (!sc || !sc.recommended_size) {
+      return {
+        reply:
+          'Để tư vấn size chính xác theo bảng size của Atelier Vérité, quý khách vui lòng cho em biết **chiều cao** (ví dụ 1m70), **cân nặng** (ví dụ 65kg) và số đo vòng ngực/eo/hông nếu có ạ.',
+        origin: 'fallback',
+        fallbackReason: reason,
+        fallbackDetail: detail,
+      };
+    }
+    const confLabel =
+      sc.confidence === 'high'
+        ? `Cao (~${sc.confidence_percent}%)`
+        : sc.confidence === 'medium'
+          ? `Khá chắc chắn (~${sc.confidence_percent}%)`
+          : `Tham khảo (~${sc.confidence_percent}%)`;
+    const lines = [
+      `**Tư vấn chọn size (${sc.size_chart_name || 'Bảng size Atelier Vérité'})**`,
+      `- **Size đề xuất**: **${sc.recommended_row_label || sc.recommended_size}**${sc.alternative_size ? ` (size dự phòng: **${sc.alternative_size}**)` : ''}`,
+      `- **Độ tin cậy**: ${confLabel}`,
+    ];
+    if (Array.isArray(sc.reasons) && sc.reasons.length > 0) {
+      lines.push(`- **Căn cứ phân tích**: ${sc.reasons.join('; ')}`);
+    }
+    if (sc.product_availability) {
+      const pa = sc.product_availability;
+      lines.push(
+        `- **Tình trạng tại ${pa.product_name}**: ${
+          pa.recommended_size_in_stock
+            ? `Size **${sc.recommended_size}** hiện **còn hàng** (các size đang có: ${pa.available_sizes?.join(', ') || sc.recommended_size}).`
+            : `Size **${sc.recommended_size}** tạm hết hàng (các size hiện có: ${pa.available_sizes?.join(', ') || 'đang cập nhật'}).`
+        }`
+      );
+    }
+    if (sc.needs_more_measurements && Array.isArray(sc.missing_measurements) && sc.missing_measurements.length > 0) {
+      lines.push(
+        `- **Gợi ý để chính xác hơn**: Quý khách có thể bổ sung thêm **${sc.missing_measurements.slice(0, 3).join(', ')}** (và sở thích mặc ôm hay thoải mái) để em tinh chỉnh sát nhất nhé.`
+      );
+    }
+    return {
+      reply: lines.join('\n'),
+      origin: 'fallback',
+      fallbackReason: reason,
+      fallbackDetail: detail,
+    };
+  }
+
+  if (intent === 'REVIEW_SUMMARY') {
+    const rev = ctx.reviewSummaryData;
+    if (!rev || rev.success === false) {
+      return {
+        reply:
+          rev?.message ||
+          'Quý khách muốn xem tóm tắt đánh giá của sản phẩm nào ạ? Vui lòng cho em biết tên sản phẩm (hoặc mở trang sản phẩm đó) để em tổng hợp ngay nhé.',
+        origin: 'fallback',
+        fallbackReason: reason,
+        fallbackDetail: detail,
+      };
+    }
+    if (!rev.has_reviews || !rev.total_reviews) {
+      return {
+        reply: `**Đánh giá sản phẩm ${rev.product_name}**: Hiện tại sản phẩm này chưa có đánh giá nào từ khách hàng đã mua. Quý khách có muốn em tóm tắt chi tiết chất liệu, phom dáng và size còn hàng của mẫu này không ạ?`,
+        origin: 'fallback',
+        fallbackReason: reason,
+        fallbackDetail: detail,
+      };
+    }
+    const dist = rev.rating_distribution || {};
+    const lines = [
+      `**Tóm tắt đánh giá — ${rev.product_name}**`,
+      `- **Điểm trung bình**: **${rev.average_rating}/5 sao** từ **${rev.total_reviews} đánh giá** (${rev.positive_rate}% đánh giá tích cực 4–5★${rev.with_images_count > 0 ? `, ${rev.with_images_count} đánh giá kèm ảnh thực tế` : ''}).`,
+      `- **Phân bố sao**: 5★ (${dist[5] ?? 0}) · 4★ (${dist[4] ?? 0}) · 3★ (${dist[3] ?? 0}) · 2★ (${dist[2] ?? 0}) · 1★ (${dist[1] ?? 0}).`,
+    ];
+    if (Array.isArray(rev.aspect_insights) && rev.aspect_insights.length > 0) {
+      const aspects = rev.aspect_insights
+        .slice(0, 4)
+        .map((a: any) => {
+          const sentimentLabel =
+            a.sentiment === 'positive'
+              ? 'được khen nhiều'
+              : a.sentiment === 'negative'
+                ? 'có góp ý'
+                : 'nhận xét đa chiều';
+          return `${a.label} (${a.mentions} lượt — ${sentimentLabel})`;
+        })
+        .join('; ');
+      lines.push(`- **Chủ đề nổi bật**: ${aspects}.`);
+    }
+    if (Array.isArray(rev.pros) && rev.pros.length > 0) {
+      lines.push(
+        `- **Điểm khách hàng hài lòng**: ${rev.pros
+          .slice(0, 3)
+          .map((p: string) => `"${p.slice(0, 120)}"`)
+          .join(' | ')}`
+      );
+    }
+    if (Array.isArray(rev.cons) && rev.cons.length > 0) {
+      lines.push(
+        `- **Lưu ý / góp ý**: ${rev.cons
+          .slice(0, 2)
+          .map((c: string) => `"${c.slice(0, 120)}"`)
+          .join(' | ')}`
+      );
+    }
+    return {
+      reply: lines.join('\n'),
+      origin: 'fallback',
+      fallbackReason: reason,
+      fallbackDetail: detail,
+    };
+  }
+
+  if (intent === 'PRODUCT_SUMMARY') {
+    const s = ctx.productSummaryData;
+    if (!s || s.success === false) {
+      return {
+        reply:
+          s?.message ||
+          'Quý khách muốn em tóm tắt sản phẩm nào ạ? Vui lòng gửi tên sản phẩm (hoặc mở trang sản phẩm đó) để em tổng hợp nhanh các điểm nổi bật nhé.',
+        origin: 'fallback',
+        fallbackReason: reason,
+        fallbackDetail: detail,
+      };
+    }
+    const lines = [`**Tóm tắt sản phẩm — ${s.name}**`];
+    lines.push(
+      s.has_sale
+        ? `- **Giá bán**: **${s.new_price}** (giá gốc ${s.old_price}, giảm ${s.discount_percent}%)`
+        : `- **Giá bán**: **${s.new_price}**`
+    );
+    if (s.category_name) lines.push(`- **Danh mục**: ${s.category_name}`);
+    if (s.material || s.composition) {
+      lines.push(`- **Chất liệu**: ${[s.material, s.composition].filter(Boolean).join(' — ')}`);
+    }
+    if (s.fit_description) lines.push(`- **Phom dáng**: ${s.fit_description}`);
+    if (Array.isArray(s.available_colors) && s.available_colors.length > 0) {
+      lines.push(`- **Màu sắc**: ${s.available_colors.join(', ')}`);
+    }
+    if (Array.isArray(s.available_sizes) && s.available_sizes.length > 0) {
+      lines.push(`- **Size còn hàng**: ${s.available_sizes.join(', ')}`);
+    }
+    lines.push(`- **Tình trạng kho**: ${s.in_stock ? `Còn hàng (${s.total_stock} sản phẩm)` : 'Tạm hết hàng'}`);
+    if (s.review_count > 0) {
+      lines.push(`- **Đánh giá**: **${s.average_rating}/5 sao** (${s.review_count} đánh giá)`);
+    }
+    if (Array.isArray(s.craft_details) && s.craft_details.length > 0) {
+      lines.push(`- **Điểm nhấn chế tác**: ${s.craft_details.slice(0, 3).join('; ')}`);
+    } else if (s.short_description || s.description) {
+      lines.push(`- **Tổng quan**: ${String(s.short_description || s.description).slice(0, 240)}`);
+    }
+    if (s.care_instructions) lines.push(`- **Bảo quản**: ${s.care_instructions}`);
+    return {
+      reply: lines.join('\n'),
+      origin: 'fallback',
+      fallbackReason: reason,
+      fallbackDetail: detail,
+    };
+  }
+
   if (intent === 'PRODUCT_DETAILS' && ctx.productDetailsList?.[0]) {
     const d = ctx.productDetailsList[0];
     return {
@@ -374,7 +561,7 @@ export async function generateDynamicResponse(
 
   const systemPrompt = [
     'Bạn là Stylist & Chuyên viên Tư vấn Mua sắm cao cấp của Atelier Vérité (Haute Couture & Ready-to-Wear).',
-    'Giao tiếp bằng tiếng Việt tự nhiên, tinh tế, đi thẳng vào trọng tâm (KHÔNG mở đầu bằng câu chào cố định như "Chào quý khách" / "Chào mừng Quý khách" trừ khi khách vừa chào hỏi; KHÔNG kết thúc bằng câu mẫu "Quý khách muốn chọn mẫu nào?").',
+    'Luôn phản hồi mặc định bằng tiếng Việt tự nhiên, tinh tế, chuẩn thương mại điện tử Atelier Vérité (giữ nguyên tên thương hiệu, tên sản phẩm gốc và mã SKU). Đi thẳng vào trọng tâm (KHÔNG mở đầu bằng câu chào cố định như "Chào quý khách" trừ khi khách vừa chào hỏi).',
     'Sử dụng Markdown chuẩn khi cần (*in nghiêng*, **in đậm**, danh sách gạch đầu dòng khi tư vấn/so sánh, bảng so sánh).',
     '',
     'NGUYÊN TẮC TRUNG THỰC DỮ LIỆU (TUYỆT ĐỐI):',
@@ -424,13 +611,14 @@ export async function generateDynamicResponse(
     cartData: ctx.cartData || null,
     orderData: ctx.orderData || null,
     productDetails: ctx.productDetailsList || null,
+    productSummary: ctx.productSummaryData || null,
+    reviewSummary: ctx.reviewSummaryData || null,
+    sizeConsultation: ctx.sizeConsultationData || null,
+    currentPageProduct: ctx.currentPageProduct || null,
     policySources: ctx.policySources || null,
   };
 
-  const recentHistory = ctx.history.slice(-6).map((m) => ({
-    role: m.role === 'assistant' ? 'assistant' : 'user',
-    content: m.content,
-  }));
+  const recentHistory = clipHistoryWindow(ctx.history);
 
   try {
     const res = await fetch(`${llmConfig.baseUrl}/chat/completions`, {

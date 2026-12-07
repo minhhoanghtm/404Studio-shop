@@ -9,6 +9,7 @@ import semanticSearchService, {
 import { triggerProductVectorSync } from "../../ai/queues/vectorSync.queue.js";
 import inventoryReservationService from "../../inventory/inventoryReservation.service.js";
 import Category from "../../categories/category.model.js";
+import { ProductVariant } from "../product.model.js";
 import {
   PRODUCTS_MAX_PAGE_SIZE,
   PRODUCTS_PAGE_SIZE,
@@ -158,7 +159,13 @@ export const searchProducts = async (filterQuery) => {
       ? await Category.find({
           $or: [
             { slug: { $in: slugs } },
-            { name: { $in: slugs.map((value) => new RegExp(`^${value}$`, "i")) } },
+            {
+              name: {
+                $in: slugs.map(
+                  (value) => new RegExp(`^${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i")
+                ),
+              },
+            },
           ],
         }).select("_id").lean()
       : [];
@@ -166,14 +173,56 @@ export const searchProducts = async (filterQuery) => {
     query.category_id = { $in: categoryIds };
   }
 
+  const rawSubCategory = String(filterQuery.subCategory || filterQuery.sub_category || "").trim();
+  if (rawSubCategory) {
+    const escapedSub = rawSubCategory.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const subRegex = new RegExp(escapedSub, "i");
+    query.$and = [
+      ...(query.$and || []),
+      {
+        $or: [
+          { style: subRegex },
+          { style_tags: subRegex },
+          { tags: subRegex },
+          { name: subRegex },
+        ],
+      },
+    ];
+  }
+
   if (onlyInStock === true || onlyInStock === "true") {
     query.stock = { $gt: 0 };
   }
 
   if (effectiveMinPrice !== undefined || effectiveMaxPrice !== undefined) {
-    query.new_price = {};
-    if (effectiveMinPrice !== undefined) query.new_price.$gte = Number(effectiveMinPrice);
-    if (effectiveMaxPrice !== undefined) query.new_price.$lte = Number(effectiveMaxPrice);
+    const priceCond = {};
+    if (effectiveMinPrice !== undefined) priceCond.$gte = Number(effectiveMinPrice);
+    if (effectiveMaxPrice !== undefined) priceCond.$lte = Number(effectiveMaxPrice);
+    const priceOr = [
+      { priceMin: priceCond },
+      { priceMin: null, new_price: priceCond },
+    ];
+    query.$and = [...(query.$and || []), { $or: priceOr }];
+  }
+
+  if (filterQuery.color || filterQuery.size) {
+    const vFilter = { is_active: { $ne: false } };
+    if (filterQuery.color) {
+      const cEsc = String(filterQuery.color).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      vFilter.$or = [
+        { colorName: { $regex: cEsc, $options: "i" } },
+        { color: { $regex: cEsc, $options: "i" } },
+      ];
+    }
+    if (filterQuery.size) {
+      const sz = String(filterQuery.size).trim().toUpperCase();
+      vFilter.$and = [
+        ...(vFilter.$and || []),
+        { $or: [{ "sizes.size": sz }, { size: sz }] },
+      ];
+    }
+    const matchedIds = await ProductVariant.distinct("product_id", vFilter);
+    query._id = { $in: matchedIds };
   }
 
   if (rating) {
@@ -187,8 +236,8 @@ export const searchProducts = async (filterQuery) => {
     default: { createdAt: -1, _id: -1 },
     newest: { createdAt: -1, _id: -1 },
     popular: { sold: -1, rating: -1, _id: -1 },
-    price_asc: { new_price: 1, _id: 1 },
-    price_desc: { new_price: -1, _id: -1 },
+    price_asc: { priceMin: 1, new_price: 1, _id: 1 },
+    price_desc: { priceMin: -1, new_price: -1, _id: -1 },
     name_asc: { name: 1, _id: 1 },
   };
   const sortOption = sortOptions[sort] || sortOptions.default;
@@ -392,7 +441,17 @@ export const createVariant = async (variantData) => {
 };
 
 export const updateVariant = async (id, updateData) => {
-  const updated = await productRepository.findVariantByIdAndUpdate(id, updateData);
+  let updated;
+  if (Array.isArray(updateData?.sizes)) {
+    const existing = await ProductVariant.findById(id);
+    if (!existing) {
+      throw new AppError("Không tìm thấy biến thể sản phẩm", 404);
+    }
+    Object.assign(existing, updateData);
+    updated = await existing.save();
+  } else {
+    updated = await productRepository.findVariantByIdAndUpdate(id, updateData);
+  }
   if (!updated) {
     throw new AppError("Không tìm thấy biến thể sản phẩm", 404);
   }

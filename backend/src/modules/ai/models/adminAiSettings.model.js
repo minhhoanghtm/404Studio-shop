@@ -28,7 +28,7 @@ const adminAiSettingsSchema = new mongoose.Schema(
     },
     requestTimeoutMs: {
       type: Number,
-      default: 60000,
+      default: 120000,
       min: 5000,
       max: 180000,
     },

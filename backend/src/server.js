@@ -4,7 +4,13 @@ import { connectDB } from "./configs/db.js";
 import { validateEnvironment } from "./configs/validateEnv.js";
 import { getBackendListenConfig } from "./configs/network.config.js";
 import { closeRedisConnection } from "./configs/redis.js";
+import {
+  getActiveMongoUri,
+  isRemoteAtlasUri,
+  isStockReceiptsFeatureEnabled,
+} from "./modules/inventory/inventory.constants.js";
 import inventoryReservationService from "./modules/inventory/inventoryReservation.service.js";
+import { flushPendingStockMovements } from "./modules/inventory/stockMovement.service.js";
 import { initSocketServer, closeSocketServer } from "./sockets/index.js";
 import { initEmailWorker } from "./queues/workers/email.worker.js";
 import { initTrackingWorker } from "./queues/workers/tracking.worker.js";
@@ -26,9 +32,11 @@ process.on("uncaughtException", (err) => {
 });
 
 let httpServerInstance = null;
+const activeWorkers = [];
 
 const gracefulShutdown = async (signal) => {
   console.log(`\n🛑 [Server] Received ${signal}. Starting graceful shutdown...`);
+  await Promise.allSettled(activeWorkers.map((w) => w?.close?.()));
   if (httpServerInstance) {
     await closeSocketServer().catch(() => {});
     httpServerInstance.close(async () => {
@@ -68,6 +76,15 @@ const startServer = async () => {
     // 1. Kết nối cơ sở dữ liệu MongoDB
     await connectDB();
 
+    if (isStockReceiptsFeatureEnabled() && isRemoteAtlasUri(getActiveMongoUri())) {
+      console.warn(
+        "\n⚠️⚠️⚠️ [CẢNH BÁO NGHIÊM TRỌNG] FEATURE_STOCK_RECEIPTS=true ĐANG BẬT TRÊN MONGODB TỪ XA (mongodb.net)! Mọi thao tác ghi kho sẽ bị chặn trừ khi đặt ALLOW_REMOTE_INVENTORY_WRITES=true. ⚠️⚠️⚠️\n"
+      );
+    }
+    if (isStockReceiptsFeatureEnabled()) {
+      flushPendingStockMovements().catch(() => {});
+    }
+
     // 1.1 Phục hồi và đồng bộ trạng thái giữ hàng (Redis Inventory Reservation Recovery)
     await inventoryReservationService.reconcileReservationsFromDB().catch((err) => {
       console.warn("⚠️ Không thể đồng bộ trạng thái giữ hàng tồn kho:", err.message);
@@ -85,9 +102,11 @@ const startServer = async () => {
     await initSocketServer(server);
 
     // 4. Khởi chạy hàng đợi (BullMQ Workers)
-    initEmailWorker();
-    initTrackingWorker();
-    initVectorSyncWorker();
+    activeWorkers.push(
+      initEmailWorker(),
+      initTrackingWorker(),
+      initVectorSyncWorker()
+    );
 
     // 5. Khởi động các tác vụ lập lịch (Cron Job)
     initVoucherCron();

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Lock, Eye, EyeOff, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { Lock, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { authApi } from '@/shared/api';
 import { useToastStore } from '@/shared/stores/useToastStore';
+import { AtelierButton, AtelierPasswordInput } from '@/shared/components/AtelierPrimitives';
 
 export interface ChangePasswordFormProps {
   onSuccess: (message: string) => void;
@@ -107,126 +108,79 @@ export const ChangePasswordForm: React.FC<ChangePasswordFormProps> = ({
       className="space-y-5 text-left font-sans"
     >
       <div className="space-y-1">
-        <h3 className="font-serif text-base uppercase tracking-wider text-[var(--text-primary)] font-medium flex items-center gap-2">
+        <h3 className="font-sans text-sm uppercase tracking-wider text-[var(--text-heading)] font-semibold flex items-center gap-2">
           <Lock className="w-4 h-4 text-[var(--accent)]" />
           <span>Thiết Lập Mật Khẩu Mới</span>
         </h3>
-        <p className="text-xs text-[var(--text-muted)] font-light">
+        <p className="text-xs text-[var(--text-muted)]">
           Mật khẩu mới được mã hóa bảo vệ bằng thuật toán bcrypt một chiều và không bao giờ được tiết lộ cho AI.
         </p>
       </div>
 
       {errorMessage && (
-        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-xs flex items-start gap-2.5">
-          <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+        <div role="alert" className="p-3.5 rounded-xl bg-[var(--status-error)]/10 border border-[var(--status-error)]/30 text-[var(--status-error)] text-xs flex items-start gap-2.5">
+          <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{errorMessage}</span>
         </div>
       )}
 
       {/* Current password (only when OTP is not already serving as the verification proof) */}
       {!verifiedOtp && (
-        <div className="space-y-1.5">
-          <label className="block text-xs uppercase tracking-wider font-serif font-medium text-[var(--text-secondary)]">
-            Mật khẩu hiện tại <span className="text-[var(--accent)]">*</span>
-          </label>
-          <div className="relative">
-            <input
-              type={showCurrent ? 'text' : 'password'}
-              required
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="Nhập mật khẩu hiện tại"
-              className="w-full bg-[var(--input-bg)] border border-[var(--border)] rounded-xl px-4 py-3 pr-11 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)]/50 focus:outline-none focus:border-[var(--accent)]"
-            />
-            <button
-              type="button"
-              onClick={() => setShowCurrent(!showCurrent)}
-              className="absolute right-3.5 top-3.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-              aria-label={showCurrent ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-            >
-              {showCurrent ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
+        <AtelierPasswordInput
+          label="Mật khẩu hiện tại"
+          required
+          value={currentPassword}
+          onChange={(e) => setCurrentPassword(e.target.value)}
+          placeholder="Nhập mật khẩu hiện tại"
+        />
       )}
 
       {/* New password */}
-      <div className="space-y-1.5">
-        <label className="block text-xs uppercase tracking-wider font-serif font-medium text-[var(--text-secondary)]">
-          Mật khẩu mới <span className="text-[var(--accent)]">*</span>
-        </label>
-        <div className="relative">
-          <input
-            type={showNew ? 'text' : 'password'}
-            required
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="Tối thiểu 8 ký tự, có chữ hoa, thường, số và ký tự đặc biệt"
-            className="w-full bg-[var(--input-bg)] border border-[var(--border)] rounded-xl px-4 py-3 pr-11 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)]/50 focus:outline-none focus:border-[var(--accent)]"
-          />
-          <button
-            type="button"
-            onClick={() => setShowNew(!showNew)}
-            className="absolute right-3.5 top-3.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-            aria-label={showNew ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-          >
-            {showNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-          </button>
-        </div>
-      </div>
+      <AtelierPasswordInput
+        label="Mật khẩu mới"
+        required
+        value={newPassword}
+        onChange={(e) => setNewPassword(e.target.value)}
+        placeholder="Tối thiểu 8 ký tự, có chữ hoa, thường, số và ký tự đặc biệt"
+      />
 
       {/* Confirm password */}
-      <div className="space-y-1.5">
-        <label className="block text-xs uppercase tracking-wider font-serif font-medium text-[var(--text-secondary)]">
-          Xác nhận mật khẩu mới <span className="text-[var(--accent)]">*</span>
-        </label>
-        <div className="relative">
-          <input
-            type={showConfirm ? 'text' : 'password'}
-            required
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="Nhập lại mật khẩu mới"
-            className="w-full bg-[var(--input-bg)] border border-[var(--border)] rounded-xl px-4 py-3 pr-11 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)]/50 focus:outline-none focus:border-[var(--accent)]"
-          />
-          <button
-            type="button"
-            onClick={() => setShowConfirm(!showConfirm)}
-            className="absolute right-3.5 top-3.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-            aria-label={showConfirm ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-          >
-            {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-          </button>
-        </div>
-      </div>
+      <AtelierPasswordInput
+        label="Xác nhận mật khẩu mới"
+        required
+        value={confirmPassword}
+        onChange={(e) => setConfirmPassword(e.target.value)}
+        placeholder="Nhập lại mật khẩu mới"
+        error={confirmPassword.length > 0 && !isMatch ? 'Mật khẩu xác nhận chưa trùng khớp.' : undefined}
+      />
 
       {/* Password criteria checklist */}
-      <div className="p-3.5 rounded-xl bg-[var(--bg-page)] border border-[var(--border)] space-y-2 text-[11px] font-light">
-        <div className="font-medium text-[var(--text-secondary)] uppercase font-serif text-[10px] tracking-wider">
+      <div className="p-3.5 rounded-xl bg-[var(--bg-alt)] border border-[var(--border)] space-y-2 text-[11px]">
+        <div className="font-semibold text-[var(--text-secondary)] uppercase font-sans text-[10px] tracking-wider">
           Tiêu chuẩn an toàn mật khẩu:
         </div>
         <div className="grid grid-cols-2 gap-2 text-[var(--text-muted)]">
-          <div className={`flex items-center gap-1.5 ${hasMinLength ? 'text-emerald-500 dark:text-emerald-400 font-medium' : ''}`}>
+          <div className={`flex items-center gap-1.5 ${hasMinLength ? 'text-[var(--status-success)] font-medium' : ''}`}>
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>Tối thiểu 8 ký tự</span>
           </div>
-          <div className={`flex items-center gap-1.5 ${hasUpper ? 'text-emerald-500 dark:text-emerald-400 font-medium' : ''}`}>
+          <div className={`flex items-center gap-1.5 ${hasUpper ? 'text-[var(--status-success)] font-medium' : ''}`}>
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>Chứa chữ hoa (A-Z)</span>
           </div>
-          <div className={`flex items-center gap-1.5 ${hasLower ? 'text-emerald-500 dark:text-emerald-400 font-medium' : ''}`}>
+          <div className={`flex items-center gap-1.5 ${hasLower ? 'text-[var(--status-success)] font-medium' : ''}`}>
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>Chứa chữ thường (a-z)</span>
           </div>
-          <div className={`flex items-center gap-1.5 ${hasNumber ? 'text-emerald-500 dark:text-emerald-400 font-medium' : ''}`}>
+          <div className={`flex items-center gap-1.5 ${hasNumber ? 'text-[var(--status-success)] font-medium' : ''}`}>
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>Chứa chữ số (0-9)</span>
           </div>
-          <div className={`flex items-center gap-1.5 ${hasSpecial ? 'text-emerald-500 dark:text-emerald-400 font-medium' : ''}`}>
+          <div className={`flex items-center gap-1.5 ${hasSpecial ? 'text-[var(--status-success)] font-medium' : ''}`}>
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>Ký tự đặc biệt (!@#$)</span>
           </div>
-          <div className={`flex items-center gap-1.5 ${isMatch ? 'text-emerald-500 dark:text-emerald-400 font-medium' : ''}`}>
+          <div className={`flex items-center gap-1.5 ${isMatch ? 'text-[var(--status-success)] font-medium' : ''}`}>
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>Mật khẩu trùng khớp</span>
           </div>
@@ -234,22 +188,25 @@ export const ChangePasswordForm: React.FC<ChangePasswordFormProps> = ({
       </div>
 
       {/* Action buttons */}
-      <div className="flex items-center justify-end gap-3 pt-2">
-        <button
-          type="button"
+      <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--modal-border)]">
+        <AtelierButton
+          variant="outline"
+          size="md"
           onClick={onCancel}
           disabled={isSubmitting}
-          className="px-5 py-3 rounded-xl border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-semibold uppercase tracking-wider transition-all disabled:opacity-50"
         >
           Hủy
-        </button>
-        <button
+        </AtelierButton>
+        <AtelierButton
           type="submit"
-          disabled={isSubmitting || !isStrong || !isMatch}
-          className="px-6 py-3 rounded-xl bg-[var(--accent)] hover:opacity-90 text-[var(--accent-contrast)] text-xs font-semibold uppercase tracking-wider transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+          variant="primary"
+          size="md"
+          loading={isSubmitting}
+          loadingText="Đang cập nhật..."
+          disabled={!isStrong || !isMatch}
         >
-          {isSubmitting ? 'Đang cập nhật...' : 'Xác Nhận Đổi Mật Khẩu'}
-        </button>
+          Xác Nhận Đổi Mật Khẩu
+        </AtelierButton>
       </div>
     </form>
   );

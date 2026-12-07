@@ -1,5 +1,6 @@
 import React from 'react';
 import { Clock, RotateCcw } from 'lucide-react';
+import { AtelierButton } from '@/shared/components/AtelierPrimitives';
 
 export interface VerificationExpiredStateProps {
   onRestart: () => void;
@@ -16,31 +17,32 @@ export const VerificationExpiredState: React.FC<VerificationExpiredStateProps> =
     <div
       role="region"
       aria-label="Thông báo phiên xác minh hết hạn"
-      className="p-6 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-center space-y-4"
+      className="p-6 rounded-2xl bg-[var(--status-warning)]/10 border border-[var(--status-warning)]/30 text-center space-y-4 font-sans"
     >
-      <div className="w-12 h-12 mx-auto rounded-full bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
-        <Clock className="w-6 h-6 animate-pulse" />
+      <div className="w-12 h-12 mx-auto rounded-full bg-[var(--status-warning)]/15 border border-[var(--status-warning)]/35 flex items-center justify-center text-[var(--status-warning)]">
+        <Clock className="w-6 h-6" />
       </div>
 
       <div className="space-y-1.5 max-w-md mx-auto">
-        <h4 className="font-serif uppercase tracking-wider font-semibold text-sm text-amber-200">
+        <h4 className="font-sans uppercase tracking-wider font-semibold text-sm text-[var(--text-heading)]">
           Phiên Xác Minh Đã Hết Hiệu Lực
         </h4>
-        <p className="text-xs text-amber-100/80 leading-relaxed font-light">
+        <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
           {message}
         </p>
       </div>
 
-      <div className="pt-2">
-        <button
-          type="button"
+      <div className="pt-2 flex justify-center">
+        <AtelierButton
+          variant="primary"
+          size="md"
           onClick={onRestart}
-          disabled={isRestarting}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#d4af37] hover:bg-[#e5c158] text-black font-semibold text-xs tracking-wider uppercase transition-all shadow-md shadow-[#d4af37]/20 disabled:opacity-50"
+          loading={isRestarting}
+          loadingText="Đang tạo lại..."
+          leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
         >
-          <RotateCcw className={`w-3.5 h-3.5 ${isRestarting ? 'animate-spin' : ''}`} />
-          <span>Yêu Cầu Mã Xác Minh Mới</span>
-        </button>
+          Yêu Cầu Mã Xác Minh Mới
+        </AtelierButton>
       </div>
     </div>
   );

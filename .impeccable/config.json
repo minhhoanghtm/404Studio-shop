@@ -14,6 +14,12 @@
         "value": "plus jakarta sans",
         "createdAt": "2026-11-30T10:54:00.752Z",
         "reason": "user confirmed in DESIGN.md and Phase 6 typography spec"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "inter",
+        "createdAt": "2026-12-03T19:20:28.925Z",
+        "reason": "Pre-existing Creative Studio editable poster layer font preset; UI chrome uses DESIGN.md typography"
       }
     ]
   }

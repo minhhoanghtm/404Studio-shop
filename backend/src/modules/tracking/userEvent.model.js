@@ -114,7 +114,9 @@ userEventSchema.index({ trace_id: 1 });
 userEventSchema.index({ product_id: 1, event_type: 1 });
 userEventSchema.index({ event_type: 1, createdAt: -1 });
 userEventSchema.index({ "meta.experiment_id": 1, event_type: 1, createdAt: -1 });
+userEventSchema.index({ "meta.experiment_id": 1, createdAt: -1, event_type: 1 });
 userEventSchema.index({ "meta.experiment_id": 1, "meta.variant": 1, event_type: 1 });
+userEventSchema.index({ event_type: 1, product_id: 1, createdAt: -1 });
 
 // Idempotency Index: Đảm bảo một đơn hàng và sản phẩm không bao giờ bị ghi nhận duplicate purchase_completed
 userEventSchema.index(

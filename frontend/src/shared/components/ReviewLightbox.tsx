@@ -1,5 +1,6 @@
-import React, { useEffect, useCallback } from 'react';
+import React, { useEffect, useCallback, useRef } from 'react';
 import { X, ChevronLeft, ChevronRight, Star } from 'lucide-react';
+import { ModalPortal, useFocusTrap, useModal } from '../context/ModalContext';
 
 interface ReviewLightboxProps {
   isOpen: boolean;
@@ -19,6 +20,14 @@ export const ReviewLightbox: React.FC<ReviewLightboxProps> = ({
   rating,
 }) => {
   const [currentIndex, setCurrentIndex] = React.useState(initialIndex);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  const { overlayZIndex, isTop } = useModal({
+    id: 'review-lightbox-modal',
+    isOpen: isOpen && images.length > 0,
+    onClose,
+  });
+  useFocusTrap(dialogRef, isOpen && images.length > 0 && isTop);
 
   useEffect(() => {
     setCurrentIndex(initialIndex);
@@ -36,27 +45,30 @@ export const ReviewLightbox: React.FC<ReviewLightboxProps> = ({
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
       if (e.key === 'ArrowLeft') handlePrev();
       if (e.key === 'ArrowRight') handleNext();
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose, handlePrev, handleNext]);
+  }, [isOpen, handlePrev, handleNext]);
 
   if (!isOpen || images.length === 0) return null;
 
   const currentSrc = images[currentIndex];
 
   return (
-    <div
-      className="fixed inset-0 z-[10000] bg-black/92 backdrop-blur-md flex flex-col items-center justify-between p-4 sm:p-6 transition-all duration-300 animate-fade-in select-none"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Xem ảnh phóng to"
-    >
+    <ModalPortal>
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        style={{ zIndex: overlayZIndex }}
+        className="fixed inset-0 bg-black/92 backdrop-blur-sm flex flex-col items-center justify-between p-4 sm:p-6 transition-opacity duration-200 select-none focus:outline-none"
+        onClick={onClose}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Xem ảnh phóng to"
+      >
       {/* Top Header Bar */}
       <div
         className="w-full flex items-center justify-between text-neutral-300 z-10"
@@ -141,5 +153,6 @@ export const ReviewLightbox: React.FC<ReviewLightboxProps> = ({
         </p>
       </div>
     </div>
+    </ModalPortal>
   );
 };

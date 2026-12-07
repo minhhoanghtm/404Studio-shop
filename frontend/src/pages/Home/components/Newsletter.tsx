@@ -85,7 +85,7 @@ export const Newsletter: React.FC = () => {
                     setEmail(e.target.value);
                     if (status === 'error') setStatus('idle');
                   }}
-                  placeholder="your.name@atelier.com"
+                  placeholder="ten.cua.ban@atelier.vn"
                   aria-label="Địa chỉ email nhận thư mời"
                   className="we-newsletter-input"
                 />

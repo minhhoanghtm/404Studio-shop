@@ -18,7 +18,7 @@ export class GeminiProvider extends BaseAIProvider {
       ],
     });
     this.customApiKey = apiKey;
-    this.defaultDirectModel = process.env.GEMINI_DIRECT_MODEL || "gemini-2.0-flash";
+    this.defaultDirectModel = process.env.GEMINI_DIRECT_MODEL || "gemini-3.5-flash-lite";
     this.defaultGatewayModel = process.env.OPENROUTER_GEMINI_MODEL || "google/gemini-3.8-flash";
     this.defaultImageModel = "imagen-3.0-generate-002";
   }
@@ -72,7 +72,7 @@ export class GeminiProvider extends BaseAIProvider {
         return { success: Boolean(gatewayResult.message), status: PROVIDER_STATUS.CONNECTED, latencyMs: Date.now() - start, message: "Gemini qua OpenRouter đã phản hồi" };
       }
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-001:generateContent?key=${key}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${this.defaultDirectModel}:generateContent?key=${key}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -100,13 +100,20 @@ export class GeminiProvider extends BaseAIProvider {
     const targetModel = model || process.env.GEMINI_CHAT_MODEL || (directKey ? this.defaultDirectModel : this.defaultGatewayModel);
 
     if (directKey) {
-      // Direct Google Generative Language API
-      const contents = messages.map((m) => ({
-        role: m.role === "assistant" ? "model" : "user",
-        parts: [{ text: m.content }],
+      // Extract system instructions cleanly per Google Gemini REST schema
+      const systemMessages = messages
+        .filter((m) => m?.role === "system" && String(m?.content || "").trim())
+        .map((m) => String(m.content).trim());
+      const nonSystemMessages = messages.filter((m) => m?.role !== "system");
+      const contents = (nonSystemMessages.length ? nonSystemMessages : messages).map((m) => ({
+        role: m?.role === "assistant" ? "model" : "user",
+        parts: [{ text: String(m?.content || "") }],
       }));
 
       const body = { contents, generationConfig: { temperature, maxOutputTokens: maxTokens } };
+      if (systemMessages.length > 0) {
+        body.systemInstruction = { parts: [{ text: systemMessages.join("\n\n") }] };
+      }
       if (tools && tools.length > 0) {
         body.tools = [
           {
@@ -130,15 +137,30 @@ export class GeminiProvider extends BaseAIProvider {
       );
 
       if (!res.ok) {
-        const errText = await res.text();
-        throw new Error(`Gemini Direct API Error (${res.status}): ${errText}`);
+        const errText = await res.text().catch(() => "");
+        const classified = classifyProviderFailure(new Error(`Gemini Direct API HTTP ${res.status}: ${errText}`));
+        const wrapped = new Error(`GEMINI_${classified.status}: ${classified.message}`);
+        wrapped.code = classified.status;
+        wrapped.provider = "gemini";
+        throw wrapped;
       }
 
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
+      if (!data || typeof data !== "object") {
+        const invalidErr = new Error("GEMINI_INVALID_RESPONSE: Phản hồi không đúng định dạng JSON.");
+        invalidErr.code = "INVALID_RESPONSE";
+        invalidErr.provider = "gemini";
+        throw invalidErr;
+      }
       const candidate = data.candidates?.[0];
-      const part = candidate?.content?.parts?.[0];
-      const functionCalls = candidate?.content?.parts
-        ?.filter((p) => p.functionCall)
+      const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
+      const textMessage = parts
+        .filter((p) => typeof p?.text === "string" && !p.thought)
+        .map((p) => p.text)
+        .join("")
+        .trim() || parts.find((p) => typeof p?.text === "string")?.text || "";
+      const functionCalls = parts
+        .filter((p) => p.functionCall)
         .map((p) => ({
           id: `call_${Date.now()}`,
           function: {
@@ -150,7 +172,7 @@ export class GeminiProvider extends BaseAIProvider {
       return {
         provider: "gemini",
         model: targetModel,
-        message: part?.text || "",
+        message: textMessage,
         toolCalls: functionCalls || [],
         usage: {
           inputTokens: data.usageMetadata?.promptTokenCount || 0,
@@ -188,12 +210,22 @@ export class GeminiProvider extends BaseAIProvider {
     });
 
     if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(`Gemini via Gateway Error (${res.status}): ${errText}`);
+      const errText = await res.text().catch(() => "");
+      const classified = classifyProviderFailure(new Error(`Gemini Gateway HTTP ${res.status}: ${errText}`));
+      const wrapped = new Error(`GEMINI_${classified.status}: ${classified.message}`);
+      wrapped.code = classified.status;
+      wrapped.provider = "gemini";
+      throw wrapped;
     }
 
-    const data = await res.json();
-    const choice = data.choices?.[0];
+    const data = await res.json().catch(() => null);
+    if (!data || typeof data !== "object" || !Array.isArray(data.choices)) {
+      const invalidErr = new Error("GEMINI_INVALID_RESPONSE: Gateway trả về dữ liệu không hợp lệ.");
+      invalidErr.code = "INVALID_RESPONSE";
+      invalidErr.provider = "gemini";
+      throw invalidErr;
+    }
+    const choice = data.choices[0];
     return {
       provider: "gemini",
       model: orModel,
@@ -206,8 +238,10 @@ export class GeminiProvider extends BaseAIProvider {
     };
   }
 
-  async analyzeVision({ imageUrls = [], prompt, model = "gemini-2.0-flash-001" }) {
-    const resolvedImages = await resolveVisionImages(imageUrls);
+  async analyzeVision({ imageUrls = [], imageUrl = null, prompt, model = "gemini-2.0-flash-001" }) {
+    const resolvedImages = await resolveVisionImages(
+      Array.isArray(imageUrls) && imageUrls.length ? imageUrls : imageUrl ? [imageUrl] : []
+    );
     const directKey = this.getApiKey();
     if (directKey) {
       const parts = [{ text: prompt || "Phân tích hình ảnh này cho mục đích thiết kế thời trang và quảng cáo." }];
@@ -298,7 +332,7 @@ export class GeminiProvider extends BaseAIProvider {
           instances: [{ prompt }],
           parameters: { sampleCount: Math.min(n, 4), aspectRatio },
         }),
-        signal: AbortSignal.timeout(90000),
+        signal: AbortSignal.timeout(120000),
       }
     );
     if (!res.ok) {

@@ -32,7 +32,7 @@ interface CuratedLook {
 const CURATED_LOOKS: CuratedLook[] = [
   {
     id: 'look-fw26-01',
-    lookCode: 'LOOK 01 · RUNWAY FW26',
+    lookCode: 'BỘ PHỐI 01 · SÀN DIỄN FW26',
     title: 'Cấu Trúc Kiến Trúc & Chi Tiết Lụa',
     subtitle: 'Sự giao thoa giữa phom dáng ve áo cứng cáp và độ rủ mềm mại của lụa charmeuse',
     modelImage: 'https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&fm=webp&w=1200&h=1600&q=85',
@@ -84,7 +84,7 @@ const CURATED_LOOKS: CuratedLook[] = [
   },
   {
     id: 'look-fw26-02',
-    lookCode: 'LOOK 02 · GALA SOIRÉE',
+    lookCode: 'BỘ PHỐI 02 · DẠ TIỆC GALA',
     title: 'Đầm Lụa Canh Xéo & Phụ Kiện Vàng Khối',
     subtitle: 'Nét thướt tha kinh điển của tơ tằm dệt Lyon kết hợp ánh kim loại điêu khắc',
     modelImage: 'https://images.unsplash.com/photo-1566174053879-31528523f8ae?auto=format&fit=crop&fm=webp&w=1200&h=1600&q=85',
@@ -193,7 +193,7 @@ export const ShopTheLookSection: React.FC = () => {
               <span className="font-bold">10</span>
               <span className="w-6 h-px bg-[#F5E4A8]/60" aria-hidden="true" />
               <span className="font-medium tracking-[0.22em]">
-                PHỐI ĐỒ HOÀN CHỈNH · SHOP THE LOOK
+                PHỐI ĐỒ HOÀN CHỈNH · BỘ TRANG PHỤC MẪU
               </span>
             </div>
             <h2

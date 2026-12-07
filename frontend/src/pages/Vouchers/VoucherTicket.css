@@ -17,8 +17,8 @@
 }
 
 .av-wallet-stub-dark {
-  background: #211c16;
-  color: #fff5de;
+  background: #34483B;
+  color: #FDFCF9;
 }
 
 .av-wallet-ticket[data-copying="true"] .av-wallet-stub {
@@ -29,30 +29,175 @@
   50% { transform: translate(-9px, 3px) rotate(-3deg); }
 }
 
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .av-wallet-ticket {
-    transition: transform 240ms ease;
-  }
-  .av-wallet-ticket:hover {
-    transform: perspective(900px) rotateY(var(--ticket-y, -1deg)) rotateX(var(--ticket-x, 1deg));
-  }
-  .av-wallet-ticket::after {
-    content: "";
-    pointer-events: none;
-    position: absolute;
-    inset: 0;
-    border: 1px solid #d9b86c;
-    border-radius: inherit;
-    opacity: 0;
-    clip-path: inset(0 100% 0 0);
-  }
-  .av-wallet-ticket:hover::after { animation: av-wallet-foil 900ms ease; }
+/* ==========================================================================
+   WALLET BANK-CARD STACK (1.586:1 ISO/IEC 7810 ID-1)
+   ========================================================================== */
+
+.av-wallet-card {
+  --mx: 50%;
+  --my: 50%;
+  --card-tilt-x: 0deg;
+  --card-tilt-y: 0deg;
+  --card-base-rot: 0deg;
+  --card-lift: 0px;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.586 / 1;
+  border-radius: 16px;
+  text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+  transform-origin: center bottom;
+  transform: translate3d(0, var(--card-lift), 0) rotate(var(--card-base-rot))
+    perspective(900px) rotateX(var(--card-tilt-x)) rotateY(var(--card-tilt-y));
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1), opacity 250ms ease, filter 250ms ease;
+  box-shadow: 0 8px 20px -10px rgba(52, 72, 59, 0.22), 0 2px 6px rgba(52, 72, 59, 0.08);
+  mask-image: radial-gradient(circle at 0% 50%, transparent 8px, #000 8.5px),
+    radial-gradient(circle at 100% 50%, transparent 8px, #000 8.5px);
+  mask-composite: intersect;
 }
 
-@keyframes av-wallet-foil {
-  20% { opacity: .65; }
-  75% { clip-path: inset(0 0 0 0); }
-  100% { opacity: 0; clip-path: inset(0 0 0 100%); }
+.av-wallet-card:hover,
+.av-wallet-card:focus-visible {
+  will-change: transform;
+}
+
+.av-wallet-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Card surface themes — Light Sage Luxury >= 4.5:1 contrast */
+.av-wallet-card--percent {
+  background: #DCE8DC;
+  color: #34483B;
+  border: 1px solid #A8BFA9;
+}
+
+.av-wallet-card--fixed {
+  background: #34483B;
+  color: #FDFCF9;
+  border: 1px solid #536B5B;
+}
+
+.av-wallet-card--freeship {
+  background: #536B5B;
+  color: #FDFCF9;
+  border: 1px solid #A8BFA9;
+}
+
+/* Subtle embedded SVG noise + perforated inner hairline */
+.av-wallet-card-noise {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  opacity: 0.055;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+}
+
+.av-wallet-card-perforation {
+  pointer-events: none;
+  position: absolute;
+  inset: 8px;
+  border-radius: 10px;
+  border: 1px dashed currentColor;
+  opacity: 0.16;
+}
+
+/* Subtle botanical sheen driven by CSS vars (--mx, --my) */
+.av-wallet-card-foil {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  opacity: 0.16;
+  transition: opacity 250ms ease;
+  background: radial-gradient(
+    240px circle at var(--mx) var(--my),
+    rgba(255, 255, 255, 0.32) 0%,
+    rgba(168, 191, 169, 0.12) 42%,
+    transparent 72%
+  );
+}
+
+.av-wallet-card--freeship .av-wallet-card-foil {
+  background: radial-gradient(
+    240px circle at var(--mx) var(--my),
+    rgba(235, 245, 240, 0.30) 0%,
+    rgba(220, 232, 220, 0.12) 40%,
+    transparent 72%
+  );
+}
+
+.av-wallet-card:hover .av-wallet-card-foil,
+.av-wallet-card[data-active="true"] .av-wallet-card-foil {
+  opacity: 0.30;
+}
+
+/* Entrance drop-in animation (transform + opacity only) */
+.av-wallet-card-drop {
+  animation: av-card-drop 540ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+
+@keyframes av-card-drop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -34px, 0) rotate(calc(var(--card-base-rot) - 3deg));
+  }
+}
+
+.av-wallet-card-slide-in {
+  animation: av-card-slide-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes av-card-slide-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -48px, 0) scale(0.96);
+  }
+}
+
+/* Detail panel tear-off stub animation on copy */
+.av-detail-tear-box[data-copying="true"] .av-detail-tear-stub {
+  animation: av-detail-tear 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes av-detail-tear {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  45% { transform: translate3d(-14px, 4px, 0) rotate(-4deg); }
+  100% { transform: translate3d(-10px, 2px, 0) rotate(-2.5deg); }
+}
+
+/* Invalid code slot shake */
+.av-wallet-shake {
+  animation: av-slot-shake 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes av-slot-shake {
+  15%, 45%, 75% { transform: translate3d(-6px, 0, 0); }
+  30%, 60% { transform: translate3d(6px, 0, 0); }
+  90% { transform: translate3d(-2px, 0, 0); }
+}
+
+/* Connecting line draw on scroll in "Cách dùng" */
+.av-how-line {
+  stroke-dasharray: 600;
+  stroke-dashoffset: 600;
+  transition: stroke-dashoffset 950ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.av-how-line[data-drawn="true"] {
+  stroke-dashoffset: 0;
+}
+
+/* Detail crossfade */
+.av-detail-fade {
+  animation: av-detail-fade 250ms ease both;
+}
+
+@keyframes av-detail-fade {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 .av-wallet-enter {
@@ -63,7 +208,42 @@
   from { opacity: 0; transform: translateY(8px); }
 }
 
+/* Luxury notched ticket item in left wallet column */
+.av-luxury-ticket {
+  position: relative;
+  border-radius: 16px;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    box-shadow 220ms ease,
+    background-color 220ms ease;
+  mask-image:
+    radial-gradient(circle at 0% 50%, transparent 7px, #000 7.5px),
+    radial-gradient(circle at 100% 50%, transparent 7px, #000 7.5px);
+  mask-composite: intersect;
+}
+
+.av-luxury-ticket:hover {
+  transform: translateY(-1px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .av-wallet-ticket[data-copying="true"] .av-wallet-stub,
-  .av-wallet-enter { animation: none; }
+  .av-wallet-enter,
+  .av-wallet-card-drop,
+  .av-wallet-card-slide-in,
+  .av-detail-tear-box[data-copying="true"] .av-detail-tear-stub,
+  .av-wallet-shake,
+  .av-detail-fade {
+    animation: none !important;
+  }
+  .av-wallet-card,
+  .av-luxury-ticket {
+    transition: none;
+    transform: none !important;
+  }
+  .av-how-line {
+    transition: none;
+    stroke-dashoffset: 0;
+  }
 }

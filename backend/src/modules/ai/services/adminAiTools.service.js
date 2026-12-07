@@ -785,21 +785,68 @@ export async function saveDesignDraft({ adminId, name, preset, width, height, ba
 // 4. INVENTORY MANAGEMENT TOOLS
 // ============================================================================
 
-export async function getInventorySummary() {
-  const [totalProducts, outOfStockCount, lowStockCount, totalStockAgg] = await Promise.all([
-    Product.countDocuments({ is_active: true }),
-    Product.countDocuments({ is_active: true, stock: { $lte: 0 } }),
-    Product.countDocuments({ is_active: true, stock: { $gt: 0, $lte: 5 } }),
-    Product.aggregate([
-      { $match: { is_active: true } },
-      { $group: { _id: null, totalUnits: { $sum: "$stock" } } },
-    ]),
-  ]);
+function computeVariantStock(variant) {
+  if (!variant || variant.is_active === false) return 0;
+  if (Array.isArray(variant.sizes) && variant.sizes.length > 0) {
+    return variant.sizes.reduce(
+      (sum, sizeItem) => sum + (sizeItem.is_active === false ? 0 : Math.max(0, Number(sizeItem.stock || 0))),
+      0
+    );
+  }
+  return Math.max(0, Number(variant.stock || 0));
+}
 
-  const totalStock = totalStockAgg?.[0]?.totalUnits || 0;
+function computeEffectiveProductStock(product, variants = []) {
+  if (Array.isArray(variants) && variants.length > 0) {
+    const variantStock = variants.reduce((sum, variant) => sum + computeVariantStock(variant), 0);
+    if (variantStock > 0 || product.stock === undefined || product.stock === null) {
+      return variantStock;
+    }
+  }
+  return Math.max(0, Number(product?.totalStock ?? product?.stock ?? 0));
+}
+
+async function loadVariantMapForProducts(productIds) {
+  if (!productIds.length) return new Map();
+  const variants = await ProductVariant.find({
+    product_id: { $in: productIds },
+    is_active: { $ne: false },
+  })
+    .select("product_id stock sizes is_active")
+    .lean();
+
+  const map = new Map();
+  for (const variant of variants) {
+    const key = String(variant.product_id);
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(variant);
+  }
+  return map;
+}
+
+export async function getInventorySummary() {
+  const products = await Product.find({ is_active: true })
+    .select("_id stock totalStock")
+    .lean();
+
+  const variantMap = await loadVariantMapForProducts(products.map((p) => p._id));
+
+  let totalStock = 0;
+  let outOfStockCount = 0;
+  let lowStockCount = 0;
+
+  for (const product of products) {
+    const effectiveStock = computeEffectiveProductStock(product, variantMap.get(String(product._id)) || []);
+    totalStock += effectiveStock;
+    if (effectiveStock <= 0) {
+      outOfStockCount += 1;
+    } else if (effectiveStock <= 5) {
+      lowStockCount += 1;
+    }
+  }
 
   return {
-    totalActiveProducts: totalProducts,
+    totalActiveProducts: products.length,
     totalStockUnits: totalStock,
     outOfStockCount,
     lowStockCount,
@@ -808,29 +855,36 @@ export async function getInventorySummary() {
 }
 
 export async function getLowStockProducts({ threshold = 5 } = {}) {
-  const items = await Product.find({
-    is_active: true,
-    stock: { $gt: 0, $lte: Number(threshold) },
-  })
-    .select("name slug stock new_price sold displayProduct category_id")
+  const limitThreshold = Number(threshold);
+  const products = await Product.find({ is_active: true })
+    .select("name slug stock totalStock new_price sold displayProduct category_id")
     .populate("category_id", "name")
-    .sort({ stock: 1 })
-    .limit(20)
     .lean();
 
+  const variantMap = await loadVariantMapForProducts(products.map((p) => p._id));
+
+  const items = products
+    .map((p) => ({
+      ...p,
+      effectiveStock: computeEffectiveProductStock(p, variantMap.get(String(p._id)) || []),
+    }))
+    .filter((p) => p.effectiveStock > 0 && p.effectiveStock <= limitThreshold)
+    .sort((a, b) => a.effectiveStock - b.effectiveStock)
+    .slice(0, 20);
+
   return {
-    threshold: Number(threshold),
+    threshold: limitThreshold,
     count: items.length,
     products: items.map((p) => ({
       id: String(p._id),
       name: p.name,
       slug: p.slug,
-      stock: p.stock,
+      stock: p.effectiveStock,
       price: p.new_price,
       formattedPrice: new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(p.new_price),
       totalSold: p.sold,
       category: p.category_id?.name || "Chưa phân loại",
-      urgency: p.stock <= 2 ? "Rất cao" : "Cần bổ sung",
+      urgency: p.effectiveStock <= 2 ? "Rất cao" : "Cần bổ sung",
     })),
   };
 }
@@ -874,25 +928,36 @@ export async function searchAdminProducts({ keyword, category, inStock, limit = 
     });
     if (cat) query.category_id = cat._id;
   }
-  if (inStock === true) query.stock = { $gt: 0 };
-  if (inStock === false) query.stock = { $lte: 0 };
-
+  const maxLimit = Number(limit) || 10;
   const products = await Product.find(query)
-    .select("name slug new_price old_price stock sold is_active displayProduct category_id")
+    .select("name slug new_price old_price stock totalStock sold is_active displayProduct category_id")
     .populate("category_id", "name slug")
-    .limit(Number(limit) || 10)
+    .limit(typeof inStock === "boolean" ? Math.max(maxLimit * 3, 50) : maxLimit)
     .lean();
 
+  const variantMap = await loadVariantMapForProducts(products.map((p) => p._id));
+  const enrichedProducts = products
+    .map((p) => ({
+      ...p,
+      effectiveStock: computeEffectiveProductStock(p, variantMap.get(String(p._id)) || []),
+    }))
+    .filter((p) => {
+      if (inStock === true) return p.effectiveStock > 0;
+      if (inStock === false) return p.effectiveStock <= 0;
+      return true;
+    })
+    .slice(0, maxLimit);
+
   return {
-    totalFound: products.length,
-    products: products.map((p) => ({
+    totalFound: enrichedProducts.length,
+    products: enrichedProducts.map((p) => ({
       id: String(p._id),
       name: p.name,
       slug: p.slug,
       price: p.new_price,
       formattedPrice: new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(p.new_price),
       oldPrice: p.old_price,
-      stock: p.stock,
+      stock: p.effectiveStock,
       sold: p.sold,
       isActive: p.is_active,
       category: p.category_id?.name || "Chưa phân loại",

@@ -14,6 +14,12 @@ export const ColorVariantSelector: React.FC<ColorVariantSelectorProps> = ({
   onSelectVariant,
 }) => {
   const active = variants[selectedVariantIndex] || variants[0];
+  if (
+    variants.length <= 1 &&
+    ['tiêu chuẩn', 'mặc định'].includes((active?.colorName || '').trim().toLowerCase())
+  ) {
+    return null;
+  }
 
   return (
     <div className="space-y-3">

@@ -5,6 +5,7 @@ import { EmptyState } from '../../../shared/components/StatePanel';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { vi } from '../../../shared/locales/vi/common';
 import { PRODUCTS_PAGE_SIZE } from '../../../shared/config/product.config';
+import { SectionReveal } from '../../../shared/motion';
 
 const QuickViewModal = lazy(() => import('../../../shared/components/QuickViewModal')
   .then(({ QuickViewModal }) => ({ default: QuickViewModal })));
@@ -55,10 +56,14 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
   if (products.length === 0) {
     return (
       <EmptyState
-        title={vi.catalog.emptyTitle}
-        description={vi.catalog.emptySubtitle}
-        actionLabel={vi.catalog.resetFilters}
-        onAction={onResetFilters}
+        title={totalCount === 0 ? 'Chưa có sản phẩm.' : vi.catalog.emptyTitle}
+        description={
+          totalCount === 0
+            ? 'Danh mục sản phẩm hiện đang trống. Vui lòng quay lại sau khi quản trị viên cập nhật bộ sưu tập mới.'
+            : vi.catalog.emptySubtitle
+        }
+        actionLabel={totalCount === 0 ? undefined : vi.catalog.resetFilters}
+        onAction={totalCount === 0 ? undefined : onResetFilters}
         className="max-w-lg mx-auto"
       />
     );
@@ -71,14 +76,20 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
       </p>
       <div className="product-card-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5 lg:gap-6">
         {products.map((product, idx) => (
-          <ProductCard
+          <SectionReveal
             key={product.id}
-            product={product}
-            priority={idx === 0}
-            enableScrollImages={false}
-            onQuickView={setQuickViewProduct}
-            className="[content-visibility:auto] [contain-intrinsic-block-size:auto_330px]"
-          />
+            variant="up"
+            immediate={idx < 5}
+            staggerIndex={idx < 10 ? idx % 5 : 0}
+          >
+            <ProductCard
+              product={product}
+              priority={idx === 0}
+              enableScrollImages={false}
+              onQuickView={setQuickViewProduct}
+              className="[content-visibility:auto] [contain-intrinsic-block-size:auto_330px]"
+            />
+          </SectionReveal>
         ))}
       </div>
 

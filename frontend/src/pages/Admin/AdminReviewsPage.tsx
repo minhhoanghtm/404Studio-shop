@@ -27,6 +27,7 @@ import { reviewsApi } from '@/shared/api';
 import { useToastStore } from '@/shared/stores/useToastStore';
 import { formatDate } from '@/shared/utils/formatters';
 import { ReviewLightbox } from '@/shared/components/ReviewLightbox';
+import { AtelierButton, AtelierModal, AtelierTextarea } from '@/shared/components/AtelierPrimitives';
 
 interface AdminReviewItem {
   _id: string;
@@ -794,259 +795,193 @@ export const AdminReviewsPage: React.FC = () => {
       </div>
 
       {/* ================= MODAL: REJECT CONFIRMATION ================= */}
-      {rejectModalItem && (
-        <div
-          className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
-          onClick={() => {
-            if (!isRejecting) setRejectModalItem(null);
-          }}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div
-            className="w-full max-w-md bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 shadow-2xl space-y-5 animate-scale-up"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-500 flex items-center justify-center shrink-0">
-                <AlertCircle className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="font-serif text-lg text-[var(--text)] font-semibold">
-                  Xác Nhận Từ Chối Đánh Giá
-                </h3>
-                <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                  Đánh giá của <strong className="text-[var(--text)]">{formatShortName(rejectModalItem)}</strong> sẽ bị ẩn khỏi trang sản phẩm và trang chủ.
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-1.5 text-xs">
-              <label className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                Lý do từ chối (Lưu vào ghi chú nội bộ):
-              </label>
-              <textarea
-                rows={3}
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                placeholder="Nhập lý do từ chối (ví dụ: Hình ảnh mờ, nội dung không liên quan đến sản phẩm, ngôn từ không phù hợp...)..."
-                className="w-full p-3 rounded-xl bg-[var(--bg-alt)] border border-[var(--border)] focus:border-rose-500 text-[var(--text)] focus:outline-none text-xs leading-relaxed"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-2 border-t border-[var(--border)] text-xs">
-              <button
-                type="button"
-                onClick={() => setRejectModalItem(null)}
-                disabled={isRejecting}
-                className="px-4 py-2 rounded-xl border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Hủy Bỏ
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmReject}
-                disabled={isRejecting}
-                className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-medium transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                {isRejecting ? (
-                  <>
-                    <RotateCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Đang xử lý...</span>
-                  </>
-                ) : (
-                  <>
-                    <X className="w-3.5 h-3.5" />
-                    <span>Xác Nhận Từ Chối</span>
-                  </>
-                )}
-              </button>
-            </div>
+      <AtelierModal
+        id="admin-review-reject-modal"
+        isOpen={Boolean(rejectModalItem)}
+        onClose={() => setRejectModalItem(null)}
+        role="alertdialog"
+        size="sm"
+        title="Xác Nhận Từ Chối Đánh Giá"
+        subtitle={
+          rejectModalItem
+            ? `Đánh giá của ${formatShortName(rejectModalItem)} sẽ bị ẩn khỏi trang sản phẩm và trang chủ.`
+            : undefined
+        }
+        preventClose={isRejecting}
+        closeOnBackdrop={!isRejecting}
+        headerIcon={
+          <div className="w-10 h-10 rounded-xl bg-[var(--status-error)]/10 border border-[var(--status-error)]/25 text-[var(--status-error)] flex items-center justify-center">
+            <AlertCircle className="w-5 h-5" />
           </div>
-        </div>
-      )}
+        }
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <AtelierButton
+              variant="outline"
+              size="md"
+              onClick={() => setRejectModalItem(null)}
+              disabled={isRejecting}
+            >
+              Hủy Bỏ
+            </AtelierButton>
+            <AtelierButton
+              variant="destructive"
+              size="md"
+              onClick={handleConfirmReject}
+              loading={isRejecting}
+              loadingText="Đang xử lý..."
+            >
+              Xác Nhận Từ Chối
+            </AtelierButton>
+          </div>
+        }
+      >
+        <AtelierTextarea
+          label="Lý do từ chối (Lưu vào ghi chú nội bộ)"
+          rows={3}
+          value={rejectReason}
+          onChange={(e) => setRejectReason(e.target.value)}
+          placeholder="Nhập lý do từ chối (ví dụ: Hình ảnh mờ, nội dung không liên quan đến sản phẩm, ngôn từ không phù hợp...)..."
+        />
+      </AtelierModal>
 
       {/* ================= MODAL: STAFF NOTE ================= */}
-      {staffNoteModalItem && (
-        <div
-          className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
-          onClick={() => {
-            if (!isSavingNote) setStaffNoteModalItem(null);
-          }}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div
-            className="w-full max-w-md bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 shadow-2xl space-y-5 animate-scale-up"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
-              <div className="flex items-center gap-2">
-                <FileEdit className="w-4 h-4 text-[var(--accent)]" />
-                <h3 className="font-serif text-lg text-[var(--text)] font-semibold">
-                  Ghi Chú Nội Bộ Maison
-                </h3>
-              </div>
-              <button
-                onClick={() => setStaffNoteModalItem(null)}
-                className="p-1 text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <p className="text-xs text-[var(--text-muted)]">
-              Ghi chú phục vụ đối soát nội bộ giữa các điều phối viên và kiểm duyệt viên. Không hiển thị công khai cho khách hàng.
-            </p>
-
-            <div className="space-y-1.5 text-xs">
-              <label className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                Nội dung ghi chú:
-              </label>
-              <textarea
-                rows={4}
-                value={staffNoteText}
-                onChange={(e) => setStaffNoteText(e.target.value)}
-                placeholder="Ví dụ: Đã đối soát hóa đơn mua tại Salon Paris, ảnh phối đồ chất lượng cao nên ghim trang chủ..."
-                className="w-full p-3 rounded-xl bg-[var(--bg-alt)] border border-[var(--border)] focus:border-[var(--accent)] text-[var(--text)] focus:outline-none text-xs leading-relaxed"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-2 border-t border-[var(--border)] text-xs">
-              <button
-                type="button"
-                onClick={() => setStaffNoteModalItem(null)}
-                disabled={isSavingNote}
-                className="px-4 py-2 rounded-xl border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
-              >
-                Đóng
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveStaffNote}
-                disabled={isSavingNote}
-                className="px-5 py-2 rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[#9E7B15] font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                {isSavingNote ? (
-                  <>
-                    <RotateCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Đang lưu...</span>
-                  </>
-                ) : (
-                  <span>Lưu Ghi Chú</span>
-                )}
-              </button>
-            </div>
+      <AtelierModal
+        id="admin-review-staff-note-modal"
+        isOpen={Boolean(staffNoteModalItem)}
+        onClose={() => setStaffNoteModalItem(null)}
+        size="sm"
+        title="Ghi Chú Nội Bộ Maison"
+        subtitle="Phục vụ đối soát nội bộ, không hiển thị công khai cho khách hàng"
+        preventClose={isSavingNote}
+        closeOnBackdrop={!isSavingNote}
+        headerIcon={
+          <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-fresh)]/60 text-[var(--text-heading)] flex items-center justify-center">
+            <FileEdit className="w-5 h-5" />
           </div>
-        </div>
-      )}
+        }
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <AtelierButton
+              variant="outline"
+              size="md"
+              onClick={() => setStaffNoteModalItem(null)}
+              disabled={isSavingNote}
+            >
+              Đóng
+            </AtelierButton>
+            <AtelierButton
+              variant="primary"
+              size="md"
+              onClick={handleSaveStaffNote}
+              loading={isSavingNote}
+              loadingText="Đang lưu..."
+            >
+              Lưu Ghi Chú
+            </AtelierButton>
+          </div>
+        }
+      >
+        <AtelierTextarea
+          label="Nội dung ghi chú"
+          rows={4}
+          value={staffNoteText}
+          onChange={(e) => setStaffNoteText(e.target.value)}
+          placeholder="Ví dụ: Đã đối soát hóa đơn mua tại Salon Paris, ảnh phối đồ chất lượng cao nên ghim trang chủ..."
+        />
+      </AtelierModal>
 
       {/* ================= MODAL: HOMEPAGE CAROUSEL PREVIEW ================= */}
-      {isPreviewOpen && (
-        <div
-          className="fixed inset-0 z-[9999] bg-black/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 animate-fade-in"
-          onClick={() => setIsPreviewOpen(false)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div
-            className="w-full max-w-4xl bg-[var(--bg-page)] border border-[var(--border)] rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-4 border-b border-[var(--border)]">
-              <div>
-                <span className="text-[10px] font-mono uppercase tracking-[0.25em] text-[var(--accent)] font-semibold block">
-                  LIVE HOMEPAGE PREVIEW · SECTION 12
-                </span>
-                <h3 className="font-serif text-2xl text-[var(--text)] font-medium">
-                  Mô Phỏng Trình Chiếu Đánh Giá Nổi Bật Trang Chủ
-                </h3>
-              </div>
-              <button
-                type="button"
-                aria-label="Đóng xem trước"
-                onClick={() => setIsPreviewOpen(false)}
-                className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] bg-[var(--surface)] hover:bg-[var(--bg-alt)] transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+      <AtelierModal
+        id="admin-review-preview-modal"
+        isOpen={isPreviewOpen}
+        onClose={() => setIsPreviewOpen(false)}
+        size="xl"
+        mobileVariant="sheet"
+        title="Mô Phỏng Trình Chiếu Đánh Giá Nổi Bật Trang Chủ"
+        subtitle="XEM TRƯỚC TRANG CHỦ TRỰC TIẾP · MỤC 12"
+        editorialTitle
+        footer={
+          <div className="flex justify-end">
+            <AtelierButton variant="outline" size="md" onClick={() => setIsPreviewOpen(false)}>
+              Đóng xem trước
+            </AtelierButton>
+          </div>
+        }
+      >
+        <div className="p-5 sm:p-8 rounded-2xl bg-[var(--bg-alt)] text-[var(--text-primary)] border border-[var(--border)] space-y-6">
+          <div className="text-center space-y-2 max-w-lg mx-auto">
+            <span className="text-[10px] font-mono uppercase tracking-[0.25em] text-[var(--accent)] font-semibold block">
+              DẤU ẤN TINH HOA TỪ KHÁCH HÀNG
+            </span>
+            <h4 className="font-display text-2xl sm:text-3xl text-[var(--text-heading)]">
+              Cảm Nhận Từ Giới Mộ Điệu
+            </h4>
+          </div>
+
+          {reviews.filter((r) => r.featured).length === 0 ? (
+            <div className="text-center py-10 text-[var(--text-muted)] text-xs">
+              Hiện chưa có đánh giá nào được ghim vào mục Nổi bật.
             </div>
-
-            <div className="p-6 sm:p-10 rounded-2xl bg-[#0B0B0E] text-white border border-neutral-800 space-y-8">
-              <div className="text-center space-y-2 max-w-lg mx-auto">
-                <span className="text-[10px] font-mono uppercase tracking-[0.25em] text-[#C5A059] block">
-                  VOICES OF EXCELLENCE
-                </span>
-                <h4 className="font-serif text-2xl sm:text-3xl text-neutral-100">
-                  Cảm Nhận Từ Giới Mộ Điệu
-                </h4>
-              </div>
-
-              {reviews.filter((r) => r.featured).length === 0 ? (
-                <div className="text-center py-10 text-neutral-400 text-xs">
-                  Hiện chưa có đánh giá nào được ghim vào mục Nổi bật.
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {reviews
-                    .filter((r) => r.featured)
-                    .slice(0, 8)
-                    .map((item, idx) => (
-                      <div
-                        key={item._id}
-                        className="p-5 rounded-xl bg-neutral-900/90 border border-neutral-800 space-y-3 relative flex flex-col justify-between"
-                      >
-                        <div className="space-y-3">
-                          <div className="flex justify-between items-center text-xs">
-                            <span className="px-2 py-0.5 rounded-full bg-[#C5A059]/20 text-[#C5A059] font-mono text-[10px] font-bold">
-                              #{idx + 1}
-                            </span>
-                            <div className="flex text-[#C5A059]">
-                              {[...Array(5)].map((_, s) => (
-                                <Star
-                                  key={s}
-                                  className={`w-3 h-3 ${
-                                    s < item.rating ? 'fill-current text-[#C5A059]' : 'text-neutral-700'
-                                  }`}
-                                />
-                              ))}
-                            </div>
-                          </div>
-
-                          <p className="text-xs text-neutral-300 font-light leading-relaxed line-clamp-4 italic">
-                            "{item.comment}"
-                          </p>
-
-                          {Array.isArray(item.images) && item.images.length > 0 && (
-                            <div className="flex gap-2">
-                              {item.images.slice(0, 2).map((img, i) => (
-                                <img
-                                  key={i}
-                                  src={img}
-                                  alt=""
-                                  className="w-12 h-12 rounded object-cover border border-neutral-700"
-                                />
-                              ))}
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="pt-3 border-t border-neutral-800 flex items-center justify-between text-[11px] text-neutral-400">
-                          <span className="font-serif text-neutral-200 font-medium">
-                            {formatShortName(item)}
-                          </span>
-                          <span className="text-[10px] font-mono">
-                            {item.product?.name ? item.product.name.slice(0, 20) + '...' : 'Atelier'}
-                          </span>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {reviews
+                .filter((r) => r.featured)
+                .slice(0, 8)
+                .map((item, idx) => (
+                  <div
+                    key={item._id}
+                    className="p-5 rounded-xl bg-[var(--bg-card)] border border-[var(--border)] space-y-3 relative flex flex-col justify-between"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--color-sage-light)] text-[var(--text-heading)] dark:bg-[var(--accent)]/20 dark:text-[var(--accent)] font-mono text-[10px] font-bold">
+                          #{idx + 1}
+                        </span>
+                        <div className="flex text-[var(--accent)]">
+                          {[...Array(5)].map((_, s) => (
+                            <Star
+                              key={s}
+                              className={`w-3 h-3 ${
+                                s < item.rating ? 'fill-current text-[var(--accent)]' : 'text-[var(--border)]'
+                              }`}
+                            />
+                          ))}
                         </div>
                       </div>
-                    ))}
-                </div>
-              )}
+
+                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-4 italic">
+                        "{item.comment}"
+                      </p>
+
+                      {Array.isArray(item.images) && item.images.length > 0 && (
+                        <div className="flex gap-2">
+                          {item.images.slice(0, 2).map((img, i) => (
+                            <img
+                              key={i}
+                              src={img}
+                              alt=""
+                              className="w-12 h-12 rounded-lg object-cover border border-[var(--border)]"
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                      <span className="font-sans text-[var(--text-heading)] font-semibold">
+                        {formatShortName(item)}
+                      </span>
+                      <span className="text-[10px] font-mono">
+                        {item.product?.name ? item.product.name.slice(0, 20) + '...' : 'Atelier'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
             </div>
-          </div>
+          )}
         </div>
-      )}
+      </AtelierModal>
 
       {/* Review Lightbox for full view */}
       <ReviewLightbox

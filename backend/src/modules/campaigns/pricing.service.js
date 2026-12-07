@@ -122,7 +122,11 @@ class PricingService {
       };
     }
 
-    const originalPrice = Number(product.new_price ?? product.price ?? 0);
+    const variantPrice =
+      variant && typeof variant === "object" && Number(variant.price) > 0
+        ? Number(variant.price)
+        : null;
+    const originalPrice = variantPrice ?? Number(product.new_price ?? product.price ?? 0);
     if (!Number.isFinite(originalPrice) || originalPrice <= 0) {
       return {
         finalPrice: 0,
@@ -289,6 +293,38 @@ class PricingService {
             cpConfig: null,
           });
         }
+      }
+    }
+
+    // Kiểm tra thêm sale trực tiếp trên variant (salePrice, saleStartAt, saleEndAt)
+    if (variant && typeof variant === "object") {
+      const rawVSale = variant.salePrice;
+      const vSale = Number(rawVSale);
+      const vStartMs = variant.saleStartAt ? new Date(variant.saleStartAt).getTime() : null;
+      const vEndMs = variant.saleEndAt ? new Date(variant.saleEndAt).getTime() : null;
+      const startOk = !vStartMs || !Number.isFinite(vStartMs) || checkTime >= vStartMs;
+      const endOk = !vEndMs || !Number.isFinite(vEndMs) || checkTime < vEndMs;
+      if (
+        rawVSale !== null &&
+        rawVSale !== undefined &&
+        Number.isFinite(vSale) &&
+        vSale > 0 &&
+        vSale < originalPrice &&
+        startOk &&
+        endOk
+      ) {
+        candidates.push({
+          campaign: null,
+          type: "flash_sale",
+          saleSource: "variant",
+          finalPrice: vSale,
+          originalPrice,
+          priority: 1,
+          remainingQuota: null,
+          saleStartAt: variant.saleStartAt || null,
+          saleEndAt: variant.saleEndAt || null,
+          cpConfig: null,
+        });
       }
     }
 

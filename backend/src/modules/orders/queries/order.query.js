@@ -119,15 +119,16 @@ export const getAllOrders = async ({ page = 1, limit = 10, status, search, start
   }
 
   if (search) {
+    const trimmedSearch = String(search).trim().slice(0, 120);
+    const escapedSearch = trimmedSearch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const orConditions = [
-      { "shipping_address.full_name": { $regex: search, $options: "i" } },
-      { "shipping_address.phone": { $regex: search, $options: "i" } },
+      { "shipping_address.full_name": { $regex: escapedSearch, $options: "i" } },
+      { "shipping_address.phone": { $regex: escapedSearch, $options: "i" } },
     ];
 
-    if (mongoose.Types.ObjectId.isValid(search)) {
-      orConditions.push({ _id: new mongoose.Types.ObjectId(search) });
+    if (mongoose.Types.ObjectId.isValid(trimmedSearch)) {
+      orConditions.push({ _id: new mongoose.Types.ObjectId(trimmedSearch) });
     } else {
-      const escapedSearch = search.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
       orConditions.push({
         $expr: {
           $regexMatch: {
@@ -141,87 +142,78 @@ export const getAllOrders = async ({ page = 1, limit = 10, status, search, start
     query.$or = orConditions;
   }
 
-  const skip = (page - 1) * limit;
+  const safePage = Math.max(1, Number(page) || 1);
+  const safeLimit = Math.min(Math.max(1, Number(limit) || 10), 100);
+  const skip = (safePage - 1) * safeLimit;
   const [orders, total] = await Promise.all([
-    orderRepository.find(query, { createdAt: -1 }, skip, limit),
+    orderRepository.find(query, { createdAt: -1 }, skip, safeLimit),
     orderRepository.countDocuments(query),
   ]);
 
   return {
     items: orders,
     pagination: {
-      page,
-      limit,
+      page: safePage,
+      limit: safeLimit,
       total,
-      totalPages: Math.ceil(total / limit),
+      totalPages: Math.ceil(total / safeLimit),
     }
   };
 };
 
 export const getKPIs = async () => {
-  const revenueStats = await orderRepository.aggregate([
-    {
-      $match: {
-        status: "delivered",
-        payment_status: { $ne: "refunded" },
-        $or: [
-          { payment_method: "cod" },
-          { payment_status: "paid" }
-        ]
-      },
-    },
-    {
-      $group: {
-        _id: null,
-        totalRevenue: { $sum: "$total_price" },
-      },
-    },
-  ]);
-
-  const totalRevenue = revenueStats?.[0]?.totalRevenue || 0;
-
-  const totalOrders = await orderRepository.countDocuments({
+  const deliveredFilter = {
     status: "delivered",
     payment_status: { $ne: "refunded" },
     $or: [
       { payment_method: "cod" },
       { payment_status: "paid" }
     ]
-  });
+  };
 
-  const totalCustomers = await orderRepository.distinct("user_id");
-  const totalCustomersCount = totalCustomers.length;
-
-  const totalSoldProductsData = await orderRepository.aggregateItems([
-    {
-      $lookup: {
-        from: "orders",
-        localField: "order_id",
-        foreignField: "_id",
-        as: "order",
+  // Combine totalRevenue + totalOrders in 1 pass, use indexed $group for distinct customers,
+  // and filter Order FIRST before joining order_items by order_id index.
+  const [revenueAndOrdersStats, customerAgg, totalSoldProductsData] = await Promise.all([
+    orderRepository.aggregate([
+      { $match: deliveredFilter },
+      {
+        $group: {
+          _id: null,
+          totalRevenue: { $sum: "$total_price" },
+          totalOrders: { $sum: 1 },
+        },
       },
-    },
-    {
-      $unwind: "$order",
-    },
-    {
-      $match: {
-        "order.status": "delivered",
-        "order.payment_status": { $ne: "refunded" },
-        $or: [
-          { "order.payment_method": "cod" },
-          { "order.payment_status": "paid" },
-        ],
+    ]),
+    orderRepository.aggregate([
+      { $match: { user_id: { $ne: null } } },
+      { $group: { _id: "$user_id" } },
+      { $count: "count" },
+    ]),
+    orderRepository.aggregate([
+      { $match: deliveredFilter },
+      { $project: { _id: 1 } },
+      {
+        $lookup: {
+          from: "order_items",
+          localField: "_id",
+          foreignField: "order_id",
+          as: "items",
+        },
       },
-    },
-    {
-      $group: {
-        _id: null,
-        totalSoldProducts: { $sum: "$quantity" },
+      { $unwind: "$items" },
+      {
+        $group: {
+          _id: null,
+          totalSoldProducts: { $sum: "$items.quantity" },
+        },
       },
-    },
+    ]),
   ]);
-  const totalSoldProducts = totalSoldProductsData[0]?.totalSoldProducts || 0;
+
+  const totalRevenue = revenueAndOrdersStats?.[0]?.totalRevenue || 0;
+  const totalOrders = revenueAndOrdersStats?.[0]?.totalOrders || 0;
+  const totalCustomersCount = customerAgg?.[0]?.count || 0;
+  const totalSoldProducts = totalSoldProductsData?.[0]?.totalSoldProducts || 0;
   const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
 
   return {
@@ -274,19 +266,19 @@ export const getRevenueOverview = async (type = "month", options = {}) => {
 
   const revenueData = await orderRepository.aggregate([
     {
-      $addFields: {
-        createdAtDate: { $toDate: "$createdAt" },
-      },
-    },
-    {
       $match: {
         status: "delivered",
         payment_status: { $ne: "refunded" },
         $or: [{ payment_method: "cod" }, { payment_status: "paid" }],
-        createdAtDate: {
+        createdAt: {
           $gte: startDate,
           $lte: now,
         },
+      },
+    },
+    {
+      $addFields: {
+        createdAtDate: { $toDate: "$createdAt" },
       },
     },
     {

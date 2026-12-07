@@ -3,6 +3,7 @@ import { Mail, ShieldCheck, AlertCircle } from 'lucide-react';
 import { authApi } from '@/shared/api';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
 import { useToastStore } from '@/shared/stores/useToastStore';
+import { AtelierButton, AtelierInput } from '@/shared/components/AtelierPrimitives';
 
 export interface ChangeEmailFormProps {
   onSuccess: (message: string) => void;
@@ -80,71 +81,65 @@ export const ChangeEmailForm: React.FC<ChangeEmailFormProps> = ({
       className="space-y-5 text-left font-sans"
     >
       <div className="space-y-1">
-        <h3 className="font-serif text-base uppercase tracking-wider text-[var(--text-primary)] font-medium flex items-center gap-2">
+        <h3 className="font-sans text-sm uppercase tracking-wider text-[var(--text-heading)] font-semibold flex items-center gap-2">
           <Mail className="w-4 h-4 text-[var(--accent)]" />
           <span>Thay Đổi Địa Chỉ Email Tài Khoản</span>
         </h3>
-        <p className="text-xs text-[var(--text-muted)] font-light">
+        <p className="text-xs text-[var(--text-muted)]">
           Địa chỉ email mới sẽ được dùng để nhận vé mời sự kiện, hóa đơn và đăng nhập tài khoản Patron.
         </p>
       </div>
 
       {currentEmail && (
-        <div className="p-3 rounded-xl bg-[var(--bg-page)] border border-[var(--border)] text-xs text-[var(--text-secondary)]">
-          Email hiện tại: <strong className="text-[var(--text-primary)] font-mono">{currentEmail}</strong>
+        <div className="p-3 rounded-xl bg-[var(--bg-alt)] border border-[var(--border)] text-xs text-[var(--text-secondary)]">
+          Email hiện tại: <strong className="text-[var(--text-heading)] font-mono">{currentEmail}</strong>
         </div>
       )}
 
       {/* Backend security disclosure */}
-      <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-200 text-xs flex items-start gap-2.5">
-        <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+      <div className="p-3.5 rounded-xl bg-[var(--status-warning)]/10 border border-[var(--status-warning)]/30 text-[var(--text-primary)] text-xs flex items-start gap-2.5">
+        <AlertCircle className="w-4 h-4 text-[var(--status-warning)] shrink-0 mt-0.5" />
         <div className="space-y-1 leading-relaxed">
-          <span className="font-semibold uppercase font-serif text-[11px] block">
+          <span className="font-semibold uppercase font-sans text-[11px] text-[var(--status-warning)] block">
             Thông báo bảo mật về việc đổi Email
           </span>
-          <p className="text-[11px] text-amber-200/90 font-light">
+          <p className="text-[11px] text-[var(--text-secondary)]">
             Sau khi đổi email, thông báo bảo mật sẽ được gửi đến cả địa chỉ email cũ và mới. Nếu bạn không thực hiện yêu cầu này, hãy lập tức khóa tài khoản hoặc liên hệ Ban Pháp chế.
           </p>
         </div>
       </div>
 
       {errorMessage && (
-        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-xs">
+        <div role="alert" className="p-3.5 rounded-xl bg-[var(--status-error)]/10 border border-[var(--status-error)]/30 text-[var(--status-error)] text-xs">
           {errorMessage}
         </div>
       )}
 
-      <div className="space-y-1.5">
-        <label className="block text-xs uppercase tracking-wider font-serif font-medium text-[var(--text-secondary)]">
-          Địa chỉ email mới <span className="text-[var(--accent)]">*</span>
-        </label>
-        <input
-          type="email"
-          required
-          value={newEmail}
-          onChange={(e) => setNewEmail(e.target.value)}
-          placeholder="email.moi@domain.com"
-          className="w-full bg-[var(--input-bg)] border border-[var(--border)] rounded-xl px-4 py-3 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)]/50 focus:outline-none focus:border-[var(--accent)] font-mono"
-        />
-      </div>
+      <AtelierInput
+        type="email"
+        label="Địa chỉ email mới"
+        required
+        value={newEmail}
+        onChange={(e) => setNewEmail(e.target.value)}
+        placeholder="email.moi@domain.com"
+        className="font-mono"
+      />
 
-      <div className="flex items-center justify-end gap-3 pt-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={isSubmitting}
-          className="px-5 py-3 rounded-xl border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-semibold uppercase tracking-wider transition-all disabled:opacity-50"
-        >
+      <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--modal-border)]">
+        <AtelierButton variant="outline" size="md" onClick={onCancel} disabled={isSubmitting}>
           Hủy
-        </button>
-        <button
+        </AtelierButton>
+        <AtelierButton
           type="submit"
-          disabled={isSubmitting || !isValidEmail}
-          className="px-6 py-3 rounded-xl bg-[var(--accent)] hover:opacity-90 text-[var(--accent-contrast)] text-xs font-semibold uppercase tracking-wider transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+          variant="primary"
+          size="md"
+          loading={isSubmitting}
+          loadingText="Đang cập nhật..."
+          disabled={!isValidEmail}
+          leftIcon={<ShieldCheck className="w-4 h-4" />}
         >
-          <ShieldCheck className="w-4 h-4" />
-          {isSubmitting ? 'Đang cập nhật...' : 'Xác Nhận Thay Đổi Email'}
-        </button>
+          Xác Nhận Thay Đổi Email
+        </AtelierButton>
       </div>
     </form>
   );

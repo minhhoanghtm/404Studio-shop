@@ -100,7 +100,7 @@ export const AccountOrdersPage: React.FC = () => {
             </p>
             <Link
               to="/products"
-              className="inline-block px-6 py-3 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] text-xs font-semibold uppercase tracking-widest rounded-lg transition-colors shadow-md"
+              className="inline-block px-6 py-3 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] text-xs font-semibold uppercase tracking-widest rounded-lg transition-colors shadow-md"
             >
               Khám phá sản phẩm
             </Link>
@@ -193,7 +193,7 @@ export const AccountOrdersPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleOpenReview(String(productId), productName, String(orderId))}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent)]/10 hover:bg-[var(--accent)]/25 text-[var(--accent)] hover:text-[#9E7B15] text-[11px] font-medium tracking-wide border border-[var(--accent)]/30 transition-all cursor-pointer shadow-sm"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent)]/10 hover:bg-[var(--accent)]/25 text-[var(--accent)] hover:text-[var(--color-accent-hover)] text-[11px] font-medium tracking-wide border border-[var(--accent)]/30 transition-all cursor-pointer shadow-sm"
                               >
                                 <Star className="w-3.5 h-3.5 fill-current" />
                                 <span>Viết đánh giá</span>

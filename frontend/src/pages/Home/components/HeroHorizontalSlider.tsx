@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { MagneticLink } from '../../../shared/motion';
+import { MagneticLink, useSubtleParallax } from '../../../shared/motion';
 
 export interface HeroSlideData {
   id: string;
@@ -270,6 +270,7 @@ export const HeroHorizontalSlider: React.FC = () => {
   };
 
   const currentTextSlide = HERO_SLIDES[textIndex] || HERO_SLIDES[0];
+  const heroParallaxRef = useSubtleParallax<HTMLDivElement>(!reducedMotion, 16);
 
   return (
     <section
@@ -278,12 +279,20 @@ export const HeroHorizontalSlider: React.FC = () => {
       data-active-slide={activeIndex}
       data-paused={isPaused ? 'true' : 'false'}
       aria-label="Bộ sưu tập chính Atelier Vérité"
-      className={`av-hero-root editorial-dark-section relative w-full h-[100svh] min-h-[640px] overflow-hidden bg-[#181715] select-none flex items-end ${
+      className={`av-hero-root editorial-dark-section relative w-full h-[100svh] min-h-[640px] overflow-hidden bg-[#1C2520] select-none flex items-end ${
         isPaused ? 'is-paused' : ''
       } ${reducedMotion ? 'is-reduced-motion' : ''}`}
     >
       {/* Background Ken Burns Crossfade Layers (no manual controls, infinite 1-way loop) */}
-      <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none">
+      <div
+        ref={heroParallaxRef}
+        className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none will-change-transform"
+        style={
+          reducedMotion
+            ? undefined
+            : { transform: 'translate3d(0, var(--av-parallax-y, 0px), 0) scale(1.03)' }
+        }
+      >
         {HERO_SLIDES.map((slide, idx) => {
           const shouldMountMedia = idx === 0 || (!reducedMotion && idleReady);
           if (!shouldMountMedia) return null;
@@ -326,33 +335,33 @@ export const HeroHorizontalSlider: React.FC = () => {
                 />
                 {failedSlides[idx] ? (
                   <div
-                    className="absolute inset-0 bg-[#181715]"
+                    className="absolute inset-0 bg-[#1C2520]"
                     style={{
                       backgroundImage:
-                        'radial-gradient(ellipse 68% 60% at 72% 38%, rgba(212, 175, 55, 0.16) 0%, rgba(56, 48, 38, 0.42) 45%, rgba(18, 17, 15, 0.98) 100%)',
+                        'radial-gradient(ellipse 68% 60% at 72% 38%, rgba(168, 191, 169, 0.18) 0%, rgba(52, 72, 59, 0.48) 45%, rgba(18, 23, 20, 0.96) 100%)',
                     }}
                   >
                     <div
-                      className="hidden sm:flex absolute right-10 lg:right-16 top-1/2 -translate-y-1/2 w-[300px] lg:w-[360px] aspect-[3/4] border border-[#D4AF37]/25 bg-[#201E1A]/80 p-6 flex-col justify-between"
+                      className="hidden sm:flex absolute right-10 lg:right-16 top-1/2 -translate-y-1/2 w-[300px] lg:w-[360px] aspect-[3/4] border border-[#A8BFA9]/30 bg-[#161E19]/80 p-6 flex-col justify-between"
                       aria-hidden="true"
                     >
-                      <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.22em] text-[#D4AF37]/75">
-                        <span>ARCHIVE NO. 0{idx + 1}</span>
-                        <span>HAUTE COUTURE</span>
+                      <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.22em] text-[#DCE8DC]/85">
+                        <span>LƯU TRỮ SỐ 0{idx + 1}</span>
+                        <span>THỜI TRANG CAO CẤP</span>
                       </div>
                       <div className="flex-1 flex items-center justify-center">
                         <div className="text-center space-y-2">
-                          <span className="font-serif italic text-5xl lg:text-6xl tracking-[0.14em] text-[#FAF8F3]/20 block">
+                          <span className="font-serif italic text-5xl lg:text-6xl tracking-[0.14em] text-[#FDFCF9]/20 block">
                             AV
                           </span>
-                          <span className="font-mono text-[9px] uppercase tracking-[0.3em] text-[#D4AF37]/50 block">
+                          <span className="font-mono text-[9px] uppercase tracking-[0.3em] text-[#A8BFA9]/70 block">
                             ATELIER VÉRITÉ
                           </span>
                         </div>
                       </div>
-                      <div className="border-t border-[#D4AF37]/20 pt-3 flex items-center justify-between text-[9px] font-mono uppercase tracking-[0.18em] text-[#FAF8F3]/45">
-                        <span>PARIS · SAIGON</span>
-                        <span>AW26</span>
+                      <div className="border-t border-[#A8BFA9]/25 pt-3 flex items-center justify-between text-[9px] font-mono uppercase tracking-[0.18em] text-[#FDFCF9]/55">
+                        <span>PARIS · SÀI GÒN</span>
+                        <span>THU / ĐÔNG 2026</span>
                       </div>
                     </div>
                   </div>
@@ -417,11 +426,11 @@ export const HeroHorizontalSlider: React.FC = () => {
             textPhase === 'exiting' ? 'is-exiting' : 'is-entering'
           }`}
         >
-          <span className="av-hero-eyebrow block text-[11px] font-mono uppercase tracking-[0.24em] text-[#E8DFC8] font-medium">
+          <span className="av-hero-eyebrow block text-[11px] font-mono uppercase tracking-[0.24em] text-[#DCE8DC] font-medium">
             {currentTextSlide.eyebrow}
           </span>
 
-          <h1 className="font-serif font-light text-[clamp(2.5rem,5.8vw,4.75rem)] leading-[1.04] tracking-[-0.02em] text-[#FAF8F3]">
+          <h1 className="font-serif font-light text-[clamp(2.5rem,5.8vw,4.75rem)] leading-[1.04] tracking-[-0.02em] text-[#FDFCF9]">
             {currentTextSlide.titleLines.map((line, lineIdx) => (
               <span
                 key={`${currentTextSlide.id}-line-${lineIdx}`}
@@ -438,7 +447,7 @@ export const HeroHorizontalSlider: React.FC = () => {
             ))}
           </h1>
 
-          <p className="av-hero-desc font-sans text-[15px] lg:text-base text-[#EAE5DA] leading-[1.6] font-normal">
+          <p className="av-hero-desc font-sans text-[15px] lg:text-base text-[#EEF4EE] leading-[1.6] font-normal">
             {currentTextSlide.subtitle}
           </p>
 

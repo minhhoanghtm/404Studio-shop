@@ -5,6 +5,7 @@ import { TablePagination } from '@/shared/components/TablePagination';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { useModal, ModalPortal } from '@/shared/context/ModalContext';
 import { useToastStore } from '@/shared/stores/useToastStore';
+import { getPresenceStatusBadge, formatDurationSec, formatRelativeTime } from '@/shared/tracking/presenceDisplay';
 import {
   AdminActionGroup,
   ViewActionButton,
@@ -35,99 +36,7 @@ import {
   X,
 } from 'lucide-react';
 
-export const getPresenceStatusBadge = (status: string | undefined) => {
-  const s = (status || '').toLowerCase();
-  if (s === 'active' || s === 'online') {
-    return {
-      text: 'Hoạt động',
-      variant: 'success' as const,
-      className: 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30',
-      dotClass: 'bg-emerald-400 animate-pulse',
-    };
-  }
-  if (s === 'idle' || s === 'away') {
-    return {
-      text: 'Treo',
-      variant: 'warning' as const,
-      className: 'bg-amber-500/10 text-amber-400 border border-amber-500/30',
-      dotClass: 'bg-amber-400',
-    };
-  }
-  if (s === 'background') {
-    return {
-      text: 'Ẩn tab',
-      variant: 'purple' as const,
-      className: 'bg-purple-500/10 text-purple-400 border border-purple-500/30',
-      dotClass: 'bg-purple-400',
-    };
-  }
-  return {
-    text: 'Ngoại tuyến',
-    variant: 'neutral' as const,
-    className: 'bg-white/5 text-platinum-dark border border-white/10',
-    dotClass: 'bg-white/40',
-  };
-};
-
-export function formatDurationSec(seconds: number | undefined): string {
-  if (!seconds || seconds <= 0) return 'Dưới 1 giây';
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  if (m === 0) return `${s} giây`;
-  if (s === 0) return `${m} phút`;
-  return `${m} phút ${s} giây`;
-}
-
-/**
- * Định dạng thời gian tương đối theo chuẩn tiếng Việt:
- * - Vừa xong (dưới 45 giây)
- * - X phút trước
- * - X giờ trước
- * - X ngày trước
- * - X tuần trước
- * - X tháng trước
- * - X năm trước
- */
-export function formatRelativeTime(dateInput?: string | Date | number | null): string {
-  if (!dateInput) return '—';
-  const timestamp = typeof dateInput === 'number'
-    ? dateInput
-    : new Date(dateInput).getTime();
-
-  if (isNaN(timestamp) || timestamp <= 0) {
-    return '—';
-  }
-
-  const now = Date.now();
-  const diffMs = Math.max(0, now - timestamp);
-  const diffSec = Math.floor(diffMs / 1000);
-  const diffMin = Math.floor(diffSec / 60);
-  const diffHours = Math.floor(diffMin / 60);
-  const diffDays = Math.floor(diffHours / 24);
-  const diffWeeks = Math.floor(diffDays / 7);
-  const diffMonths = Math.floor(diffDays / 30);
-  const diffYears = Math.floor(diffDays / 365);
-
-  if (diffSec < 45) {
-    return 'Vừa xong';
-  }
-  if (diffMin < 60) {
-    return `${diffMin} phút trước`;
-  }
-  if (diffHours < 24) {
-    return `${diffHours} giờ trước`;
-  }
-  if (diffDays < 7) {
-    return `${diffDays} ngày trước`;
-  }
-  if (diffWeeks < 4) {
-    return `${diffWeeks} tuần trước`;
-  }
-  if (diffMonths < 12) {
-    return `${diffMonths} tháng trước`;
-  }
-  return `${diffYears} năm trước`;
-}
+export { getPresenceStatusBadge, formatDurationSec, formatRelativeTime } from '@/shared/tracking/presenceDisplay';
 
 export const AdminTrackingUsersPage: React.FC = () => {
   const { addToast } = useToastStore();
@@ -353,7 +262,7 @@ export const AdminTrackingUsersPage: React.FC = () => {
             <h4 className="font-display text-base text-emerald-400 font-bold mt-2 flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4" /> Đang Hoạt Động
             </h4>
-            <div className="text-[10px] text-platinum-dark mt-1">Redis Active Store</div>
+            <div className="text-[10px] text-platinum-dark mt-1">Kho phiên Redis đang hoạt động</div>
           </div>
         </div>
 
@@ -552,7 +461,7 @@ export const AdminTrackingUsersPage: React.FC = () => {
                   Nguồn Lưu Lượng
                 </h3>
               </div>
-              <span className="text-[11px] font-mono text-platinum-dark">Acquisition</span>
+              <span className="text-[11px] font-mono text-platinum-dark">Nguồn tiếp cận</span>
             </div>
 
             {loading && !activity ? (
@@ -577,26 +486,13 @@ export const AdminTrackingUsersPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Privacy Compliance & Data Minimization Notice */}
-        <div className="p-4 rounded-sm bg-noir-900 border border-white/10 flex items-start gap-3 text-xs text-platinum-dark">
-          <ShieldCheck className="w-5 h-5 text-champagne shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <h4 className="font-semibold text-white uppercase tracking-wider text-[11px]">
-              Tuân Thủ Nguyên Tắc Data Minimization & Quyền Riêng Tư (Luật 91/2025/QH15)
-            </h4>
-            <p className="font-light">
-              Hệ thống giám sát hành vi nhằm mục đích tối ưu hóa trải nghiệm mua sắm và hiệu năng máy chủ. Tuyệt đối không thu thập, hiển thị hoặc lưu trữ mật khẩu, mã OTP, session secret, token thanh toán ngân hàng hoặc nội dung tin nhắn riêng tư.
-            </p>
-          </div>
-        </div>
-
         {/* ========================================================================= */}
         {/* MODAL CHI TIẾT HÀNH TRÌNH PHIÊN (Session Journey Detail Modal)            */}
         {/* ========================================================================= */}
         {isDetailModalOpen && (
           <ModalPortal>
             <div
-              className="fixed inset-0 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto"
+              className="fixed inset-0 av-modal-backdrop flex items-center justify-center p-4 pointer-events-auto"
               style={{ zIndex: detailOverlayZ }}
               onClick={() => setIsDetailModalOpen(false)}
               role="dialog"
@@ -604,7 +500,7 @@ export const AdminTrackingUsersPage: React.FC = () => {
               aria-label="Hành Trình Hoạt Động Của Phiên"
             >
               <div
-                className="bg-[var(--surface)] border border-[var(--border)] rounded-sm w-full max-w-3xl max-h-[calc(100dvh-32px)] flex flex-col shadow-2xl overflow-hidden text-[var(--text)]"
+                className="av-modal-panel modal-dialog-viewport w-full max-w-3xl text-[var(--text)]"
                 style={{ zIndex: detailContentZ }}
                 onClick={(e) => e.stopPropagation()}
               >
@@ -807,7 +703,7 @@ export const AdminTrackingUsersPage: React.FC = () => {
         {isTerminateModalOpen && (
           <ModalPortal>
             <div
-              className="fixed inset-0 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto"
+              className="fixed inset-0 av-modal-backdrop flex items-center justify-center p-4 pointer-events-auto"
               style={{ zIndex: terminateOverlayZ }}
               onClick={() => !terminating && setIsTerminateModalOpen(false)}
               role="dialog"
@@ -815,7 +711,7 @@ export const AdminTrackingUsersPage: React.FC = () => {
               aria-label="Xác Nhận Kết Thúc Phiên"
             >
               <div
-                className="bg-[var(--surface)] border border-red-500/40 rounded-sm w-full max-w-md p-6 space-y-4 shadow-2xl text-[var(--text)]"
+                className="av-modal-panel modal-dialog-viewport w-full max-w-md p-6 space-y-4 text-[var(--text)]"
                 style={{ zIndex: terminateContentZ }}
                 onClick={(e) => e.stopPropagation()}
               >

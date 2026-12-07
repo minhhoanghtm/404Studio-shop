@@ -9,9 +9,13 @@ import {
   Globe,
   RotateCw,
   AlertTriangle,
+  Upload,
+  Trash2,
+  Image as ImageIcon,
 } from 'lucide-react';
-import { adminApi } from '@/shared/api';
+import { adminApi, uploadApi } from '@/shared/api';
 import { useToastStore } from '@/shared/stores/useToastStore';
+import { useWebsiteSettingsStore } from '@/shared/stores/useWebsiteSettingsStore';
 import { StatusToggle } from '@/shared/components';
 
 type SettingTabId = 'commerce' | 'reviews' | 'maintenance' | 'brand' | 'seo';
@@ -20,8 +24,12 @@ export const AdminSettingsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<SettingTabId>('commerce');
 
   // General Brand & Concierge Info
-  const [siteName, setSiteName] = useState('404 STUDIO');
+  const [siteName, setSiteName] = useState('ATELIER VÉRITÉ');
   const [siteDescription, setSiteDescription] = useState('Thương hiệu thời trang may đo độc bản');
+  const [logoUrl, setLogoUrl] = useState('');
+  const [faviconUrl, setFaviconUrl] = useState('');
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+  const [isUploadingFavicon, setIsUploadingFavicon] = useState(false);
   const [hotline, setHotline] = useState('1900 404 000');
   const [email, setEmail] = useState('atelier@404studio.vn');
   const [address, setAddress] = useState('88 Đồng Khởi, Bến Nghé, Quận 1, TP. Hồ Chí Minh');
@@ -43,9 +51,9 @@ export const AdminSettingsPage: React.FC = () => {
   const [maintenanceUntil, setMaintenanceUntil] = useState('');
 
   // SEO & Metadata
-  const [metaTitle, setMetaTitle] = useState('404 STUDIO — Thời Trang May Đo Độc Bản');
-  const [metaDescription, setMetaDescription] = useState('Khám phá các tuyệt tác thời trang may đo cao cấp tại 404 STUDIO.');
-  const [metaKeywords, setMetaKeywords] = useState('thời trang cao cấp, may đo độc bản, 404 studio, haute couture');
+  const [metaTitle, setMetaTitle] = useState('ATELIER VÉRITÉ — Thời Trang May Đo Độc Bản');
+  const [metaDescription, setMetaDescription] = useState('Khám phá các tuyệt tác thời trang may đo cao cấp tại ATELIER VÉRITÉ.');
+  const [metaKeywords, setMetaKeywords] = useState('thời trang cao cấp, may đo độc bản, atelier verite, haute couture');
 
   // UI status
   const [isLoading, setIsLoading] = useState(true);
@@ -67,6 +75,8 @@ export const AdminSettingsPage: React.FC = () => {
 
         if (gen.siteName !== undefined) setSiteName(gen.siteName);
         if (gen.siteDescription !== undefined) setSiteDescription(gen.siteDescription);
+        if (gen.logoUrl !== undefined) setLogoUrl(gen.logoUrl || '');
+        if (gen.faviconUrl !== undefined) setFaviconUrl(gen.faviconUrl || '');
         if (gen.hotline !== undefined) setHotline(gen.hotline);
         if (gen.email !== undefined) setEmail(gen.email);
         if (gen.address !== undefined) setAddress(gen.address);
@@ -105,6 +115,8 @@ export const AdminSettingsPage: React.FC = () => {
       general: {
         siteName: siteName.trim(),
         siteDescription: siteDescription.trim(),
+        logoUrl: logoUrl.trim(),
+        faviconUrl: faviconUrl.trim(),
         hotline: hotline.trim(),
         email: email.trim(),
         address: address.trim(),
@@ -128,6 +140,8 @@ export const AdminSettingsPage: React.FC = () => {
 
     try {
       const res = await adminApi.updateSettings(payload);
+      useWebsiteSettingsStore.getState().applySettingsPayload(res?.data || payload);
+      await useWebsiteSettingsStore.getState().fetchSettings();
       if (res?.success || res?.data) {
         addToast('Đã lưu cấu hình hệ thống thành công!', 'success');
       } else {
@@ -206,6 +220,7 @@ export const AdminSettingsPage: React.FC = () => {
           </div>
         ) : (
           <form onSubmit={handleSaveSettings} className="space-y-6 w-full">
+            <div key={activeTab} className="admin-tab-panel space-y-6 w-full">
             {/* TAB 1: VẬN HÀNH BÁN HÀNG */}
             {activeTab === 'commerce' && (
               <div className="bg-[var(--bg-card)] border border-[var(--border)] p-6 rounded-sm space-y-6 shadow-sm w-full">
@@ -317,6 +332,18 @@ export const AdminSettingsPage: React.FC = () => {
                       required
                       className="w-full px-3 py-2 bg-[var(--input-bg)] border border-[var(--border)] focus:border-[var(--accent)] focus:outline-none text-[var(--text-primary)] font-medium rounded-sm"
                     />
+                    <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+                      <span>Đồng bộ trực tiếp với tên thương hiệu hiển thị trên website.</span>
+                      {siteName.trim().toUpperCase() !== 'ATELIER VÉRITÉ' && (
+                        <button
+                          type="button"
+                          onClick={() => setSiteName('ATELIER VÉRITÉ')}
+                          className="text-[var(--accent)] hover:underline font-mono shrink-0 cursor-pointer"
+                        >
+                          Dùng ATELIER VÉRITÉ
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <div>
@@ -381,6 +408,136 @@ export const AdminSettingsPage: React.FC = () => {
                       className="w-full px-3 py-2 bg-[var(--input-bg)] border border-[var(--border)] focus:border-[var(--accent)] focus:outline-none text-[var(--text-primary)] rounded-sm"
                     />
                   </div>
+
+                  {/* Logo Thương Hiệu */}
+                  <div className="space-y-2 pt-2 border-t border-[var(--border)]">
+                    <label className="block text-[var(--text-muted)] uppercase tracking-wider font-mono text-[11px]">
+                      Ảnh Logo Thương Hiệu
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <div className="w-16 h-16 rounded-sm border border-[var(--border)] bg-[var(--input-bg)] flex items-center justify-center overflow-hidden shrink-0">
+                        {logoUrl ? (
+                          <img src={logoUrl} alt="Logo thương hiệu" className="w-full h-full object-contain p-1" />
+                        ) : (
+                          <ImageIcon className="w-5 h-5 text-[var(--text-muted)]" />
+                        )}
+                      </div>
+                      <div className="flex-1 space-y-2">
+                        <input
+                          type="url"
+                          value={logoUrl}
+                          onChange={(e) => setLogoUrl(e.target.value)}
+                          placeholder="Dán URL ảnh logo hoặc tải ảnh lên..."
+                          className="w-full px-3 py-2 bg-[var(--input-bg)] border border-[var(--border)] focus:border-[var(--accent)] focus:outline-none text-[var(--text-primary)] rounded-sm font-mono"
+                        />
+                        <div className="flex items-center gap-2">
+                          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-[var(--border)] bg-[var(--bg-card)] hover:border-[var(--accent)] text-[var(--text-primary)] cursor-pointer transition-colors">
+                            {isUploadingLogo ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                            <span>{isUploadingLogo ? 'Đang tải...' : 'Tải ảnh logo'}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              disabled={isUploadingLogo}
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                e.target.value = '';
+                                if (!file) return;
+                                setIsUploadingLogo(true);
+                                try {
+                                  const up = await uploadApi.uploadImage(file, { type: 'general' });
+                                  const url = up?.data?.url || up?.url;
+                                  if (url) {
+                                    setLogoUrl(url);
+                                    addToast('Đã tải ảnh logo lên thành công. Nhấn Lưu cấu hình để áp dụng.', 'success');
+                                  }
+                                } catch {
+                                  addToast('Không thể tải ảnh logo lên.', 'error');
+                                } finally {
+                                  setIsUploadingLogo(false);
+                                }
+                              }}
+                            />
+                          </label>
+                          {logoUrl && (
+                            <button
+                              type="button"
+                              onClick={() => setLogoUrl('')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm border border-red-500/30 text-red-500 hover:bg-red-500/10 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Xóa logo</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Favicon Tab Trình Duyệt */}
+                  <div className="space-y-2 pt-2 border-t border-[var(--border)]">
+                    <label className="block text-[var(--text-muted)] uppercase tracking-wider font-mono text-[11px]">
+                      Icon Tab Trình Duyệt (Favicon)
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <div className="w-16 h-16 rounded-sm border border-[var(--border)] bg-[var(--input-bg)] flex items-center justify-center overflow-hidden shrink-0">
+                        {faviconUrl || logoUrl ? (
+                          <img src={faviconUrl || logoUrl} alt="Favicon tab trình duyệt" className="w-8 h-8 object-contain" />
+                        ) : (
+                          <Globe className="w-5 h-5 text-[var(--text-muted)]" />
+                        )}
+                      </div>
+                      <div className="flex-1 space-y-2">
+                        <input
+                          type="url"
+                          value={faviconUrl}
+                          onChange={(e) => setFaviconUrl(e.target.value)}
+                          placeholder="Để trống sẽ tự dùng ảnh logo thương hiệu"
+                          className="w-full px-3 py-2 bg-[var(--input-bg)] border border-[var(--border)] focus:border-[var(--accent)] focus:outline-none text-[var(--text-primary)] rounded-sm font-mono"
+                        />
+                        <div className="flex items-center gap-2">
+                          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-[var(--border)] bg-[var(--bg-card)] hover:border-[var(--accent)] text-[var(--text-primary)] cursor-pointer transition-colors">
+                            {isUploadingFavicon ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                            <span>{isUploadingFavicon ? 'Đang tải...' : 'Tải favicon'}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              disabled={isUploadingFavicon}
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                e.target.value = '';
+                                if (!file) return;
+                                setIsUploadingFavicon(true);
+                                try {
+                                  const up = await uploadApi.uploadImage(file, { type: 'general' });
+                                  const url = up?.data?.url || up?.url;
+                                  if (url) {
+                                    setFaviconUrl(url);
+                                    addToast('Đã tải favicon lên thành công. Nhấn Lưu cấu hình để áp dụng.', 'success');
+                                  }
+                                } catch {
+                                  addToast('Không thể tải favicon lên.', 'error');
+                                } finally {
+                                  setIsUploadingFavicon(false);
+                                }
+                              }}
+                            />
+                          </label>
+                          {faviconUrl && (
+                            <button
+                              type="button"
+                              onClick={() => setFaviconUrl('')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm border border-red-500/30 text-red-500 hover:bg-red-500/10 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Xóa favicon</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
@@ -430,6 +587,7 @@ export const AdminSettingsPage: React.FC = () => {
                 </div>
               </div>
             )}
+            </div>
 
             {/* Action Buttons Directly Below */}
             <div className="flex items-center gap-3 pt-2">

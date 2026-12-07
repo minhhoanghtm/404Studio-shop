@@ -3,10 +3,12 @@ import express from "express";
 import {
   getPublicVouchers,
   getBestForCart,
+  getEligibleProducts,
   unsaveVoucher,
   getHomepagePublicVouchers,
   claimVoucher,
   getUserWallet,
+  checkVoucherByCode,
   validateVoucher,
   getAdminVouchers,
   createVoucher,
@@ -48,7 +50,15 @@ voucherRouter.post(
   claimRateLimiter,
   claimVoucher
 );
+voucherRouter.get(
+  "/check",
+  requireFeature("enableVoucher", "Tính năng mã giảm giá hiện đang tạm tắt"),
+  optionalProtectedRoute,
+  validateVoucherRateLimiter,
+  checkVoucherByCode
+);
 voucherRouter.get("/best-for-cart", requireFeature("enableVoucher"), optionalProtectedRoute, validateVoucherRateLimiter, getBestForCart);
+voucherRouter.get("/:id/eligible-products", requireFeature("enableVoucher", "Tính năng mã giảm giá hiện đang tạm tắt"), getEligibleProducts);
 voucherRouter.post("/:id/save", requireFeature("enableVoucher"), protectedRoute, noAdmin, claimRateLimiter, claimVoucher);
 voucherRouter.delete("/:id/save", requireFeature("enableVoucher"), protectedRoute, noAdmin, claimRateLimiter, unsaveVoucher);
 voucherRouter.get(

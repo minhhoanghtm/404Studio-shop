@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ChevronLeft, ChevronRight, ZoomIn, X, Maximize2 } from 'lucide-react';
 import { AtelierImage } from '@/shared/components/AtelierImage';
+import { ModalPortal, useFocusTrap, useModal } from '@/shared/context/ModalContext';
 
 interface ProductGalleryProps {
   images: string[];
@@ -17,6 +18,13 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
   const touchStartX = useRef<number | null>(null);
+  const lightboxRef = useRef<HTMLDivElement>(null);
+  const { overlayZIndex, isTop } = useModal({
+    id: 'product-gallery-lightbox',
+    isOpen: isLightboxOpen,
+    onClose: () => setIsLightboxOpen(false),
+  });
+  useFocusTrap(lightboxRef, isLightboxOpen && isTop);
 
   // Normalize images array to ensure at least one fallback
   const validImages = images.length > 0 ? images : [''];
@@ -182,10 +190,17 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
 
       {/* Fullscreen High-Res Lightbox Modal */}
       {isLightboxOpen && (
-        <div
-          className="fixed inset-0 z-[9999] bg-black/95 backdrop-blur-md flex flex-col items-center justify-center p-4 sm:p-8 animate-fade-in"
-          onClick={() => setIsLightboxOpen(false)}
-        >
+        <ModalPortal>
+          <div
+            ref={lightboxRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Xem chi tiết ${productName}`}
+            tabIndex={-1}
+            style={{ zIndex: overlayZIndex }}
+            className="fixed inset-0 bg-black/95 backdrop-blur-sm flex flex-col items-center justify-center p-4 sm:p-8 focus:outline-none"
+            onClick={() => setIsLightboxOpen(false)}
+          >
           {/* Lightbox Controls */}
           <div
             className="absolute top-4 right-4 sm:top-6 sm:right-6 flex items-center gap-3 z-20"
@@ -275,6 +290,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
             )}
           </div>
         </div>
+        </ModalPortal>
       )}
     </>
   );

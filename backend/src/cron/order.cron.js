@@ -1,9 +1,15 @@
 import cron from "node-cron";
 import Order from "../modules/orders/order.model.js";
 import orderFacade from "../modules/orders/order.facade.js";
+import {
+  acquireDistributedLock,
+  releaseDistributedLock,
+} from "../providers/redisLock.provider.js";
 
 // Time limit in milliseconds (15 minutes)
 const RESERVATION_TIMEOUT_MS = 15 * 60 * 1000;
+const CRON_LOCK_KEY = "cron:lock:order_expiration";
+const CRON_LOCK_TTL = 45000;
 let isRunning = false;
 
 /**
@@ -25,7 +31,12 @@ export const initOrderCron = () => {
       return;
     }
     isRunning = true;
+    let lockToken = null;
     try {
+      const { acquired, token } = await acquireDistributedLock(CRON_LOCK_KEY, CRON_LOCK_TTL);
+      if (!acquired) return;
+      lockToken = token;
+
       const timeLimit = new Date(Date.now() - RESERVATION_TIMEOUT_MS);
 
       // Find expired pending online orders (IDs only — lightweight query)
@@ -56,6 +67,9 @@ export const initOrderCron = () => {
     } catch (error) {
       console.error("❌ [Cron] Reservation timeout cron error:", error);
     } finally {
+      if (lockToken) {
+        await releaseDistributedLock(CRON_LOCK_KEY, lockToken);
+      }
       isRunning = false;
     }
   });

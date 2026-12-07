@@ -2,21 +2,15 @@ import React, { useState } from 'react';
 import { AccountLayout } from './AccountLayout';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
 import { useToastStore } from '@/shared/stores/useToastStore';
-import { MapPin, Plus, Trash2, CheckCircle2, X } from 'lucide-react';
+import { MapPin, Plus, Trash2, CheckCircle2 } from 'lucide-react';
 import { ShippingAddress } from '@/shared/types';
-import { useModal, ModalPortal } from '@/shared/context/ModalContext';
+import { AtelierButton, AtelierModal } from '@/shared/components/AtelierPrimitives';
 
 export const AccountAddressesPage: React.FC = () => {
   const { user, addAddress, removeAddress, setDefaultAddress } = useAuthStore();
   const { addToast } = useToastStore();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-
-  const { overlayZIndex, contentZIndex } = useModal({
-    id: 'account-address-modal',
-    isOpen: isModalOpen,
-    onClose: () => setIsModalOpen(false),
-  });
   const [formData, setFormData] = useState<ShippingAddress>({
     name: 'Tư gia',
     firstName: user?.name.split(' ')[0] || 'Geneviève',
@@ -84,7 +78,7 @@ export const AccountAddressesPage: React.FC = () => {
 
           <button
             onClick={() => setIsModalOpen(true)}
-            className="px-5 py-2.5 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold text-xs uppercase tracking-widest rounded-lg transition-colors flex items-center gap-2 self-start sm:self-auto shadow-md"
+            className="px-5 py-2.5 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-semibold text-xs uppercase tracking-widest rounded-lg transition-colors flex items-center gap-2 self-start sm:self-auto shadow-md"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Thêm địa chỉ mới</span>
@@ -151,34 +145,38 @@ export const AccountAddressesPage: React.FC = () => {
         </div>
 
         {/* Modal for adding address */}
-        {isModalOpen && (
-          <ModalPortal>
-            <div
-              className="fixed inset-0 flex items-center justify-center p-4 bg-[rgba(26,26,23,0.45)] backdrop-blur-sm animate-fade-in pointer-events-auto"
-              style={{ zIndex: overlayZIndex }}
-              onClick={(e) => {
-                if (e.target === e.currentTarget) setIsModalOpen(false);
-              }}
-              role="dialog"
-              aria-modal="true"
-              aria-label="Thêm Địa Chỉ Giao Hàng"
-            >
-              <div
-                className="w-full max-w-lg bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 sm:p-8 space-y-6 shadow-2xl text-[var(--text)] max-h-[calc(100dvh-32px)] overflow-y-auto"
-                style={{ zIndex: contentZIndex }}
+        <AtelierModal
+          id="account-address-modal"
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          size="md"
+          mobileVariant="sheet"
+          title="Thêm Địa Chỉ Giao Hàng"
+          subtitle="Lưu địa chỉ nhận hàng để rút ngắn thao tác thanh toán"
+          hasUnsavedChanges={Boolean(
+            formData.addressLine1.trim() || formData.city.trim() || formData.postalCode.trim()
+          )}
+          footer={
+            <div className="flex justify-end gap-2.5">
+              <AtelierButton
+                variant="outline"
+                size="md"
+                onClick={() => setIsModalOpen(false)}
               >
-                <div className="flex items-center justify-between border-b border-[var(--border)] pb-4">
-                  <h3 className="font-display text-xl text-[var(--text)]">Thêm Địa Chỉ Giao Hàng</h3>
-                  <button
-                    onClick={() => setIsModalOpen(false)}
-                    className="text-[var(--text-muted)] hover:text-[var(--text)] p-1"
-                    aria-label="Đóng"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                <form onSubmit={handleSubmit} className="space-y-4 text-xs font-sans">
+                Hủy bỏ
+              </AtelierButton>
+              <AtelierButton
+                type="submit"
+                form="account-address-form"
+                variant="primary"
+                size="md"
+              >
+                Lưu địa chỉ
+              </AtelierButton>
+            </div>
+          }
+        >
+          <form id="account-address-form" onSubmit={handleSubmit} className="space-y-4 text-xs font-sans">
                 <div>
                   <label className="block text-[var(--text-muted)] mb-1">Tên nhãn địa chỉ *</label>
                   <input
@@ -279,7 +277,7 @@ export const AccountAddressesPage: React.FC = () => {
                     <select
                       value={formData.country}
                       onChange={(e) => setFormData({ ...formData, country: e.target.value })}
-                      className="w-full px-4 py-2.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-lg text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                      className="w-full px-4 py-2.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-xl text-[var(--text)] outline-none focus:border-[var(--accent)]"
                     >
                       <option value="Việt Nam">Việt Nam</option>
                       <option value="France">Pháp</option>
@@ -288,27 +286,8 @@ export const AccountAddressesPage: React.FC = () => {
                     </select>
                   </div>
                 </div>
-
-                <div className="pt-4 flex justify-end gap-3 border-t border-[var(--border)]">
-                  <button
-                    type="button"
-                    onClick={() => setIsModalOpen(false)}
-                    className="px-5 py-2.5 rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"
-                  >
-                    Hủy bỏ
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-6 py-2.5 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold uppercase tracking-wider rounded-lg transition-colors"
-                  >
-                    Lưu địa chỉ
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </ModalPortal>
-        )}
+          </form>
+        </AtelierModal>
       </div>
     </AccountLayout>
   );

@@ -18,6 +18,7 @@ import {
 import { useToastStore } from '@/shared/stores/useToastStore';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
 import { communicationApi } from '@/shared/api/communicationApi';
+import { api } from '@/shared/api/client';
 import { socketService } from '@/shared/services/socketService';
 
 interface MessageItem {
@@ -691,11 +692,14 @@ export const AdminChatPage: React.FC = () => {
     setSelectedConvId(conv.id);
     setMobileView('messages');
 
-    // Mark as read locally
-    if (conv.unreadCount && conv.unreadCount > 0) {
+    // Mark as read locally and persist on backend
+    if ((conv.unreadCount ?? 0) > 0 || conv.status === 'waiting_admin') {
       setConversations((prev) =>
         prev.map((c) => (c.id === conv.id ? { ...c, unreadCount: 0 } : c))
       );
+      if (!conv.id.startsWith('conv-')) {
+        api.post(`/admin/conversations/${encodeURIComponent(conv.id)}/read`, {}).catch(() => {});
+      }
     }
   };
 
@@ -1082,23 +1086,14 @@ export const AdminChatPage: React.FC = () => {
                         </div>
 
                         {(() => {
-                          const isCustomer =
-                            conv.lastMessageSender === 'customer' ||
-                            (conv.unreadCount ?? 0) > 0 ||
-                            conv.status === 'waiting_admin';
-                          const customerCount =
-                            (conv.unreadCount ?? 0) > 0
-                              ? conv.unreadCount!
-                              : (conv.customerMessageCount ?? 0) > 0
-                              ? conv.customerMessageCount!
-                              : 1;
-                          const showCustomerBadge = isCustomer && customerCount > 0;
+                          const unreadCount = conv.unreadCount ?? 0;
+                          const hasUnread = unreadCount > 0;
 
                           return (
                             <div className="flex items-center justify-between gap-2 mt-1 min-w-0">
                               <p
                                 className={`text-[11px] truncate leading-relaxed flex-1 min-w-0 ${
-                                  isCustomer
+                                  hasUnread
                                     ? 'font-bold text-[var(--text-primary)] dark:text-zinc-100'
                                     : 'font-normal text-[var(--text-muted)]'
                                 }`}
@@ -1111,12 +1106,12 @@ export const AdminChatPage: React.FC = () => {
                                 {conv.lastMessage || 'Chưa có tin nhắn'}
                               </p>
 
-                              {showCustomerBadge ? (
+                              {hasUnread ? (
                                 <span
                                   className="px-1.5 py-0.5 min-w-[18px] h-[18px] text-[10px] font-bold font-mono rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm shrink-0 flex items-center justify-center"
-                                  title={`${customerCount} tin nhắn từ khách hàng`}
+                                  title={`${unreadCount} tin nhắn chưa đọc`}
                                 >
-                                  {customerCount}
+                                  {unreadCount}
                                 </span>
                               ) : conv.status === 'closed' ? (
                                 <span className="text-[9px] font-mono text-[var(--text-muted)] border border-[var(--border)] px-1 rounded shrink-0">

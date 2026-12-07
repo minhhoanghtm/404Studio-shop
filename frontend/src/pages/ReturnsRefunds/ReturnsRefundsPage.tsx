@@ -194,7 +194,7 @@ export const ReturnsRefundsPage: React.FC = () => {
             </Link>
             <a
               href="tel:19008924"
-              className="px-5 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[#9E7B15] text-xs uppercase tracking-wider font-semibold transition-all shadow-md"
+              className="px-5 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[var(--color-accent-hover)] text-xs uppercase tracking-wider font-semibold transition-all shadow-md"
             >
               Gọi 1900 8924
             </a>

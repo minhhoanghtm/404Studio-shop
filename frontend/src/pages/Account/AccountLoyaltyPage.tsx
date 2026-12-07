@@ -42,7 +42,7 @@ export const AccountLoyaltyPage: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-mono uppercase tracking-ultra text-[var(--accent)]">
-                PATRON PRIVILEGE CLUB
+                CÂU LẠC BỘ ĐẶC QUYỀN HỘI VIÊN
               </span>
               <span className="px-2 py-0.5 rounded-full text-[9px] font-mono uppercase tracking-wider bg-[var(--bg-alt)] border border-[var(--border)] text-[var(--text-muted)]">
                 {backendSyncMode === 'BACKEND_NATIVE' ? 'Đồng bộ API CSDL' : 'Xác thực Đơn hàng Thật'}
@@ -93,24 +93,24 @@ export const AccountLoyaltyPage: React.FC = () => {
               {/* Card Header */}
               <div className="flex items-center justify-between relative z-10">
                 <div>
-                  <span className="font-serif text-sm tracking-widest text-[#d4af37] font-bold uppercase">
+                  <span className="font-serif text-sm tracking-widest text-[#DCE8DC] font-bold uppercase">
                     ATELIER VÉRITÉ
                   </span>
-                  <p className="text-[10px] font-mono tracking-widest text-stone-200">
+                  <p className="text-[10px] font-mono tracking-widest text-[#A8BFA9]">
                     PARIS • MILAN • TOKYO
                   </p>
                 </div>
-                <div className="px-3 py-1 rounded-full text-[11px] font-mono uppercase font-bold border tracking-wider flex items-center gap-1.5 shadow-sm bg-black/40 border-white/30 text-white">
-                  <Sparkles className="w-3.5 h-3.5 text-[#d4af37]" />
+                <div className="px-3 py-1 rounded-full text-[11px] font-mono uppercase font-bold border tracking-wider flex items-center gap-1.5 shadow-sm bg-black/35 border-[#DCE8DC]/30 text-white">
+                  <Sparkles className="w-3.5 h-3.5 text-[#DCE8DC]" />
                   <span>{currentTier.nameVi}</span>
                 </div>
               </div>
 
               {/* Card Chip / Number Placeholder */}
               <div className="my-6 relative z-10">
-                <div className="w-11 h-8 rounded-sm bg-gradient-to-br from-amber-200 via-amber-400 to-amber-600 border border-amber-300/60 shadow-inner flex items-center justify-center">
-                  <div className="w-8 h-5 border border-amber-800/40 rounded-xs grid grid-cols-2 gap-0.5 opacity-60">
-                    <div className="border-r border-amber-900/30" />
+                <div className="w-11 h-8 rounded-sm bg-[#DCE8DC] border border-[#A8BFA9] flex items-center justify-center">
+                  <div className="w-8 h-5 border border-[#34483B]/40 rounded-xs grid grid-cols-2 gap-0.5 opacity-60">
+                    <div className="border-r border-[#34483B]/30" />
                     <div />
                   </div>
                 </div>
@@ -120,9 +120,9 @@ export const AccountLoyaltyPage: React.FC = () => {
               </div>
 
               {/* Card Footer */}
-              <div className="flex items-end justify-between relative z-10 border-t border-white/10 pt-3 text-xs">
+              <div className="flex items-end justify-between relative z-10 border-t border-white/15 pt-3 text-xs">
                 <div>
-                  <p className="text-[9px] uppercase tracking-wider text-stone-300 font-mono">
+                  <p className="text-[9px] uppercase tracking-wider text-[#DCE8DC]/80 font-mono">
                     CHỦ THẺ PATRON
                   </p>
                   <p className="font-serif text-white tracking-wide font-medium mt-0.5">
@@ -130,10 +130,10 @@ export const AccountLoyaltyPage: React.FC = () => {
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[9px] uppercase tracking-wider text-stone-300 font-mono">
+                  <p className="text-[9px] uppercase tracking-wider text-[#DCE8DC]/80 font-mono">
                     ĐIỂM XÉT HẠNG
                   </p>
-                  <p className="font-mono text-base font-bold text-[#d4af37]">
+                  <p className="font-mono text-base font-bold text-[#DCE8DC]">
                     {qualifyingPoints.toLocaleString('vi-VN')} <span className="text-xs font-normal">pts</span>
                   </p>
                 </div>
@@ -185,9 +185,9 @@ export const AccountLoyaltyPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="w-full h-3 rounded-full bg-[var(--bg-alt)] overflow-hidden p-0.5 border border-[var(--border)]">
+              <div className="w-full h-3 rounded-full bg-[var(--color-sage-light)]/60 dark:bg-[var(--bg-alt)] overflow-hidden p-0.5 border border-[var(--border)]">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-amber-500 via-[var(--accent)] to-emerald-500 transition-all duration-700 ease-out"
+                  className="h-full rounded-full bg-[var(--accent)] transition-all duration-700 ease-out"
                   style={{ width: `${progressPercentage}%` }}
                 />
               </div>

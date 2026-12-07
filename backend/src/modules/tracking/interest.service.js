@@ -147,12 +147,20 @@ export async function processInterestBatch({ actorId: original, events, at }) {
     if (receivedAt <= (fence.deletedAt || 0) || receivedAt <= (source.deletedAt || 0)) return;
     const now = new Date();
     const profile = combineInterest(actorId, [await UserInterest.findById(actorId).session(session).lean()], now);
+    const eventIds = events.map((ev) => ev.id).filter(Boolean);
+    const existingRows = eventIds.length
+      ? await Event.find({ _id: { $in: eventIds } }).select("_id").session(session).lean()
+      : [];
+    const seenEventIds = new Set(existingRows.map((row) => String(row._id)));
+    const newEventDocs = [];
+
     for (const { id, type, productId, categoryId, keyword } of events) {
-      if (await Event.exists({ _id: id }).session(session)) continue;
+      if (seenEventIds.has(String(id))) continue;
+      seenEventIds.add(String(id));
       const product = catalog.get(productId);
       const category = product?.category_id ? String(product.category_id) : categoryId;
       const score = decay(WEIGHTS[type], now - receivedAt);
-      await Event.create([{ _id: id, actorId, type, productId, categoryId: category, keyword, at: receivedAt }], { session });
+      newEventDocs.push({ _id: id, actorId, type, productId, categoryId: category, keyword, at: receivedAt });
       profile.eventCount++;
       for (const [field, key] of [["productScores", productId], ["categoryScores", category]]) {
         if (key) profile[field][key] = (profile[field][key] || 0) + score;
@@ -170,6 +178,9 @@ export async function processInterestBatch({ actorId: original, events, at }) {
       }
       const price = product?.new_price;
       if (price > 0) profile.priceRange = { min: Math.min(profile.priceRange?.min ?? price, price), max: Math.max(profile.priceRange?.max ?? price, price) };
+    }
+    if (newEventDocs.length > 0) {
+      await Event.insertMany(newEventDocs, { session });
     }
     if (profile.eventCount) await UserInterest.updateOne({ _id: actorId }, { $set: profile }, { upsert: true, session });
   });

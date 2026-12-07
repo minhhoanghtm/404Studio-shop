@@ -5,6 +5,8 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import sharp from "sharp";
 import AdminVideoJob from "../models/adminVideoJob.model.js";
+import { isCloudinaryConfigured } from "../../../configs/cloudinary.config.js";
+import uploadService from "../../uploads/upload.service.js";
 
 const VIDEO_DIR = path.resolve(process.cwd(), "uploads", "videos");
 const UPLOADS_DIR = path.resolve(process.cwd(), "uploads");
@@ -228,19 +230,38 @@ export class AdminVideoGenerationService {
       const args = buildFfmpegArgs({ ...params, slidePaths, musicPath, outputPath });
       await this.runFfmpeg(args, { totalDuration, onProgress: updateProgress });
       const stat = await fsp.stat(outputPath);
-      const storageKey = `uploads/videos/${outputName}`;
+
+      let outputUrl = `/uploads/videos/${outputName}`;
+      let storageKey = `uploads/videos/${outputName}`;
+      let publicId = null;
+
+      if (isCloudinaryConfigured()) {
+        const videoBuffer = await fsp.readFile(outputPath);
+        const cloudVideo = await uploadService.processVideo(videoBuffer, {
+          type: "ai_video",
+          uploadedBy: job.adminId || null,
+          originalName: outputName,
+          mimeType: "video/mp4",
+        });
+        outputUrl = cloudVideo.secure_url || cloudVideo.url;
+        storageKey = cloudVideo.public_id || storageKey;
+        publicId = cloudVideo.public_id || null;
+        await fsp.unlink(outputPath).catch(() => {});
+      }
+
       await this.model.updateOne({ jobId }, { $set: {
         status: "COMPLETED",
         progress: 100,
-        outputUrl: `/${storageKey}`,
+        outputUrl,
         storageKey,
+        ...(publicId ? { public_id: publicId } : {}),
         mimeType: "video/mp4",
         byteSize: stat.size,
         durationSeconds: totalDuration,
         completedAt: new Date(),
       } });
       await onProgress?.(100);
-      return { jobId, outputUrl: `/${storageKey}`, storageKey, byteSize: stat.size, durationSeconds: totalDuration };
+      return { jobId, outputUrl, storageKey, public_id: publicId, byteSize: stat.size, durationSeconds: totalDuration };
     } catch (error) {
       const errorCode = error.code || (error.code === "ENOENT" ? "FFMPEG_NOT_INSTALLED" : "VIDEO_GENERATION_FAILED");
       const safeMessage = errorCode === "FFMPEG_NOT_INSTALLED"

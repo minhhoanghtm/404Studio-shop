@@ -270,7 +270,7 @@
   aspect-ratio: 3 / 4;
   border-radius: 6px;
   overflow: hidden;
-  background-color: var(--bg-alt, #EAE4D8);
+  background-color: var(--bg-alt, #F7F5EF);
   scroll-snap-align: start;
   scroll-margin-left: 6vw;
 }
@@ -443,14 +443,21 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  border-radius: 8px;
+  border-radius: 16px;
   overflow: hidden;
+  border: 1px solid rgba(234, 229, 219, 0.75);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  background-color: #181715;
+  background-color: #34483B;
   transform-origin: 50% 50%;
   will-change: auto;
-  box-shadow: 0 18px 42px rgba(24, 23, 21, 0.16);
+  box-shadow: 0 14px 32px rgba(52, 72, 59, 0.14);
+  transition: border-color 280ms ease, box-shadow 280ms ease;
+}
+
+.av-reviews-3d-card:hover {
+  border-color: #A8BFA9;
+  box-shadow: 0 20px 42px rgba(52, 72, 59, 0.22);
 }
 
 .av-reviews-3d-card .av-cover-media {
@@ -458,8 +465,8 @@
 }
 
 .av-review-card-overlay {
-  background: rgba(20, 18, 16, 0.92);
-  border-radius: 0 0 8px 8px;
+  background: rgba(52, 72, 59, 0.92);
+  border-radius: 0 0 16px 16px;
   opacity: 0;
   pointer-events: none;
   transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -467,14 +474,14 @@
 
 @supports (backdrop-filter: blur(8px)) {
   .av-review-card-overlay.is-visible {
-    background: rgba(20, 18, 16, 0.82);
+    background: rgba(52, 72, 59, 0.86);
     backdrop-filter: blur(8px);
   }
 }
 
 @media (hover: hover) {
   .av-reviews-3d-viewport:hover {
-    outline: 1px solid #d7c6a3;
+    outline: 1px solid #A8BFA9;
     outline-offset: -1px;
   }
 }
@@ -513,10 +520,10 @@ body[data-review-orbit-visible] button[aria-label="Mở Trợ lý Stylist AI"] {
 
 .av-voucher-card-enter {
   opacity: 0;
-  transform: translate3d(0, 18px, 0);
+  transform: translate3d(0, 20px, 0);
   transition:
-    opacity 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--voucher-stagger, 0ms),
-    transform 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--voucher-stagger, 0ms);
+    opacity 580ms cubic-bezier(0.22, 1, 0.36, 1) var(--voucher-stagger, 0ms),
+    transform 580ms cubic-bezier(0.22, 1, 0.36, 1) var(--voucher-stagger, 0ms);
 }
 
 .av-voucher-card-enter.is-visible {
@@ -524,20 +531,48 @@ body[data-review-orbit-visible] button[aria-label="Mở Trợ lý Stylist AI"] {
   transform: translate3d(0, 0, 0);
 }
 
+.av-voucher-header-enter {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition:
+    opacity 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.av-voucher-header-enter.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
 .av-voucher-ticket-lift {
   position: relative;
   transform: translate3d(0, 0, 0);
-  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.av-voucher-ticket-shell {
+  transition:
+    border-color 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.av-voucher-code-chip {
+  transition:
+    background-color 240ms ease,
+    border-color 240ms ease,
+    color 240ms ease,
+    font-weight 240ms ease;
 }
 
 .av-voucher-ambient-shadow {
   position: absolute;
   inset: 0;
-  border-radius: 10px;
-  box-shadow: 0 18px 38px rgba(26, 26, 23, 0.11);
+  border-radius: 14px;
+  box-shadow: 0 18px 34px -16px rgba(52, 72, 59, 0.18);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .av-voucher-perf-dots {
@@ -547,7 +582,12 @@ body[data-review-orbit-visible] button[aria-label="Mở Trợ lý Stylist AI"] {
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .av-voucher-ticket-lift:hover {
-    transform: translate3d(0, -4px, 0);
+    transform: translate3d(0, -6px, 0);
+  }
+
+  .av-voucher-ticket-lift:hover .av-voucher-ticket-shell {
+    border-color: #A8BFA9;
+    background-color: #FFFFFF;
   }
 
   .av-voucher-ticket-lift:hover .av-voucher-ambient-shadow {
@@ -556,6 +596,13 @@ body[data-review-orbit-visible] button[aria-label="Mở Trợ lý Stylist AI"] {
 
   .av-voucher-ticket-lift:hover .av-voucher-perf-dots {
     transform: translate3d(0, -10px, 0);
+  }
+
+  .av-voucher-code-chip:hover {
+    background-color: #DCE8DC;
+    border-color: #A8BFA9;
+    color: #34483B;
+    font-weight: 700;
   }
 }
 

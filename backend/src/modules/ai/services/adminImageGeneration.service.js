@@ -4,6 +4,7 @@ import path from "path";
 import crypto from "crypto";
 import sharp from "sharp";
 import aiRouter from "./aiRouter.service.js";
+import { logAiFailure } from "./aiFailureLog.js";
 import AdminDesignProject from "../models/adminDesignProject.model.js";
 import AdminImageJob from "../models/adminImageJob.model.js";
 import Product from "../../products/product.model.js";
@@ -142,16 +143,37 @@ export async function validateAndPersistGeneratedImage({ rawImage, jobId, public
   const mimeType = metadata.format === "jpeg" ? "image/jpeg" : `image/${metadata.format}`;
   const assetId = `ASSET_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
   const fileName = `img_${String(jobId).replace(/[^a-zA-Z0-9_-]/g, "")}_${crypto.randomBytes(4).toString("hex")}.${ext}`;
-  const filePath = path.join(DESIGNS_DIR, fileName);
-  const storageKey = `uploads/designs/${fileName}`;
-
-  await fsp.writeFile(filePath, buffer);
   const sha256 = crypto.createHash("sha256").update(buffer).digest("hex");
   const baseUrl = resolvePublicBaseUrl(publicBaseUrl);
   const processed = await processAndStoreImage(buffer, {
     type: "ai",
     publicBaseUrl: baseUrl,
   }).catch(() => null);
+
+  if (processed?.storage === "cloudinary" && processed?.secure_url) {
+    return {
+      assetId,
+      storageKey: processed.public_id || `uploads/designs/${fileName}`,
+      public_id: processed.public_id,
+      imageUrl: processed.secure_url,
+      secure_url: processed.secure_url,
+      mimeType: "image/webp",
+      width: processed.width || metadata.width,
+      height: processed.height || metadata.height,
+      byteSize: processed.bytes || buffer.length,
+      sha256,
+      dominantColor: processed.dominantColor,
+      blurUrl: processed.blurUrl,
+      focalPoint: processed.focalPoint || { x: 50, y: 50 },
+      variants: processed.variants || [],
+    };
+  }
+
+  const filePath = path.join(DESIGNS_DIR, fileName);
+  const storageKey = `uploads/designs/${fileName}`;
+
+  await fsp.mkdir(DESIGNS_DIR, { recursive: true });
+  await fsp.writeFile(filePath, buffer);
 
   return {
     assetId,
@@ -421,9 +443,10 @@ export class AdminImageGenerationService {
           promptParams,
         };
       } catch (err) {
+        logAiFailure("poster-pipeline", err, requestedProvider);
         job.status = "FAILED";
         job.errorReason = err.message;
-        await job.save();
+        await job.save().catch((saveErr) => logAiFailure("poster-job-save", saveErr, requestedProvider));
 
         const providerAudit = await aiRouter.getImageProviderAuditMatrix().catch(() => []);
         return {

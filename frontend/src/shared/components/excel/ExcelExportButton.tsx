@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Loader2, FileSpreadsheet, X, CheckSquare, Image as ImageIcon, Download, Layers } from 'lucide-react';
+import { Loader2, FileSpreadsheet, Image as ImageIcon, Download, Layers } from 'lucide-react';
 import { exportCategoriesToExcel } from '@/shared/utils/excel/categoryExcel';
 import { exportProductsToExcel } from '@/shared/utils/excel/productExcel';
 import { categoriesApi, productsApi, adminApi } from '@/shared/api';
 import { useToastStore } from '@/shared/stores/useToastStore';
-import { useModal, ModalPortal } from '@/shared/context/ModalContext';
+import { AtelierButton, AtelierModal } from '../AtelierPrimitives';
 
 interface ExcelExportButtonProps {
   type: 'category' | 'product';
@@ -28,12 +28,6 @@ export const ExcelExportButton: React.FC<ExcelExportButtonProps> = ({
   );
   const [includeImages, setIncludeImages] = useState(true);
   const { addToast } = useToastStore();
-
-  const { overlayZIndex, contentZIndex } = useModal({
-    id: 'excel-export-products-modal',
-    isOpen: isModalOpen,
-    onClose: () => setIsModalOpen(false),
-  });
 
   const handleOpenExportModal = () => {
     if (type === 'category') {
@@ -173,191 +167,155 @@ export const ExcelExportButton: React.FC<ExcelExportButtonProps> = ({
       </button>
 
       {/* Export Options Modal for Products */}
-      {isModalOpen && (
-        <ModalPortal>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Xuất Dữ Liệu Sản Phẩm Ra Excel"
-            className="fixed inset-0 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto"
-            style={{ zIndex: overlayZIndex }}
-            onClick={(e) => {
-              if (e.target === e.currentTarget && !loading) setIsModalOpen(false);
-            }}
-          >
-            <div
-              className="bg-[var(--surface)] border border-[var(--border)] rounded-sm w-full max-w-lg shadow-2xl overflow-hidden max-h-[calc(100dvh-32px)] flex flex-col text-[var(--text)]"
-              style={{ zIndex: contentZIndex }}
+      <AtelierModal
+        id="excel-export-products-modal"
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        size="md"
+        mobileVariant="sheet"
+        title="Xuất Dữ Liệu Sản Phẩm Ra Excel (.xlsx)"
+        subtitle="Tùy chọn phạm vi xuất và hình thức nhúng hình ảnh"
+        preventClose={loading}
+        closeOnBackdrop={!loading}
+        headerIcon={
+          <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-fresh)]/60 flex items-center justify-center text-[var(--text-heading)]">
+            <FileSpreadsheet className="w-5 h-5" />
+          </div>
+        }
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <AtelierButton
+              variant="outline"
+              size="md"
+              onClick={() => setIsModalOpen(false)}
+              disabled={loading}
             >
-              {/* Modal Header */}
-              <div className="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-2.5">
-                  <FileSpreadsheet className="w-5 h-5 text-[var(--accent)]" />
-                  <div>
-                    <h3 className="text-sm font-semibold text-[var(--text)] tracking-wider uppercase font-display">
-                      Xuất Dữ Liệu Sản Phẩm Ra Excel (.xlsx)
-                    </h3>
-                    <p className="text-[11px] text-[var(--text-muted)]">
-                      Tùy chọn phạm vi xuất và hình thức nhúng hình ảnh
-                    </p>
+              Hủy Bỏ
+            </AtelierButton>
+            <AtelierButton
+              variant="primary"
+              size="md"
+              onClick={handleProductExport}
+              loading={loading}
+              loadingText="Đang Tạo File Excel..."
+              leftIcon={<Download className="w-4 h-4" />}
+            >
+              Bắt Đầu Xuất Excel
+            </AtelierButton>
+          </div>
+        }
+      >
+        <div className="space-y-5 text-xs">
+          {/* Scope Selection */}
+          <div>
+            <label className="text-[11px] font-sans font-semibold uppercase tracking-wider text-[var(--text-secondary)] block mb-2">
+              1. Phạm Vi Dữ Liệu Cần Xuất
+            </label>
+            <div className="space-y-2">
+              <label className="flex items-center gap-3 p-3 bg-[var(--bg-alt)] border border-[var(--border)] rounded-xl cursor-pointer hover:border-[var(--accent-fresh)] transition-colors">
+                <input
+                  type="radio"
+                  name="exportScope"
+                  value="all"
+                  checked={exportScope === 'all'}
+                  onChange={() => setExportScope('all')}
+                  className="text-[var(--accent)] focus:ring-[var(--accent)]"
+                />
+                <div className="text-xs">
+                  <div className="font-semibold text-[var(--text-heading)]">Tất cả sản phẩm trong hệ thống</div>
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    Xuất toàn bộ kho hàng (tối đa 500 sản phẩm có ảnh nhúng)
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  disabled={loading}
-                  className="p-1 text-[var(--text-muted)] hover:text-[var(--text)] transition-colors rounded-sm"
-                  aria-label="Đóng"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+              </label>
 
-              {/* Modal Body */}
-              <div className="p-5 space-y-5 overflow-y-auto flex-1 text-xs">
-              {/* Scope Selection */}
-              <div>
-                <label className="text-[11px] font-mono uppercase tracking-wider text-[var(--text)] block mb-2">
-                  1. Phạm Vi Dữ Liệu Cần Xuất
-                </label>
-                <div className="space-y-2">
-                  <label className="flex items-center gap-3 p-2.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-sm cursor-pointer hover:border-[var(--accent)]/50 transition-colors">
-                    <input
-                      type="radio"
-                      name="exportScope"
-                      value="all"
-                      checked={exportScope === 'all'}
-                      onChange={() => setExportScope('all')}
-                      className="text-[var(--accent)] focus:ring-[var(--accent)]"
-                    />
-                    <div className="text-xs">
-                      <div className="font-medium text-[var(--text)]">Tất cả sản phẩm trong hệ thống</div>
-                      <div className="text-[11px] text-[var(--text-muted)]">
-                        Xuất toàn bộ kho hàng (tối đa 500 sản phẩm có ảnh nhúng)
-                      </div>
-                    </div>
-                  </label>
-
-                  <label className="flex items-center gap-3 p-2.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-sm cursor-pointer hover:border-[var(--accent)]/50 transition-colors">
-                    <input
-                      type="radio"
-                      name="exportScope"
-                      value="filtered"
-                      checked={exportScope === 'filtered'}
-                      onChange={() => setExportScope('filtered')}
-                      className="text-[var(--accent)] focus:ring-[var(--accent)]"
-                    />
-                    <div className="text-xs">
-                      <div className="font-medium text-[var(--text)]">Theo bộ lọc hiện tại trên trang</div>
-                      <div className="text-[11px] text-[var(--text-muted)]">
-                        {currentCategory !== 'all' && `Danh mục: ${currentCategory} • `}
-                        {currentSearch ? `Từ khóa: "${currentSearch}"` : 'Theo điều kiện đang lọc'}
-                      </div>
-                    </div>
-                  </label>
-
-                  <label
-                    className={`flex items-center gap-3 p-2.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-sm transition-colors ${
-                      selectedIds.length > 0
-                        ? 'cursor-pointer hover:border-[var(--accent)]/50'
-                        : 'opacity-50 cursor-not-allowed'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="exportScope"
-                      value="selected"
-                      disabled={selectedIds.length === 0}
-                      checked={exportScope === 'selected'}
-                      onChange={() => setExportScope('selected')}
-                      className="text-[var(--accent)] focus:ring-[var(--accent)]"
-                    />
-                    <div className="text-xs">
-                      <div className="font-medium text-[var(--text)]">
-                        Chỉ sản phẩm đã chọn ({selectedIds.length} sản phẩm)
-                      </div>
-                      <div className="text-[11px] text-[var(--text-muted)]">
-                        {selectedIds.length > 0
-                          ? 'Xuất danh sách sản phẩm bạn đang tích chọn ở bảng'
-                          : 'Hãy tích chọn sản phẩm ở bảng trước để dùng tùy chọn này'}
-                      </div>
-                    </div>
-                  </label>
-                </div>
-              </div>
-
-              {/* Image Option */}
-              <div>
-                <label className="text-[11px] font-mono uppercase tracking-wider text-[var(--text)] block mb-2">
-                  2. Cấu Hình Hình Ảnh Nhúng
-                </label>
-                <label className="flex items-start gap-3 p-3 bg-[var(--accent)]/10 border border-[var(--accent)]/30 rounded-sm cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={includeImages}
-                    onChange={(e) => setIncludeImages(e.target.checked)}
-                    className="mt-0.5 rounded-sm text-[var(--accent)] focus:ring-[var(--accent)] border-[var(--border)]"
-                  />
-                  <div className="text-xs space-y-1">
-                    <div className="font-semibold text-[var(--accent)] flex items-center gap-1.5">
-                      <ImageIcon className="w-3.5 h-3.5" />
-                      <span>Nhúng hình ảnh trực tiếp vào ô Excel (Khuyên dùng)</span>
-                    </div>
-                    <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
-                      Hình ảnh được tải về, nén JPEG chất lượng 80%, thu nhỏ tối đa 300px và neo cố định vào ô
-                      (&apos;oneCell&apos;). Tương thích hoàn toàn với Microsoft Excel, WPS Office, Apple Numbers mà không
-                      cần kết nối internet khi mở file.
-                    </p>
+              <label className="flex items-center gap-3 p-3 bg-[var(--bg-alt)] border border-[var(--border)] rounded-xl cursor-pointer hover:border-[var(--accent-fresh)] transition-colors">
+                <input
+                  type="radio"
+                  name="exportScope"
+                  value="filtered"
+                  checked={exportScope === 'filtered'}
+                  onChange={() => setExportScope('filtered')}
+                  className="text-[var(--accent)] focus:ring-[var(--accent)]"
+                />
+                <div className="text-xs">
+                  <div className="font-semibold text-[var(--text-heading)]">Theo bộ lọc hiện tại trên trang</div>
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    {currentCategory !== 'all' && `Danh mục: ${currentCategory} • `}
+                    {currentSearch ? `Từ khóa: "${currentSearch}"` : 'Theo điều kiện đang lọc'}
                   </div>
-                </label>
-              </div>
-
-              {/* Safety notice */}
-              <div className="p-3 bg-[var(--bg-alt)] border border-[var(--border)] rounded-sm text-[11px] text-[var(--text-muted)] space-y-1">
-                <div className="font-mono text-[var(--text)] flex items-center gap-1">
-                  <Layers className="w-3.5 h-3.5 text-[var(--accent)]" />
-                  <span>Quy định an toàn & giới hạn hệ thống:</span>
                 </div>
-                <p>
-                  Tối đa 500 sản phẩm có ảnh nhúng cho mỗi lần xuất nhằm tối ưu RAM và tránh gián đoạn mạng.
-                  Tên file tự động đính kèm ngày xuất.
-                </p>
-              </div>
-            </div>
+              </label>
 
-            {/* Modal Footer */}
-            <div className="px-5 py-3.5 border-t border-[var(--border)] bg-[var(--surface)] flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                disabled={loading}
-                className="px-4 py-2 border border-[var(--border)] text-[var(--text)] rounded-sm text-xs font-mono uppercase tracking-wider hover:bg-[var(--bg-alt)] transition-colors"
+              <label
+                className={`flex items-center gap-3 p-3 bg-[var(--bg-alt)] border border-[var(--border)] rounded-xl transition-colors ${
+                  selectedIds.length > 0
+                    ? 'cursor-pointer hover:border-[var(--accent-fresh)]'
+                    : 'opacity-50 cursor-not-allowed'
+                }`}
               >
-                Hủy Bỏ
-              </button>
-              <button
-                type="button"
-                onClick={handleProductExport}
-                disabled={loading}
-                className="px-5 py-2 bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-mono font-semibold uppercase tracking-wider rounded-sm hover:bg-[var(--accent)]/90 transition-all shadow-sm flex items-center gap-2 disabled:opacity-50 cursor-pointer"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Đang Tạo File Excel...</span>
-                  </>
-                ) : (
-                  <>
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Bắt Đầu Xuất Excel</span>
-                  </>
-                )}
-              </button>
+                <input
+                  type="radio"
+                  name="exportScope"
+                  value="selected"
+                  disabled={selectedIds.length === 0}
+                  checked={exportScope === 'selected'}
+                  onChange={() => setExportScope('selected')}
+                  className="text-[var(--accent)] focus:ring-[var(--accent)]"
+                />
+                <div className="text-xs">
+                  <div className="font-semibold text-[var(--text-heading)]">
+                    Chỉ sản phẩm đã chọn ({selectedIds.length} sản phẩm)
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    {selectedIds.length > 0
+                      ? 'Xuất danh sách sản phẩm bạn đang tích chọn ở bảng'
+                      : 'Hãy tích chọn sản phẩm ở bảng trước để dùng tùy chọn này'}
+                  </div>
+                </div>
+              </label>
             </div>
           </div>
+
+          {/* Image Option */}
+          <div>
+            <label className="text-[11px] font-sans font-semibold uppercase tracking-wider text-[var(--text-secondary)] block mb-2">
+              2. Cấu Hình Hình Ảnh Nhúng
+            </label>
+            <label className="flex items-start gap-3 p-3.5 bg-[var(--bg-sage-tint)] border border-[var(--accent-fresh)]/60 rounded-xl cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeImages}
+                onChange={(e) => setIncludeImages(e.target.checked)}
+                className="mt-0.5 rounded text-[var(--accent)] focus:ring-[var(--accent)] border-[var(--border)]"
+              />
+              <div className="text-xs space-y-1">
+                <div className="font-semibold text-[var(--text-heading)] flex items-center gap-1.5">
+                  <ImageIcon className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  <span>Nhúng hình ảnh trực tiếp vào ô Excel (Khuyên dùng)</span>
+                </div>
+                <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                  Hình ảnh được tải về, nén JPEG chất lượng 80%, thu nhỏ tối đa 300px và neo cố định vào ô
+                  (&apos;oneCell&apos;). Tương thích hoàn toàn với Microsoft Excel, WPS Office, Apple Numbers mà không
+                  cần kết nối internet khi mở file.
+                </p>
+              </div>
+            </label>
+          </div>
+
+          {/* Safety notice */}
+          <div className="p-3.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-xl text-[11px] text-[var(--text-muted)] space-y-1">
+            <div className="font-semibold text-[var(--text-heading)] flex items-center gap-1.5">
+              <Layers className="w-3.5 h-3.5 text-[var(--accent)]" />
+              <span>Quy định an toàn &amp; giới hạn hệ thống:</span>
+            </div>
+            <p>
+              Tối đa 500 sản phẩm có ảnh nhúng cho mỗi lần xuất nhằm tối ưu RAM và tránh gián đoạn mạng.
+              Tên file tự động đính kèm ngày xuất.
+            </p>
+          </div>
         </div>
-      </ModalPortal>
-    )}
+      </AtelierModal>
   </>
 );
 };

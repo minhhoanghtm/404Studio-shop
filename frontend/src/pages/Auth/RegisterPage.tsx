@@ -233,7 +233,7 @@ export const RegisterPage: React.FC = () => {
             />
             <span>
               Tôi đồng ý với{' '}
-              <Link to="/terms-of-service" target="_blank" className="text-[var(--accent)] underline hover:text-[#9E7B15]">
+              <Link to="/terms-of-service" target="_blank" className="text-[var(--accent)] underline hover:text-[var(--color-accent-hover)]">
                 Điều khoản sử dụng
               </Link>{' '}
               của Atelier Vérité. <span className="text-[var(--accent)]">*</span>
@@ -250,7 +250,7 @@ export const RegisterPage: React.FC = () => {
             />
             <span>
               Tôi đồng ý với{' '}
-              <Link to="/privacy-policy" target="_blank" className="text-[var(--accent)] underline hover:text-[#9E7B15]">
+              <Link to="/privacy-policy" target="_blank" className="text-[var(--accent)] underline hover:text-[var(--color-accent-hover)]">
                 Chính sách bảo mật
               </Link>{' '}
               dữ liệu cá nhân. <span className="text-[var(--accent)]">*</span>
@@ -262,7 +262,7 @@ export const RegisterPage: React.FC = () => {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-3.5 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold uppercase tracking-widest text-xs transition-colors flex items-center justify-center gap-2 shadow-lg rounded-lg disabled:opacity-50 cursor-pointer"
+            className="w-full py-3.5 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-semibold uppercase tracking-widest text-xs transition-colors flex items-center justify-center gap-2 shadow-lg rounded-lg disabled:opacity-50 cursor-pointer"
           >
             {isLoading ? (
               <>

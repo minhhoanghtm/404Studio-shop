@@ -1,17 +1,74 @@
 import React, { useState } from 'react';
-import { Plus, Trash2, Layers, AlertCircle, Sparkles, Image as ImageIcon, Info, Copy } from 'lucide-react';
-import { ProductVariantItem, DEFAULT_SIZES, DEFAULT_COLORS } from '../../AdminProducts/types';
+import { Link } from 'react-router-dom';
+import { Plus, Layers, AlertCircle, Copy, History } from 'lucide-react';
+import { AdminImageUploadManager } from '@/shared/components/AdminImageUploadManager';
+import { ProductVariantItem } from '../../AdminProducts/types';
 import { formatCurrency } from '@/shared/utils/formatters';
 import { StatusToggle } from '@/shared/components';
 import { DeleteActionButton } from '@/shared/components/AdminActionButton';
+import { useInventoryConfig } from '@/shared/contexts/InventoryConfigContext';
+import { useAuthStore } from '@/shared/stores/useAuthStore';
+import { PERMISSIONS } from '@/shared/config/routePermissions';
 
 interface VariantTableProps {
   variants: ProductVariantItem[];
-  onChange: (variants: ProductVariantItem[]) => void;
+  onChange: React.Dispatch<React.SetStateAction<ProductVariantItem[]>>;
   basePrice: number;
   productSlug: string;
-  allowedSizes?: string[];
-  defaultImageUrl?: string;
+}
+
+function VariantImages({ urls, onChange }: { urls: string[]; onChange: (urls: string[]) => void }) {
+  const [link, setLink] = useState('');
+  const [error, setError] = useState('');
+  const maxImages = 12;
+
+  const addLink = () => {
+    const url = link.trim();
+    if (!URL.canParse(url) || new URL(url).protocol !== 'https:') {
+      setError('Vui lòng nhập đường dẫn ảnh HTTPS.');
+      return;
+    }
+    if (urls.includes(url)) {
+      setError('Ảnh này đã có trong danh sách.');
+      return;
+    }
+    onChange([...urls, url]);
+    setLink('');
+    setError('');
+  };
+
+  return (
+    <details className="min-w-48">
+      <summary className="cursor-pointer py-2">Ảnh biến thể ({urls.length})</summary>
+      <div className="w-60 space-y-2">
+        <label className="block">
+          <span className="sr-only">Link ảnh biến thể</span>
+          <input
+            type="text"
+            inputMode="url"
+            value={link}
+            onChange={(event) => { setLink(event.target.value); setError(''); }}
+            placeholder="https://..."
+            className="w-full rounded-sm border border-white/10 bg-noir-950 px-2 py-2"
+          />
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <AdminImageUploadManager
+          items={urls.map((url) => ({ url }))}
+          onChange={(items) => onChange(items.map((item) => item.url))}
+          maxImages={maxImages}
+          recommendedMin={0}
+          cropOnPreview
+          beforeUploadButton={
+            <button type="button" disabled={!link.trim() || urls.length >= maxImages} onClick={addLink}
+              className="rounded-sm border border-white/10 px-3 py-2 disabled:opacity-50">
+              Thêm link
+            </button>
+          }
+        />
+      </div>
+    </details>
+  );
 }
 
 export const VariantTable: React.FC<VariantTableProps> = ({
@@ -19,12 +76,14 @@ export const VariantTable: React.FC<VariantTableProps> = ({
   onChange,
   basePrice,
   productSlug,
-  allowedSizes = DEFAULT_SIZES,
-  defaultImageUrl = 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=600&q=80',
 }) => {
-  const [newColor, setNewColor] = useState('');
-  const [selectedSizes, setSelectedSizes] = useState<string[]>(allowedSizes.slice(0, 3));
-  const [defaultStock, setDefaultStock] = useState<number>(10);
+  const { config: inventoryConfig } = useInventoryConfig();
+  const { user, permissions } = useAuthStore();
+  const isAdminUser = user?.role === 'admin' || user?.vipTier === 'admin';
+  const canViewInventory =
+    inventoryConfig.enabled &&
+    (isAdminUser || permissions.includes(PERMISSIONS.INVENTORY_VIEW));
+  const [newRowId, setNewRowId] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const normalizeColor = (value: string) => value
@@ -47,86 +106,20 @@ export const VariantTable: React.FC<VariantTableProps> = ({
     return `${cleanSlug}-${cleanColor || 'VAR'}-${cleanSize}`;
   };
 
-  // Add a single variant
   const handleAddSingle = () => {
+    const formRowId = crypto.randomUUID();
     setValidationError(null);
-    const color = newColor.trim() || 'Đỏ (Rouge)';
-    let size = selectedSizes[0] || 'L';
-
-    const isDuplicate = variants.some(
-      (v) => normalizeColor(v.color) === normalizeColor(color) && v.size.toLowerCase() === size.toLowerCase()
-    );
-
-    if (isDuplicate) {
-      const freeSize = allowedSizes.find(
-        (sz) => !variants.some((v) => normalizeColor(v.color) === normalizeColor(color) && v.size.toLowerCase() === sz.toLowerCase())
-      );
-      if (freeSize) {
-        size = freeSize;
-      } else {
-        setValidationError(`Mọi kích cỡ của màu "${color}" đã được tạo.`);
-        return;
-      }
-    }
-
-    const newVariant: ProductVariantItem = {
-      color,
-      size,
-      stock: Math.max(0, Math.floor(defaultStock || 0)),
-      image_url: defaultImageUrl,
-      price: basePrice,
-      sku: generateSku(productSlug, color, size),
+    setNewRowId(formRowId);
+    onChange((current) => [...current, {
+      formRowId,
+      color: current.length === 0 ? 'Tiêu chuẩn' : '',
+      size: '',
+      sizes: [{ rowId: crypto.randomUUID(), size: '', stock: 0 }],
+      stock: 0,
+      image_url: '',
+      imageUrls: [],
       is_active: true,
-    };
-
-    onChange([...variants, newVariant]);
-    setNewColor('');
-  };
-
-  // Batch generate variants for a color with multiple sizes
-  const handleBatchGenerate = () => {
-    setValidationError(null);
-    const color = newColor.trim();
-    if (!color) {
-      setValidationError('Vui lòng nhập hoặc chọn màu sắc trước khi tạo hàng loạt.');
-      return;
-    }
-    if (selectedSizes.length === 0) {
-      setValidationError('Vui lòng chọn ít nhất một kích cỡ.');
-      return;
-    }
-
-    const newItems: ProductVariantItem[] = [];
-    const duplicates: string[] = [];
-
-    selectedSizes.forEach((sz) => {
-      const exists = variants.some(
-        (v) => normalizeColor(v.color) === normalizeColor(color) && v.size.toLowerCase() === sz.toLowerCase()
-      );
-      if (exists) {
-        duplicates.push(`${color} / ${sz}`);
-      } else {
-        newItems.push({
-          color,
-          color_key: normalizeColor(color),
-          size: sz,
-          stock: Math.max(0, Math.floor(defaultStock || 0)),
-          image_url: defaultImageUrl,
-          price: basePrice,
-          sku: generateSku(productSlug, color, sz),
-          is_active: true,
-        });
-      }
-    });
-
-    if (duplicates.length > 0) {
-      setValidationError(`Các tổ hợp đã tồn tại và được bỏ qua: ${duplicates.join(', ')}`);
-    }
-
-    if (newItems.length > 0) {
-      onChange([...variants, ...newItems]);
-      setNewColor('');
-    }
+    }]);
   };
 
   // Update variant field
@@ -143,8 +136,8 @@ export const VariantTable: React.FC<VariantTableProps> = ({
         target.stock = Math.floor(num); // integers only
       }
     } else if (field === 'price') {
-      const num = typeof value === 'number' ? value : parseFloat(value);
-      target.price = isNaN(num) || num < 0 ? 0 : Math.floor(num);
+      target.price = value === '' ? undefined : Number(value);
+      target.requiresSharedPrice = false;
     } else if (field === 'color' || field === 'size') {
       const newColorVal = field === 'color' ? String(value) : target.color;
       const newSizeVal = field === 'size' ? String(value) : target.size;
@@ -153,13 +146,11 @@ export const VariantTable: React.FC<VariantTableProps> = ({
       const isDuplicate = updated.some(
         (v, idx) =>
           idx !== index &&
-          normalizeColor(v.color) === normalizeColor(newColorVal) &&
-          v.size.toLowerCase() === newSizeVal.toLowerCase()
+          normalizeColor(v.color) === normalizeColor(newColorVal)
       );
 
       if (isDuplicate) {
-        setValidationError(`Tổ hợp "${newColorVal}" và cỡ "${newSizeVal}" bị trùng lặp với dòng khác.`);
-        return;
+        setValidationError(`Mẫu "${newColorVal}" bị trùng với dòng khác.`);
       }
 
       (target as any)[field] = value;
@@ -181,15 +172,7 @@ export const VariantTable: React.FC<VariantTableProps> = ({
   };
 
   // Total stock calculation
-  const totalStock = variants.reduce((sum, v) => sum + (Number(v.stock) || 0), 0);
-
-  const toggleSizeSelection = (sz: string) => {
-    if (selectedSizes.includes(sz)) {
-      setSelectedSizes(selectedSizes.filter((s) => s !== sz));
-    } else {
-      setSelectedSizes([...selectedSizes, sz]);
-    }
-  };
+  const totalStock = variants.reduce((sum, v) => sum + (v.sizes?.reduce((total, size) => total + size.stock, 0) ?? v.stock), 0);
 
   return (
     <div className="space-y-6">
@@ -221,20 +204,6 @@ export const VariantTable: React.FC<VariantTableProps> = ({
         </div>
       </div>
 
-      {/* Backend Contract Compatibility Alert */}
-      <div className="p-3 bg-amber-950/20 border border-amber-800/40 rounded-sm flex items-start gap-2.5 text-xs text-amber-200/90">
-        <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-        <div className="space-y-1">
-          <p className="font-medium text-amber-300">
-            Quy tắc nghiệp vụ Backend & Tồn kho thực tế
-          </p>
-          <p className="text-[11px] text-platinum-dark leading-relaxed">
-            Hệ thống tự động tính <code className="text-champagne font-mono">TotalStock = SUM(VariantStock)</code> và đồng bộ vào bảng chính <code className="text-champagne font-mono">Product.stock</code>.
-            Mỗi biến thể được lưu vào bảng <code className="text-champagne font-mono">product_variants</code>. Giá bán biến thể kế thừa theo giá niêm yết của sản phẩm.
-          </p>
-        </div>
-      </div>
-
       {/* Validation Alert */}
       {validationError && (
         <div className="p-3 bg-red-950/40 border border-red-800 text-red-200 text-xs rounded-sm flex items-center gap-2">
@@ -242,89 +211,6 @@ export const VariantTable: React.FC<VariantTableProps> = ({
           <span>{validationError}</span>
         </div>
       )}
-
-      {/* Variant Creation Toolbar */}
-      <div className="p-4 bg-noir-900 border border-white/10 rounded-sm space-y-4">
-        <span className="text-[11px] uppercase font-semibold text-platinum-light tracking-wider block">
-          Thêm Nhanh Biến Thể Mới
-        </span>
-
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-          {/* Color Selector / Input */}
-          <div className="md:col-span-4 space-y-1">
-            <label className="text-[11px] text-platinum-dark block">Màu sắc (Color)</label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={newColor}
-                onChange={(e) => setNewColor(e.target.value)}
-                placeholder="Nhập tên màu (VD: Đen, Trắng, Đỏ)..."
-                className="w-full px-3 py-2 text-xs bg-noir-950 border border-white/10 rounded-sm focus:border-champagne focus:outline-none text-white"
-              />
-              <select
-                onChange={(e) => {
-                  if (e.target.value) setNewColor(e.target.value);
-                }}
-                className="px-2 py-2 text-xs bg-noir-950 border border-white/10 rounded-sm text-platinum-light focus:border-champagne focus:outline-none"
-              >
-                <option value="">Gợi ý</option>
-                {DEFAULT_COLORS.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Size Pills */}
-          <div className="md:col-span-4 space-y-1">
-            <label className="text-[11px] text-platinum-dark block">Kích cỡ áp dụng (Sizes)</label>
-            <div className="flex flex-wrap gap-1.5">
-              {allowedSizes.map((sz) => {
-                const isSelected = selectedSizes.includes(sz);
-                return (
-                  <button
-                    key={sz}
-                    type="button"
-                    onClick={() => toggleSizeSelection(sz)}
-                    className={`px-2 py-1 text-[11px] font-mono rounded-sm transition-all border ${
-                      isSelected
-                        ? 'bg-champagne text-noir-950 border-champagne font-bold'
-                        : 'bg-noir-950 text-platinum-dark border-white/10 hover:border-white/20'
-                    }`}
-                  >
-                    {sz}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Stock Input */}
-          <div className="md:col-span-2 space-y-1">
-            <label className="text-[11px] text-platinum-dark block">Tồn kho / biến thể</label>
-            <input
-              type="number"
-              min="0"
-              step="1"
-              value={defaultStock}
-              onChange={(e) => setDefaultStock(Math.max(0, parseInt(e.target.value || '0', 10)))}
-              className="w-full px-3 py-2 text-xs bg-noir-950 border border-white/10 rounded-sm focus:border-champagne focus:outline-none text-white font-mono"
-            />
-          </div>
-
-          {/* Actions */}
-          <div className="md:col-span-2 flex gap-2">
-            <button
-              type="button"
-              onClick={handleBatchGenerate}
-              className="w-full px-3 py-2 bg-champagne text-noir-950 text-xs font-semibold uppercase tracking-wider rounded-sm hover:bg-champagne/90 transition-colors flex items-center justify-center gap-1.5"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Tạo Hàng Loạt</span>
-            </button>
-          </div>
-        </div>
-      </div>
 
       {/* Variants List Table */}
       <div className="bg-noir-900 border border-white/10 rounded-sm overflow-hidden">
@@ -340,7 +226,7 @@ export const VariantTable: React.FC<VariantTableProps> = ({
               onClick={handleAddSingle}
               className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/15 text-xs text-white rounded-sm transition-colors"
             >
-              <Plus className="w-3.5 h-3.5" /> Thêm biến thể cơ bản
+              <Plus className="w-3.5 h-3.5" /> Thêm dòng biến thể mới
             </button>
           </div>
         ) : (
@@ -349,19 +235,17 @@ export const VariantTable: React.FC<VariantTableProps> = ({
               <thead className="border-b border-white/10 text-platinum-dark uppercase tracking-wider bg-white/5 font-mono text-[11px]">
                 <tr>
                   <th className="py-3 px-3 w-12 text-center">STT</th>
-                  <th className="py-3 px-3">Màu Sắc</th>
-                  <th className="py-3 px-3">Kích Cỡ</th>
-                  <th className="py-3 px-3">Mã SKU</th>
+                  <th className="py-3 px-3">Mẫu</th>
+                  <th className="py-3 px-3">Kích cỡ / SKU / Tồn kho</th>
                   <th className="py-3 px-3">Đơn Giá Dự Kiến</th>
-                  <th className="py-3 px-3">Tồn Kho (Số Nguyên)</th>
-                  <th className="py-3 px-3">Ảnh Biến Thể URL</th>
+                  <th className="py-3 px-3">Ảnh Biến Thể</th>
                   <th className="py-3 px-3">Trạng Thái</th>
                   <th className="py-3 px-3 text-right">Thao Tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5 font-sans">
                 {variants.map((variant, idx) => (
-                  <tr key={`${variant.color}_${variant.size}_${idx}`} className="hover:bg-white/[0.02] transition-colors">
+                  <tr key={variant.formRowId} className="hover:bg-white/[0.02] transition-colors">
                     <td className="py-3 px-3 text-center font-mono text-xs text-platinum-dark">
                       {idx + 1}
                     </td>
@@ -369,75 +253,111 @@ export const VariantTable: React.FC<VariantTableProps> = ({
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full border border-white/30" style={{ backgroundColor: variant.color_code || '#1E1E24' }} /><input
                         type="text"
+                        autoFocus={Boolean(newRowId && variant.formRowId === newRowId)}
+                        placeholder="Nhập mẫu"
                         value={variant.color}
+                        aria-label={`Mẫu biến thể ${idx + 1}`}
                         onChange={(e) => handleUpdateVariant(idx, 'color', e.target.value)}
                         className="w-28 px-2 py-1.5 bg-noir-950 border border-white/10 rounded-sm text-xs text-white focus:border-champagne focus:outline-none"
                       /></div>
                     </td>
 
-                    {/* Size */}
-                    <td className="py-3 px-3">
-                      <select
-                        value={variant.size}
-                        onChange={(e) => handleUpdateVariant(idx, 'size', e.target.value)}
-                        className="px-2 py-1.5 bg-noir-950 border border-white/10 rounded-sm text-xs text-white font-mono focus:border-champagne focus:outline-none"
-                      >
-                        {allowedSizes.map((sz) => (
-                          <option key={sz} value={sz}>{sz}</option>
-                        ))}
-                      </select>
-                    </td>
-
-                    {/* SKU */}
-                    <td className="py-3 px-3 font-mono text-[11px] text-champagne font-medium">
-                      <div className="flex items-center gap-1">
-                        <input readOnly value={variant.sku || generateSku(productSlug, variant.color, variant.size)} className="w-28 bg-transparent outline-none" aria-label={`SKU ${idx + 1}`} />
-                        <button type="button" title="Sao chép SKU" onClick={() => navigator.clipboard?.writeText(variant.sku || generateSku(productSlug, variant.color, variant.size))} className="text-platinum-dark hover:text-champagne"><Copy className="w-3 h-3" /></button>
+                    <td className="px-3 py-3 align-top">
+                      <div className="space-y-2">
+                        {variant.sizes?.map((entry, sizeIndex) => {
+                          const sku = entry.sku || (entry.size.trim() && variant.color.trim()
+                            ? generateSku(productSlug, variant.color, entry.size)
+                            : '');
+                          const updateSize = (changes: Partial<typeof entry>) => {
+                            onChange((current) => current.map((item) => item.formRowId === variant.formRowId
+                              ? { ...item, sizes: item.sizes?.map((size) => size.rowId === entry.rowId ? { ...size, ...changes } : size) }
+                              : item));
+                          };
+                          return (
+                            <div key={entry.rowId} className="flex items-center gap-2">
+                              <input type="text" placeholder="Kích cỡ" value={entry.size}
+                                aria-label={`Kích cỡ ${sizeIndex + 1} của mẫu ${idx + 1}`}
+                                onChange={(event) => updateSize({ size: event.target.value, sku: undefined })}
+                                className="w-20 rounded-sm border border-white/10 bg-noir-950 px-2 py-1.5" />
+                              <input readOnly value={sku} placeholder="SKU"
+                                aria-label={`SKU kích cỡ ${sizeIndex + 1} của mẫu ${idx + 1}`}
+                                className="w-28 bg-transparent font-mono" />
+                              <button type="button" title="Sao chép SKU" disabled={!sku} onClick={() => navigator.clipboard?.writeText(sku)}>
+                                <Copy className="h-3 w-3" />
+                              </button>
+                              <input type="number" min={0} step={1} value={entry.stock}
+                                aria-label={`Tồn kho kích cỡ ${sizeIndex + 1} của mẫu ${idx + 1}`}
+                                onChange={(event) => updateSize({ stock: Number(event.target.value) })}
+                                className="w-16 rounded-sm border border-white/10 bg-noir-950 px-2 py-1.5" />
+                              {(isAdminUser || canViewInventory) && (
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step={1000}
+                                  value={entry.costPrice ?? ''}
+                                  placeholder="Giá vốn"
+                                  title="Giá vốn nhập kho (Chỉ hiển thị với Admin)"
+                                  aria-label={`Giá vốn kích cỡ ${sizeIndex + 1} của mẫu ${idx + 1}`}
+                                  onChange={(event) => updateSize({ costPrice: Math.max(0, Number(event.target.value) || 0) })}
+                                  className="w-24 rounded-sm border border-white/10 bg-noir-950 px-2 py-1.5 text-[11px] font-mono text-champagne"
+                                />
+                              )}
+                              {canViewInventory && (
+                                <>
+                                  {sku && (
+                                    <Link
+                                      to={`/admin/inventory/movements?sku=${encodeURIComponent(sku)}`}
+                                      title="Xem lịch sử kho của SKU này"
+                                      className="inline-flex items-center gap-0.5 text-[10px] font-mono text-[var(--accent)] hover:underline whitespace-nowrap"
+                                    >
+                                      <History className="w-3 h-3" />
+                                      <span>Lịch sử kho</span>
+                                    </Link>
+                                  )}
+                                </>
+                              )}
+                              <DeleteActionButton title="Xóa kích cỡ" onClick={() => onChange((current) =>
+                                current.map((item) => item.formRowId === variant.formRowId
+                                  ? { ...item, sizes: item.sizes?.filter((size) => size.rowId !== entry.rowId) }
+                                  : item))} />
+                            </div>
+                          );
+                        })}
+                        <button type="button" className="inline-flex items-center gap-1 px-2 py-1"
+                          onClick={() => {
+                            const rowId = crypto.randomUUID();
+                            onChange((current) => current.map((item) => item.formRowId === variant.formRowId
+                              ? { ...item, sizes: [...(item.sizes ?? []), { rowId, size: '', stock: 0 }] }
+                              : item));
+                          }}>
+                          <Plus className="h-3 w-3" /> Thêm kích cỡ
+                        </button>
                       </div>
                     </td>
 
                     {/* Price */}
                     <td className="py-3 px-3 font-mono">
-                      <span className="text-platinum-light">{formatCurrency(variant.price || basePrice)}</span>
-                    </td>
-
-                    {/* Stock */}
-                    <td className="py-3 px-3">
                       <input
                         type="number"
-                        min="0"
-                        step="1"
-                        value={variant.stock}
-                        onChange={(e) => handleUpdateVariant(idx, 'stock', e.target.value)}
-                        className="w-20 px-2 py-1.5 bg-noir-950 border border-white/10 rounded-sm text-xs text-white font-mono focus:border-champagne focus:outline-none"
+                        min={0}
+                        step="any"
+                        aria-label={`Đơn giá dự kiến biến thể ${idx + 1}`}
+                        value={variant.price ?? ''}
+                        placeholder={formatCurrency(basePrice)}
+                        onChange={(e) => handleUpdateVariant(idx, 'price', e.target.value)}
+                        className="w-28 rounded-sm border border-white/10 bg-noir-950 px-2 py-1.5 text-xs text-white focus:border-champagne focus:outline-none"
                       />
                     </td>
 
-                    {/* Image URL */}
-                    <td className="py-3 px-3">
-                      <div className="flex items-center gap-2">
-                        {variant.image_url ? (
-                          <img
-                            src={variant.image_url}
-                            alt={variant.color}
-                            className="w-7 h-7 object-cover rounded-sm border border-white/10 shrink-0"
-                            onError={(e) => {
-                              (e.target as HTMLImageElement).src = defaultImageUrl;
-                            }}
-                          />
-                        ) : (
-                          <div className="w-7 h-7 bg-white/5 border border-white/10 rounded-sm flex items-center justify-center text-platinum-dark shrink-0">
-                            <ImageIcon className="w-3.5 h-3.5" />
-                          </div>
-                        )}
-                        <input
-                          type="text"
-                          value={variant.image_url}
-                          placeholder="https://..."
-                          onChange={(e) => handleUpdateVariant(idx, 'image_url', e.target.value)}
-                          className="w-48 px-2 py-1.5 bg-noir-950 border border-white/10 rounded-sm text-[11px] text-platinum-dark focus:border-champagne focus:outline-none truncate"
-                        />
-                      </div>
+                    <td className="py-3 px-3 align-top">
+                      <VariantImages
+                        urls={variant.imageUrls ?? (variant.image_url ? [variant.image_url] : [])}
+                        onChange={(imageUrls) => onChange((current) => current.map((item) =>
+                          item.formRowId === variant.formRowId
+                            ? { ...item, imageUrls, image_url: imageUrls[0] ?? '' }
+                            : item
+                        ))}
+                      />
                     </td>
 
                     <td className="py-3 px-3">
@@ -473,7 +393,7 @@ export const VariantTable: React.FC<VariantTableProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-platinum-light hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-sm transition-colors"
               >
                 <Plus className="w-3.5 h-3.5 text-champagne" />
-                <span>+ Thêm Dòng Biến Thể Mới</span>
+                <span>Thêm dòng biến thể mới</span>
               </button>
               <span className="text-[11px] text-platinum-dark font-mono">
                 Tổng {variants.length} biến thể
@@ -481,6 +401,7 @@ export const VariantTable: React.FC<VariantTableProps> = ({
             </div>
           </div>
         )}
+
       </div>
     </div>
   );

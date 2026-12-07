@@ -9,12 +9,17 @@ import {
   aiSearchSchema,
   aiChatSchema,
   aiSyncSchema,
+  aiCompareSchema,
+  aiSizeConsultSchema,
   validateAiRequest,
 } from "./ai.validator.js";
 import {
   semanticSearchController,
   aiChatController,
   syncEmbeddingsController,
+  reviewSummaryController,
+  compareProductsController,
+  sizeConsultController,
   getAiHealthController,
 } from "./ai.controller.js";
 
@@ -83,6 +88,32 @@ aiRouter.post(
   optionalProtectedRoute,
   validateAiRequest(aiChatSchema, "body"),
   aiChatController
+);
+
+// Cached AI Review Summary for Product Detail Page
+aiRouter.get(
+  "/reviews/summary/:productId",
+  aiSearchLimiter,
+  optionalProtectedRoute,
+  reviewSummaryController
+);
+
+// Grounded AI Product Comparison (2-3 products)
+aiRouter.post(
+  "/compare",
+  aiChatLimiter,
+  optionalProtectedRoute,
+  validateAiRequest(aiCompareSchema, "body"),
+  compareProductsController
+);
+
+// Grounded AI Size Consultant
+aiRouter.post(
+  "/size-consult",
+  aiSearchLimiter,
+  optionalProtectedRoute,
+  validateAiRequest(aiSizeConsultSchema, "body"),
+  sizeConsultController
 );
 
 // Vector Synchronization (Admin Only)

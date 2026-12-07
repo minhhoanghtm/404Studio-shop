@@ -101,7 +101,7 @@ export const ParallaxSaleBanner: React.FC = () => {
             <span className="text-[#F5E4A8] font-bold">06</span>
             <span className="w-6 h-px bg-[#FAF8F3]/60" aria-hidden="true" />
             <span className="font-medium tracking-[0.16em] sm:tracking-[0.22em] text-[#FAF8F3] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] break-words">
-              ĐẶC QUYỀN HỘI VIÊN KÍN · PRIVATE ARCHIVE SALE
+              ĐẶC QUYỀN HỘI VIÊN KÍN · ƯU ĐÃI LƯU TRỮ
             </span>
           </div>
 
@@ -110,7 +110,7 @@ export const ParallaxSaleBanner: React.FC = () => {
             id="sale-banner-heading"
             className="font-serif text-[clamp(1.85rem,5vw,3.75rem)] text-[#FAF8F3] tracking-[-0.02em] leading-[1.04] drop-shadow-[0_2px_6px_rgba(0,0,0,0.7)]"
           >
-            The Seasonal Archive · Ưu Đãi Đến 40%
+            Tuyển Tập Lưu Trữ Theo Mùa · Ưu Đãi Đến 40%
           </h2>
 
           {/* Subtitle */}

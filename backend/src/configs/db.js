@@ -13,6 +13,10 @@ export const connectDB = async () => {
     const conn = await mongoose.connect(connectionString, {
       serverSelectionTimeoutMS: 5000,
       connectTimeoutMS: 10000,
+      socketTimeoutMS: Number(process.env.MONGO_SOCKET_TIMEOUT_MS || 45000),
+      maxPoolSize: Number(process.env.MONGO_MAX_POOL_SIZE || 50),
+      minPoolSize: Number(process.env.MONGO_MIN_POOL_SIZE || 5),
+      maxIdleTimeMS: Number(process.env.MONGO_MAX_IDLE_MS || 30000),
     });
     console.log("✅ Kết nối MongoDB thành công");
 

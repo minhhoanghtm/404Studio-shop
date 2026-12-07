@@ -195,11 +195,17 @@ class InventoryReservationService {
   /**
    * Query real-time available stock factoring in Redis active reservations.
    */
-  async getAvailableStock(productId, variantId = null) {
+  async getAvailableStock(productId, variantId = null, size = null) {
     let dbStock = 0;
     if (variantId && mongoose.isValidObjectId(variantId)) {
-      const variant = await ProductVariant.findById(variantId).select("stock").lean();
-      dbStock = Number(variant?.stock || 0);
+      const variant = await ProductVariant.findById(variantId).select("stock sizes").lean();
+      if (variant && Array.isArray(variant.sizes) && variant.sizes.length > 0 && size) {
+        const target = String(size).trim().toUpperCase();
+        const found = variant.sizes.find((s) => String(s.size).trim().toUpperCase() === target);
+        dbStock = Number(found?.stock || 0);
+      } else {
+        dbStock = Number(variant?.stock || 0);
+      }
     } else if (productId && mongoose.isValidObjectId(productId)) {
       const product = await Product.findById(productId).select("stock").lean();
       dbStock = Number(product?.stock || 0);
@@ -717,14 +723,26 @@ class InventoryReservationService {
         }
       }
 
-      const existingReservedKeys = await redis.keys(`${KEY_PREFIX_STOCK_RESERVED}*`);
+      // Use non-blocking SCAN instead of blocking KEYS *
+      const scanKeysByPrefix = async (prefix) => {
+        const matched = [];
+        let cursor = "0";
+        do {
+          const [nextCursor, keys] = await redis.scan(cursor, "MATCH", `${prefix}*`, "COUNT", 100);
+          cursor = nextCursor;
+          if (Array.isArray(keys) && keys.length > 0) matched.push(...keys);
+        } while (cursor !== "0");
+        return matched;
+      };
+
+      const existingReservedKeys = await scanKeysByPrefix(KEY_PREFIX_STOCK_RESERVED);
       for (const key of existingReservedKeys) {
         const sku = key.slice(KEY_PREFIX_STOCK_RESERVED.length);
         if (!skuTotals.has(sku)) {
           await redis.del(key);
         }
       }
-      const existingResSets = await redis.keys(`${KEY_PREFIX_STOCK_RESERVATIONS}*`);
+      const existingResSets = await scanKeysByPrefix(KEY_PREFIX_STOCK_RESERVATIONS);
       for (const key of existingResSets) {
         const sku = key.slice(KEY_PREFIX_STOCK_RESERVATIONS.length);
         if (!skuTotals.has(sku)) {

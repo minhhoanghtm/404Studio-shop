@@ -21,7 +21,7 @@ import { AdminLayout } from '../Admin/AdminLayout';
 import { campaignsApi } from '@/shared/api';
 import { Campaign, CampaignStatus, CampaignType } from '@/shared/campaigns';
 import { useToastStore } from '@/shared/stores/useToastStore';
-import { useModal, ModalPortal } from '@/shared/context/ModalContext';
+import { ConfirmDialog } from '@/shared/components/AtelierPrimitives';
 import { TablePagination } from '@/shared/components/TablePagination';
 import { StatusToggle } from '@/shared/components/StatusToggle';
 import { StatusBadge } from '@/shared/components/StatusBadge';
@@ -52,12 +52,6 @@ export const AdminCampaignsPage: React.FC = () => {
   // Deletion state
   const [deletingCampaign, setDeletingCampaign] = useState<Campaign | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  const { overlayZIndex: deleteOverlayZ, contentZIndex: deleteContentZ } = useModal({
-    id: 'admin-campaign-delete-modal',
-    isOpen: Boolean(deletingCampaign),
-    onClose: () => setDeletingCampaign(null),
-  });
 
   const fetchCampaigns = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -409,56 +403,27 @@ export const AdminCampaignsPage: React.FC = () => {
       </div>
 
       {/* Delete Confirmation Modal */}
-      {deletingCampaign && (
-        <ModalPortal>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Xác Nhận Xóa Chiến Dịch"
-            className="fixed inset-0 flex items-center justify-center p-4 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm pointer-events-auto"
-            style={{ zIndex: deleteOverlayZ }}
-            onClick={(e) => {
-              if (e.target === e.currentTarget && !isDeleting) setDeletingCampaign(null);
-            }}
-          >
-            <div
-              className="w-full max-w-md bg-[var(--surface)] border border-red-500/40 p-6 rounded-sm text-[var(--text)] shadow-2xl max-h-[calc(100dvh-32px)] overflow-y-auto admin-content-scrollbar"
-              style={{ zIndex: deleteContentZ }}
-            >
-              <div className="flex items-center gap-2.5 text-red-500 mb-3">
-                <AlertCircle className="w-5 h-5 shrink-0" />
-                <h3 className="font-display text-base font-semibold uppercase tracking-wider text-[var(--text)]">
-                  Xác Nhận Xóa Chiến Dịch
-                </h3>
-              </div>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed mb-6">
-                Bạn có chắc chắn muốn xóa chiến dịch{' '}
-                <strong className="text-[var(--text)]">"{deletingCampaign.name}"</strong>? Thao tác này sẽ dừng
-                mọi hiển thị Popup và gỡ bỏ ưu đãi của các sản phẩm liên quan. Lịch sử đơn hàng vẫn
-                được bảo toàn.
-              </p>
-              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[var(--border)]">
-                <button
-                  type="button"
-                  onClick={() => setDeletingCampaign(null)}
-                  disabled={isDeleting}
-                  className="px-4 py-2 border border-[var(--border)] text-[var(--text)] rounded-sm text-xs font-mono uppercase tracking-wider hover:bg-[var(--bg-alt)] transition-colors"
-                >
-                  Hủy Bỏ
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDeleteConfirm}
-                  disabled={isDeleting}
-                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-xs font-semibold text-white rounded-sm font-mono uppercase tracking-wider shadow-sm transition-colors"
-                >
-                  {isDeleting ? 'Đang Xóa...' : 'Xác Nhận Xóa'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
+      <ConfirmDialog
+        id="admin-campaign-delete-modal"
+        isOpen={Boolean(deletingCampaign)}
+        onClose={() => setDeletingCampaign(null)}
+        onConfirm={handleDeleteConfirm}
+        title="Xác Nhận Xóa Chiến Dịch"
+        description={
+          deletingCampaign ? (
+            <>
+              Bạn có chắc chắn muốn xóa chiến dịch{' '}
+              <strong className="text-[var(--text-heading)]">"{deletingCampaign.name}"</strong>? Thao tác này sẽ dừng
+              mọi hiển thị Popup và gỡ bỏ ưu đãi của các sản phẩm liên quan. Lịch sử đơn hàng vẫn
+              được bảo toàn.
+            </>
+          ) : null
+        }
+        confirmText="Xác Nhận Xóa"
+        cancelText="Hủy Bỏ"
+        variant="danger"
+        isLoading={isDeleting}
+      />
     </AdminLayout>
   );
 };

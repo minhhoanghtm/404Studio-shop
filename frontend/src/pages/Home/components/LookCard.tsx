@@ -63,7 +63,7 @@ export const LookCard: React.FC<LookCardProps> = ({ look }) => {
 
       {/* SHOP THE LOOK Items List */}
       <div className="we-shop-the-look">
-        <div className="we-shop-header">SHOP THE LOOK</div>
+        <div className="we-shop-header">MUA TRỌN BỘ TRANG PHỤC</div>
         <ul className="we-shop-list">
           {look.shopItems.map((item, idx) => (
             <li key={`${item.name}-${idx}`} className="we-shop-item-row">

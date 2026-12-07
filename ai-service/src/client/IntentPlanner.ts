@@ -1,6 +1,7 @@
 import {
   ChatMessage,
   CustomerIntent,
+  PageProductContext,
   ShoppingMemoryState,
   StructuredConstraints,
 } from '../types/index.js';
@@ -36,9 +37,33 @@ export interface SemanticPlan {
   fallbackDetail?: string;
 }
 
+export function clipHistoryWindow(
+  history: ChatMessage[] = [],
+  maxMessages = 8,
+  maxChars = 4000
+): Array<{ role: 'user' | 'assistant'; content: string }> {
+  const selected: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+  let charCount = 0;
+  for (let i = history.length - 1; i >= 0 && selected.length < maxMessages; i--) {
+    const m = history[i];
+    if (!m?.content) continue;
+    const clipped = String(m.content).slice(0, 1200);
+    if (charCount + clipped.length > maxChars && selected.length > 0) break;
+    selected.unshift({
+      role: m.role === 'assistant' ? 'assistant' : 'user',
+      content: clipped,
+    });
+    charCount += clipped.length;
+  }
+  return selected;
+}
+
 export const VALID_INTENTS: ReadonlySet<CustomerIntent> = new Set([
   'SEARCH_PRODUCT',
   'PRODUCT_DETAILS',
+  'PRODUCT_SUMMARY',
+  'REVIEW_SUMMARY',
+  'SIZE_CONSULTATION',
   'PRODUCT_COMPARISON',
   'FASHION_ADVICE',
   'OCCASION_RECOMMENDATION',
@@ -313,17 +338,39 @@ function parseCandidateIndex(lower: string): number | null {
   return null;
 }
 
+function extractSummaryTargetName(userText: string): string | null {
+  const cleaned = userText
+    .replace(
+      /(?<!\p{L})(?:hãy|hay|giúp\s*(?:tôi|toi|mình|minh|em)|cho\s*(?:tôi|toi|mình|minh|em)|làm\s*ơn|lam\s*on|xem|hỏi|hoi|tóm\s*tắt|tom\s*tat|tổng\s*hợp|tong\s*hop|tổng\s*quan|tong\s*quan|điểm\s*nổi\s*bật|diem\s*noi\s*bat|giới\s*thiệu\s*ngắn(?:\s*gọn)?|gioi\s*thieu\s*ngan(?:\s*gon)?|đánh\s*giá|danh\s*gia|review|reviews|feedback|nhận\s*xét|nhan\s*xet|bình\s*luận|binh\s*luan|ưu\s*nhược\s*điểm|uu\s*nhuoc\s*diem|khách\s*hàng|khach\s*hang|mọi\s*người|moi\s*nguoi|người\s*mua|nguoi\s*mua|sản\s*phẩm\s*này|san\s*pham\s*nay|mẫu\s*này|mau\s*nay|món\s*này|mon\s*nay|cái\s*này|cai\s*nay|em\s*này|em\s*nay|đang\s*xem|dang\s*xem|sản\s*phẩm|san\s*pham|của|cua|về|ve|có\s*tốt\s*không|co\s*tot\s*khong|có\s*ổn\s*không|co\s*on\s*khong|có\s*đẹp\s*không|co\s*dep\s*khong|mặc\s*có\s*đẹp\s*không|mac\s*co\s*dep\s*khong|như\s*thế\s*nào|nhu\s*the\s*nao|ra\s*sao|thế\s*nào|the\s*nao|có\s*gì\s*(?:đặc\s*biệt|nổi\s*bật)|co\s*gi\s*(?:dac\s*biet|noi\s*bat)|bằng\s*ai|bang\s*ai|với|voi|nhé|nhe|ạ|đi|di|không|khong)(?!\p{L})|[?.,!:;]/giu,
+      ' '
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!cleaned || cleaned.length < 2) return null;
+  if (/^(?:này|nay|đó|do|kia|nó|no|mẫu|mau|áo\s*này|ao\s*nay|quần\s*này|quan\s*nay|váy\s*này|vay\s*nay|đầm\s*này|dam\s*nay|túi\s*này|tui\s*nay)$/iu.test(cleaned)) {
+    return null;
+  }
+  return cleaned.split(/\s+/).slice(0, 6).join(' ');
+}
+
 export function planDeterministicFallback(
   userText: string,
   memoryState: ShoppingMemoryState | null,
   reason: ProviderFailureCode = 'MISSING_CONFIG',
-  detail = 'No live LLM provider available'
+  detail = 'No live LLM provider available',
+  currentPageProduct?: PageProductContext | null
 ): SemanticPlan {
   const lower = userText.toLowerCase().normalize('NFC').trim();
   const extracted = extractConstraintsDeterministic(userText);
   const idx = parseCandidateIndex(lower);
 
   const hasCandidates = Boolean(memoryState?.candidateProducts?.length);
+  const hasPageProduct = Boolean(currentPageProduct?.id || currentPageProduct?.slug || currentPageProduct?.name);
+  const isDeicticProductRef =
+    /(?:sản\s*phẩm\s*này|san\s*pham\s*nay|mẫu\s*này|mau\s*nay|món\s*này|mon\s*nay|cái\s*này|cai\s*nay|em\s*này|em\s*nay|áo\s*này|ao\s*nay|quần\s*này|quan\s*nay|váy\s*này|vay\s*nay|đầm\s*này|dam\s*nay|túi\s*này|tui\s*nay|đang\s*xem|dang\s*xem)/iu.test(
+      lower
+    );
   const isOnlyVariantFollowUp =
     (Boolean(memoryState?.selectedProduct) || hasCandidates) &&
     !/(?:tìm|tim|search|gợi ý|goi y|phối|phoi|so sánh|so sanh|tiệc|tiec|biển|bien|làm|lam|gym|xem giỏ|xem gio|thanh toán|thanh toan|đơn hàng|don hang|chính sách|chinh sach|nhân viên|nhan vien)/iu.test(lower) &&
@@ -520,6 +567,73 @@ export function planDeterministicFallback(
     };
   }
 
+  // 8a. AI Size Consultation ("Tôi cao 1m70 nặng 65kg nên mặc size gì?", "What size for 170cm 65kg?")
+  if (
+    /(?:nên\s*mặc\s*size\s*gì|nen\s*mac\s*size\s*gi|tư\s*vấn\s*(?:chọn\s*)?size|tu\s*van\s*(?:chon\s*)?size|chọn\s*size|chon\s*size|size\s*nào\s*vừa|size\s*nao\s*vua|what\s+size|size\s+recommendation|which\s+size)/iu.test(
+      lower
+    ) ||
+    (/(?:cao\s*\d|nặng\s*\d|nang\s*\d|\d\s*m\s*\d{1,2}|\d{3}\s*cm|\d{2,3}\s*kg)/iu.test(lower) &&
+      /(?:size|cỡ|co|vừa|vua|mặc|mac|fit)/iu.test(lower))
+  ) {
+    return {
+      intent: 'SIZE_CONSULTATION',
+      constraints: extracted,
+      topicChanged: false,
+      isFollowUpRefinement: false,
+      candidateIndex: idx,
+      cartItemIndex: null,
+      compareIndices: [],
+      searchQueries: [],
+      origin: 'fallback',
+      fallbackReason: reason,
+      fallbackDetail: detail,
+    };
+  }
+
+  // 8b. Review Summary ("Tóm tắt đánh giá sản phẩm này", "Đánh giá áo blazer có tốt không?", "Khách hàng nhận xét thế nào?")
+  if (
+    /(?:tóm\s*tắt\s*(?:đánh\s*giá|review|nhận\s*xét|feedback)|tom\s*tat\s*(?:danh\s*gia|review|nhan\s*xet|feedback)|(?:đánh\s*giá|danh\s*gia|review|reviews|feedback|nhận\s*xét|nhan\s*xet)|khách\s*hàng\s*(?:nói|khen|chê|đánh\s*giá|nhận\s*xét)|khach\s*hang\s*(?:noi|khen|che|danh\s*gia|nhan\s*xet)|mọi\s*người\s*(?:nói|khen|chê|đánh\s*giá|nhận\s*xét)|moi\s*nguoi\s*(?:noi|khen|che|danh\s*gia|nhan\s*xet)|ưu\s*nhược\s*điểm|uu\s*nhuoc\s*diem|(?:có\s*tốt\s*không|co\s*tot\s*khong|có\s*ổn\s*không|co\s*on\s*khong|mặc\s*có\s*đẹp\s*không|mac\s*co\s*dep\s*khong))/iu.test(
+      lower
+    )
+  ) {
+    const namedTarget = isDeicticProductRef ? null : extractSummaryTargetName(userText);
+    return {
+      intent: 'REVIEW_SUMMARY',
+      constraints: { ...extracted, productName: namedTarget },
+      topicChanged: Boolean(namedTarget),
+      isFollowUpRefinement: false,
+      candidateIndex: idx,
+      cartItemIndex: null,
+      compareIndices: [],
+      searchQueries: namedTarget ? [namedTarget] : [],
+      origin: 'fallback',
+      fallbackReason: reason,
+      fallbackDetail: detail,
+    };
+  }
+
+  // 8c. Product Summary ("Tóm tắt sản phẩm này", "Tóm tắt áo khoác dạ", "Sản phẩm này có gì nổi bật?")
+  if (
+    /(?:tóm\s*tắt\s*(?:sản\s*phẩm|mẫu|món|thiết\s*kế|áo|quần|váy|đầm|túi|về|giúp|cho)|tom\s*tat\s*(?:san\s*pham|mau|mon|thiet\s*ke|ao|quan|vay|dam|tui|ve|giup|cho)|^tóm\s*tắt\b|^tom\s*tat\b|điểm\s*nổi\s*bật|diem\s*noi\s*bat|tổng\s*quan\s*(?:sản\s*phẩm|mẫu)|tong\s*quan\s*(?:san\s*pham|mau)|giới\s*thiệu\s*ngắn|gioi\s*thieu\s*ngan|(?:sản\s*phẩm|mẫu|áo|quần|váy|đầm)\s*(?:này\s*)?có\s*gì\s*(?:đặc\s*biệt|nổi\s*bật|hay))/iu.test(
+      lower
+    )
+  ) {
+    const namedTarget = isDeicticProductRef ? null : extractSummaryTargetName(userText);
+    return {
+      intent: 'PRODUCT_SUMMARY',
+      constraints: { ...extracted, productName: namedTarget },
+      topicChanged: Boolean(namedTarget),
+      isFollowUpRefinement: false,
+      candidateIndex: idx,
+      cartItemIndex: null,
+      compareIndices: [],
+      searchQueries: namedTarget ? [namedTarget] : [],
+      origin: 'fallback',
+      fallbackReason: reason,
+      fallbackDetail: detail,
+    };
+  }
+
   // 9. Product details ("Cho tôi xem áo thể thao", "Xem chi tiết ...", "Chất liệu...")
   const isSpecificViewProduct =
     /^(?:cho\s+(?:tôi|mình|em)\s+)?xem\s+/iu.test(lower) &&
@@ -527,18 +641,19 @@ export function planDeterministicFallback(
     extracted.productName!.split(/\s+/).length >= 2;
   if (
     isSpecificViewProduct ||
-    (/(?:chi\s*tiết|chi\s*tiet|thông\s*tin|thong\s*tin|chất\s*liệu|chat\s*lieu|còn\s*size|con\s*size)/iu.test(lower) &&
-      (memoryState?.selectedProduct || hasCandidates || extracted.productName))
+    (/(?:chi\s*tiết|chi\s*tiet|thông\s*tin|thong\s*tin|chất\s*liệu|chat\s*lieu|phom\s*dáng|phom\s*dang|form|bảo\s*quản|bao\s*quan|còn\s*size|con\s*size|còn\s*màu|con\s*mau|còn\s*hàng|con\s*hang|giá\s*bao\s*nhiêu|gia\s*bao\s*nhieu)/iu.test(lower) &&
+      (hasPageProduct || memoryState?.selectedProduct || hasCandidates || extracted.productName))
   ) {
+    const explicitProductName = isDeicticProductRef ? null : extracted.productName || null;
     return {
       intent: 'PRODUCT_DETAILS',
-      constraints: extracted,
-      topicChanged: Boolean(extracted.productName),
+      constraints: { ...extracted, productName: explicitProductName },
+      topicChanged: Boolean(explicitProductName),
       isFollowUpRefinement: false,
-      candidateIndex: idx ?? 0,
+      candidateIndex: idx ?? (hasPageProduct ? null : 0),
       cartItemIndex: null,
       compareIndices: [],
-      searchQueries: extracted.productName ? [extracted.productName] : [],
+      searchQueries: explicitProductName ? [explicitProductName] : [],
       origin: 'fallback',
       fallbackReason: reason,
       fallbackDetail: detail,
@@ -695,10 +810,17 @@ export async function planIntentWithLlm(params: {
   history: ChatMessage[];
   memoryState: ShoppingMemoryState | null;
   llmConfig: LlmConfig;
+  currentPageProduct?: PageProductContext | null;
 }): Promise<SemanticPlan> {
-  const { userText, history, memoryState, llmConfig } = params;
+  const { userText, history, memoryState, llmConfig, currentPageProduct } = params;
   if (!llmConfig.apiKey || llmConfig.provider === 'none') {
-    return planDeterministicFallback(userText, memoryState, 'MISSING_CONFIG', 'No LLM API key configured');
+    return planDeterministicFallback(
+      userText,
+      memoryState,
+      'MISSING_CONFIG',
+      'No LLM API key configured',
+      currentPageProduct
+    );
   }
 
   const candidatesSummary = (memoryState?.candidateProducts || []).map((p, idx) => ({
@@ -713,6 +835,13 @@ export async function planIntentWithLlm(params: {
   const stateSummary = {
     lastIntent: memoryState?.userIntent || null,
     activeConstraints: memoryState?.activeConstraints || {},
+    currentPageProduct: currentPageProduct
+      ? {
+          id: currentPageProduct.id || null,
+          slug: currentPageProduct.slug || null,
+          name: currentPageProduct.name || null,
+        }
+      : null,
     selectedProduct: memoryState?.selectedProduct
       ? { id: memoryState.selectedProduct.id, name: memoryState.selectedProduct.name }
       : null,
@@ -729,7 +858,10 @@ export async function planIntentWithLlm(params: {
     '',
     'Allowed intents:',
     '- SEARCH_PRODUCT: searching/browsing products by name, category, color, size, price range (e.g. "Tìm áo thể thao", "Tìm áo dưới 200 ngàn").',
-    '- PRODUCT_DETAILS: asking to view details/material/stock/variants of a specific product (e.g. "Cho tôi xem áo thể thao", "Xem chi tiết áo thun basic").',
+    '- PRODUCT_DETAILS: asking to view details/material/stock/variants of a specific product (e.g. "Cho tôi xem áo thể thao", "Sản phẩm này còn size M không?").',
+    '- PRODUCT_SUMMARY: asking for a concise product summary, key highlights, overview (e.g. "Tóm tắt sản phẩm này", "Tóm tắt áo khoác dạ", "Sản phẩm này có gì nổi bật?").',
+    '- REVIEW_SUMMARY: asking for a summary of customer reviews/ratings/feedback/pros & cons, or whether customers like a product (e.g. "Tóm tắt đánh giá sản phẩm này", "Review áo blazer thế nào?", "Sản phẩm này có tốt không?").',
+    '- SIZE_CONSULTATION: asking which clothing size fits given height/weight/measurements (e.g. "Tôi cao 1m70 nặng 65kg nên mặc size gì?", "Tư vấn size cho người 1m62 50kg", "What size fits 170cm 65kg?").',
     '- PRODUCT_COMPARISON: comparing 2+ products (e.g. "so sánh hai mẫu áo này").',
     '- FASHION_ADVICE: style advice (minimalist, office, casual, streetwear, vintage).',
     '- OCCASION_RECOMMENDATION: outfit/clothing for an occasion (tiệc cưới, đi làm, đi biển, tập gym, hẹn hò, sinh nhật, đi chơi, du lịch, sự kiện trang trọng).',
@@ -782,14 +914,12 @@ export async function planIntentWithLlm(params: {
     '5. For "Phối đồ với quần jean đen", use OUTFIT_RECOMMENDATION and searchQueries for complementary tops/jackets/accessories (e.g. ["áo sơ mi", "áo thun", "áo polo", "áo khoác"]).',
     '6. For "Tôi có ngân sách 500 ngàn, tư vấn một bộ đồ đi tiệc", use BUDGET_RECOMMENDATION (or OUTFIT_RECOMMENDATION) with occasion="wedding", budget=500000, maxPrice=500000, and searchQueries for party outfit options.',
     '7. Never invent gender or budget if not stated by the user.',
+    '8. If stateSummary.currentPageProduct is present and the user refers to "sản phẩm này", "mẫu này", "cái này", or omits the product name when asking for summary/reviews/details/variants, set constraints.productName=null and topicChanged=false so the system uses currentPageProduct. If the user explicitly names a DIFFERENT product, put that name in constraints.productName.',
     '',
     `Current conversation state: ${JSON.stringify(stateSummary)}`,
   ].join('\n');
 
-  const recentHistory = history.slice(-6).map((m) => ({
-    role: m.role === 'assistant' ? 'assistant' : 'user',
-    content: m.content,
-  }));
+  const recentHistory = clipHistoryWindow(history);
 
   try {
     const res = await fetch(`${llmConfig.baseUrl}/chat/completions`, {
@@ -814,20 +944,26 @@ export async function planIntentWithLlm(params: {
     if (!res.ok) {
       const bodyText = await res.text().catch(() => '');
       const failure = classifyProviderError(res.status, bodyText);
-      return planDeterministicFallback(userText, memoryState, failure.code, failure.detail);
+      return planDeterministicFallback(userText, memoryState, failure.code, failure.detail, currentPageProduct);
     }
 
     const json = (await res.json()) as any;
     const rawContent = String(json?.choices?.[0]?.message?.content || '');
     const match = rawContent.match(/\{[\s\S]*\}/);
     if (!match) {
-      return planDeterministicFallback(userText, memoryState, 'INVALID_RESPONSE', 'Planner did not return JSON');
+      return planDeterministicFallback(
+        userText,
+        memoryState,
+        'INVALID_RESPONSE',
+        'Planner did not return JSON',
+        currentPageProduct
+      );
     }
 
     const parsed = JSON.parse(match[0]) as any;
     const intent: CustomerIntent = VALID_INTENTS.has(parsed?.intent)
       ? parsed.intent
-      : planDeterministicFallback(userText, memoryState).intent;
+      : planDeterministicFallback(userText, memoryState, 'MISSING_CONFIG', 'Fallback intent', currentPageProduct).intent;
 
     // Cross-check deterministic constraints (like strict VND numbers / exclusive "dưới") so arithmetic never drifts
     const det = extractConstraintsDeterministic(userText);
@@ -868,6 +1004,6 @@ export async function planIntentWithLlm(params: {
     };
   } catch (err) {
     const failure = classifyProviderError(undefined, '', err);
-    return planDeterministicFallback(userText, memoryState, failure.code, failure.detail);
+    return planDeterministicFallback(userText, memoryState, failure.code, failure.detail, currentPageProduct);
   }
 }

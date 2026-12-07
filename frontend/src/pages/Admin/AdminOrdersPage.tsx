@@ -452,7 +452,7 @@ export const AdminOrdersPage: React.FC = () => {
         {selectedOrder && (
           <ModalPortal>
             <div
-              className="fixed inset-0 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto"
+              className="fixed inset-0 av-modal-backdrop flex items-center justify-center p-4 pointer-events-auto"
               style={{ zIndex: overlayZIndex }}
               onClick={(e) => {
                 if (e.target === e.currentTarget) setSelectedOrder(null);
@@ -462,13 +462,13 @@ export const AdminOrdersPage: React.FC = () => {
               aria-label={`Chi tiết đơn hàng ${selectedOrder.orderCode || selectedOrder._id}`}
             >
               <div
-                className="bg-[var(--surface)] border border-[var(--border)] w-full max-w-2xl p-6 rounded-sm text-[var(--text)] space-y-5 text-xs shadow-2xl max-h-[calc(100dvh-32px)] overflow-y-auto admin-content-scrollbar"
+                className="av-modal-panel modal-dialog-viewport w-full max-w-2xl p-6 text-[var(--text)] space-y-5 text-xs overflow-y-auto admin-content-scrollbar"
                 style={{ zIndex: contentZIndex }}
               >
               <div className="flex justify-between items-start pb-3 border-b border-[var(--border)]">
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="font-display text-lg text-[var(--accent)] font-bold">
+                    <h3 className="font-sans text-lg text-[var(--accent)] font-bold">
                       Hóa Đơn {selectedOrder.orderCode || `ORD-${String(selectedOrder._id || selectedOrder.id).slice(-8).toUpperCase()}`}
                     </h3>
                     <StatusBadge

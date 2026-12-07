@@ -63,9 +63,11 @@ export const CustomerVoucherSection: React.FC = () => {
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(() => new Set());
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [liveAnnouncement, setLiveAnnouncement] = useState('');
 
   const sectionRef = useRef<HTMLElement>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const savingLockRef = useRef<string | null>(null);
 
   const { isAuthenticated, user } = useAuthStore();
   const { addToast } = useToastStore();
@@ -195,6 +197,7 @@ export const CustomerVoucherSection: React.FC = () => {
 
       rememberPreferredVoucherCode(cleanCode, 'copied');
       setCopiedCode(cleanCode);
+      setLiveAnnouncement(`Đã sao chép mã ưu đãi ${cleanCode}`);
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
@@ -205,7 +208,7 @@ export const CustomerVoucherSection: React.FC = () => {
 
       addToast({
         type: 'success',
-        title: 'Đã sao chép mã',
+        title: 'Đã sao chép mã ưu đãi',
         message: `Mã ${cleanCode} sẽ được tự động điền khi thanh toán.`,
       });
     },
@@ -216,13 +219,15 @@ export const CustomerVoucherSection: React.FC = () => {
     async (voucher: PublicVoucherItem) => {
       const id = String(voucher._id || '');
       const cleanCode = voucher.code.trim().toUpperCase();
-      if (!id || savedIds.has(id) || savingId === id) return;
+      if (!id || savedIds.has(id) || savingId === id || savingLockRef.current === id) return;
 
+      savingLockRef.current = id;
       setSavingId(id);
       try {
         await vouchersApi.saveVoucher(id);
         setSavedIds((prev) => new Set(prev).add(id));
         rememberPreferredVoucherCode(cleanCode, 'saved');
+        setLiveAnnouncement(`Đã lưu mã ưu đãi ${cleanCode} vào ví của bạn`);
         addToast({
           type: 'success',
           title: 'Đã lưu voucher',
@@ -246,6 +251,7 @@ export const CustomerVoucherSection: React.FC = () => {
           });
         }
       } finally {
+        savingLockRef.current = null;
         setSavingId(null);
       }
     },
@@ -262,19 +268,31 @@ export const CustomerVoucherSection: React.FC = () => {
       id="home-vouchers"
       data-testid="section-home-vouchers"
       aria-labelledby="home-vouchers-heading"
-      className="w-full py-9 sm:py-10 lg:py-11 min-h-[55svh] bg-[#F2EDE2] text-[#1A1A17] border-y border-[#E3DCCD] flex flex-col justify-center"
+      className="w-full py-12 sm:py-16 bg-[#F7F5EF] dark:bg-[var(--bg-alt)] text-[var(--text-primary)] border-y border-[#EAE5DB] dark:border-[var(--border)] flex flex-col justify-center"
     >
-      <div className="w-full max-w-[1360px] mx-auto px-6 sm:px-8 lg:px-12">
-        {/* 1-Line Header: Serif Title + Short Description + Link on same row */}
-        <div className="section-header mb-5 lg:mb-6">
-          <div className="section-header-copy space-y-1.5">
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {liveAnnouncement}
+      </div>
+
+      <div className="w-full max-w-[1360px] mx-auto px-5 sm:px-8 lg:px-12">
+        {/* Luxury Editorial Header */}
+        <div
+          className={`av-voucher-header-enter section-header mb-7 lg:mb-9 ${
+            hasEntered ? 'is-visible' : ''
+          }`}
+        >
+          <div className="section-header-copy space-y-2">
+            <div className="inline-flex items-center gap-2.5 text-[11px] font-mono uppercase tracking-[0.22em] text-[#536B5B]">
+              <span className="w-7 h-px bg-[#C5AD7A]" aria-hidden="true" />
+              <span>ATELIER PRIVILÈGE</span>
+            </div>
             <MaskHeading
               as="h2"
               id="home-vouchers-heading"
               lines={['Ưu đãi dành cho bạn']}
-              className="section-title--compact font-serif font-light text-[#1A1A17]"
+              className="section-title--compact font-serif font-light text-[#34483B] dark:text-[var(--text-heading)]"
             />
-            <p className="section-subtitle font-sans text-[14px] lg:text-[15px] text-[#6A645B] leading-[1.5]">
+            <p className="section-subtitle font-sans text-[14px] lg:text-[15px] text-[var(--text-secondary)] leading-[1.6]">
               Đặc quyền ưu đãi áp dụng trực tiếp tại giỏ hàng và bước thanh toán Atelier.
             </p>
           </div>
@@ -283,10 +301,10 @@ export const CustomerVoucherSection: React.FC = () => {
             <MagneticLink
               to="/vouchers"
               variant="outline-dark"
-              className="!min-h-[38px] h-[40px] !py-2 !px-5 !text-[11px]"
+              className="group !min-h-[42px] h-[42px] !py-2 !px-6 !text-[11px] !tracking-[0.16em] !border-[#536B5B] !text-[#34483B] hover:!bg-[#536B5B] hover:!text-[#FDFCF9] transition-all duration-300 active:scale-[0.98]"
             >
               <span>Xem tất cả ưu đãi</span>
-              <ArrowUpRight className="w-3.5 h-3.5 stroke-[1.5]" />
+              <ArrowUpRight className="w-3.5 h-3.5 stroke-[1.6] transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </MagneticLink>
           </div>
         </div>
@@ -295,24 +313,22 @@ export const CustomerVoucherSection: React.FC = () => {
         {loading && (
           <div
             data-testid="voucher-section-skeleton"
-            className="flex md:grid md:grid-cols-2 gap-4 lg:gap-5 overflow-hidden animate-pulse"
+            className="flex md:grid md:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-5 overflow-hidden animate-pulse"
           >
-            {[0, 1, 2, 3].map((idx) => (
+            {[0, 1, 2].map((idx) => (
               <div
                 key={idx}
-                className="w-[84vw] max-w-[348px] md:w-auto md:max-w-none shrink-0 h-[146px] rounded-[10px] bg-[#FAF8F3]/85 border border-[#DFD8C8]"
+                className="w-[84vw] max-w-[356px] md:w-auto md:max-w-none shrink-0 h-[154px] rounded-[14px] bg-[#FDFCF9] border border-[#EAE5DB]"
               />
             ))}
           </div>
         )}
 
-        {/* Ticket Cards: Mobile horizontal scroll-snap peek; Desktop compact 2-col or 3-col grid */}
+        {/* Ticket Cards: Mobile horizontal scroll-snap; Tablet 2-col; Desktop 3-col */}
         {!loading && visibleVouchers.length > 0 && (
           <div
             data-testid="voucher-tickets-track"
-            className={`flex overflow-x-auto snap-x snap-mandatory gap-3.5 -mx-6 px-6 pb-2 scrollbar-none md:mx-0 md:px-0 md:pb-0 md:overflow-visible md:grid md:gap-4 lg:gap-5 ${
-              visibleVouchers.length === 3 ? 'md:grid-cols-2 xl:grid-cols-3' : 'md:grid-cols-2'
-            }`}
+            className="flex overflow-x-auto snap-x snap-mandatory gap-4 -mx-5 px-5 pb-2 no-scrollbar md:mx-0 md:px-0 md:pb-0 md:overflow-visible md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-5"
           >
             {visibleVouchers.map((voucher, idx) => {
               const id = String(voucher._id || voucher.code);
@@ -354,8 +370,8 @@ export const CustomerVoucherSection: React.FC = () => {
               return (
                 <div
                   key={id}
-                  style={{ '--voucher-stagger': `${idx * 100}ms` } as React.CSSProperties}
-                  className={`av-voucher-card-enter w-[84vw] max-w-[352px] shrink-0 snap-start md:w-auto md:max-w-none ${
+                  style={{ '--voucher-stagger': `${Math.min(idx, 5) * 90}ms` } as React.CSSProperties}
+                  className={`av-voucher-card-enter w-[84vw] max-w-[356px] shrink-0 snap-start md:w-auto md:max-w-none ${
                     hasEntered ? 'is-visible' : ''
                   }`}
                 >
@@ -368,29 +384,41 @@ export const CustomerVoucherSection: React.FC = () => {
                     {/* GPU opacity hover shadow layer */}
                     <div aria-hidden="true" className="av-voucher-ambient-shadow" />
 
-                    {/* Ticket Shell with semicircular side punch-outs */}
-                    <div className="relative h-full min-h-[124px] rounded-[10px] bg-[#FCFBF8] border border-[#DDD5C5] overflow-hidden flex items-stretch shadow-[0_4px_16px_rgba(26,26,23,0.04)]">
+                    {/* Luxury Ticket Shell with semicircular side punch-outs */}
+                    <div className="av-voucher-ticket-shell relative h-full min-h-[146px] rounded-[14px] bg-[#FDFCF9] dark:bg-[var(--bg-card)] border border-[#EAE5DB] dark:border-[var(--border)] overflow-hidden flex items-stretch shadow-[0_4px_14px_rgba(52,72,59,0.05)]">
                       {/* Left & Right semicircular notches */}
                       <span
                         aria-hidden="true"
-                        className="absolute -left-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#F2EDE2] border border-[#DDD5C5] z-20 pointer-events-none"
+                        className="absolute -left-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#F7F5EF] dark:bg-[var(--bg-alt)] border border-[#EAE5DB] dark:border-[var(--border)] z-20 pointer-events-none"
                       />
                       <span
                         aria-hidden="true"
-                        className="absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#F2EDE2] border border-[#DDD5C5] z-20 pointer-events-none"
+                        className="absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#F7F5EF] dark:bg-[var(--bg-alt)] border border-[#EAE5DB] dark:border-[var(--border)] z-20 pointer-events-none"
                       />
 
-                      {/* LEFT STUB: Discount Value (Only place using accent color) */}
-                      <div className="w-[108px] sm:w-[132px] shrink-0 px-3 py-3 bg-[#F9F6EE] flex flex-col items-center justify-center text-center select-none">
-                        <span className="font-serif text-[11px] tracking-[0.14em] uppercase text-[#8A6A1C]/85">
+                      {/* LEFT STUB: Discount Value + Botanical Sage Leaf Decoration */}
+                      <div className="relative w-[108px] sm:w-[126px] shrink-0 px-3 py-4 bg-[#DCE8DC]/80 dark:bg-[var(--color-sage-light)] flex flex-col items-center justify-center text-center select-none overflow-hidden">
+                        {/* Subtle botanical sage leaf line art */}
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 64 64"
+                          className="absolute -bottom-2 -left-2 w-16 h-16 text-[#536B5B]/12 pointer-events-none"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.2"
+                        >
+                          <path d="M10 54 C14 34, 28 20, 52 12 C46 34, 34 48, 10 54 Z" />
+                          <path d="M10 54 C24 40, 36 28, 52 12" />
+                        </svg>
+                        <span className="relative z-10 font-mono text-[10px] tracking-[0.2em] uppercase text-[#536B5B]">
                           {stubTopLabel}
                         </span>
                         <span
                           data-testid="voucher-stub-value"
-                          className={`font-serif font-normal text-[#8A6A1C] leading-[1.08] mt-0.5 ${
+                          className={`relative z-10 font-serif font-normal text-[#34483B] leading-[1.06] mt-1 ${
                             vType === 'freeship'
                               ? 'text-[18px] sm:text-[20px] tracking-[0.04em]'
-                              : 'text-[25px] sm:text-[29px] tracking-[-0.02em]'
+                              : 'text-[26px] sm:text-[31px] tracking-[-0.02em]'
                           }`}
                         >
                           {stubMainValue}
@@ -402,9 +430,9 @@ export const CustomerVoucherSection: React.FC = () => {
                         aria-hidden="true"
                         className="relative w-[10px] shrink-0 overflow-hidden"
                       >
-                        <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-[#F2EDE2] border border-[#DDD5C5] z-10" />
+                        <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-[var(--bg-alt)] border border-[var(--border)] z-10" />
                         <svg
-                          className="av-voucher-perf-dots absolute -top-3 left-1/2 -translate-x-1/2 h-[calc(100%+24px)] w-[2px] text-[#C8BFA9]"
+                          className="av-voucher-perf-dots absolute -top-3 left-1/2 -translate-x-1/2 h-[calc(100%+24px)] w-[2px] text-[var(--color-sage-fresh)]"
                           viewBox="0 0 2 200"
                           preserveAspectRatio="none"
                         >
@@ -419,36 +447,36 @@ export const CustomerVoucherSection: React.FC = () => {
                             strokeLinecap="round"
                           />
                         </svg>
-                        <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-[#F2EDE2] border border-[#DDD5C5] z-10" />
+                        <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-[var(--bg-alt)] border border-[var(--border)] z-10" />
                       </div>
 
                       {/* RIGHT BODY: Conditions, Expiry/Countdown, Mono Code & Actions */}
                       <div className="flex-1 min-w-0 pl-3 pr-5 py-3 flex flex-col justify-between gap-2">
                         <div className="space-y-1">
                           <div className="flex items-start justify-between gap-2">
-                            <h3 className="font-serif text-[15.5px] sm:text-[17px] font-normal text-[#1A1A17] leading-[1.25] truncate">
+                            <h3 className="font-serif text-[15.5px] sm:text-[17px] font-normal text-[var(--text-heading)] leading-[1.25] truncate">
                               {voucher.title || voucher.name || `Ưu đãi ${code}`}
                             </h3>
                             {isLowStock && (
                               <span
                                 data-testid="voucher-low-stock-badge"
-                                className="shrink-0 px-2 py-0.5 rounded-[4px] bg-[#ECE5D7] border border-[#D6CCBA] font-mono text-[10px] tracking-[0.06em] text-[#574E40]"
+                                className="shrink-0 px-2 py-0.5 rounded-[4px] bg-[var(--color-sage-light)] border border-[var(--color-sage-fresh)] font-mono text-[10px] tracking-[0.06em] text-[var(--text-heading)]"
                               >
                                 Sắp hết
                               </span>
                             )}
                           </div>
 
-                          <p className="font-sans text-[12px] sm:text-[12.5px] text-[#5C564E] leading-[1.4] line-clamp-1">
+                          <p className="font-sans text-[12px] sm:text-[12.5px] text-[var(--text-secondary)] leading-[1.4] line-clamp-1">
                             {conditionParts.join(' · ')}
                           </p>
 
-                          <div className="flex items-center gap-1.5 text-[11px] text-[#7A7369] font-mono">
-                            <Clock className="w-3 h-3 shrink-0 text-[#7A7369]" />
+                          <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] font-mono">
+                            <Clock className="w-3 h-3 shrink-0 text-[var(--text-muted)]" />
                             {isExpiringUnder24h ? (
                               <span
                                 data-testid="voucher-countdown"
-                                className="tabular-nums text-[#4E473D] font-medium"
+                                className="tabular-nums text-[var(--accent)] font-medium"
                               >
                                 Còn {formatCountdownHms(remainingMs)}
                               </span>
@@ -458,10 +486,10 @@ export const CustomerVoucherSection: React.FC = () => {
                           </div>
                         </div>
 
-                        <div className="pt-2 border-t border-[#ECE6DA] flex flex-wrap items-center justify-between gap-2">
+                        <div className="pt-2.5 border-t border-[#EAE5DB] dark:border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
                           <code
                             data-testid="voucher-code-text"
-                            className="font-mono text-[11.5px] font-semibold tracking-[0.1em] uppercase px-2.5 py-1 rounded-[4px] bg-[#F3EFE6] border border-[#DFD8C8] text-[#1A1A17]"
+                            className="av-voucher-code-chip font-mono text-[11.5px] font-semibold tracking-[0.1em] uppercase px-2.5 py-1 rounded-[5px] bg-[#F7F5EF] dark:bg-[var(--bg-alt)] border border-[#EAE5DB] dark:border-[var(--border)] text-[#34483B] dark:text-[var(--text-heading)]"
                           >
                             {code}
                           </code>
@@ -471,12 +499,13 @@ export const CustomerVoucherSection: React.FC = () => {
                               <button
                                 type="button"
                                 data-testid="voucher-save-btn"
+                                aria-label={isSaved ? `Đã lưu voucher ${code}` : `Lưu voucher ${code}`}
                                 disabled={isSaved || savingId === String(voucher._id)}
                                 onClick={() => void handleSaveVoucher(voucher)}
-                                className={`min-h-[32px] px-2.5 py-1 rounded-[5px] border text-[11px] font-sans font-medium inline-flex items-center gap-1 transition-opacity duration-200 ${
+                                className={`min-h-[34px] px-2.5 py-1 rounded-[6px] border text-[11px] font-sans font-medium inline-flex items-center gap-1 transition-all duration-200 cursor-pointer active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#536B5B] ${
                                   isSaved
-                                    ? 'border-[#D5CBB8] bg-[#EFE9DC] text-[#5A5245] cursor-default'
-                                    : 'border-[#D5CBB8] bg-transparent text-[#1A1A17] hover:opacity-75'
+                                    ? 'border-[#A8BFA9] bg-[#DCE8DC]/80 text-[#34483B] cursor-default'
+                                    : 'border-[#EAE5DB] bg-transparent text-[#34483B] dark:text-[var(--text-heading)] hover:border-[#536B5B] hover:bg-[#DCE8DC]/40'
                                 }`}
                               >
                                 {isSaved ? (
@@ -496,11 +525,12 @@ export const CustomerVoucherSection: React.FC = () => {
                             <button
                               type="button"
                               data-testid="voucher-copy-btn"
+                              aria-label={isCopied ? `Đã sao chép mã ${code}` : `Sao chép mã ${code}`}
                               onClick={() => void handleCopyCode(code)}
-                              className={`min-h-[32px] px-3 py-1 rounded-[5px] text-[11px] font-sans font-medium inline-flex items-center gap-1.5 transition-opacity duration-200 ${
+                              className={`min-h-[34px] px-3 py-1 rounded-[6px] text-[11px] font-sans font-medium inline-flex items-center gap-1.5 transition-all duration-200 cursor-pointer active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#536B5B] ${
                                 isCopied
-                                  ? 'bg-[#2C2A26] text-[#FAF8F3]'
-                                  : 'bg-[#1A1A17] text-[#FAF8F3] hover:opacity-85'
+                                  ? 'bg-[#34483B] text-[#FDFCF9]'
+                                  : 'bg-[#536B5B] text-[#FDFCF9] hover:bg-[#34483B]'
                               }`}
                             >
                               {isCopied ? (

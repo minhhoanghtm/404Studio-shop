@@ -21,6 +21,10 @@ export interface ApiResponse<T = any> {
   [key: string]: any;
 }
 
+export interface ApiRequestOptions extends RequestInit {
+  timeoutMs?: number;
+}
+
 export class ApiError extends Error {
   status: number;
   data: any;
@@ -277,7 +281,7 @@ const isAuthBypassEndpoint = (endpoint: string): boolean => {
 
 export async function request<T = any>(
   endpoint: string,
-  options: RequestInit = {}
+  options: ApiRequestOptions = {}
 ): Promise<T> {
   const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
   if (!isTrustedApiUrl(url)) throw new ApiError('Đích API không được tin cậy', 0);
@@ -309,7 +313,12 @@ export async function request<T = any>(
   }
 
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const requestTimeoutMs = typeof options.timeoutMs === 'number' && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+    ? options.timeoutMs
+    : REQUEST_TIMEOUT_MS;
+  const timeout = window.setTimeout(() => controller.abort(), requestTimeoutMs);
+  const fetchOptions = { ...options };
+  delete fetchOptions.timeoutMs;
   const signal = options.signal
     ? AbortSignal.any([options.signal, controller.signal])
     : controller.signal;
@@ -321,7 +330,7 @@ export async function request<T = any>(
     let attempt = 0;
     while (true) {
       const res = await fetch(url, {
-        ...options,
+        ...fetchOptions,
         headers,
         credentials: 'include',
         signal,
@@ -343,7 +352,7 @@ export async function request<T = any>(
       try {
         const newToken = await refreshAccessToken();
         headers.set('Authorization', `Bearer ${newToken}`);
-        response = await fetch(url, { ...options, headers, credentials: 'include', signal });
+        response = await fetch(url, { ...fetchOptions, headers, credentials: 'include', signal });
         if (response.status === 401 || response.status === 403) {
           handleAuthSessionExpired('Phiên làm việc không hợp lệ');
           throw new ApiError('Phiên đăng nhập đã hết hạn', response.status);
@@ -371,7 +380,7 @@ export async function request<T = any>(
           })
         );
       }
-      if (response.status === 503 && typeof window !== 'undefined') {
+      if (response.status === 503 && data?.code === 'MAINTENANCE' && typeof window !== 'undefined') {
         window.dispatchEvent(
           new CustomEvent('app:maintenance', {
             detail: data,
@@ -400,31 +409,90 @@ export async function request<T = any>(
   }
 }
 
+export function uploadWithProgress<T = any>(
+  endpoint: string,
+  formData: FormData,
+  onProgress?: (percent: number) => void
+): Promise<T> {
+  if (!onProgress || typeof XMLHttpRequest === 'undefined') {
+    return request<T>(endpoint, { method: 'POST', body: formData });
+  }
+
+  const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const url = `${API_BASE_URL}${normalizedEndpoint}`;
+  const token = getAccessToken();
+
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url, true);
+    xhr.withCredentials = true;
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        const pct = Math.min(99, Math.max(1, Math.round((event.loaded / event.total) * 100)));
+        onProgress(pct);
+      }
+    };
+
+    xhr.onload = () => {
+      let data: any = null;
+      try {
+        data = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        data = { message: xhr.responseText };
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress(100);
+        resolve(data as T);
+      } else {
+        const msg = data?.message || data?.error || `HTTP ${xhr.status}`;
+        reject(new ApiError(msg, xhr.status, data));
+      }
+    };
+
+    xhr.onerror = () => {
+      reject(new ApiError('Không thể kết nối đến máy chủ Backend', 0, null));
+    };
+
+    xhr.ontimeout = () => {
+      reject(new ApiError('Yêu cầu tải lên đã hết thời gian chờ', 0, null));
+    };
+
+    xhr.send(formData);
+  });
+}
+
 export const api = {
-  get: <T = any>(endpoint: string, options?: RequestInit) =>
+  get: <T = any>(endpoint: string, options?: ApiRequestOptions) =>
     request<T>(endpoint, { ...options, method: 'GET' }),
 
-  post: <T = any>(endpoint: string, body?: any, options?: RequestInit) =>
+  post: <T = any>(endpoint: string, body?: any, options?: ApiRequestOptions) =>
     request<T>(endpoint, {
       ...options,
       method: 'POST',
       body: body instanceof FormData ? body : JSON.stringify(body),
     }),
 
-  put: <T = any>(endpoint: string, body?: any, options?: RequestInit) =>
+  put: <T = any>(endpoint: string, body?: any, options?: ApiRequestOptions) =>
     request<T>(endpoint, {
       ...options,
       method: 'PUT',
       body: body instanceof FormData ? body : JSON.stringify(body),
     }),
 
-  patch: <T = any>(endpoint: string, body?: any, options?: RequestInit) =>
+  patch: <T = any>(endpoint: string, body?: any, options?: ApiRequestOptions) =>
     request<T>(endpoint, {
       ...options,
       method: 'PATCH',
       body: body instanceof FormData ? body : JSON.stringify(body),
     }),
 
-  delete: <T = any>(endpoint: string, options?: RequestInit) =>
+  delete: <T = any>(endpoint: string, options?: ApiRequestOptions) =>
     request<T>(endpoint, { ...options, method: 'DELETE' }),
+
+  upload: <T = any>(endpoint: string, formData: FormData, onProgress?: (percent: number) => void) =>
+    uploadWithProgress<T>(endpoint, formData, onProgress),
 };

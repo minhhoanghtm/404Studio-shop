@@ -58,20 +58,20 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
 
   return (
     <div
-      className={`px-6 py-4 border-t border-[var(--border)] dark:border-white/10 bg-[var(--bg-card-muted)] dark:bg-zinc-900/90 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[var(--text-muted)] dark:text-zinc-400 ${className}`}
+      className={`px-6 py-4 border-t border-[var(--border)] bg-[var(--bg-card-muted)] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[var(--text-muted)] ${className}`}
     >
       <div className="font-mono text-xs">
         {typeof startItem === 'number' && typeof endItem === 'number' && typeof totalItems === 'number' ? (
           <span>
-            Hiển thị <strong className="text-[var(--text-primary)] dark:text-zinc-100 font-mono">{startItem}</strong> –{' '}
-            <strong className="text-[var(--text-primary)] dark:text-zinc-100 font-mono">{endItem}</strong> trong tổng số{' '}
-            <strong className="text-[var(--text-primary)] dark:text-zinc-100 font-mono">{totalItems.toLocaleString('vi-VN')}</strong>{' '}
+            Hiển thị <strong className="text-[var(--text-heading)] font-mono">{startItem}</strong> –{' '}
+            <strong className="text-[var(--text-heading)] font-mono">{endItem}</strong> trong tổng số{' '}
+            <strong className="text-[var(--text-heading)] font-mono">{totalItems.toLocaleString('vi-VN')}</strong>{' '}
             {itemName} (Trang {validPage}/{finalTotalPages})
           </span>
         ) : (
           <span>
-            Hiển thị trang <strong className="text-[var(--text-primary)] dark:text-zinc-100 font-mono">{validPage}</strong> /{' '}
-            <strong className="text-[var(--text-primary)] dark:text-zinc-100 font-mono">{finalTotalPages}</strong>{' '}
+            Hiển thị trang <strong className="text-[var(--text-heading)] font-mono">{validPage}</strong> /{' '}
+            <strong className="text-[var(--text-heading)] font-mono">{finalTotalPages}</strong>{' '}
             {itemName ? `(${itemName})` : ''}
           </span>
         )}
@@ -83,7 +83,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
           type="button"
           onClick={() => onPageChange(Math.max(1, validPage - 1))}
           disabled={validPage <= 1}
-          className="pagination-btn-nav px-3.5 py-1.5 bg-white dark:bg-zinc-800 hover:bg-[#f7f5ef] dark:hover:bg-zinc-700/80 border border-[#e3ded2] dark:border-white/15 text-[#1a1a17] dark:text-zinc-200 rounded-lg shadow-xs disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:border-[#e3ded2] disabled:hover:bg-white dark:disabled:hover:bg-zinc-800 transition-all duration-200 flex items-center gap-1.5 text-[11px] font-mono cursor-pointer hover:border-[#8a6d1a] dark:hover:border-[#d4af37] hover:text-[#8a6d1a] dark:hover:text-[#fef08a] hover:shadow-sm hover:-translate-y-0.5 active:translate-y-0 active:scale-95 active:shadow-inner"
+          className="pagination-btn-nav px-3.5 py-1.5 bg-[var(--bg-card)] hover:bg-[var(--bg-sage-tint)] border border-[var(--border)] text-[var(--text-primary)] rounded-lg disabled:opacity-35 disabled:cursor-not-allowed transition-all duration-200 flex items-center gap-1.5 text-[11px] font-mono cursor-pointer hover:border-[var(--color-sage-fresh)] hover:text-[var(--text-heading)] active:scale-95"
           aria-label="Trang trước"
         >
           <ChevronLeft className="w-3.5 h-3.5" />
@@ -96,7 +96,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
             return (
               <span
                 key={`ellipsis-${idx}`}
-                className="px-2 py-1 text-xs text-[var(--text-muted)] dark:text-zinc-500 select-none font-mono"
+                className="px-2 py-1 text-xs text-[var(--text-muted)] select-none font-mono"
               >
                 ...
               </span>
@@ -112,8 +112,8 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
               aria-current={isActive ? 'page' : undefined}
               className={`min-w-[34px] h-8 px-2 text-xs font-mono rounded-lg border transition-all duration-200 flex items-center justify-center cursor-pointer ${
                 isActive
-                  ? 'pagination-btn-active bg-[#8a6d1a] text-white border-[#8a6d1a] dark:bg-[#d4af37] dark:text-[#121217] dark:border-[#d4af37] font-bold shadow-md shadow-amber-900/25 dark:shadow-[0_0_16px_rgba(212,175,55,0.45)] hover:brightness-105 active:scale-95'
-                  : 'pagination-btn-inactive bg-white dark:bg-zinc-800 border-[#e3ded2] dark:border-white/15 text-[#1a1a17] dark:text-zinc-200 shadow-xs hover:border-[#8a6d1a] dark:hover:border-[#d4af37] hover:text-[#8a6d1a] dark:hover:text-[#fef08a] hover:bg-[#f7f5ef] dark:hover:bg-zinc-700/80 hover:shadow-sm hover:-translate-y-0.5 active:translate-y-0 active:scale-95'
+                  ? 'pagination-btn-active bg-[#536B5B] text-white border-[#34483B] dark:bg-[#A8BFA9] dark:text-[#121714] dark:border-[#A8BFA9] font-bold hover:brightness-105 active:scale-95'
+                  : 'pagination-btn-inactive bg-[var(--bg-card)] border-[var(--border)] text-[var(--text-primary)] hover:border-[var(--color-sage-fresh)] hover:text-[var(--text-heading)] hover:bg-[var(--bg-sage-tint)] active:scale-95'
               }`}
             >
               {item}
@@ -126,7 +126,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
           type="button"
           onClick={() => onPageChange(Math.min(finalTotalPages, validPage + 1))}
           disabled={validPage >= finalTotalPages}
-          className="pagination-btn-nav px-3.5 py-1.5 bg-white dark:bg-zinc-800 hover:bg-[#f7f5ef] dark:hover:bg-zinc-700/80 border border-[#e3ded2] dark:border-white/15 text-[#1a1a17] dark:text-zinc-200 rounded-lg shadow-xs disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:border-[#e3ded2] disabled:hover:bg-white dark:disabled:hover:bg-zinc-800 transition-all duration-200 flex items-center gap-1.5 text-[11px] font-mono cursor-pointer hover:border-[#8a6d1a] dark:hover:border-[#d4af37] hover:text-[#8a6d1a] dark:hover:text-[#fef08a] hover:shadow-sm hover:-translate-y-0.5 active:translate-y-0 active:scale-95 active:shadow-inner"
+          className="pagination-btn-nav px-3.5 py-1.5 bg-[var(--bg-card)] hover:bg-[var(--bg-sage-tint)] border border-[var(--border)] text-[var(--text-primary)] rounded-lg disabled:opacity-35 disabled:cursor-not-allowed transition-all duration-200 flex items-center gap-1.5 text-[11px] font-mono cursor-pointer hover:border-[var(--color-sage-fresh)] hover:text-[var(--text-heading)] active:scale-95"
           aria-label="Trang sau"
         >
           <span>Sau</span>

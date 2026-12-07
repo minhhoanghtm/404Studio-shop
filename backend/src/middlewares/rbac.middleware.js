@@ -96,10 +96,31 @@ export const authenticate = async (req, res, next) => {
       });
     }
 
-    // Always fetch latest role, status and overrides from database (never trust token payload for roles)
-    const user = await User.findById(decoded.userId).select(
-      "fullName email phone role status permissionOverrides"
-    );
+    // Use lean projection + short 10s Redis micro-cache when Redis is ready to avoid per-request Mongo User scans under load
+    let user = null;
+    const { getRedisConnection } = await import("../configs/redis.js");
+    const redis = getRedisConnection();
+    const userCacheKey = `auth:rbac:u:${decoded.userId}`;
+    if (redis?.status === "ready") {
+      try {
+        const cached = await redis.get(userCacheKey);
+        if (cached) user = JSON.parse(cached);
+      } catch {
+        // fallback to MongoDB
+      }
+    }
+    if (!user) {
+      const userQuery = User.findById(decoded.userId).select(
+        "fullName email phone role status isActive permissionOverrides"
+      );
+      user =
+        typeof userQuery?.lean === "function"
+          ? await userQuery.lean()
+          : await userQuery;
+      if (user && redis?.status === "ready") {
+        redis.set(userCacheKey, JSON.stringify(user), "EX", 10).catch(() => {});
+      }
+    }
 
     if (!user) {
       return res.status(401).json({

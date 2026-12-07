@@ -4,6 +4,8 @@ const mockCollectionFind = jest.fn();
 const mockCollectionFindOne = jest.fn();
 const mockArticleFind = jest.fn();
 const mockArticleFindOne = jest.fn();
+const mockArticleCountDocuments = jest.fn();
+const mockArticleDistinct = jest.fn();
 const mockSupportFindOne = jest.fn();
 const mockProductFind = jest.fn();
 const mockEnrichProductsForResponse = jest.fn();
@@ -16,6 +18,14 @@ await jest.unstable_mockModule('../editorial.model.js', () => ({
   JournalArticle: {
     find: mockArticleFind,
     findOne: mockArticleFindOne,
+    countDocuments: mockArticleCountDocuments,
+    distinct: mockArticleDistinct,
+  },
+  JournalBookmark: {
+    find: jest.fn(),
+    findOneAndDelete: jest.fn(),
+    create: jest.fn(),
+    deleteMany: jest.fn(),
   },
   StoreSupportInfo: {
     findOne: mockSupportFindOne,
@@ -174,6 +184,42 @@ describe('Editorial Controller', () => {
       success: true,
       message: 'Thành công',
       data: mockInfo,
+    });
+  });
+
+  test('listJournalArticles returns paginated payload with categories and featured when page/limit provided', async () => {
+    const mockArticles = [{ _id: 'a1', slug: 's1', title: 'Bai 1', category: 'Thời trang', is_featured: true }];
+    mockArticleFind.mockImplementation(() => ({
+      sort: jest.fn().mockReturnValue({
+        skip: jest.fn().mockReturnValue({
+          limit: jest.fn().mockReturnValue({
+            lean: jest.fn().mockResolvedValue(mockArticles),
+          }),
+        }),
+        limit: jest.fn().mockReturnValue({
+          lean: jest.fn().mockResolvedValue(mockArticles),
+        }),
+      }),
+    }));
+    mockArticleCountDocuments.mockResolvedValueOnce(5);
+    mockArticleDistinct.mockResolvedValueOnce(['Thời trang', 'Phong cách']);
+
+    const req = { query: { page: '1', limit: '2' } };
+    const res = createMockRes();
+    const next = jest.fn();
+
+    await listJournalArticles(req, res, next);
+
+    expect(next).not.toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      message: 'Thành công',
+      data: {
+        articles: mockArticles,
+        featured: mockArticles,
+        categories: ['Thời trang', 'Phong cách'],
+        pagination: { page: 1, limit: 2, total: 5, hasMore: true },
+      },
     });
   });
 });

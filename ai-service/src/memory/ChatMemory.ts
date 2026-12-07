@@ -11,17 +11,41 @@ export interface ChatMemory {
 export class InMemoryChatMemory implements ChatMemory {
   private readonly histories: Map<string, ChatMessage[]> = new Map();
   private readonly states: Map<string, ShoppingMemoryState> = new Map();
+  private readonly touchedAt: Map<string, number> = new Map();
   private readonly maxMessages: number;
+  private readonly maxConversations: number;
+  private readonly ttlMs: number;
 
-  constructor(maxMessages = 20) {
+  constructor(maxMessages = 20, maxConversations = 500, ttlMs = 30 * 60 * 1000) {
     this.maxMessages = maxMessages;
+    this.maxConversations = maxConversations;
+    this.ttlMs = ttlMs;
+  }
+
+  private touch(conversationId: string): void {
+    const now = Date.now();
+    this.touchedAt.delete(conversationId);
+    this.touchedAt.set(conversationId, now);
+
+    // Evict expired sessions and enforce maxConversations LRU bound
+    for (const [key, ts] of this.touchedAt.entries()) {
+      if (now - ts > this.ttlMs || this.touchedAt.size > this.maxConversations) {
+        this.touchedAt.delete(key);
+        this.histories.delete(key);
+        this.states.delete(key);
+      } else {
+        break;
+      }
+    }
   }
 
   public async get(conversationId: string): Promise<ChatMessage[]> {
+    this.touch(conversationId);
     return this.histories.get(conversationId) || [];
   }
 
   public async add(conversationId: string, messages: ChatMessage[]): Promise<void> {
+    this.touch(conversationId);
     const existing = this.histories.get(conversationId) || [];
     const updated = [...existing, ...messages];
     if (updated.length > this.maxMessages) {
@@ -34,9 +58,11 @@ export class InMemoryChatMemory implements ChatMemory {
   public async clear(conversationId: string): Promise<void> {
     this.histories.delete(conversationId);
     this.states.delete(conversationId);
+    this.touchedAt.delete(conversationId);
   }
 
   public async getState(conversationId: string): Promise<ShoppingMemoryState> {
+    this.touch(conversationId);
     let state = this.states.get(conversationId);
     if (!state) {
       state = {

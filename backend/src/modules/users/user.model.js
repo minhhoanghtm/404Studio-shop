@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { isBase64MediaString } from "../uploads/mediaAsset.model.js";
 
 const addressSchema = new mongoose.Schema(
   {
@@ -82,10 +83,23 @@ const userSchema = new mongoose.Schema(
       type: String,
       default:
         "https://cdn.sforum.vn/sforum/wp-content/uploads/2023/10/avatar-trang-4.jpg",
+      validate: {
+        validator: (val) => !val || !isBase64MediaString(val),
+        message: "Không được lưu ảnh Base64 trong MongoDB.",
+      },
+    },
+    avatarPublicId: {
+      type: String,
+      trim: true,
+      default: "",
     },
     avatar: {
       type: String,
       default: undefined,
+      validate: {
+        validator: (val) => !val || !isBase64MediaString(val),
+        message: "Không được lưu ảnh Base64 trong MongoDB.",
+      },
     },
     googleId: {
       type: String,

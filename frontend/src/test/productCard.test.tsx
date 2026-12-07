@@ -368,6 +368,14 @@ describe('ProductCard Component', () => {
     );
 
     const card = screen.getByTestId('product-card');
+    expect(card.getAttribute('data-scroll-images')).toBe('0');
+
+    rerender(
+      <BrowserRouter>
+        <ProductCard product={multiProduct} scrollIndex={0} enableScrollImages />
+      </BrowserRouter>
+    );
+
     expect(card.getAttribute('data-scroll-images')).toBe('3');
     const indicator = screen.getByTestId('pcard-scroll-indicators');
     expect(indicator.children).toHaveLength(3);

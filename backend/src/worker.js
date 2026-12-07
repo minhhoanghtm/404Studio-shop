@@ -1,5 +1,7 @@
 import "./configs/env.bootstrap.js";
+import mongoose from "mongoose";
 import { connectDB } from "./configs/db.js";
+import { closeRedisConnection } from "./configs/redis.js";
 import { validateEnvironment } from "./configs/validateEnv.js";
 import { initEmailWorker } from "./queues/workers/email.worker.js";
 import { initTrackingWorker } from "./queues/workers/tracking.worker.js";
@@ -24,6 +26,8 @@ const startWorker = async () => {
         trackingWorker?.close?.(),
         vectorWorker?.close?.(),
       ]);
+      await mongoose.connection.close(false).catch(() => {});
+      await closeRedisConnection().catch(() => {});
       console.log("All background workers closed safely.");
       process.exit(0);
     };

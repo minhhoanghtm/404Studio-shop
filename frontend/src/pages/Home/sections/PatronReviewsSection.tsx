@@ -90,7 +90,7 @@ export const PatronReviewsSection: React.FC = () => {
           <div>
             <div className="flex items-center gap-2 text-xs uppercase tracking-[0.25em] text-[var(--accent)] font-medium mb-3">
               <Award className="w-3.5 h-3.5" />
-              <span>VOICES OF DISTINCTION · LỜI BẢO CHỨNG TỪ GIỚI MỘ ĐIỆU</span>
+              <span>DẤU ẤN TINH HOA · LỜI BẢO CHỨNG TỪ GIỚI MỘ ĐIỆU</span>
             </div>
             <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl tracking-tight text-[var(--text-primary)]">
               Dấu Ấn Trải Nghiệm Khách Hàng

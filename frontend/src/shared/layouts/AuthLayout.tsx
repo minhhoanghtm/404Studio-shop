@@ -15,7 +15,8 @@ const AuthLoadingFallback: React.FC = () => (
 );
 
 export const AuthLayout: React.FC = () => {
-  const { maintenanceMode } = useWebsiteSettingsStore();
+  const { maintenanceMode, siteName, logoUrl } = useWebsiteSettingsStore();
+  const displayBrand = siteName || 'Atelier Vérité';
   const { user, isAuthenticated } = useAuthStore();
   const isAdmin = isAuthenticated && user?.role === 'admin';
   const location = useLocation();
@@ -55,7 +56,7 @@ export const AuthLayout: React.FC = () => {
           <Link
             to="/"
             className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors group font-sans"
-            title="Quay lại trang chủ Atelier Vérité"
+            title={`Quay lại trang chủ ${displayBrand}`}
           >
             <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
             <span className="text-[11px] font-medium">Về trang chủ</span>
@@ -63,9 +64,16 @@ export const AuthLayout: React.FC = () => {
 
           <Link
             to="/"
-            className="font-serif tracking-widest text-xs uppercase font-medium text-[var(--text)] hover:text-[var(--accent)] transition-colors"
+            className="inline-flex items-center gap-2 font-serif tracking-widest text-xs uppercase font-medium text-[var(--text)] hover:text-[var(--accent)] transition-colors"
           >
-            Atelier Vérité
+            {logoUrl && (
+              <img
+                src={logoUrl}
+                alt={displayBrand}
+                className="h-5 w-auto max-w-[80px] object-contain shrink-0"
+              />
+            )}
+            <span>{displayBrand}</span>
           </Link>
         </div>
 

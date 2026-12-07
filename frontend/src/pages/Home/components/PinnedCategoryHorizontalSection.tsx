@@ -1,322 +1,560 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
+import { categoriesApi } from '@/shared/api';
+import { EmptyState, ErrorState } from '@/shared/components/StatePanel';
+import { useCurtainNavigate } from '@/shared/motion';
 import './CategoryStairs.css';
 
 export interface CategoryHorizontalItem {
   id: string;
   num: string;
   label: string;
+  description: string;
   href: string;
+  keywords: string[];
   desktopImage: string;
   mobileImage: string;
   alt: string;
 }
 
-export const HORIZONTAL_CATEGORIES: CategoryHorizontalItem[] = [
-  {
-    id: 'ao',
-    num: '01',
-    label: 'Áo',
-    href: '/products?q=' + encodeURIComponent('Áo'),
-    desktopImage:
-      'https://images.unsplash.com/photo-1434389677669-e08b4cac3105?auto=format&fit=crop&fm=webp&w=840&h=1120&q=82',
-    mobileImage:
-      'https://images.unsplash.com/photo-1434389677669-e08b4cac3105?auto=format&fit=crop&fm=webp&w=540&h=720&q=75',
-    alt: 'Danh mục Áo Atelier Vérité',
-  },
-  {
-    id: 'quan',
-    num: '02',
-    label: 'Quần',
-    href: '/products?q=' + encodeURIComponent('Quần'),
-    desktopImage:
-      'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&fm=webp&w=840&h=1120&q=82',
-    mobileImage:
-      'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&fm=webp&w=540&h=720&q=75',
-    alt: 'Danh mục Quần Atelier Vérité',
-  },
-  {
-    id: 'vay',
-    num: '03',
-    label: 'Váy',
-    href: '/products?q=' + encodeURIComponent('Váy'),
-    desktopImage:
-      'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&fm=webp&w=840&h=1120&q=82',
-    mobileImage:
-      'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&fm=webp&w=540&h=720&q=75',
-    alt: 'Danh mục Váy Atelier Vérité',
-  },
-  {
-    id: 'giay',
-    num: '04',
-    label: 'Giày',
-    href: '/products?q=' + encodeURIComponent('Giày'),
-    desktopImage:
-      'https://images.unsplash.com/photo-1543163521-1bf539c55dd2?auto=format&fit=crop&fm=webp&w=840&h=1120&q=82',
-    mobileImage:
-      'https://images.unsplash.com/photo-1543163521-1bf539c55dd2?auto=format&fit=crop&fm=webp&w=540&h=720&q=75',
-    alt: 'Danh mục Giày Atelier Vérité',
-  },
-  {
-    id: 'tui',
-    num: '05',
-    label: 'Túi',
-    href: '/products?q=' + encodeURIComponent('Túi'),
-    desktopImage:
-      'https://images.unsplash.com/photo-1591561954557-26941169b49e?auto=format&fit=crop&fm=webp&w=840&h=1120&q=82',
-    mobileImage:
-      'https://images.unsplash.com/photo-1591561954557-26941169b49e?auto=format&fit=crop&fm=webp&w=540&h=720&q=75',
-    alt: 'Danh mục Túi xách Atelier Vérité',
-  },
-  {
-    id: 'phu-kien',
-    num: '06',
-    label: 'Phụ kiện',
-    href: '/products?category=accessories',
-    desktopImage:
-      'https://images.unsplash.com/photo-1509319117193-57bab727e09d?auto=format&fit=crop&fm=webp&w=840&h=1120&q=82',
-    mobileImage:
-      'https://images.unsplash.com/photo-1509319117193-57bab727e09d?auto=format&fit=crop&fm=webp&w=540&h=720&q=75',
-    alt: 'Danh mục Phụ kiện Atelier Vérité',
-  },
-];
-
-const PINNED_QUERY = '(min-width: 768px) and (prefers-reduced-motion: no-preference)';
-const LAST = HORIZONTAL_CATEGORIES.length - 1;
+interface DbCategoryRecord {
+  _id?: string;
+  id?: string;
+  name?: string;
+  slug?: string;
+  description?: string;
+  image?: string;
+}
 
 export const PinnedCategoryHorizontalSection: React.FC = () => {
-  const section = useRef<HTMLElement>(null);
-  const track = useRef<HTMLDivElement>(null);
-  const cards = useRef<Array<HTMLAnchorElement | null>>([]);
-  const line = useRef<SVGPolylineElement>(null);
-  const dot = useRef<SVGCircleElement>(null);
-  const title = useRef<HTMLSpanElement>(null);
-  const description = useRef<HTMLParagraphElement>(null);
-  const refresh = useRef<(() => void) | null>(null);
-  const jump = useRef<((index: number) => void) | null>(null);
-  const active = useRef(0);
-  const [index, setIndex] = useState(0);
+  const curtainNavigate = useCurtainNavigate();
+  const [activeIndex, setActiveIndex] = useState<number>(0);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [dbCategories, setDbCategories] = useState<DbCategoryRecord[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<boolean>(false);
+  const [retryCount, setRetryCount] = useState<number>(0);
+  const [viewportWidth, setViewportWidth] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1280
+  );
+
+  const stageRef = useRef<HTMLDivElement>(null);
+  const cardRefs = useRef<Array<HTMLAnchorElement | null>>([]);
+  const mobileRailRef = useRef<HTMLDivElement>(null);
+  const descRef = useRef<HTMLParagraphElement>(null);
+  const pointerStartXRef = useRef<number | null>(null);
+  const gsapRef = useRef<any>(null);
 
   useEffect(() => {
-    if (!section.current || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(([entry]) => {
-      document.body.toggleAttribute('data-category-stairs-at-launcher', entry.isIntersecting);
-    }, { rootMargin: '-82% 0px 0px 0px' });
-    observer.observe(section.current);
+    let active = true;
+    setLoading(true);
+    setLoadError(false);
+    categoriesApi
+      .getCategories()
+      .then((res: any) => {
+        if (!active) return;
+        const list = Array.isArray(res?.data) ? res.data : [];
+        setDbCategories(list);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setDbCategories([]);
+        setLoadError(true);
+        setLoading(false);
+      });
     return () => {
-      observer.disconnect();
-      document.body.removeAttribute('data-category-stairs-at-launcher');
+      active = false;
+    };
+  }, [retryCount]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const categories = useMemo<CategoryHorizontalItem[]>(() => {
+    return dbCategories
+      .filter((cat) => cat && (cat.name || '').trim())
+      .map((cat, idx) => {
+        const slug = (cat.slug || cat._id || cat.id || '').trim();
+        const name = (cat.name || '').trim();
+        const img = typeof cat.image === 'string' ? cat.image.trim() : '';
+        return {
+          id: slug || String(cat._id || cat.id || idx),
+          num: String(idx + 1).padStart(2, '0'),
+          label: name,
+          description: (cat.description || '').trim() || `Khám phá các thiết kế thuộc danh mục ${name}.`,
+          href: slug ? `/products?category=${encodeURIComponent(slug)}` : '/products',
+          keywords: [],
+          desktopImage: img,
+          mobileImage: img,
+          alt: `Danh mục ${name}`,
+        };
+      });
+  }, [dbCategories]);
+
+  useEffect(() => {
+    if (categories.length === 0) {
+      setActiveIndex(0);
+    } else if (activeIndex >= categories.length) {
+      setActiveIndex(Math.floor(categories.length / 2));
+    } else if (activeIndex === 0 && categories.length >= 3) {
+      setActiveIndex(Math.min(2, categories.length - 1));
+    }
+  }, [categories.length]);
+
+  const total = categories.length;
+  const activeCategory = categories[activeIndex] || categories[0];
+
+  const getSlotSpacing = useCallback(() => {
+    if (viewportWidth >= 1280) return 245;
+    if (viewportWidth >= 1024) return 205;
+    return 170;
+  }, [viewportWidth]);
+
+  // GSAP centered carousel animation
+  useEffect(() => {
+    if (typeof window === 'undefined' || viewportWidth < 768) return;
+    const reduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let cancelled = false;
+    const spacing = getSlotSpacing();
+
+    const applyLayout = (gsap: any, instant: boolean) => {
+      cardRefs.current.forEach((el, idx) => {
+        if (!el) return;
+        const offset = idx - activeIndex;
+        const abs = Math.abs(offset);
+        const isCenter = offset === 0;
+        const isHovered = hoveredIndex === idx;
+
+        const targetScale = isCenter
+          ? isHovered
+            ? 1.13
+            : 1.1
+          : abs === 1
+            ? isHovered
+              ? 0.94
+              : 0.91
+            : isHovered
+              ? 0.84
+              : 0.8;
+
+        const targetOpacity = isCenter ? 1 : abs === 1 ? 0.88 : 0.74;
+        const targetX = offset * spacing;
+        const targetY = (isCenter ? -6 : abs * 8) + (isHovered ? -8 : 0);
+        const zIndex = total - abs + (isHovered ? 10 : 0);
+
+        gsap.set(el, { zIndex });
+        if (instant) {
+          gsap.set(el, { x: targetX, y: targetY, scale: targetScale, opacity: targetOpacity });
+        } else {
+          gsap.to(el, {
+            x: targetX,
+            y: targetY,
+            scale: targetScale,
+            opacity: targetOpacity,
+            duration: 0.62,
+            ease: 'power3.inOut',
+            overwrite: 'auto',
+          });
+        }
+      });
+    };
+
+    if (gsapRef.current) {
+      applyLayout(gsapRef.current, reduced);
+    } else {
+      void import('gsap').then(({ gsap }) => {
+        if (cancelled) return;
+        gsapRef.current = gsap;
+        applyLayout(gsap, true);
+      });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeIndex, hoveredIndex, viewportWidth, getSlotSpacing, total]);
+
+  // Cleanup GSAP tweens on unmount
+  useEffect(() => {
+    return () => {
+      const gsap = gsapRef.current;
+      if (gsap) {
+        gsap.killTweensOf(cardRefs.current.filter(Boolean));
+        if (descRef.current) gsap.killTweensOf(descRef.current);
+      }
     };
   }, []);
 
+  // Subtle description fade when active category changes
   useEffect(() => {
-    let disposed = false;
-    let cleanup: (() => void) | undefined;
-    void Promise.all([import('gsap'), import('gsap/ScrollTrigger')]).then(([{ gsap }, { ScrollTrigger }]) => {
-      if (disposed || !section.current || !track.current) return;
-      gsap.registerPlugin(ScrollTrigger);
-      const root = section.current;
-      const rail = track.current;
-      const items = cards.current.filter((card): card is HTMLAnchorElement => Boolean(card));
-      const mm = gsap.matchMedia();
-      let frame = 0;
-      refresh.current = () => {
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(() => { ScrollTrigger.sort(); ScrollTrigger.refresh(); });
-      };
-      mm.add(PINNED_QUERY, () => {
-        let dx = 0;
-        let dy = 0;
-        const position = { step: 0 };
-        let reveal: gsap.core.Timeline | undefined;
-        let bounce: gsap.core.Tween | undefined;
-        const measure = () => {
-          dx = items[1].offsetLeft - items[0].offsetLeft;
-          dy = items[1].offsetTop - items[0].offsetTop;
-          const y = items[0].offsetHeight + 24;
-          line.current?.setAttribute('points', Array.from({ length: LAST + 1 }, (_, i) =>
-            i ? `${i * dx},${y + (i - 1) * dy} ${i * dx},${y + i * dy}` : `0,${y}`
-          ).join(' '));
-          dot.current?.setAttribute('cy', String(y));
-        };
-        const paint = () => {
-          const step = position.step;
-          const selected = Math.round(step);
-          gsap.set(rail, { x: -step * dx, y: -step * dy });
-          gsap.set(dot.current, { x: step * dx, y: step * dy });
-          items.forEach((item, i) => {
-            const distance = i - step;
-            const weight = Math.min(1, Math.abs(distance));
-            gsap.set(item, {
-              scale: 1 - weight * (distance < 0 ? 0.10 : 0.08),
-              opacity: 1 - weight * (distance < 0 ? 0.65 : 0.30),
-            });
-          });
-          if (selected === active.current) return;
-          active.current = selected;
-          setIndex(selected);
-          bounce?.revert();
-          bounce = gsap.fromTo(items[selected], { y: -8 }, { y: 0, duration: 0.3 });
-          reveal?.kill();
-          reveal = gsap.timeline()
-            .to(title.current, { yPercent: -105, duration: 0.2 }, 0)
-            .to(description.current, { opacity: 0, duration: 0.2 }, 0)
-            .call(() => {
-              if (title.current) title.current.textContent = HORIZONTAL_CATEGORIES[selected].label;
-              if (description.current) description.current.textContent = `Khám phá danh mục ${HORIZONTAL_CATEGORIES[selected].label.toLocaleLowerCase('vi')}.`;
-            })
-            .fromTo(title.current, { yPercent: 105 }, { yPercent: 0, duration: 0.4, ease: 'power2.out' })
-            .to(description.current, { opacity: 1, duration: 0.4 }, '<');
-        };
-        measure();
-        const tween = gsap.to(position, {
-          step: LAST, ease: 'none', onUpdate: paint,
-          scrollTrigger: {
-            trigger: root, start: 'top top', end: () => '+=' + window.innerHeight * HORIZONTAL_CATEGORIES.length * 0.6,
-            pin: true, scrub: 0.25, anticipatePin: 1, refreshPriority: 10,
-            snap: { snapTo: 1 / LAST, duration: 0.45, delay: 0.08, ease: 'power2.inOut', inertia: false, directional: false },
-            onRefresh: () => { measure(); paint(); },
-          },
-        });
-        const trigger = tween.scrollTrigger!;
-        jump.current = (target) => {
-          const top = trigger.start + (trigger.end - trigger.start) * gsap.utils.clamp(0, LAST, target) / LAST;
-          const lenis = (window as unknown as { lenis?: { scrollTo?: (y: number, options: { duration: number }) => void } }).lenis;
-          if (lenis?.scrollTo) lenis.scrollTo(top, { duration: 0.45 });
-          else window.scrollTo({ top, behavior: 'smooth' });
-        };
-        const keydown = (event: KeyboardEvent) => {
-          if (!trigger.isActive || !['ArrowUp', 'ArrowDown'].includes(event.key) ||
-            (event.target as HTMLElement)?.closest('input, textarea, select, [contenteditable], [role="dialog"]')) return;
-          const target = active.current + (event.key === 'ArrowDown' ? 1 : -1);
-          if (target < 0 || target > LAST) return;
-          event.preventDefault();
-          jump.current?.(target);
-        };
-        window.addEventListener('keydown', keydown);
-        refresh.current?.();
-        return () => {
-          window.removeEventListener('keydown', keydown);
-          jump.current = null;
-          reveal?.revert();
-          bounce?.revert();
-          gsap.set([rail, ...items, dot.current, title.current, description.current], { clearProps: 'transform,opacity' });
-          active.current = 0;
-          setIndex(0);
-          if (title.current) title.current.textContent = HORIZONTAL_CATEGORIES[0].label;
-          if (description.current) description.current.textContent = 'Sáu phom dáng nền tảng cho tủ đồ thường nhật.';
-        };
-      }, root);
-      mm.add('(max-width: 767px) and (prefers-reduced-motion: no-preference)', () => {
-        items.forEach((item, i) => {
-          gsap.from(item, {
-            y: 20, opacity: 0, duration: 0.4, ease: 'power2.out',
-            scrollTrigger: { trigger: item, start: 'top 94%', once: true, onEnter: () => setIndex(i) },
-          });
-        });
-      }, root);
-      cleanup = () => { cancelAnimationFrame(frame); refresh.current = null; mm.revert(); };
-    });
-    return () => { disposed = true; cleanup?.(); };
-  }, []);
+    const el = descRef.current;
+    const gsap = gsapRef.current;
+    if (!el || !gsap) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
+    gsap.fromTo(el, { opacity: 0.35, y: 4 }, { opacity: 1, y: 0, duration: 0.42, ease: 'power2.out' });
+  }, [activeIndex]);
+
+  const selectIndex = useCallback(
+    (nextIdx: number) => {
+      const clamped = (nextIdx + total) % total;
+      setActiveIndex(clamped);
+      if (viewportWidth < 768 && mobileRailRef.current) {
+        const card = mobileRailRef.current.children[clamped] as HTMLElement | undefined;
+        card?.scrollIntoView?.({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+    },
+    [total, viewportWidth]
+  );
+
+  const handlePrev = () => selectIndex(activeIndex - 1);
+  const handleNext = () => selectIndex(activeIndex + 1);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      handlePrev();
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      handleNext();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      curtainNavigate(activeCategory.href);
+    }
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    pointerStartXRef.current = e.clientX;
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (pointerStartXRef.current === null) return;
+    const delta = e.clientX - pointerStartXRef.current;
+    pointerStartXRef.current = null;
+    if (Math.abs(delta) < 36) return;
+    if (delta < 0) handleNext();
+    else handlePrev();
+  };
+
+  const handleCardClick = (e: React.MouseEvent<HTMLAnchorElement>, idx: number, href: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (viewportWidth >= 768 && idx !== activeIndex) {
+      selectIndex(idx);
+      return;
+    }
+    curtainNavigate(href);
+  };
+
+  const handleArrowNavigate = (e: React.MouseEvent<HTMLSpanElement>, href: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    curtainNavigate(href);
+  };
+
+  const progressPct = total > 0 ? ((activeIndex + 1) / total) * 100 : 0;
+
+  if (loadError) {
+    return (
+      <section
+        data-testid="section-categories"
+        aria-labelledby="home-category-index-title"
+        className="av-cat-showcase py-16 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-10 border-t border-[var(--border)]/60"
+      >
+        <div className="max-w-3xl mx-auto space-y-6">
+          <h2
+            id="home-category-index-title"
+            className="text-center section-title font-serif font-light text-[clamp(2rem,3.6vw,3rem)] leading-[1.12] tracking-[-0.015em] text-[var(--text-heading)]"
+          >
+            Mua theo danh mục
+          </h2>
+          <ErrorState
+            title="Không thể tải danh mục"
+            message="Danh sách danh mục hiện chưa tải được từ máy chủ."
+            onRetry={() => setRetryCount((c) => c + 1)}
+          />
+        </div>
+      </section>
+    );
+  }
+
+  if (!loading && total === 0) {
+    return (
+      <section
+        data-testid="section-categories"
+        aria-labelledby="home-category-index-title"
+        className="av-cat-showcase py-16 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-10 border-t border-[var(--border)]/60"
+      >
+        <div className="max-w-3xl mx-auto space-y-6">
+          <h2
+            id="home-category-index-title"
+            className="text-center section-title font-serif font-light text-[clamp(2rem,3.6vw,3rem)] leading-[1.12] tracking-[-0.015em] text-[var(--text-heading)]"
+          >
+            Mua theo danh mục
+          </h2>
+          <EmptyState
+            title="Chưa có danh mục."
+            description="Danh mục sản phẩm hiện đang trống. Quản trị viên có thể tạo danh mục mới từ trang quản trị."
+          />
+        </div>
+      </section>
+    );
+  }
+
+  if (loading && total === 0) {
+    return (
+      <section
+        data-testid="section-categories"
+        aria-labelledby="home-category-index-title"
+        className="av-cat-showcase py-16 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-10 border-t border-[var(--border)]/60"
+      >
+        <div className="max-w-7xl mx-auto space-y-8 animate-pulse">
+          <div className="h-10 w-64 mx-auto rounded bg-[var(--bg-alt)]" />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+            <div className="aspect-[3/4] rounded bg-[var(--bg-alt)]" />
+            <div className="aspect-[3/4] rounded bg-[var(--bg-alt)]" />
+            <div className="aspect-[3/4] rounded bg-[var(--bg-alt)]" />
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
-    <section ref={section} data-testid="section-categories" aria-labelledby="home-category-index-title"
-      className="av-stairs bg-[#FAF8F3] text-[#1A1A17]">
-      <div className="av-stairs-copy">
-        <h2 id="home-category-index-title" className="section-title font-serif font-light">Mua theo danh mục</h2>
-        <div className="av-stairs-mask" aria-hidden="true">
-          <span ref={title} className="block font-serif text-6xl">{HORIZONTAL_CATEGORIES[0].label}</span>
-        </div>
-        <p ref={description} className="section-subtitle">Sáu phom dáng nền tảng cho tủ đồ thường nhật.</p>
-        <div className="flex items-center gap-5">
-          <span data-testid="category-active-counter" className="text-xs tracking-widest tabular-nums">
-            {HORIZONTAL_CATEGORIES[index].num} / 06
-          </span>
-          <Link to="/products" data-testid="category-card-view-all" className="text-sm underline underline-offset-4">Xem tất cả sản phẩm</Link>
-        </div>
-      </div>
-      <div ref={track} className="av-stairs-track">
-        <svg className="av-stairs-line" aria-hidden="true">
-          <polyline ref={line} fill="none" stroke="#a59b8e" strokeWidth="1" />
-          <circle ref={dot} r="4" fill="#7b5f13" />
-        </svg>
-          {HORIZONTAL_CATEGORIES.map((cat, idx) => (
-            <Link
-              key={cat.id}
-              to={cat.href}
-              onClick={(event) => {
-                if (!jump.current || idx === active.current || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                event.preventDefault();
-                jump.current(idx);
-              }}
-              ref={(el) => {
-                cards.current[idx] = el;
-              }}
-              data-testid={`category-card-${cat.id}`}
-              style={{ "--step": idx } as React.CSSProperties}
-              className="av-stair-card av-hcat-card av-cover-frame group focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1A1A17]"
-            >
-              {/* Unified Cover Hover Zoom 1.08 Layer */}
-              <div className="av-hcat-zoom-layer av-cover-media">
-                {/* Horizontal Counter-Parallax (±6%) Layer */}
-                <div
-                  className="av-hcat-parallax-layer"
-                >
-                  <picture className="contents">
-                    <source
-                      media="(max-width: 767px)"
-                      srcSet={cat.mobileImage}
-                      width={540}
-                      height={720}
-                    />
-                    <img
-                      src={cat.desktopImage}
-                      alt={cat.alt}
-                      width={840}
-                      height={1120}
-                      loading={idx === 0 ? 'eager' : 'lazy'}
-                      decoding={idx === 0 ? 'sync' : 'async'}
-                      onLoad={() => refresh.current?.()}
-                      className="w-full h-full object-cover object-center select-none"
-                    />
-                  </picture>
-                </div>
-              </div>
+    <section
+      data-testid="section-categories"
+      aria-labelledby="home-category-index-title"
+      className="av-cat-showcase py-16 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-10 border-t border-[var(--border)]/60"
+    >
+      <div className="max-w-7xl mx-auto space-y-10 lg:space-y-12">
+        {/* Header: Brand eyebrow, title, dynamic description & hairline */}
+        <div className="text-center max-w-2xl mx-auto space-y-3">
+          <div className="inline-flex items-center justify-center gap-3 text-[11px] font-mono uppercase tracking-[0.26em] text-[var(--accent)]">
+            <span className="w-7 h-px bg-[#C4A46A]/80" aria-hidden="true" />
+            <span>ATELIER VÉRITÉ</span>
+            <span className="w-7 h-px bg-[#C4A46A]/80" aria-hidden="true" />
+          </div>
 
-              {/* Subtle Top & Bottom Editorial Scrim */}
-              <div
-                aria-hidden="true"
-                className="av-cover-scrim absolute inset-0 pointer-events-none z-[1]"
-                style={{
-                  background:
-                    'linear-gradient(180deg, rgba(20, 19, 17, 0.44) 0%, rgba(20, 19, 17, 0) 26%, rgba(20, 19, 17, 0) 54%, rgba(20, 19, 17, 0.74) 100%)',
-                }}
-              />
+          <h2
+            id="home-category-index-title"
+            className="section-title font-serif font-light text-[clamp(2rem,3.6vw,3rem)] leading-[1.12] tracking-[-0.015em] text-[var(--text-heading)]"
+          >
+            Mua theo danh mục
+          </h2>
 
-              {/* Top-Left Small Order Index ("01" .. "06") */}
-              <span className="absolute top-5 left-5 z-10 font-sans text-xs font-medium tracking-[0.16em] text-[#FAF8F3] tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
-                {cat.num}
+          <p
+            ref={descRef}
+            className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed min-h-[2.75rem] flex items-center justify-center"
+          >
+            <span className="inline-flex items-center gap-2 flex-wrap justify-center">
+              <span className="font-serif italic text-[var(--text-heading)] font-medium">
+                {activeCategory.label}:
               </span>
+              <span>{activeCategory.description}</span>
+            </span>
+          </p>
+        </div>
 
-              {/* Bottom Overlay: Large Serif Category Name (Left) + Small Arrow (Right) */}
-              <div className="absolute inset-x-0 bottom-0 z-10 p-6 flex items-end justify-between gap-4">
-                <span className="av-cover-caption font-serif font-light text-[clamp(1.9rem,2.5vw,2.55rem)] leading-[1.08] tracking-[-0.015em] text-[#FAF8F3] block">
-                  {cat.label}
-                </span>
-
-                <span
-                  aria-hidden="true"
-                  className="w-9 h-9 rounded-full border border-white/35 bg-black/15 flex items-center justify-center text-[#FAF8F3] shrink-0"
+        {/* Centerpiece Interactive Carousel */}
+        <div
+          ref={stageRef}
+          tabIndex={0}
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="Danh mục nổi bật Atelier Vérité"
+          onKeyDown={handleKeyDown}
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+          className="av-cat-stage"
+        >
+          {/* Desktop & Tablet Centered Carousel */}
+          <div className="hidden md:block av-cat-track-desktop">
+            {categories.map((cat, idx) => {
+              const isActive = idx === activeIndex;
+              const isNear = Math.abs(idx - activeIndex) <= 1;
+              return (
+                <Link
+                  key={cat.id}
+                  ref={(el) => {
+                    cardRefs.current[idx] = el;
+                  }}
+                  to={cat.href}
+                  data-testid={`category-card-${cat.id}`}
+                  aria-current={isActive ? 'true' : undefined}
+                  onMouseEnter={() => setHoveredIndex(idx)}
+                  onMouseLeave={() => setHoveredIndex((cur) => (cur === idx ? null : cur))}
+                  onClick={(e) => handleCardClick(e, idx, cat.href)}
+                  className={`av-cat-card av-cat-card-desktop group focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)] ${
+                    isActive ? 'is-active' : ''
+                  }`}
                 >
-                  <ArrowUpRight className="av-cover-arrow w-4 h-4 stroke-[1.5]" />
-                </span>
-              </div>
-            </Link>
-          ))}
+                  <img
+                    src={cat.desktopImage}
+                    alt={cat.alt}
+                    width={840}
+                    height={1120}
+                    loading={isNear ? 'eager' : 'lazy'}
+                    decoding={isActive ? 'sync' : 'async'}
+                    className="av-cat-card-media"
+                  />
 
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(20, 19, 17, 0.36) 0%, rgba(20, 19, 17, 0) 28%, rgba(20, 19, 17, 0) 52%, rgba(20, 19, 17, 0.78) 100%)',
+                    }}
+                  />
 
+                  {/* Top-left index */}
+                  <span className="absolute top-4 left-4 z-10 font-mono text-[11px] tracking-[0.18em] text-[#FAF8F3]/90 tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                    {cat.num}
+                  </span>
+
+                  {/* Bottom overlay: Label + Circular Arrow */}
+                  <div className="absolute inset-x-0 bottom-0 z-10 p-5 flex items-end justify-between gap-3">
+                    <span className="font-serif font-light text-[clamp(1.6rem,2.1vw,2.15rem)] leading-[1.08] tracking-[-0.015em] text-[#FAF8F3]">
+                      {cat.label}
+                    </span>
+
+                    <span
+                      role="button"
+                      tabIndex={-1}
+                      aria-label={`Khám phá danh mục ${cat.label}`}
+                      onClick={(e) => handleArrowNavigate(e, cat.href)}
+                      className={`av-cat-card-arrow w-9 h-9 rounded-full border flex items-center justify-center shrink-0 ${
+                        isActive
+                          ? 'bg-[#FAF8F3] border-[#FAF8F3] text-[#34483B]'
+                          : 'bg-black/20 border-white/40 text-[#FAF8F3]'
+                      }`}
+                    >
+                      <ArrowUpRight className="av-cat-card-arrow-icon w-4 h-4 stroke-[1.6]" />
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+
+          {/* Mobile Horizontal Swipe Carousel */}
+          <div
+            ref={mobileRailRef}
+            className="md:hidden flex gap-4 overflow-x-auto snap-x snap-mandatory no-scrollbar px-2 py-3 touch-pan-x"
+          >
+            {categories.map((cat, idx) => {
+              const isActive = idx === activeIndex;
+              return (
+                <Link
+                  key={`mobile-${cat.id}`}
+                  to={cat.href}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                    e.preventDefault();
+                    setActiveIndex(idx);
+                    curtainNavigate(cat.href);
+                  }}
+                  className={`av-cat-card shrink-0 w-[68vw] max-w-[260px] snap-center ${
+                    isActive ? 'is-active scale-[1.02]' : 'opacity-85'
+                  }`}
+                >
+                  <img
+                    src={cat.mobileImage}
+                    alt={cat.alt}
+                    width={540}
+                    height={720}
+                    loading={idx === activeIndex ? 'eager' : 'lazy'}
+                    decoding="async"
+                    className="av-cat-card-media"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(20, 19, 17, 0.36) 0%, rgba(20, 19, 17, 0) 28%, rgba(20, 19, 17, 0) 52%, rgba(20, 19, 17, 0.78) 100%)',
+                    }}
+                  />
+                  <span className="absolute top-4 left-4 z-10 font-mono text-[11px] tracking-[0.18em] text-[#FAF8F3]/90 tabular-nums">
+                    {cat.num}
+                  </span>
+                  <div className="absolute inset-x-0 bottom-0 z-10 p-4 flex items-end justify-between gap-2">
+                    <span className="font-serif font-light text-2xl leading-none text-[#FAF8F3]">
+                      {cat.label}
+                    </span>
+                    <span className="w-8 h-8 rounded-full bg-[#FAF8F3] text-[#34483B] flex items-center justify-center shrink-0">
+                      <ArrowUpRight className="w-3.5 h-3.5 stroke-[1.6]" />
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Bottom Controls: Prev / Progress + Index / Next / View All */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 max-w-4xl mx-auto">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handlePrev}
+              aria-label="Danh mục trước"
+              className="w-10 h-10 rounded-full border border-[var(--border)] bg-[var(--bg-card)] hover:border-[var(--accent)] hover:text-[var(--text-heading)] text-[var(--text-secondary)] flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 stroke-[1.5]" />
+            </button>
+
+            <span
+              data-testid="category-active-counter"
+              className="font-mono text-xs tracking-[0.16em] tabular-nums text-[var(--text-heading)] min-w-[54px] text-center"
+            >
+              {activeCategory.num} / {String(total).padStart(2, '0')}
+            </span>
+
+            <button
+              type="button"
+              onClick={handleNext}
+              aria-label="Danh mục tiếp theo"
+              className="w-10 h-10 rounded-full border border-[var(--border)] bg-[var(--bg-card)] hover:border-[var(--accent)] hover:text-[var(--text-heading)] text-[var(--text-secondary)] flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ArrowRight className="w-4 h-4 stroke-[1.5]" />
+            </button>
+          </div>
+
+          {/* Progress Bar */}
+          <div className="w-full sm:max-w-[240px] h-[2px] bg-[var(--border)]/70 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-[var(--accent)] transition-all duration-500 ease-out"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+
+          <Link
+            to="/products"
+            data-testid="category-card-view-all"
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              curtainNavigate('/products');
+            }}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[var(--accent)] text-xs font-mono uppercase tracking-[0.14em] text-[var(--text-heading)] hover:bg-[#34483B] hover:border-[#34483B] hover:text-[#FAF8F3] transition-colors whitespace-nowrap"
+          >
+            <span>Xem tất cả</span>
+            <ArrowUpRight className="w-3.5 h-3.5 stroke-[1.5]" />
+          </Link>
+        </div>
       </div>
     </section>
   );

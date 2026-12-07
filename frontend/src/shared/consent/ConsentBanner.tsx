@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ShieldCheck, SlidersHorizontal, Check, X, ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useConsentStore } from './useConsentStore';
@@ -7,95 +7,106 @@ import { Z_INDEX } from '../config/zIndex';
 
 export const ConsentBanner: React.FC = () => {
   const { isBannerOpen, isPreferencesOpen, acceptAll, rejectOptional, openPreferences } = useConsentStore();
+  const visible = isBannerOpen && !isPreferencesOpen;
 
-  if (!isBannerOpen || isPreferencesOpen) return null;
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (visible) {
+      document.body.setAttribute('data-consent-banner-open', 'true');
+    } else {
+      document.body.removeAttribute('data-consent-banner-open');
+    }
+    return () => {
+      document.body.removeAttribute('data-consent-banner-open');
+    };
+  }, [visible]);
+
+  if (!visible) return null;
 
   return (
     <ModalPortal>
       <aside
         aria-label="Thông báo và quản lý quyền riêng tư cookie"
         role="region"
-        className="av-consent-banner-enter fixed bottom-0 left-0 right-0 p-2 sm:p-4 pointer-events-none"
+        className="av-consent-banner-enter fixed bottom-0 left-0 right-0 border-t border-[var(--border)] bg-[var(--bg-page)] text-[var(--text-primary)] shadow-[0_-10px_32px_rgba(26,26,23,0.12)]"
         style={{ zIndex: Z_INDEX.sticky + 5 }}
       >
-          <div className="max-w-4xl mx-auto bg-[var(--surface)]/95 backdrop-blur-md border border-[var(--border)] shadow-2xl rounded-xl p-3 sm:px-5 sm:py-3.5 pointer-events-auto text-[var(--text)]">
-            <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-2.5 lg:gap-5">
-              {/* Left Column: Descriptive Text & Legal Notice */}
-              <div className="space-y-1 flex-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  <span className="hidden sm:inline-flex p-1 rounded-md bg-[var(--accent)]/10 text-[var(--accent)] border border-[var(--accent)]/20 shrink-0">
-                    <ShieldCheck className="w-4 h-4" />
-                  </span>
-                  <h3 className="font-serif text-xs sm:text-sm tracking-wide uppercase text-[var(--text)] font-medium leading-snug">
-                    Bảo Vệ Quyền Riêng Tư &amp; Kiểm Soát Cookie
-                  </h3>
-                  <span className="text-[10px] sm:text-[11px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--bg-alt)] text-[var(--text-secondary)] font-mono border border-[var(--border)] whitespace-nowrap shrink-0">
-                    Luật 91/2025/QH15
-                  </span>
-                </div>
-                <div className="text-[11px] sm:text-xs text-[var(--text-secondary)] leading-snug sm:leading-relaxed">
-                  <p>
-                    Atelier Vérité áp dụng <strong>Chặn trước (Prior Consent)</strong>: cookie phân tích và quảng cáo
-                  </p>
-                  <p>
-                    không thiết yếu <strong>bị vô hiệu hóa mặc định</strong> và chỉ bật khi quý khách cho phép.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] sm:text-xs">
-                  <Link
-                    to="/cookie-policy"
-                    className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline underline-offset-4 font-medium"
-                  >
-                    Chính sách Cookie <ArrowUpRight className="w-3 h-3" />
-                  </Link>
-                  <span className="text-[var(--border)]" aria-hidden="true">•</span>
-                  <Link
-                    to="/privacy-policy"
-                    className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text)] hover:underline underline-offset-4"
-                  >
-                    Chính sách Bảo mật <ArrowUpRight className="w-3 h-3" />
-                  </Link>
-                  <span className="text-[var(--border)]" aria-hidden="true">•</span>
-                  <Link
-                    to="/data-privacy"
-                    className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text)] hover:underline underline-offset-4"
-                  >
-                    Trung tâm Quyền riêng tư <ArrowUpRight className="w-3 h-3" />
-                  </Link>
-                </div>
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-10 py-2.5 sm:py-3">
+          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-2.5 lg:gap-6">
+            {/* Compact Editorial Privacy Notice */}
+            <div className="flex-1 min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent)] shrink-0 hidden sm:inline-block" />
+                <h3 className="font-serif text-xs sm:text-sm tracking-[0.06em] uppercase text-[var(--text)] font-medium leading-none">
+                  Quyền Riêng Tư &amp; Cookie
+                </h3>
+                <span className="text-[10px] uppercase tracking-[0.12em] px-1.5 py-0.5 bg-[var(--bg-alt)] text-[var(--text-secondary)] font-mono border border-[var(--border)] whitespace-nowrap">
+                  Luật 91/2025/QH15
+                </span>
+                <span className="hidden xl:inline text-[11px] text-[var(--text-secondary)]">
+                  · Chặn trước (Prior Consent): chỉ bật cookie phân tích khi quý khách cho phép.
+                </span>
               </div>
 
-              {/* Right Column: Equal-weight Actions */}
-              <div className="grid grid-cols-2 sm:flex sm:flex-row items-stretch sm:items-center gap-1.5 sm:gap-2 w-full lg:w-auto shrink-0">
-                <button
-                  type="button"
-                  onClick={openPreferences}
-                  className="min-h-[36px] sm:min-h-[40px] px-3 py-1.5 rounded-lg border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:bg-[var(--bg-alt)] transition-colors text-[11px] tracking-wider uppercase font-medium flex items-center justify-center gap-1.5 whitespace-nowrap"
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-                  <span>Tùy chỉnh</span>
-                </button>
+              <p className="xl:hidden text-[11px] text-[var(--text-secondary)] leading-snug line-clamp-2">
+                Áp dụng <strong>Chặn trước (Prior Consent)</strong>: cookie phân tích và quảng cáo mặc định tắt.
+              </p>
 
-                <button
-                  type="button"
-                  onClick={rejectOptional}
-                  className="min-h-[36px] sm:min-h-[40px] px-3 py-1.5 rounded-lg border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:bg-[var(--bg-alt)] transition-colors text-[11px] tracking-wider uppercase font-medium flex items-center justify-center gap-1.5 whitespace-nowrap"
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px]">
+                <Link
+                  to="/cookie-policy"
+                  className="inline-flex items-center gap-0.5 text-[var(--accent)] hover:underline underline-offset-4 font-medium"
                 >
-                  <X className="w-3.5 h-3.5 shrink-0" />
-                  <span>Từ chối tùy chọn</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={acceptAll}
-                  className="col-span-2 sm:col-span-1 min-h-[38px] sm:min-h-[40px] px-4 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[var(--color-accent-hover)] transition-colors text-[11px] tracking-wider uppercase font-semibold flex items-center justify-center gap-1.5 shadow-md whitespace-nowrap"
+                  Chính sách Cookie <ArrowUpRight className="w-3 h-3" />
+                </Link>
+                <span className="text-[var(--border)]" aria-hidden="true">·</span>
+                <Link
+                  to="/privacy-policy"
+                  className="inline-flex items-center gap-0.5 text-[var(--text-secondary)] hover:text-[var(--text)] hover:underline underline-offset-4"
                 >
-                  <Check className="w-4 h-4 shrink-0" />
-                  <span>Chấp nhận tất cả</span>
-                </button>
+                  Chính sách Bảo mật <ArrowUpRight className="w-3 h-3" />
+                </Link>
+                <span className="text-[var(--border)] hidden sm:inline" aria-hidden="true">·</span>
+                <Link
+                  to="/data-privacy"
+                  className="hidden sm:inline-flex items-center gap-0.5 text-[var(--text-secondary)] hover:text-[var(--text)] hover:underline underline-offset-4"
+                >
+                  Trung tâm Quyền riêng tư <ArrowUpRight className="w-3 h-3" />
+                </Link>
               </div>
             </div>
+
+            {/* Sharp Atelier Actions */}
+            <div className="grid grid-cols-3 sm:flex sm:flex-row items-stretch sm:items-center gap-1.5 sm:gap-2 w-full lg:w-auto shrink-0">
+              <button
+                type="button"
+                onClick={openPreferences}
+                className="min-h-[36px] px-2.5 sm:px-3.5 py-1.5 rounded-[2px] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:bg-[var(--bg-alt)] transition-colors text-[10.5px] sm:text-[11px] font-mono tracking-wider uppercase font-medium flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3 h-3 shrink-0 hidden sm:inline" />
+                <span>Tùy chỉnh</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={rejectOptional}
+                className="min-h-[36px] px-2.5 sm:px-3.5 py-1.5 rounded-[2px] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] hover:bg-[var(--bg-alt)] transition-colors text-[10.5px] sm:text-[11px] font-mono tracking-wider uppercase font-medium flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
+              >
+                <X className="w-3 h-3 shrink-0 hidden sm:inline" />
+                <span>Từ chối tùy chọn</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={acceptAll}
+                className="min-h-[36px] px-2.5 sm:px-4 py-1.5 rounded-[2px] bg-[var(--inverse-bg)] text-[var(--inverse-text)] hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] transition-colors text-[10.5px] sm:text-[11px] font-mono tracking-wider uppercase font-semibold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
+              >
+                <Check className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />
+                <span>Chấp nhận tất cả</span>
+              </button>
+            </div>
           </div>
+        </div>
       </aside>
     </ModalPortal>
   );

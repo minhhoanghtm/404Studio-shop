@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { sanitizeHtml } from '../shared/utils/sanitizeHtml';
 import { POLICY_CATEGORIES } from '../pages/AdminPolicies/types';
+import {
+  IDLE_THRESHOLD_SECONDS,
+  getPresenceStatusBadge,
+  formatDurationSec,
+  formatRelativeTime,
+} from '../shared/tracking/presenceDisplay';
 
 describe('Admin Policy Management & Security Suite', () => {
   describe('Stored XSS Protection & HTML Sanitizer', () => {
@@ -171,9 +177,7 @@ describe('Admin Tracking Analytics & Data Integrity Suite', () => {
       expect(supportedDsrTypes).toContain('OBJECT');
     });
 
-    it('should configure 3-minute idle threshold and format status to Vietnamese badges', async () => {
-      const { IDLE_THRESHOLD_SECONDS } = await import('../shared/tracking/usePresenceTracker');
-      const { getPresenceStatusBadge, formatDurationSec } = await import('../pages/AdminTrackingUsers/AdminTrackingUsersPage');
+    it('should configure 3-minute idle threshold and format status to Vietnamese badges', () => {
 
       // 1. Kiểm tra ngưỡng treo là đúng 3 phút (180 giây)
       expect(IDLE_THRESHOLD_SECONDS).toBe(180);
@@ -200,8 +204,7 @@ describe('Admin Tracking Analytics & Data Integrity Suite', () => {
       expect(formatDurationSec(135)).toBe('2 phút 15 giây');
     });
 
-    it('should format relative elapsed time accurately in Vietnamese', async () => {
-      const { formatRelativeTime } = await import('../pages/AdminTrackingUsers/AdminTrackingUsersPage');
+    it('should format relative elapsed time accurately in Vietnamese', () => {
       const now = Date.now();
 
       expect(formatRelativeTime(now - 10 * 1000)).toBe('Vừa xong');

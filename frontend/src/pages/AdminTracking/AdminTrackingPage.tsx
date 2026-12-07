@@ -261,7 +261,7 @@ export const AdminTrackingPage: React.FC = () => {
               <h3 className="font-display text-2xl text-[var(--text-primary)] font-bold">
                 {overview?.totalEvents?.toLocaleString('vi-VN') ?? 0}
               </h3>
-              <span className="text-xs text-[var(--accent)] font-mono">Events</span>
+              <span className="text-xs text-[var(--accent)] font-mono">Sự kiện</span>
             </div>
             <div className="mt-2 text-[10px] text-[var(--text-muted)] border-t border-[var(--border)] pt-1.5">
               Dữ liệu thực từ CSDL MongoDB
@@ -276,7 +276,7 @@ export const AdminTrackingPage: React.FC = () => {
               <h3 className="font-display text-2xl text-emerald-600 dark:text-emerald-400 font-bold">
                 {overview?.activeUsersCount?.toLocaleString('vi-VN') ?? 0}
               </h3>
-              <span className="text-xs text-emerald-600 dark:text-emerald-400 font-mono">Users</span>
+              <span className="text-xs text-emerald-600 dark:text-emerald-400 font-mono">Người dùng</span>
             </div>
             <div className="mt-2 text-[10px] text-[var(--text-muted)] border-t border-[var(--border)] pt-1.5">
               Tài khoản thành viên hoạt động
@@ -291,7 +291,7 @@ export const AdminTrackingPage: React.FC = () => {
               <h3 className="font-display text-2xl text-[var(--text-primary)] font-bold">
                 {overview?.activeSessionsCount?.toLocaleString('vi-VN') ?? 0}
               </h3>
-              <span className="text-xs text-[var(--accent)] font-mono">Sessions</span>
+              <span className="text-xs text-[var(--accent)] font-mono">Phiên</span>
             </div>
             <div className="mt-2 text-[10px] text-[var(--text-muted)] border-t border-[var(--border)] pt-1.5">
               Bao gồm khách vãng lai & thành viên
@@ -307,7 +307,7 @@ export const AdminTrackingPage: React.FC = () => {
                 {overview?.recommendationMetrics?.ctrPercentage ?? 0}%
               </h3>
               <span className="text-xs text-[var(--text-muted)] font-mono">
-                {overview?.recommendationMetrics?.clicks ?? 0} Clicks
+                {overview?.recommendationMetrics?.clicks ?? 0} Lượt nhấp
               </span>
             </div>
             <div className="mt-2 text-[10px] text-[var(--text-muted)] border-t border-[var(--border)] pt-1.5">
@@ -400,7 +400,7 @@ export const AdminTrackingPage: React.FC = () => {
                   Phễu Chuyển Đổi Mua Hàng Tuần Tự (Funnel)
                 </h3>
               </div>
-              <span className="text-[11px] font-mono text-[var(--text-muted)]">Cohort Sequential</span>
+              <span className="text-[11px] font-mono text-[var(--text-muted)]">Phân tích theo nhóm tuần tự</span>
             </div>
 
             {loading ? (
@@ -568,19 +568,6 @@ export const AdminTrackingPage: React.FC = () => {
               className="-mx-6 -mb-6 mt-4"
             />
           </div>
-        </div>
-
-        {/* Privacy & Legal Compliance Banner */}
-        <div className="p-4 rounded-sm bg-[var(--bg-card)] border border-[var(--border)] flex items-center justify-between text-xs text-[var(--text-muted)] shadow-sm">
-          <div className="flex items-center gap-2.5">
-            <ShieldCheck className="w-4 h-4 text-[var(--accent)] shrink-0" />
-            <span>
-              Mọi dữ liệu phân tích đều được tổng hợp và xử lý tuân thủ Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15.
-            </span>
-          </div>
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--accent)] hidden md:inline-block">
-            Maison Atelier Privacy Standard
-          </span>
         </div>
       </div>
     </AdminLayout>

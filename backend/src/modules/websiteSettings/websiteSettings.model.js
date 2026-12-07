@@ -10,8 +10,8 @@ const websiteSettingsSchema = new mongoose.Schema(
       index: true,
     },
     general: {
-      siteName: { type: String, default: "Web Fashion" },
-      siteDescription: { type: String, default: "Cửa hàng thời trang cao cấp" },
+      siteName: { type: String, default: "ATELIER VÉRITÉ" },
+      siteDescription: { type: String, default: "Thương hiệu thời trang may đo cao cấp Atelier Vérité" },
       logoUrl: { type: String, default: "" },
       faviconUrl: { type: String, default: "" },
       hotline: { type: String, default: "0900000000" },

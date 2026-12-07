@@ -55,6 +55,10 @@ const ConversationSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    adminLastReadAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );

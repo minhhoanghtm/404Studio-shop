@@ -1,7 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Star, ArrowUpRight } from 'lucide-react';
+import { Star, ArrowUpRight, ArrowLeft, ArrowRight, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { reviewsApi } from '../../../shared/api';
+import { EmptyState, ErrorState } from '../../../shared/components/StatePanel';
 import { formatCurrency } from '../../../shared/utils/formatters';
 import { extractImageToken } from './ProductCarouselSection';
 import { MaskHeading } from '../../../shared/motion';
@@ -53,20 +54,6 @@ export const DESKTOP_ELLIPSE_RX_VW = 0.46;
 export const MOBILE_ELLIPSE_RX_VW = 0.38;
 export const MAX_CARD_TILT_DEG = 12;
 export const FRONT_TEXT_DEPTH_THRESHOLD = 0.95;
-
-
-const REVIEW_PORTRAIT_FALLBACKS = [
-  'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&fm=webp&w=900&h=1200&q=82',
-  'https://images.unsplash.com/photo-1485968579580-b6d095142e6e?auto=format&fit=crop&fm=webp&w=900&h=1200&q=82',
-  'https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&fm=webp&w=900&h=1200&q=82',
-  'https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?auto=format&fit=crop&fm=webp&w=900&h=1200&q=82',
-  'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&fm=webp&w=900&h=1200&q=82',
-  'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&fm=webp&w=900&h=1200&q=82',
-  'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&fm=webp&w=900&h=1200&q=82',
-  'https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&fm=webp&w=900&h=1200&q=82',
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&fm=webp&w=900&h=1200&q=82',
-  'https://images.unsplash.com/photo-1479064555552-3ef4979f8908?auto=format&fit=crop&fm=webp&w=900&h=1200&q=82',
-];
 
 export const toWebpUrl = (url: string): string => {
   if (!url) return url;
@@ -163,6 +150,8 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
 }) => {
   const [rawReviews, setRawReviews] = useState<FeaturedReviewItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const [activeSlot, setActiveSlot] = useState(0);
   const [cycleId, setCycleId] = useState(0);
   const [hasSeenOrbit, setHasSeenOrbit] = useState(false);
@@ -190,6 +179,11 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
   const [viewportHeight, setViewportHeight] = useState(() =>
     typeof window !== 'undefined' ? window.innerHeight : 900
   );
+  const [lightboxState, setLightboxState] = useState<{
+    review: FeaturedReviewItem & { resolvedPhoto: string };
+    photos: string[];
+    photoIdx: number;
+  } | null>(null);
 
   const sectionRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -254,6 +248,8 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
   useEffect(() => {
     let isMounted = true;
     const fetchFeatured = async () => {
+      setLoading(true);
+      setLoadError(false);
       try {
         const res = await reviewsApi.getFeaturedReviews();
         const raw = res?.data || res;
@@ -264,6 +260,7 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
       } catch {
         if (isMounted) {
           setRawReviews([]);
+          setLoadError(true);
         }
       } finally {
         if (isMounted) {
@@ -275,12 +272,11 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [retryCount]);
 
   const reviews = useMemo(() => {
     const seenImages = new Set<string>();
     const seenProducts = new Set<string>();
-    let fallbackCursor = 0;
 
     const isBlockedImg = (url?: string): boolean => {
       const token = extractImageToken(url);
@@ -301,17 +297,7 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
       if (pKey && seenProducts.has(pKey)) continue;
 
       const candidatePhotos = [...(rev.images || [])].filter(Boolean);
-      let chosenPhoto = candidatePhotos.find((u) => !isBlockedImg(u)) || '';
-
-      if (!chosenPhoto) {
-        while (fallbackCursor < REVIEW_PORTRAIT_FALLBACKS.length) {
-          const fb = REVIEW_PORTRAIT_FALLBACKS[fallbackCursor++];
-          if (!isBlockedImg(fb)) {
-            chosenPhoto = fb;
-            break;
-          }
-        }
-      }
+      const chosenPhoto = candidatePhotos.find((u) => !isBlockedImg(u)) || '';
 
       if (!chosenPhoto) continue;
 
@@ -798,11 +784,43 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
     setIsHovered(false);
   };
 
+  useEffect(() => {
+    if (!lightboxState) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxState(null);
+      } else if (e.key === 'ArrowLeft' && lightboxState.photos.length > 1) {
+        setLightboxState((prev) =>
+          prev ? { ...prev, photoIdx: (prev.photoIdx - 1 + prev.photos.length) % prev.photos.length } : null
+        );
+      } else if (e.key === 'ArrowRight' && lightboxState.photos.length > 1) {
+        setLightboxState((prev) =>
+          prev ? { ...prev, photoIdx: (prev.photoIdx + 1) % prev.photos.length } : null
+        );
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightboxState]);
+
   const handleCardClick = (slotIdx: number) => {
     if (justDraggedRef.current || ringCount === 0) return;
 
-
-    if (slotIdx < 0 || slotIdx === activeSlotRef.current) return;
+    if (slotIdx < 0) return;
+    if (slotIdx === activeSlotRef.current) {
+      const entry = ringItems[slotIdx];
+      if (entry?.item) {
+        const rawPhotos = Array.isArray(entry.item.images) && entry.item.images.length > 0
+          ? entry.item.images
+          : [entry.item.resolvedPhoto];
+        setLightboxState({
+          review: entry.item,
+          photos: rawPhotos.filter(Boolean),
+          photoIdx: 0,
+        });
+      }
+      return;
+    }
 
     let delta = slotIdx - activeSlotRef.current;
     while (delta > ringCount / 2) delta -= ringCount;
@@ -824,19 +842,36 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
         id="customer-reviews-section"
         data-testid="section-customer-reviews"
         aria-labelledby="customer-reviews-heading"
-        className="av-reviews-viewport-section w-full bg-[#FAF8F3] text-[#1A1A17] relative focus:outline-none flex flex-col justify-center"
+        className="av-reviews-viewport-section w-full bg-[#FDFCF9] dark:bg-[var(--bg-page)] text-[var(--text-primary)] relative focus:outline-none flex flex-col justify-center overflow-hidden"
       >
+      {/* Subtle botanical sage leaf watermark in top-right corner */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 160 160"
+        className="pointer-events-none absolute -top-6 right-4 w-40 h-40 text-[#536B5B]/10 hidden md:block"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.1"
+      >
+        <path d="M24 136 C36 86, 70 46, 136 22 C116 82, 82 118, 24 136 Z" />
+        <path d="M24 136 C60 98, 94 64, 136 22" />
+      </svg>
+
       <div className="w-full max-w-[1360px] mx-auto px-6 sm:px-8 lg:px-12 shrink-0">
-        {/* 1-Line Header Row: Title + Subtitle Left, Lookbook CTA Right */}
+        {/* Editorial Header */}
         <div className="section-header">
           <div className="section-header-copy space-y-1.5">
+            <div className="inline-flex items-center gap-2.5 text-[11px] font-mono uppercase tracking-[0.22em] text-[#536B5B]">
+              <span className="w-7 h-px bg-[#C5AD7A]" aria-hidden="true" />
+              <span>PHONG CÁCH TỪ CỘNG ĐỒNG</span>
+            </div>
             <MaskHeading
               as="h2"
               id="customer-reviews-heading"
               lines={['Khách hàng mặc Atelier']}
-              className="section-title font-serif font-light text-[#1A1A17]"
+              className="section-title font-serif font-light text-[#34483B] dark:text-[var(--text-heading)]"
             />
-            <p className="section-subtitle font-sans text-[14px] lg:text-[15px] text-[#6E685F] leading-[1.45] font-normal">
+            <p className="section-subtitle font-sans text-[14px] lg:text-[15px] text-[var(--text-secondary)] leading-[1.45] font-normal">
               Khoảnh khắc đời thường của khách hàng cùng trang phục Atelier.
             </p>
           </div>
@@ -845,15 +880,34 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
 
       {loading && (
         <div className="mt-[clamp(10px,2vh,22px)] flex-1 min-h-0 w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 flex items-center justify-center gap-4 animate-pulse">
-          <div className="hidden lg:block h-[34vh] aspect-[3/4] rounded-[8px] bg-[#EFECE4]" />
-          <div className="hidden sm:block h-[42vh] aspect-[3/4] rounded-[8px] bg-[#EFECE4]" />
-          <div className="h-[50vh] aspect-[3/4] rounded-[8px] bg-[#EFECE4]" />
-          <div className="hidden sm:block h-[42vh] aspect-[3/4] rounded-[8px] bg-[#EFECE4]" />
-          <div className="hidden lg:block h-[34vh] aspect-[3/4] rounded-[8px] bg-[#EFECE4]" />
+          <div className="hidden lg:block h-[34vh] aspect-[3/4] rounded-[8px] bg-[var(--bg-alt)]" />
+          <div className="hidden sm:block h-[42vh] aspect-[3/4] rounded-[8px] bg-[var(--bg-alt)]" />
+          <div className="h-[50vh] aspect-[3/4] rounded-[8px] bg-[var(--bg-alt)]" />
+          <div className="hidden sm:block h-[42vh] aspect-[3/4] rounded-[8px] bg-[var(--bg-alt)]" />
+          <div className="hidden lg:block h-[34vh] aspect-[3/4] rounded-[8px] bg-[var(--bg-alt)]" />
         </div>
       )}
 
-      {!loading && total >= 3 && (
+      {!loading && loadError && (
+        <div className="mt-6 max-w-2xl mx-auto px-6">
+          <ErrorState
+            title="Không thể tải đánh giá"
+            message="Không thể tải danh sách đánh giá khách hàng từ máy chủ."
+            onRetry={() => setRetryCount((c) => c + 1)}
+          />
+        </div>
+      )}
+
+      {!loading && !loadError && total < 3 && (
+        <div className="mt-6 max-w-2xl mx-auto px-6">
+          <EmptyState
+            title="Chưa có đánh giá."
+            description="Đánh giá thực tế từ khách hàng sẽ hiển thị tại đây sau khi có đơn hàng hoàn tất."
+          />
+        </div>
+      )}
+
+      {!loading && !loadError && total >= 3 && (
         <div className="mt-[clamp(10px,2vh,22px)] w-full shrink-0 flex flex-col items-center">
           {/* Full-bleed 100vw Elliptical Orbit Stage (perspective: 1400px, overflow-x: clip) */}
           <div
@@ -926,9 +980,9 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
                       pointerEvents: initialFrame.isInteractive ? 'auto' : 'none',
                       willChange: willChangeActiveRef.current ? 'transform' : 'auto',
                     }}
-                    className={`av-reviews-3d-card av-cover-frame editorial-dark-card ${
+                    className={`av-reviews-3d-card av-cover-frame editorial-dark-card group ${
                       isInitialFront
-                        ? 'cursor-grab active:cursor-grabbing'
+                        ? 'cursor-pointer'
                         : 'cursor-pointer'
                     }`}
                   >
@@ -942,12 +996,20 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
                       draggable={false}
                       onError={(e) => {
                         const imgEl = e.currentTarget;
-                        if (imgEl.dataset.fallbackApplied === 'true') return;
-                        imgEl.dataset.fallbackApplied = 'true';
-                        imgEl.src = REVIEW_PORTRAIT_FALLBACKS[0];
+                        imgEl.style.display = 'none';
                       }}
-                      className="av-cover-media w-full h-full object-cover select-none pointer-events-none block"
+                      className="av-cover-media w-full h-full object-cover select-none pointer-events-none block transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]"
                     />
+
+                    {/* Top-left editorial index & hover hint */}
+                    <span className="absolute top-3.5 left-3.5 z-20 font-mono text-[10.5px] tracking-[0.18em] text-[#FDFCF9]/90 tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] pointer-events-none">
+                      {String(reviewIndex + 1).padStart(2, '0')}
+                    </span>
+                    {isInitialFront && (
+                      <span className="hidden md:inline-flex items-center gap-1 absolute top-3.5 right-3.5 z-20 px-2.5 py-1 rounded-full bg-[#34483B]/80 text-[#FDFCF9] text-[10px] font-mono uppercase tracking-[0.12em] opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">
+                        Xem trang phục
+                      </span>
+                    )}
 
                     {/* Solid card depth darkening via GPU black overlay opacity (no CSS filter) */}
                     <div
@@ -970,24 +1032,24 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
                         showInitialOverlay ? 'is-visible' : ''
                       }`}
                     >
-                      <div className="flex items-center gap-1 text-[#C2A878] mb-1 sm:mb-1.5">
+                      <div className="flex items-center gap-1 text-[#C5AD7A] mb-1 sm:mb-1.5">
                         {[...Array(5)].map((_, s) => (
                           <Star
                             key={s}
                             className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${
                               s < (rev.rating || 5)
-                                ? 'fill-current text-[#C2A878]'
+                                ? 'fill-current text-[#C5AD7A]'
                                 : 'text-white/25'
                             }`}
                           />
                         ))}
                       </div>
 
-                      <p className="font-serif italic font-light text-[13px] sm:text-[15px] text-[#FAF8F3] leading-[1.35] sm:leading-[1.4] line-clamp-3">
+                      <p className="font-serif italic font-light text-[13px] sm:text-[15px] text-[#FDFCF9] leading-[1.35] sm:leading-[1.4] line-clamp-3">
                         &ldquo;{rev.comment}&rdquo;
                       </p>
 
-                      <p className="font-sans text-[12px] sm:text-[13.5px] text-[#FAF8F3] mt-1 sm:mt-1.5">
+                      <p className="font-sans text-[12px] sm:text-[13px] font-medium text-[#FDFCF9]/95 mt-1 sm:mt-1.5">
                         {shortName}
                       </p>
 
@@ -998,14 +1060,14 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
                         to={productUrl}
                         tabIndex={showInitialOverlay ? 0 : -1}
                         onClick={(e) => e.stopPropagation()}
-                        className="mt-2 pt-2 sm:mt-2.5 sm:pt-2.5 border-t border-white/20 flex items-center justify-between gap-2 text-[#FAF8F3] hover:underline ease-[cubic-bezier(0.22,1,0.36,1)]"
+                        className="group/link mt-2 pt-2 sm:mt-2.5 sm:pt-2.5 border-t border-white/20 flex items-center justify-between gap-2 text-[#FDFCF9] hover:underline ease-[cubic-bezier(0.22,1,0.36,1)]"
                       >
                         <span className="font-sans text-[12px] sm:text-[13.5px] truncate">
                           {product.name}
                         </span>
-                        <span className="font-sans text-[12px] sm:text-[13.5px] text-[#D8D2C5] av-num-tabular shrink-0 inline-flex items-center gap-1">
+                        <span className="font-sans text-[12px] sm:text-[13.5px] text-[#DCE8DC] av-num-tabular shrink-0 inline-flex items-center gap-1 font-medium">
                           {productPrice > 0 ? formatCurrency(productPrice) : ''}
-                          <ArrowUpRight className="w-3.5 h-3.5 stroke-[1.5]" />
+                          <ArrowUpRight className="w-3.5 h-3.5 stroke-[1.6] transition-transform duration-200 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" />
                         </span>
                       </Link>
                     </div>
@@ -1019,17 +1081,137 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
             </div>
           </div>
 
-          <div data-testid="reviews-progress-dots" className="flex items-center justify-center gap-1 mt-2">
-            {reviews.map((review, i) => (
-              <button key={review._id || i} type="button" data-testid="reviews-progress-dot"
-                aria-label={`Đánh giá ${i + 1}`} aria-current={i === activeLogicalIndex}
-                data-active={i === activeLogicalIndex} className="px-1 h-8"
-                onClick={() => handleCardClick(ringItems.findIndex((item) => item.logicalIndex === i))}>
-                <span className={`block h-1.5 rounded-full ${i === activeLogicalIndex ? 'w-9 bg-[#7B5F13]' : 'w-2 bg-[#1A1A17]/25'}`} />
-              </button>
-            ))}
+          <div data-testid="reviews-progress-dots" className="flex items-center justify-center gap-3 mt-2">
+            <button
+              type="button"
+              aria-label="Đánh giá trước"
+              onClick={() => animateUnpinnedToStep(currentStepRef.current - 1, reducedMotion ? 0 : ROTATION_MS)}
+              className="w-9 h-9 rounded-full border border-[#EAE5DB] bg-[#FDFCF9] text-[#34483B] hover:bg-[#536B5B] hover:border-[#536B5B] hover:text-[#FDFCF9] hover:scale-105 active:scale-95 transition-all duration-200 flex items-center justify-center cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 stroke-[1.5]" />
+            </button>
+
+            <div className="flex items-center justify-center gap-1">
+              {reviews.map((review, i) => (
+                <button key={review._id || i} type="button" data-testid="reviews-progress-dot"
+                  aria-label={`Đánh giá ${i + 1}`} aria-current={i === activeLogicalIndex}
+                  data-active={i === activeLogicalIndex} className="px-1 h-8 cursor-pointer"
+                  onClick={() => handleCardClick(ringItems.findIndex((item) => item.logicalIndex === i))}>
+                  <span className={`block h-1.5 rounded-full transition-all duration-300 ${i === activeLogicalIndex ? 'w-9 bg-[#536B5B]' : 'w-2 bg-[#A8BFA9]/55'}`} />
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              aria-label="Đánh giá tiếp theo"
+              onClick={() => animateUnpinnedToStep(currentStepRef.current + 1, reducedMotion ? 0 : ROTATION_MS)}
+              className="w-9 h-9 rounded-full border border-[#EAE5DB] bg-[#FDFCF9] text-[#34483B] hover:bg-[#536B5B] hover:border-[#536B5B] hover:text-[#FDFCF9] hover:scale-105 active:scale-95 transition-all duration-200 flex items-center justify-center cursor-pointer"
+            >
+              <ArrowRight className="w-4 h-4 stroke-[1.5]" />
+            </button>
           </div>
-          <p className={`av-review-orbit-hint text-xs text-[#6E685F] ${hasSeenOrbit ? 'is-entered' : ''}`}>Rê chuột vào và cuộn để xoay</p>
+          <p className={`av-review-orbit-hint text-xs text-[var(--text-muted)] ${hasSeenOrbit ? 'is-entered' : ''}`}>Rê chuột vào và cuộn để xoay</p>
+        </div>
+      )}
+
+      {/* Customer Lookbook Photo Lightbox */}
+      {lightboxState && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Ảnh thực tế từ khách hàng Atelier"
+          onClick={() => setLightboxState(null)}
+          className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-3xl w-full bg-[#FDFCF9] rounded-2xl overflow-hidden border border-[#EAE5DB] shadow-2xl grid grid-cols-1 md:grid-cols-12"
+          >
+            <button
+              type="button"
+              aria-label="Đóng xem ảnh"
+              onClick={() => setLightboxState(null)}
+              className="absolute top-3 right-3 z-20 w-9 h-9 rounded-full bg-[#34483B] text-[#FDFCF9] flex items-center justify-center hover:bg-[#536B5B] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="md:col-span-7 relative bg-[#1C2520] aspect-[3/4] flex items-center justify-center">
+              <img
+                src={lightboxState.photos[lightboxState.photoIdx] || lightboxState.review.resolvedPhoto}
+                alt={`Khách hàng mặc ${lightboxState.review.product?.name || 'Atelier Vérité'}`}
+                className="w-full h-full object-cover"
+              />
+              {lightboxState.photos.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Ảnh trước"
+                    onClick={() =>
+                      setLightboxState((prev) =>
+                        prev ? { ...prev, photoIdx: (prev.photoIdx - 1 + prev.photos.length) % prev.photos.length } : null
+                      )
+                    }
+                    className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#FDFCF9]/90 text-[#34483B] flex items-center justify-center cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Ảnh tiếp theo"
+                    onClick={() =>
+                      setLightboxState((prev) =>
+                        prev ? { ...prev, photoIdx: (prev.photoIdx + 1) % prev.photos.length } : null
+                      )
+                    }
+                    className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#FDFCF9]/90 text-[#34483B] flex items-center justify-center cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </>
+              )}
+            </div>
+
+            <div className="md:col-span-5 p-6 flex flex-col justify-between gap-4 bg-[#FDFCF9] text-[#34483B]">
+              <div className="space-y-3">
+                <div className="flex items-center gap-1 text-[#C5AD7A]">
+                  {[...Array(5)].map((_, s) => (
+                    <Star
+                      key={s}
+                      className={`w-4 h-4 ${
+                        s < (lightboxState.review.rating || 5) ? 'fill-current text-[#C5AD7A]' : 'text-[#EAE5DB]'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <p className="font-serif italic text-lg leading-relaxed text-[#34483B]">
+                  &ldquo;{lightboxState.review.comment}&rdquo;
+                </p>
+                <p className="text-xs font-mono uppercase tracking-[0.14em] text-[#536B5B]">
+                  {lightboxState.review.user?.name || lightboxState.review.user?.fullName || 'Khách hàng Atelier'}
+                </p>
+              </div>
+
+              {lightboxState.review.product && (
+                <Link
+                  to={`/products/${lightboxState.review.product.slug || lightboxState.review.product._id || ''}`}
+                  onClick={() => setLightboxState(null)}
+                  className="p-3.5 rounded-xl bg-[#F7F5EF] border border-[#EAE5DB] hover:border-[#A8BFA9] flex items-center justify-between gap-3 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#536B5B]">
+                      Sản phẩm trong ảnh
+                    </div>
+                    <div className="font-serif text-base text-[#34483B] truncate">
+                      {lightboxState.review.product.name}
+                    </div>
+                  </div>
+                  <ArrowUpRight className="w-4 h-4 text-[#536B5B] shrink-0" />
+                </Link>
+              )}
+            </div>
+          </div>
         </div>
       )}
       </section>

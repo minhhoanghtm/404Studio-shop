@@ -140,7 +140,7 @@ export const TermsOfServicePage: React.FC = () => {
             </p>
             <p>
               Chi tiết quy trình, chi phí vận chuyển và phương thức hoàn tiền được công khai tại{' '}
-              <Link to="/returns-refunds" className="text-[var(--accent)] underline hover:text-[#9E7B15]">
+              <Link to="/returns-refunds" className="text-[var(--accent)] underline hover:text-[var(--color-accent-hover)]">
                 Chính sách Đổi trả và Hoàn tiền
               </Link>.
             </p>

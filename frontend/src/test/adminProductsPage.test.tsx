@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AdminProductsPage } from '../pages/AdminProducts/AdminProductsPage';
 
@@ -106,7 +106,24 @@ describe('AdminProductsPage Data Loading & Display Suite', () => {
     });
     expect(screen.getByText('Áo Khoác Len Tạm Ẩn')).toBeDefined();
     expect(screen.getAllByText('Thời Trang Nữ').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText('12 sản phẩm')).toBeDefined();
+    expect(screen.getByText('Sắp hết hàng (12)')).toBeInTheDocument();
+  });
+
+  it('highlights low and zero stock and filters the 1–19 range', async () => {
+    const products = [0, 1, 19, 20].map((stock) => ({
+      _id: `stock-${stock}`, name: `Mẫu ${stock}`, stock, new_price: 100000, variants: [],
+    }));
+    mockGetAdminProducts.mockResolvedValue({ data: { products } });
+    render(<MemoryRouter><AdminProductsPage /></MemoryRouter>);
+
+    expect((await screen.findByText('Mẫu 0')).closest('tr')).toHaveClass('bg-red-500/10');
+    expect(screen.getByText('Mẫu 19').closest('tr')).toHaveClass('bg-amber-400/15');
+    expect(screen.getByText('Mẫu 20').closest('tr')).not.toHaveClass('bg-amber-400/15');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Lọc tồn kho' }), { target: { value: 'low_stock' } });
+    expect(screen.getByText('Mẫu 1')).toBeInTheDocument();
+    expect(screen.getByText('Mẫu 19')).toBeInTheDocument();
+    expect(screen.queryByText('Mẫu 0')).not.toBeInTheDocument();
+    expect(screen.queryByText('Mẫu 20')).not.toBeInTheDocument();
   });
 
   it('falls back to productsApi.getProducts when admin endpoint is unavailable and parses { data: { products: [...] } }', async () => {
@@ -139,5 +156,21 @@ describe('AdminProductsPage Data Loading & Display Suite', () => {
       expect(screen.getByText('Quần Âu Ống Suông')).toBeDefined();
     });
     expect(mockGetCatalogProducts).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not render Excel import/export actions on AdminProductsPage', async () => {
+    mockGetAdminProducts.mockResolvedValue({ data: { products: [] } });
+    render(
+      <MemoryRouter initialEntries={['/admin/products']}>
+        <AdminProductsPage />
+      </MemoryRouter>
+    );
+
+    await screen.findByRole('link', { name: /Thêm Sản Phẩm Mới/i });
+    expect(screen.queryByRole('button', { name: /Tải Mẫu Nhập Tồn Kho/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tải Mẫu Sản Phẩm/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Xuất Excel/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Nhập Excel/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Nhập tồn kho/i })).not.toBeInTheDocument();
   });
 });

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useCurtainNavigate } from '../motion';
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, Tag, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { useCartStore } from '../stores/useCartStore';
 import { formatCurrency } from '../utils/formatters';
@@ -10,7 +11,7 @@ import { Z_INDEX } from '../config/zIndex';
 import { getPreferredVoucherCode, PREFERRED_VOUCHER_EVENT } from '../utils/voucherStorage';
 
 export const CartDrawer: React.FC = () => {
-  const navigate = useNavigate();
+  const navigate = useCurtainNavigate();
   const {
     items,
     isDrawerOpen,
@@ -137,7 +138,7 @@ export const CartDrawer: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, closeDrawer]);
+  }, [isOpen, isTop, closeDrawer]);
 
   // Initial focus inside drawer
   useEffect(() => {
@@ -185,7 +186,7 @@ export const CartDrawer: React.FC = () => {
         onClick={closeDrawer}
         aria-hidden="true"
         style={{ zIndex: overlayZIndex }}
-        className={`fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-[350ms] ease-out ${
+        className={`fixed inset-0 av-modal-backdrop transition-opacity duration-200 ease-out ${
           isOpen ? 'opacity-100' : 'opacity-0'
         }`}
       />
@@ -196,24 +197,25 @@ export const CartDrawer: React.FC = () => {
         role="dialog"
         aria-modal="true"
         aria-label="Giỏ hàng"
-        style={{ zIndex: contentZIndex }}
-        className={`fixed top-0 right-0 h-[100dvh] w-full sm:w-[440px] max-w-full bg-[var(--surface)] text-[var(--text)] border-l border-[var(--border)] shadow-2xl flex flex-col justify-between transition-transform duration-[350ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        style={{ zIndex: contentZIndex, boxShadow: 'var(--modal-shadow)' }}
+        className={`fixed top-0 right-0 h-[100dvh] w-full sm:w-[440px] max-w-full bg-[var(--modal-surface)] text-[var(--text-primary)] border-l border-[var(--modal-border)] flex flex-col justify-between transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
         {/* ========================================================================= */}
         {/* VÙNG 1: HEADER CỐ ĐỊNH */}
         {/* ========================================================================= */}
-        <div className="h-16 px-6 border-b border-[var(--border)] flex items-center justify-between shrink-0 bg-[var(--surface)]">
+        <div className="h-16 px-5 sm:px-6 border-b border-[var(--modal-border)] flex items-center justify-between shrink-0 bg-[var(--modal-surface)]">
           <div className="flex items-center gap-2.5">
             <ShoppingBag className="w-4 h-4 text-[var(--accent)]" />
-            <h2 className="font-display font-serif text-lg tracking-wider text-[var(--text)] uppercase font-semibold">
-              GIỎ HÀNG <span className="font-mono text-sm text-[var(--accent)] font-normal">({count})</span>
+            <h2 className="font-sans text-base tracking-[0.08em] text-[var(--text-heading)] uppercase font-semibold">
+              GIỎ HÀNG <span className="font-sans av-num-tabular text-sm text-[var(--accent)] font-medium">({count})</span>
             </h2>
           </div>
           <button
+            type="button"
             onClick={closeDrawer}
-            className="p-2 text-[var(--text-muted)] hover:text-[var(--text)] rounded-full hover:bg-[var(--bg-alt)] transition-colors focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+            className="min-w-[40px] min-h-[40px] max-sm:min-w-[44px] max-sm:min-h-[44px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-heading)] rounded-xl hover:bg-[var(--btn-ghost-hover-bg)] transition-colors"
             aria-label="Đóng giỏ hàng"
           >
             <X className="w-5 h-5" />
@@ -247,7 +249,7 @@ export const CartDrawer: React.FC = () => {
               <div className="w-16 h-16 rounded-full border border-dashed border-[var(--accent)]/40 flex items-center justify-center mb-4 text-[var(--accent)]">
                 <ShoppingBag className="w-7 h-7" />
               </div>
-              <h3 className="font-display font-serif text-lg text-[var(--text)] mb-1.5 font-medium">
+              <h3 className="font-sans text-base text-[var(--text-heading)] mb-1.5 font-semibold">
                 {vi.cart.emptyTitle}
               </h3>
               <p className="text-xs text-[var(--text-muted)] max-w-xs mb-6 font-sans leading-relaxed">
@@ -256,7 +258,7 @@ export const CartDrawer: React.FC = () => {
               <Link
                 to="/products"
                 onClick={closeDrawer}
-                className="px-6 py-3 bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-sans font-semibold uppercase tracking-widest hover:bg-[#9E7B15] rounded-sm transition-colors shadow-md"
+                className="px-6 py-3 bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-sans font-semibold uppercase tracking-widest hover:bg-[var(--color-accent-hover)] rounded-sm transition-colors shadow-md"
               >
                 Tiếp tục mua sắm
               </Link>
@@ -325,7 +327,7 @@ export const CartDrawer: React.FC = () => {
                         >
                           <Minus className="w-3 h-3" />
                         </button>
-                        <span className="px-2 text-xs font-mono text-[var(--text)] min-w-[24px] text-center font-medium">
+                        <span className="px-2 text-xs font-sans av-num-tabular text-[var(--text)] min-w-[24px] text-center font-medium">
                           {item.quantity}
                         </span>
                         <button
@@ -339,7 +341,7 @@ export const CartDrawer: React.FC = () => {
                       </div>
 
                       {/* Giá tiền căn phải */}
-                      <span className="font-mono text-xs sm:text-sm text-[var(--accent)] font-semibold text-right truncate">
+                      <span className="font-sans av-num-tabular text-xs sm:text-sm text-[var(--accent)] font-semibold text-right truncate">
                         {formatCurrency(item.price * item.quantity)}
                       </span>
                     </div>
@@ -415,38 +417,39 @@ export const CartDrawer: React.FC = () => {
           <div className="space-y-2 text-xs font-sans text-[var(--text-muted)] border-t border-[var(--border)] pt-3">
             <div className="flex justify-between items-center">
               <span>{vi.cart.subtotal}</span>
-              <span className="font-mono text-[var(--text)]">{formatCurrency(subtotal)}</span>
+              <span className="font-sans av-num-tabular font-medium text-[var(--text)]">{formatCurrency(subtotal)}</span>
             </div>
             {discount > 0 && (
               <div className="flex justify-between items-center text-[var(--accent)]">
                 <span>{vi.cart.courtesyDiscount}</span>
-                <span className="font-mono">-{formatCurrency(discount)}</span>
+                <span className="font-sans av-num-tabular">-{formatCurrency(discount)}</span>
               </div>
             )}
             <div className="flex justify-between items-center">
               <span>{vi.cart.shipping}</span>
-              <span className="font-mono text-[var(--text)]">
+              <span className="font-sans av-num-tabular font-medium text-[var(--text)]">
                 {shipping === 0 ? vi.cart.complimentary : formatCurrency(shipping)}
               </span>
             </div>
             <div className="flex justify-between items-center">
               <span>{vi.cart.tax}</span>
-              <span className="font-mono text-[var(--text)]">{formatCurrency(tax)}</span>
+              <span className="font-sans av-num-tabular font-medium text-[var(--text)]">{formatCurrency(tax)}</span>
             </div>
             <div className="flex justify-between items-center text-sm sm:text-base font-semibold text-[var(--text)] pt-2.5 border-t border-[var(--border)]">
-              <span className="font-display font-serif tracking-wide uppercase">{vi.cart.total}</span>
-              <span className="font-mono text-base text-[var(--accent)] font-bold text-right">
+              <span className="font-sans font-semibold text-[var(--text-heading)] uppercase tracking-[0.04em]">{vi.cart.total}</span>
+              <span className="font-sans av-num-tabular text-base text-[var(--accent)] font-bold text-right">
                 {formatCurrency(total)}
               </span>
             </div>
           </div>
 
           {/* Nút hành động (CTA Buttons) */}
-          <div className="space-y-2.5 pt-1">
+          <div className="space-y-2.5 pt-1 av-safe-bottom">
             <button
+              type="button"
               onClick={handleProceedToCheckout}
               disabled={items.length === 0}
-              className="w-full py-3.5 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-sans font-semibold text-xs uppercase tracking-widest rounded-sm transition-colors flex items-center justify-center gap-2 shadow-lg disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-full min-h-[46px] py-3 bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-text)] font-sans font-semibold text-xs uppercase tracking-[0.12em] rounded-xl transition-[background-color,transform,opacity] duration-150 active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100"
             >
               <span>{vi.cart.checkoutCta}</span>
               <ArrowRight className="w-3.5 h-3.5" />

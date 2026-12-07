@@ -26,6 +26,7 @@ import {
   getAdminBusinessAnalyticsController,
   exportAdminReportController,
   getAdminAiSettingsController,
+  getAdminAiImageProviderStatusController,
   updateAdminAiSettingsController,
   testAiProviderConnectionController,
   getAdminAiUsageController,
@@ -33,6 +34,7 @@ import {
   uploadAiReferenceController,
   analyzeVisionController,
 } from "./adminAi.controller.js";
+import aiIntelligenceRouter from "./intelligence/aiIntelligence.route.js";
 
 const REFERENCES_DIR = path.resolve(process.cwd(), "uploads", "ai_references");
 if (!fs.existsSync(REFERENCES_DIR)) fs.mkdirSync(REFERENCES_DIR, { recursive: true });
@@ -133,9 +135,11 @@ adminAiRouter.post("/settings/test-connection", adminOnly, testAiProviderConnect
 // 8. Cost Management & Usage Tracking (Admin Only)
 adminAiRouter.get("/usage", adminOnly, getAdminAiUsageController);
 
-// 9. Real AI Image Generation, Reference Upload & Vision Analysis
-adminAiRouter.post("/images/generate", generateAdminAiImageController);
+// 9. Reference Upload & Vision Analysis
 adminAiRouter.post("/images/upload", receiveReference, uploadAiReferenceController);
 adminAiRouter.post("/vision/analyze", analyzeVisionController);
+
+// 10. AI Intelligence Center (7 Admin Modules)
+adminAiRouter.use("/intelligence", aiIntelligenceRouter);
 
 export default adminAiRouter;

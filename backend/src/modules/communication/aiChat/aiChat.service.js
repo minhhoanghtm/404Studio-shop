@@ -18,6 +18,11 @@ import { addTrackingJob } from "../../../queues/tracking.queue.js";
 import logger from "../../../common/logger.js";
 import aiTokenBudget from "./aiTokenBudget.service.js";
 import { getAiSafetyResponse } from "./safetyPolicy.js";
+import {
+  getProductSummary,
+  formatProductSummaryMarkdown,
+  formatReviewSummaryMarkdown,
+} from "../../ai/services/productInsights.service.js";
 
 const MAX_TOOL_ITERATIONS = 3;
 
@@ -72,6 +77,28 @@ class AiChatService {
   async buildProductContext(productId) {
     if (!productId) return null;
     try {
+      const summary = await getProductSummary(productId);
+      if (summary && summary.success) {
+        return {
+          id: summary.id,
+          name: summary.name,
+          slug: summary.slug,
+          category_name: summary.category_name,
+          new_price: summary.new_price,
+          old_price: summary.old_price,
+          has_sale: summary.has_sale,
+          material: summary.material,
+          composition: summary.composition,
+          fit_description: summary.fit_description,
+          craft_details: summary.craft_details,
+          available_colors: summary.available_colors,
+          available_sizes: summary.available_sizes,
+          total_stock: summary.total_stock,
+          average_rating: summary.average_rating,
+          review_count: summary.review_count,
+          short_description: summary.short_description,
+        };
+      }
       return await productFacade.getProductDetail(productId);
     } catch {
       return null;
@@ -177,7 +204,15 @@ class AiChatService {
     }
 
     // 2. Initialize metadata / context
-    let lastProductId = data.currentProductId || data.metadata?.lastProductId || null;
+    const currentPageIdentifier =
+      data.currentProductId ||
+      data.currentProductSlug ||
+      data.metadata?.currentProductId ||
+      data.metadata?.currentProductSlug ||
+      data.metadata?.currentProduct?.id ||
+      data.metadata?.currentProduct?.slug ||
+      null;
+    let lastProductId = currentPageIdentifier || data.metadata?.lastProductId || null;
     let lastIntent = data.metadata?.lastIntent || null;
     let pendingAction = data.metadata?.pendingAction || null;
 
@@ -185,8 +220,8 @@ class AiChatService {
       if (!conversation.metadata) {
         conversation.metadata = {};
       }
-      if (data.currentProductId && conversation.metadata.lastProductId !== data.currentProductId) {
-        conversation.metadata.lastProductId = data.currentProductId;
+      if (currentPageIdentifier && conversation.metadata.lastProductId !== currentPageIdentifier) {
+        conversation.metadata.lastProductId = currentPageIdentifier;
         conversation.markModified("metadata");
         await conversation.save();
       }
@@ -882,7 +917,29 @@ class AiChatService {
               userId,
               role: userRole,
               confirmed: false,
+              currentProductId: lastProductId,
             });
+
+            if (
+              (toolCall.name === "get_product_summary" || toolCall.name === "get_product_details") &&
+              result &&
+              typeof result === "object" &&
+              result.id
+            ) {
+              lastIntent = toolCall.name;
+              lastProductId = String(result.id);
+              collectedProducts = [result];
+            }
+
+            if (
+              (toolCall.name === "get_product_review_summary" || toolCall.name === "get_product_reviews") &&
+              result &&
+              typeof result === "object" &&
+              result.product_id
+            ) {
+              lastIntent = toolCall.name;
+              lastProductId = String(result.product_id);
+            }
 
             if (toolCall.name === "search_products") {
               lastIntent = "search_products";
@@ -972,8 +1029,9 @@ class AiChatService {
       });
       const fallbackData = await this._buildFallbackAgentResponse(
         data.content,
-        { userId, role: userRole },
-        ragRetrieval
+        { userId, role: userRole, currentProductId: lastProductId },
+        ragRetrieval,
+        lastProductId
       );
       finalResponse = typeof fallbackData === "string" ? fallbackData : fallbackData.text;
       if (typeof fallbackData === "object" && Array.isArray(fallbackData.products) && fallbackData.products.length > 0) {
@@ -1170,8 +1228,63 @@ class AiChatService {
     };
   }
 
-  async _buildFallbackAgentResponse(content, authContext, ragRetrieval) {
+  async _buildFallbackAgentResponse(content, authContext, ragRetrieval, lastProductId = null) {
     try {
+      const lower = String(content || "").toLowerCase().normalize("NFC");
+      const isReviewSummaryIntent =
+        /(?:t[óo]m\s*t[ắa]t\s*đ[áa]nh\s*gi[áa]|đ[áa]nh\s*gi[áa]|review|feedback|nh[ậa]n\s*x[ée]t|c[óo]\s*t[ốo]t\s*kh[ôo]ng|m[ọo]i\s*ng[ưứ][ờo]i\s*khen|ưu\s*nh[ưứ][ợo]c\s*đi[ểe]m)/iu.test(
+          lower
+        );
+      const isProductSummaryIntent =
+        /(?:t[óo]m\s*t[ắa]t\s*s[ảa]n\s*ph[ẩa]m|t[óo]m\s*t[ắa]t\s*m[ẫa]u|t[óo]m\s*t[ắa]t\s*v[ềe]|đi[ểe]m\s*n[ổo]i\s*b[ậa]t|t[ổo]ng\s*quan|gi[ớo]i\s*thi[ệe]u\s*ng[ắa]n|s[ảa]n\s*ph[ẩa]m\s*n[àa]y\s*c[óo]\s*g[ìi])/iu.test(
+          lower
+        );
+
+      const stripSummaryPhrase = (rawText) =>
+        String(rawText || "")
+          .replace(
+            /(?<!\p{L})(?:h[ãa]y|gi[úu]p\s*(?:t[ôo]i|m[ìi]nh|em)|cho\s*(?:t[ôo]i|m[ìi]nh|em)|xem|h[ỏo]i|v[ềe]|c[ủu]a|t[óo]m\s*t[ắa]t|đ[áa]nh\s*gi[áa]|review|feedback|nh[ậa]n\s*x[ée]t|đi[ểe]m\s*n[ổo]i\s*b[ậa]t|t[ổo]ng\s*quan|s[ảa]n\s*ph[ẩa]m\s*n[àa]y|m[ẫa]u\s*n[àa]y|c[áa]i\s*n[àa]y|em\s*n[àa]y|s[ảa]n\s*ph[ẩa]m|c[óo]\s*t[ốo]t\s*kh[ôo]ng|nh[ưứ]\s*th[ếe]\s*n[àa]o|ra\s*sao|kh[ôo]ng)(?!\p{L})|[?.,!]/giu,
+            " "
+          )
+          .replace(/\s+/g, " ")
+          .trim();
+
+      if (isReviewSummaryIntent) {
+        const extractedTarget = stripSummaryPhrase(content);
+        const targetIdentifier = extractedTarget.length >= 2 ? extractedTarget : lastProductId;
+        if (targetIdentifier) {
+          const reviewRes = await executeTool(
+            "get_product_review_summary",
+            { product_id: targetIdentifier },
+            authContext
+          );
+          if (reviewRes && typeof reviewRes === "object" && reviewRes.success) {
+            return {
+              text: formatReviewSummaryMarkdown(reviewRes),
+              products: [],
+            };
+          }
+        }
+      }
+
+      if (isProductSummaryIntent) {
+        const extractedTarget = stripSummaryPhrase(content);
+        const targetIdentifier = extractedTarget.length >= 2 ? extractedTarget : lastProductId;
+        if (targetIdentifier) {
+          const summaryRes = await executeTool(
+            "get_product_summary",
+            { product_id: targetIdentifier },
+            authContext
+          );
+          if (summaryRes && typeof summaryRes === "object" && summaryRes.success) {
+            return {
+              text: formatProductSummaryMarkdown(summaryRes),
+              products: [summaryRes],
+            };
+          }
+        }
+      }
+
       const searchRes = await executeTool(
         "search_products",
         { keyword: content, limit: 4 },

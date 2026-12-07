@@ -29,12 +29,14 @@ class MomoProvider {
       signature
     }
 
-    const response = await axios.post(process.env.MOMO_ENDPOINT, body);
+    const response = await axios.post(process.env.MOMO_ENDPOINT, body, {
+      timeout: Number(process.env.MOMO_TIMEOUT_MS || 10000),
+    });
     return response.data;
   }
 
   verifyReturn(query) {
-    const signature = query.signature;
+    const signature = String(query?.signature || "");
     const validKeys = [
       'partnerCode', 'orderId', 'requestId', 'amount', 'orderInfo',
       'orderType', 'transId', 'resultCode', 'message', 'payType',
@@ -51,7 +53,9 @@ class MomoProvider {
       .update(rawSignature)
       .digest('hex');
 
-    return calculatedSignature === signature;
+    const a = Buffer.from(calculatedSignature, 'utf8');
+    const b = Buffer.from(signature, 'utf8');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 };
 

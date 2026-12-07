@@ -26,34 +26,35 @@ import {
   Check,
   Zap,
   X,
+  Copy,
+  RotateCcw,
 } from 'lucide-react';
 import { useAdminAiStore } from '@/shared/stores/useAdminAiStore';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
-import { adminAiApi, AdminDesignProject } from '@/shared/api/adminAiApi';
+import { adminAiApi, AdminDesignProject, AdminAiImageProviderStatus } from '@/shared/api/adminAiApi';
+import { translateAiProviderStatus } from '@/shared/utils/formatters';
 import {
   AdminAiKpiCard,
   AdminAiChartCard,
-  AdminAiPosterCard,
   AdminAiConfirmationCard,
   AdminAiProductListCard,
 } from '@/shared/components/adminAi/cards/AdminAiCards';
 import { SafeMarkdown } from '@/shared/components/adminAi/SafeMarkdown';
 import { ErrorState, LoadingState } from '@/shared/components/StatePanel';
-import CreativeStudioEditor from './components/CreativeStudioEditor';
 
 export const AdminAiWorkspacePage: React.FC = () => {
   const { user } = useAuthStore();
   const isAdmin = user?.role === 'admin' || user?.vipTier === 'admin';
 
   const [activeTab, setActiveTab] = useState<
-    'chat' | 'analytics' | 'creative' | 'marketing' | 'reports' | 'settings'
+    'chat' | 'analytics' | 'marketing' | 'reports' | 'settings'
   >('chat');
 
   // Read URL params if tab is passed
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const tabParam = params.get('tab');
-    if (tabParam && ['chat', 'analytics', 'creative', 'marketing', 'reports', 'settings'].includes(tabParam)) {
+    if (tabParam && ['chat', 'analytics', 'marketing', 'reports', 'settings'].includes(tabParam)) {
       if (tabParam === 'settings' && !isAdmin) {
         setActiveTab('chat');
       } else {
@@ -69,6 +70,7 @@ export const AdminAiWorkspacePage: React.FC = () => {
     newConversation,
     loadConversation,
     sendMessage,
+    retryMessage,
     activeMode,
     setMode,
     activeProvider,
@@ -83,6 +85,8 @@ export const AdminAiWorkspacePage: React.FC = () => {
   } = useAdminAiStore();
 
   const [input, setInput] = useState('');
+  const [copiedMsgIdx, setCopiedMsgIdx] = useState<number | null>(null);
+  const [imageProviderStatus, setImageProviderStatus] = useState<AdminAiImageProviderStatus | null>(null);
   const [conversationsList, setConversationsList] = useState<any[]>([]);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [chatUploadError, setChatUploadError] = useState('');
@@ -165,6 +169,14 @@ export const AdminAiWorkspacePage: React.FC = () => {
   });
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [settingsSavedSuccess, setSettingsSavedSuccess] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    adminAiApi.getImageProviderStatus()
+      .then((response) => { if (active) setImageProviderStatus(response.data ?? null); })
+      .catch(() => { if (active) setImageProviderStatus(null); });
+    return () => { active = false; };
+  }, []);
 
   // Fetch settings on tab change
   useEffect(() => {
@@ -282,10 +294,8 @@ export const AdminAiWorkspacePage: React.FC = () => {
     setBiPeriod('custom');
   };
 
-  // Fetch Designs when tab is creative
+  // Creative studio tab removed
   useEffect(() => {
-    if (activeTab !== 'creative') return;
-    void loadCreativeStudio();
     return () => {
       creativeLoadRequest.current += 1;
     };
@@ -439,18 +449,17 @@ export const AdminAiWorkspacePage: React.FC = () => {
 
   return (
     <AdminLayout
-      title="Admin AI Copilot Workspace"
-      subtitle="Trung tâm điều hành thông minh: Phân tích kinh doanh, Marketing Studio, Creative Studio & Tồn kho"
-      fullHeight={activeTab === 'creative' || activeTab === 'chat'}
+      title="Không Gian Trợ Lý AI Quản Trị"
+      subtitle="Trung tâm điều hành thông minh: Phân tích kinh doanh, Sáng tạo tiếp thị & Tồn kho"
+      fullHeight={activeTab === 'chat'}
     >
-      <div className={activeTab === 'creative' || activeTab === 'chat' ? 'h-full flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden' : 'space-y-6'}>
+      <div className={activeTab === 'chat' ? 'h-full flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden' : 'space-y-6'}>
         {/* Navigation Tabs Bar */}
         <div className="shrink-0 flex flex-wrap 2xl:flex-nowrap items-center gap-2 pb-3 border-b border-[var(--border)] font-sans text-xs w-full">
           {[
             { id: 'chat', label: 'Trò Chuyện & Điều Hành', icon: MessageSquare, adminOnly: false },
-            { id: 'analytics', label: 'Business Intelligence & Doanh Thu', icon: TrendingUp, adminOnly: false },
-            { id: 'creative', label: 'Creative Studio (Poster & Banner)', icon: Palette, adminOnly: false },
-            { id: 'marketing', label: 'Marketing & Copywriting', icon: Megaphone, adminOnly: false },
+            { id: 'analytics', label: 'Phân Tích Kinh Doanh & Doanh Thu', icon: TrendingUp, adminOnly: false },
+            { id: 'marketing', label: 'Tiếp Thị & Sáng Tạo Nội Dung', icon: Megaphone, adminOnly: false },
             { id: 'reports', label: 'Xuất Báo Cáo Excel/CSV', icon: FileSpreadsheet, adminOnly: false },
             { id: 'settings', label: 'Cấu Hình & Quản Trị AI', icon: Settings, adminOnly: true },
           ]
@@ -483,7 +492,7 @@ export const AdminAiWorkspacePage: React.FC = () => {
 
         {/* TAB 1: INTERACTIVE CHAT & WORKSPACE */}
         {activeTab === 'chat' && (
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-3 overflow-hidden">
+          <div className="admin-tab-panel flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-3 overflow-hidden">
             {/* Conversation History Sidebar */}
             <div className="lg:col-span-1 h-full min-h-0 p-3 sm:p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border)] flex flex-col shadow-xs overflow-hidden">
               <div className="shrink-0 flex items-center justify-between mb-2.5">
@@ -493,7 +502,7 @@ export const AdminAiWorkspacePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => newConversation()}
-                  className="p-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[#9E7B15] transition-colors cursor-pointer"
+                  className="p-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] hover:bg-[var(--color-accent-hover)] transition-colors cursor-pointer"
                   title="Bắt đầu hội thoại mới"
                 >
                   <Plus className="w-4 h-4" />
@@ -532,8 +541,19 @@ export const AdminAiWorkspacePage: React.FC = () => {
               </div>
 
               <div className="shrink-0 pt-2.5 mt-2 border-t border-[var(--border)] text-[10px] text-[var(--text-muted)] font-mono flex items-center justify-between">
-                <span>AI Core</span>
-                <span className="text-[var(--text-muted)] font-bold">Kiểm tra nhà cung cấp trong Cấu Hình</span>
+                <span>Lõi AI</span>
+                <span className="text-[var(--text-muted)] font-bold">
+                  {imageProviderStatus?.ready ||
+                  imageProviderStatus?.status === 'CONNECTED' ||
+                  imageProviderStatus?.status === 'AVAILABLE' ||
+                  imageProviderStatus?.status === 'CONFIGURED_UNVERIFIED'
+                    ? 'Cloudflare Workers AI · Sẵn sàng'
+                    : imageProviderStatus?.status === 'BUDGET_BLOCKED'
+                      ? 'Cloudflare bị chặn bởi ngân sách'
+                      : imageProviderStatus?.status === 'NOT_CONFIGURED'
+                        ? 'Cloudflare chưa cấu hình'
+                        : 'Đang kiểm tra nhà cung cấp...'}
+                </span>
               </div>
             </div>
 
@@ -542,11 +562,7 @@ export const AdminAiWorkspacePage: React.FC = () => {
               {/* Message log */}
               <div className="flex-1 min-h-0 overflow-y-auto admin-content-scrollbar space-y-3.5 pr-2 text-xs">
                 {messages.map((msg, idx) => {
-                  const isImageOnly =
-                    msg.role === 'assistant' &&
-                    msg.cardType === 'poster_preview' &&
-                    (msg.cardData?.generationType === 'AI_GENERATED_IMAGE' || msg.cardData?.responseMode === 'IMAGE_ONLY');
-                  const showTextBubble = msg.role === 'user' || (!isImageOnly && Boolean(msg.content?.trim()));
+                  const showTextBubble = msg.role === 'user' || Boolean(msg.content?.trim());
                   const msgAttachments = Array.isArray(msg.attachments) ? msg.attachments : [];
 
                   return (
@@ -568,10 +584,51 @@ export const AdminAiWorkspacePage: React.FC = () => {
                           className={`max-w-[85%] p-3.5 rounded-2xl leading-relaxed whitespace-pre-wrap ${
                             msg.role === 'user'
                               ? 'bg-[var(--accent)] text-[var(--accent-contrast)] border border-[var(--accent)] font-medium rounded-tr-xs shadow-sm'
-                              : 'bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] rounded-tl-xs shadow-sm'
+                              : msg.isError
+                                ? 'bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 rounded-tl-xs shadow-sm'
+                                : 'bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] rounded-tl-xs shadow-sm'
                           }`}
                         >
                           {msg.role === 'assistant' ? <SafeMarkdown content={msg.content || ''} /> : msg.content}
+                          {msg.role === 'assistant' && idx > 0 && (
+                            <div className="mt-2.5 pt-2 border-t border-[var(--border)]/60 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[var(--text-muted)]">
+                              <div className="flex flex-wrap items-center gap-2">
+                                {msg.providerUsed && (
+                                  <span>
+                                    Nguồn: <strong className="text-[var(--text)]">{msg.providerUsed}</strong>
+                                    {msg.providerModel ? ` (${msg.providerModel})` : ''}
+                                  </span>
+                                )}
+                                {typeof msg.latencyMs === 'number' && msg.latencyMs > 0 && (
+                                  <span>· {msg.latencyMs >= 1000 ? `${(msg.latencyMs / 1000).toFixed(1)}s` : `${msg.latencyMs}ms`}</span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                {msg.isError && msg.retryPrompt && (
+                                  <button
+                                    type="button"
+                                    disabled={isLoading}
+                                    onClick={() => void retryMessage(msg.retryPrompt!)}
+                                    className="px-2 py-0.5 rounded border border-red-500/40 text-red-600 dark:text-red-300 hover:bg-red-500/10 inline-flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <RotateCcw className="w-3 h-3" /> Thử lại
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigator.clipboard?.writeText(msg.content || '');
+                                    setCopiedMsgIdx(idx);
+                                    setTimeout(() => setCopiedMsgIdx(null), 2000);
+                                  }}
+                                  className="px-2 py-0.5 rounded border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text-muted)] hover:text-[var(--text)] inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  {copiedMsgIdx === idx ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                                  <span>{copiedMsgIdx === idx ? 'Đã sao chép' : 'Sao chép'}</span>
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       )}
 
@@ -579,9 +636,6 @@ export const AdminAiWorkspacePage: React.FC = () => {
                       {msg.cardType === 'kpi_metrics' && <AdminAiKpiCard data={msg.cardData} />}
                       {msg.cardType === 'chart_line' && <AdminAiChartCard data={msg.cardData} type="line" />}
                       {msg.cardType === 'chart_bar' && <AdminAiChartCard data={msg.cardData} type="bar" />}
-                      {(msg.cardType === 'poster_preview' || msg.cardType === 'image_error') && (
-                        <AdminAiPosterCard data={msg.cardData} />
-                      )}
                       {msg.cardType === 'product_list' && <AdminAiProductListCard data={msg.cardData} />}
                       {msg.cardType === 'confirmation_required' && <AdminAiConfirmationCard data={msg.cardData} />}
                     </div>
@@ -598,85 +652,28 @@ export const AdminAiWorkspacePage: React.FC = () => {
 
               {/* Input Area */}
               <div className="shrink-0 mt-3 pt-2.5 border-t border-[var(--border)] space-y-2">
-                {chatUploadError && (
-                  <p className="text-[11px] text-red-500">{chatUploadError}</p>
-                )}
-                {attachments.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 pb-1">
-                    {attachments.map((url, idx) => (
-                      <div key={`${url}-${idx}`} className="relative group">
-                        <img
-                          src={url}
-                          alt={`Ảnh đã chọn ${idx + 1}`}
-                          className="w-14 h-14 object-cover rounded-lg border border-[var(--border)] bg-[var(--surface)]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => removeAttachment(idx)}
-                          aria-label={`Xóa ảnh ${idx + 1}`}
-                          className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black/80 text-white flex items-center justify-center hover:bg-red-600 transition-colors cursor-pointer"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
                 <div className="flex items-center gap-2">
-                  <input
-                    ref={chatFileInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/avif"
-                    multiple
-                    className="hidden"
-                    aria-label="Chọn ảnh gửi cho AI"
-                    onChange={(e) => {
-                      if (e.target.files?.length) {
-                        void handleChatImageFiles(e.target.files);
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    disabled={isUploadingImage || isLoading}
-                    onClick={() => chatFileInputRef.current?.click()}
-                    title="Đính kèm ảnh để AI đọc và thực hiện yêu cầu"
-                    aria-label="Đính kèm ảnh"
-                    className="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors cursor-pointer disabled:opacity-40 shrink-0"
-                  >
-                    {isUploadingImage ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImageIcon className="w-4 h-4" />}
-                  </button>
                   <input
                     type="text"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
-                    onPaste={(e) => {
-                      const items = e.clipboardData?.files;
-                      if (items && items.length > 0) {
-                        const hasImage = Array.from(items).some((f) => f.type.startsWith('image/'));
-                        if (hasImage) {
-                          e.preventDefault();
-                          void handleChatImageFiles(items);
-                        }
-                      }
-                    }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault();
-                        if (input.trim() || attachments.length > 0) {
+                        if (input.trim()) {
                           sendMessage(input.trim());
                           setInput('');
                         }
                       }
                     }}
-                    placeholder="Nhập yêu cầu: đính kèm ảnh hoặc hỏi Copilot thực hiện tác vụ..."
+                    placeholder="Nhập yêu cầu hoặc hỏi Copilot thực hiện tác vụ..."
                     className="flex-1 bg-[var(--surface)] border border-[var(--border)] focus:border-[var(--accent)] rounded-xl px-3.5 py-2.5 text-xs text-[var(--text)] outline-none transition-colors"
                   />
                   <button
                     type="button"
-                    disabled={(!input.trim() && attachments.length === 0) || isLoading || isUploadingImage}
+                    disabled={!input.trim() || isLoading}
                     onClick={() => {
-                      if (input.trim() || attachments.length > 0) {
+                      if (input.trim()) {
                         sendMessage(input.trim());
                         setInput('');
                       }
@@ -772,30 +769,6 @@ export const AdminAiWorkspacePage: React.FC = () => {
           </div>
         )}
 
-        {/* TAB 3: CREATIVE STUDIO (POSTER & BANNER DESIGNER) */}
-        {activeTab === 'creative' && (
-          <div className="flex-1 min-h-0 flex flex-col">
-            {creativeLoadError && (
-              <ErrorState
-                title="Không thể tải thiết kế"
-                message="Danh sách thiết kế chưa tải được. Quý khách có thể thử lại."
-                onRetry={() => void loadCreativeStudio()}
-              />
-            )}
-            {isCreativeLoading && !activeDesign && (
-              <LoadingState label="Đang tải thiết kế..." />
-            )}
-            {(activeDesign || (!isCreativeLoading && !creativeLoadError)) && (
-              <CreativeStudioEditor
-                design={activeDesign}
-                onChange={setActiveDesign}
-                onSave={handleSaveDesign}
-                onAiEdit={handleStudioAiEdit}
-              />
-            )}
-          </div>
-        )}
-
         {/* TAB 4: MARKETING & COPYWRITING */}
         {activeTab === 'marketing' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -813,23 +786,23 @@ export const AdminAiWorkspacePage: React.FC = () => {
                     className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-lg p-2.5 text-[var(--text)] outline-none"
                   >
                     <option value="facebook_post">Bài đăng Facebook</option>
-                    <option value="instagram_caption">Caption Instagram</option>
+                    <option value="instagram_caption">Chú thích Instagram</option>
                     <option value="tiktok_script">Kịch bản Video TikTok</option>
-                    <option value="email_marketing">Email Marketing VIP</option>
+                    <option value="email_marketing">Email Tiếp Thị VIP</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-[var(--text-muted)] mb-1">Phong cách (Voice & Tone)</label>
+                  <label className="block text-[var(--text-muted)] mb-1">Phong cách giọng văn</label>
                   <select
                     value={copyStyle}
                     onChange={(e) => setCopyStyle(e.target.value)}
                     className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-lg p-2.5 text-[var(--text)] outline-none"
                   >
-                    <option value="Luxury">Luxury Haute Couture (Sang trọng)</option>
-                    <option value="Streetwear">Streetwear & Gen Z (Phá cách)</option>
-                    <option value="Minimalist">Minimalist (Tối giản tinh tế)</option>
-                    <option value="Editorial">Editorial Tạp Chí (Học thuật)</option>
+                    <option value="Luxury">Thời Trang Cao Cấp (Sang trọng)</option>
+                    <option value="Streetwear">Đường Phố & Trẻ Trung (Phá cách)</option>
+                    <option value="Minimalist">Tối Giản Tinh Tế</option>
+                    <option value="Editorial">Biên Tập Tạp Chí (Chuyên sâu)</option>
                   </select>
                 </div>
 
@@ -846,7 +819,7 @@ export const AdminAiWorkspacePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleGenerateCopywriting}
-                  className="w-full py-2.5 bg-[var(--accent)] text-[var(--accent-contrast)] font-bold rounded-lg hover:bg-[#9E7B15] transition-colors cursor-pointer"
+                  className="w-full py-2.5 bg-[var(--accent)] text-[var(--accent-contrast)] font-bold rounded-lg hover:bg-[var(--color-accent-hover)] transition-colors cursor-pointer"
                 >
                   Sáng Tạo Nội Dung Bằng AI
                 </button>
@@ -878,7 +851,7 @@ export const AdminAiWorkspacePage: React.FC = () => {
               <a
                 href={adminAiApi.getExportReportUrl('this_month')}
                 download
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-bold text-xs transition-colors shadow-sm cursor-pointer"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-bold text-xs transition-colors shadow-sm cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 <span>Tải Báo Cáo Excel (.xlsx)</span>
@@ -933,10 +906,10 @@ export const AdminAiWorkspacePage: React.FC = () => {
                 <div className="text-xs text-[var(--text-muted)] font-mono mb-1">Tổng Lượt Yêu Cầu</div>
                 <div className="text-xl font-bold font-mono text-[var(--text)]">
                   {settingsData?.usageSummary?.totalRequests || 0}{' '}
-                  <span className="text-xs text-[var(--text-muted)] font-normal">requests</span>
+                  <span className="text-xs text-[var(--text-muted)] font-normal">lượt yêu cầu</span>
                 </div>
                 <div className="text-[11px] text-[var(--text-muted)] mt-2">
-                  Tổng tokens: {(settingsData?.usageSummary?.totalTokens || 0).toLocaleString()}
+                  Tổng token đã dùng: {(settingsData?.usageSummary?.totalTokens || 0).toLocaleString('vi-VN')}
                 </div>
               </div>
             </div>
@@ -947,22 +920,18 @@ export const AdminAiWorkspacePage: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <Cpu className="w-4 h-4 text-[var(--accent)]" />
                   <span className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--accent)]">
-                    Danh Sách AI Providers & Trạng Thái Kết Nối
+                    Danh Sách Nhà Cung Cấp AI &amp; Trạng Thái Kết Nối
                   </span>
                 </div>
-                <span className="text-[11px] font-mono text-[var(--text-muted)]">5 Providers Tích Hợp</span>
+                <span className="text-[11px] font-mono text-[var(--text-muted)]">5 Nhà Cung Cấp Tích Hợp</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {[
-                  { id: 'comfyui', name: 'Local AI (ComfyUI)', defaultModel: 'local-workflow', badgeColor: 'text-emerald-500 bg-emerald-500/10' },
-                  { id: 'cloudflare', name: 'Cloudflare Workers AI (FLUX.1 Schnell)', defaultModel: '@cf/black-forest-labs/flux-1-schnell', badgeColor: 'text-orange-500 bg-orange-500/10' },
-                  { id: 'pollinations', name: 'Pollinations AI', defaultModel: 'black-forest-labs/flux.1-schnell', badgeColor: 'text-teal-500 bg-teal-500/10' },
-                  { id: 'openai', name: 'OpenAI GPT & GPT Image', defaultModel: 'gpt-4o', badgeColor: 'text-green-500 bg-green-500/10' },
-                  { id: 'gemini', name: 'Google Gemini 2.0 & Imagen', defaultModel: 'gemini-2.0-flash-001', badgeColor: 'text-blue-500 bg-blue-500/10' },
+                  { id: 'openai', name: 'OpenAI GPT', defaultModel: 'gpt-4o', badgeColor: 'text-green-500 bg-green-500/10' },
+                  { id: 'gemini', name: 'Google Gemini 2.0', defaultModel: 'gemini-2.0-flash-001', badgeColor: 'text-blue-500 bg-blue-500/10' },
                   { id: 'claude', name: 'Anthropic Claude 3.5 Sonnet', defaultModel: 'claude-3-5-sonnet-20241022', badgeColor: 'text-purple-500 bg-purple-500/10' },
                   { id: 'deepseek', name: 'DeepSeek V3 & R1', defaultModel: 'deepseek-chat', badgeColor: 'text-cyan-500 bg-cyan-500/10' },
-                  { id: 'flux', name: 'FLUX.1 (Black Forest Labs)', defaultModel: 'flux-1-schnell', badgeColor: 'text-amber-500 bg-amber-500/10' },
                 ].map((p) => {
                   const live = settingsData?.providers?.find((prov) => prov.id === p.id);
                   const isConnected = live?.status === 'CONNECTED';
@@ -978,7 +947,7 @@ export const AdminAiWorkspacePage: React.FC = () => {
                               isConnected ? 'bg-green-500/15 text-green-600 dark:text-green-400 border border-green-500/30' : 'bg-neutral-500/15 text-neutral-500 border border-neutral-500/30'
                             }`}
                           >
-                            {live?.status || 'NOT_CONFIGURED'}
+                            {translateAiProviderStatus(live?.status)}
                           </span>
                         </div>
                         <div className="text-[11px] font-mono text-[var(--text-muted)]">Mô hình: {live?.defaultModel || p.defaultModel}</div>
@@ -1033,19 +1002,19 @@ export const AdminAiWorkspacePage: React.FC = () => {
               <div className="flex items-center gap-2 border-b border-[var(--border)] pb-3">
                 <Zap className="w-4 h-4 text-[var(--accent)]" />
                 <span className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--accent)]">
-                  Cấu Hình Điều Phối Thông Minh (Smart AI Routing)
+                  Cấu Hình Điều Phối Thông Minh (AI Đa Nguồn)
                 </span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                 <div>
-                  <label className="block text-[var(--text-muted)] font-mono mb-1">Provider Mặc Định (Chat & Hỏi Đáp)</label>
+                  <label className="block text-[var(--text-muted)] font-mono mb-1">Nhà Cung Cấp Mặc Định (Trò chuyện &amp; Hỏi đáp)</label>
                   <select
                     value={settingsForm.defaultProvider}
                     onChange={(e) => setSettingsForm((prev: any) => ({ ...prev, defaultProvider: e.target.value }))}
                     className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-lg p-2.5 text-[var(--text)] outline-none"
                   >
-                    <option value="auto">Auto (Hệ thống tự động chọn)</option>
+                    <option value="auto">Tự động (Hệ thống tự chọn)</option>
                     <option value="openai">OpenAI GPT-4o</option>
                     <option value="gemini">Google Gemini 2.0</option>
                     <option value="claude">Anthropic Claude 3.5 Sonnet</option>
@@ -1054,30 +1023,30 @@ export const AdminAiWorkspacePage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-[var(--text-muted)] font-mono mb-1">Provider Tạo Hình Ảnh & Poster</label>
+                  <label className="block text-[var(--text-muted)] font-mono mb-1">Nhà Cung Cấp Tạo Hình Ảnh &amp; Poster</label>
                   <select
                     value={settingsForm.imageDefaultProvider}
                     onChange={(e) => setSettingsForm((prev: any) => ({ ...prev, imageDefaultProvider: e.target.value }))}
                     className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-lg p-2.5 text-[var(--text)] outline-none"
                   >
-                    <option value="auto">Auto Free (ưu tiên Local → Cloudflare → Pollinations)</option>
-                    <option value="comfyui">Local AI (ComfyUI)</option>
+                    <option value="auto">Tự động (ưu tiên Cloudflare Workers AI)</option>
+                    <option value="comfyui">AI Nội Bộ (ComfyUI)</option>
                     <option value="cloudflare">Cloudflare Workers AI (FLUX.1 Schnell)</option>
                     <option value="pollinations">Pollinations AI</option>
-                    <option value="openai">OpenAI (GPT Image & DALL-E)</option>
+                    <option value="openai">OpenAI (GPT Image &amp; DALL-E)</option>
                     <option value="gemini">Google Gemini (Imagen 3)</option>
                     <option value="flux">FLUX.1 (Black Forest Labs)</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-[var(--text-muted)] font-mono mb-1">Provider Phân Tích Dữ Liệu & BI</label>
+                  <label className="block text-[var(--text-muted)] font-mono mb-1">Nhà Cung Cấp Phân Tích Dữ Liệu &amp; Kinh Doanh</label>
                   <select
                     value={settingsForm.analyticsDefaultProvider}
                     onChange={(e) => setSettingsForm((prev: any) => ({ ...prev, analyticsDefaultProvider: e.target.value }))}
                     className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-lg p-2.5 text-[var(--text)] outline-none"
                   >
-                    <option value="auto">Auto (DeepSeek / OpenAI)</option>
+                    <option value="auto">Tự động (DeepSeek / OpenAI)</option>
                     <option value="deepseek">DeepSeek V3 (Tối ưu tính toán)</option>
                     <option value="openai">OpenAI GPT-4o</option>
                     <option value="gemini">Google Gemini 2.0</option>
@@ -1085,13 +1054,13 @@ export const AdminAiWorkspacePage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-[var(--text-muted)] font-mono mb-1">Provider Chiến Dịch Marketing & Viết Bài</label>
+                  <label className="block text-[var(--text-muted)] font-mono mb-1">Nhà Cung Cấp Chiến Dịch Tiếp Thị &amp; Viết Bài</label>
                   <select
                     value={settingsForm.marketingDefaultProvider}
                     onChange={(e) => setSettingsForm((prev: any) => ({ ...prev, marketingDefaultProvider: e.target.value }))}
                     className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-lg p-2.5 text-[var(--text)] outline-none"
                   >
-                    <option value="auto">Auto (Claude / OpenAI)</option>
+                    <option value="auto">Tự động (Claude / OpenAI)</option>
                     <option value="claude">Anthropic Claude 3.5 (Tối ưu văn phong)</option>
                     <option value="openai">OpenAI GPT-4o</option>
                     <option value="gemini">Google Gemini 2.0</option>
@@ -1139,7 +1108,7 @@ export const AdminAiWorkspacePage: React.FC = () => {
                   type="button"
                   disabled={isSavingSettings}
                   onClick={handleSaveSettings}
-                  className="px-6 py-2.5 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-bold text-xs rounded-xl shadow-sm transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="px-6 py-2.5 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-bold text-xs rounded-xl shadow-sm transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   {isSavingSettings ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                   <span>Lưu Cấu Hình Multi-Provider</span>
@@ -1155,20 +1124,20 @@ export const AdminAiWorkspacePage: React.FC = () => {
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-[var(--text-muted)] leading-relaxed">
                 <div className="p-3 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
-                  <div className="font-bold text-[var(--text)]">Level 1 — Read-only</div>
-                  <div className="text-[11px] mt-0.5">Tra cứu, thống kê, phân tích dữ liệu bán hàng. Tự động thực thi.</div>
+                  <div className="font-bold text-[var(--text)]">Phân Tích Dữ Liệu Cửa Hàng (Read-only DB)</div>
+                  <div className="text-[11px] mt-0.5">Tra cứu, thống kê doanh thu, đơn hàng, tồn kho trực tiếp từ MongoDB. Không bịa đặt số liệu.</div>
                 </div>
                 <div className="p-3 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
-                  <div className="font-bold text-[var(--text)]">Level 2 — Draft & Creative</div>
-                  <div className="text-[11px] mt-0.5">Tạo bản nháp poster, banner, chiến dịch, copywriting. Tự động thực thi và xem trước.</div>
+                  <div className="font-bold text-[var(--text)]">Phân Tích Vĩ Mô & Sáng Tạo Nội Dung</div>
+                  <div className="text-[11px] mt-0.5">Phân tích xu hướng thị trường, viết content quảng cáo, viết mô tả sản phẩm bằng Markdown qua ChatGPT/Gemini.</div>
                 </div>
                 <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300">
-                  <div className="font-bold">Level 3 — Business Mutation (Bắt Buộc Xác Nhận)</div>
-                  <div className="text-[11px] mt-0.5">Tạo voucher, kích hoạt chiến dịch, đăng banner, cập nhật giá. Bắt buộc chữ ký HMAC.</div>
+                  <div className="font-bold">Chỉ Hỗ Trợ Tư Vấn (Không Tự Ý Thay Đổi Dữ Liệu)</div>
+                  <div className="text-[11px] mt-0.5">AI chỉ phân tích và đề xuất; mọi thao tác tạo/sửa sản phẩm, voucher, chiến dịch do Quản trị viên tự thực hiện.</div>
                 </div>
                 <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400">
-                  <div className="font-bold">Level 4 — Restricted (Bị Chặn Tuyệt Đối)</div>
-                  <div className="text-[11px] mt-0.5">Thay đổi Super Admin, đọc mật khẩu, truy cập API Key, xóa log. Bị chặn tuyệt đối.</div>
+                  <div className="font-bold">Bảo Mật Tuyệt Đối</div>
+                  <div className="text-[11px] mt-0.5">Chặn hoàn toàn truy cập mật khẩu, API Key, quyền Super Admin và xóa nhật ký hệ thống.</div>
                 </div>
               </div>
             </div>

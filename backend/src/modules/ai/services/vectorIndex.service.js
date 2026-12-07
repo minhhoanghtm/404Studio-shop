@@ -8,6 +8,7 @@ import Voucher from "../../vouchers/voucher.model.js";
 import Campaign from "../../campaigns/campaign.model.js";
 import WebsiteSettings from "../../websiteSettings/websiteSettings.model.js";
 import pricingService from "../../campaigns/pricing.service.js";
+import { extractVariantSummary } from "./productInsights.service.js";
 import { toNoAccent } from "../../../common/utils/removeAccents.js";
 import logger from "../../../common/logger.js";
 
@@ -45,28 +46,10 @@ export class VectorIndexService {
    */
   buildProductDocument(product, variants = [], categoryName = "Thời trang", resolvedPrice = null) {
     const prodId = String(product._id);
-    const activeVariants = Array.isArray(variants) ? variants : [];
-    const inStockVariants = activeVariants.filter((v) => Number(v.stock || 0) > 0);
-
-    const totalStock =
-      activeVariants.length > 0
-        ? activeVariants.reduce((sum, v) => sum + Number(v.stock || 0), 0)
-        : Number(product.stock || 0);
-
-    const colors = [
-      ...new Set(
-        (inStockVariants.length > 0 ? inStockVariants : activeVariants)
-          .map((v) => v.color)
-          .filter(Boolean)
-      ),
-    ];
-    const sizes = [
-      ...new Set(
-        (inStockVariants.length > 0 ? inStockVariants : activeVariants)
-          .map((v) => v.size)
-          .filter(Boolean)
-      ),
-    ];
+    const variantSummary = extractVariantSummary(product, variants);
+    const totalStock = variantSummary.total_stock;
+    const colors = variantSummary.available_colors;
+    const sizes = variantSummary.available_sizes;
 
     const finalPrice = Number(resolvedPrice?.finalPrice ?? product.new_price ?? product.price ?? 0);
     const oldPrice = Number(
@@ -75,25 +58,56 @@ export class VectorIndexService {
         : product.old_price ?? product.oldPrice ?? finalPrice
     );
 
+    const cleanShort = stripHtml(product.shortDescription || "");
     const cleanDesc = stripHtml(product.description || "");
+    const craftText = Array.isArray(product.craftDetails)
+      ? product.craftDetails.map((d) => stripHtml(d)).filter(Boolean).join("; ")
+      : "";
+    const highlightsText = Array.isArray(product.highlights)
+      ? product.highlights.map((d) => stripHtml(d)).filter(Boolean).join("; ")
+      : "";
+    const tagsText = [
+      ...new Set([
+        ...(product.tags || []),
+        ...(product.style_tags || []),
+        ...(product.searchKeywords || []),
+      ].filter(Boolean)),
+    ].join(", ");
+    const sizeChartSummary =
+      Array.isArray(product.customSizeChart?.rows) && product.customSizeChart.rows.length > 0
+        ? product.customSizeChart.rows
+            .map((r) => `${r.size}${r.heightMin && r.heightMax ? ` (${r.heightMin}-${r.heightMax}cm` : ""}${r.weightMin && r.weightMax ? `, ${r.weightMin}-${r.weightMax}kg)` : r.heightMin ? ")" : ""}`)
+            .join("; ")
+        : "";
+
     const contentParts = [
       `Sản phẩm: ${product.name}`,
+      product.brand ? `Thương hiệu: ${product.brand}` : "",
+      product.gender ? `Giới tính: ${product.gender}` : "",
       `Danh mục: ${categoryName || "Thời trang"}`,
       `Giá bán: ${finalPrice.toLocaleString("vi-VN")}đ${
         oldPrice > finalPrice ? ` (Giá gốc: ${oldPrice.toLocaleString("vi-VN")}đ)` : ""
       }`,
+      product.material || product.composition
+        ? `Chất liệu: ${[product.material, product.composition].filter(Boolean).join(" - ")}`
+        : "",
+      product.fitDescription ? `Phom dáng: ${stripHtml(product.fitDescription)}` : "",
+      product.style ? `Phong cách: ${product.style}` : "",
+      Array.isArray(product.occasion) && product.occasion.length ? `Dịp sử dụng: ${product.occasion.join(", ")}` : "",
+      Array.isArray(product.season) && product.season.length ? `Mùa: ${product.season.join(", ")}` : "",
+      tagsText ? `Từ khóa: ${tagsText}` : "",
       colors.length > 0 ? `Màu sắc: ${colors.join(", ")}` : "",
       sizes.length > 0 ? `Kích thước (Size): ${sizes.join(", ")}` : "",
+      sizeChartSummary ? `Bảng size: ${sizeChartSummary}` : "",
       `Tình trạng: ${totalStock > 0 ? `Còn hàng (${totalStock} sản phẩm)` : "Hết hàng"}`,
+      highlightsText ? `Đặc điểm nổi bật: ${highlightsText}` : "",
+      craftText ? `Chi tiết chế tác: ${craftText}` : "",
+      cleanShort ? `Tóm tắt: ${cleanShort}` : "",
       cleanDesc ? `Mô tả chi tiết: ${cleanDesc}` : "",
     ].filter(Boolean);
 
     const content = contentParts.join(". ");
-    const image =
-      (Array.isArray(product.displayProduct) && product.displayProduct[0]) ||
-      activeVariants.find((v) => v.image_url)?.image_url ||
-      product.image ||
-      "";
+    const image = variantSummary.image || product.image || "";
 
     const isActive = product.is_active !== false;
 
@@ -112,18 +126,21 @@ export class VectorIndexService {
         slug: product.slug || prodId,
         categoryId: String(product.category_id?._id || product.category_id || ""),
         categoryName: categoryName || "Thời trang",
+        material: product.material || "",
+        style: product.style || "",
         price: finalPrice,
         oldPrice,
         stock: totalStock,
         inStock: totalStock > 0,
         colors,
         sizes,
-        rating: Number(product.rating || 0),
-        sold: Number(product.sold || 0),
+        rating: Number(product.avgRating ?? product.rating ?? 0),
+        reviewCount: Number(product.reviewCount ?? 0),
+        sold: Number(product.soldCount ?? product.sold ?? 0),
         isFeatured: Boolean(product.is_featured),
         image,
-        variants: activeVariants.map((v) => ({
-          variantId: String(v._id || ""),
+        variants: variantSummary.variants.map((v) => ({
+          variantId: v.variant_id,
           color: v.color,
           size: v.size,
           stock: Number(v.stock || 0),

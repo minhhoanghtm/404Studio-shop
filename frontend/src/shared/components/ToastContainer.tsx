@@ -12,56 +12,74 @@ export const ToastContainer: React.FC = () => {
   return (
     <ModalPortal>
       <div
-        className="fixed bottom-6 right-6 flex flex-col gap-3 max-w-sm w-full pointer-events-none"
+        className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2rem)] sm:w-full pointer-events-none av-safe-bottom"
         style={{ zIndex: Z_INDEX.toast }}
         aria-live="polite"
         aria-atomic="false"
       >
-      {toasts.map((toast) => {
-        const isError = toast.type === 'error';
-        const isBag = toast.type === 'bag';
+        {toasts.map((toast) => {
+          const isError = toast.type === 'error';
+          const isBag = toast.type === 'bag';
+          const isSuccess = toast.type === 'success';
 
-        return (
-          <div
-            key={toast.id}
-            className="pointer-events-auto flex items-start gap-3 p-4 rounded-xl bg-[var(--surface)]/95 backdrop-blur-xl border border-[var(--border)] text-[var(--text)] shadow-2xl transition-all duration-300 animate-fade-in hover:border-[var(--accent)]/40"
-          >
-            {/* Miniature product image or icon */}
-            {toast.productImage ? (
-              <img
-                src={toast.productImage}
-                alt=""
-                className="w-10 h-12 object-cover rounded bg-[var(--bg-alt)] border border-[var(--border)] flex-shrink-0"
-              />
-            ) : (
-              <div className="p-2 rounded-full bg-[var(--bg-alt)] flex-shrink-0 text-[var(--accent)]">
-                {isBag && <ShoppingBag className="w-4 h-4 text-[var(--accent)]" />}
-                {isError && <AlertCircle className="w-4 h-4 text-red-500" />}
-                {toast.type === 'success' && <CheckCircle2 className="w-4 h-4 text-[var(--accent)]" />}
-                {toast.type === 'info' && <Info className="w-4 h-4 text-[var(--text-muted)]" />}
-              </div>
-            )}
-
-            <div className="flex-1 min-w-0 pr-2">
-              <h5 className="font-serif text-sm font-medium text-[var(--text)] tracking-wide">
-                {toast.title}
-              </h5>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5 leading-snug line-clamp-2 font-sans">
-                {toast.message}
-              </p>
-            </div>
-
-            <button
-              onClick={() => removeToast(toast.id)}
-              className="text-[var(--text-muted)] hover:text-[var(--text)] p-1 -mr-1 -mt-1 transition-colors"
-              aria-label="Đóng thông báo"
+          return (
+            <div
+              key={toast.id}
+              role={isError ? 'alert' : 'status'}
+              className={`pointer-events-auto flex items-start gap-3 p-4 rounded-2xl bg-[var(--modal-surface)] border text-[var(--text-primary)] transition-colors duration-150 ${
+                isError
+                  ? 'border-[var(--status-error)]/40'
+                  : isSuccess
+                  ? 'border-[var(--accent-fresh)]'
+                  : 'border-[var(--modal-border)]'
+              }`}
+              style={{ boxShadow: 'var(--modal-shadow)' }}
             >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        );
-      })}
-    </div>
+              {/* Miniature product image or semantic status icon */}
+              {toast.productImage ? (
+                <img
+                  src={toast.productImage}
+                  alt=""
+                  className="w-10 h-12 object-cover rounded-lg bg-[var(--bg-alt)] border border-[var(--border)] flex-shrink-0"
+                />
+              ) : (
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${
+                    isError
+                      ? 'bg-[var(--status-error)]/10 text-[var(--status-error)]'
+                      : isSuccess || isBag
+                      ? 'bg-[var(--accent-soft)] text-[var(--text-heading)]'
+                      : 'bg-[var(--bg-alt)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {isBag && <ShoppingBag className="w-4 h-4" />}
+                  {isError && <AlertCircle className="w-4 h-4" />}
+                  {isSuccess && <CheckCircle2 className="w-4 h-4" />}
+                  {toast.type === 'info' && <Info className="w-4 h-4" />}
+                </div>
+              )}
+
+              <div className="flex-1 min-w-0 pr-1 font-sans">
+                <h5 className="font-sans text-[13px] font-semibold text-[var(--text-heading)] leading-snug">
+                  {toast.title}
+                </h5>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed line-clamp-2">
+                  {toast.message}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => removeToast(toast.id)}
+                className="min-w-[36px] min-h-[36px] -mr-1.5 -mt-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-heading)] hover:bg-[var(--btn-ghost-hover-bg)] flex items-center justify-center transition-colors shrink-0"
+                aria-label="Đóng thông báo"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
     </ModalPortal>
   );
 };

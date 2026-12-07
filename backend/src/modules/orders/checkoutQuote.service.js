@@ -129,7 +129,7 @@ export async function quoteCheckout(userId, { items, voucher_code: voucherCode, 
   const keys = new Set();
   for (const item of items) {
     if (!mongoose.isValidObjectId(item.product_id) || (item.variant_id && !mongoose.isValidObjectId(item.variant_id)) || !Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1 || Number(item.quantity) > 1000) throw new AppError("Sản phẩm hoặc số lượng không hợp lệ", 400);
-    const key = `${item.product_id}:${item.variant_id || ""}`;
+    const key = `${item.product_id}:${item.variant_id || ""}:${String(item.size || "").trim().toUpperCase()}`;
     if (keys.has(key)) throw new AppError("Sản phẩm trong đơn hàng bị trùng lặp", 400);
     keys.add(key);
   }
@@ -144,10 +144,15 @@ export async function quoteCheckout(userId, { items, voucher_code: voucherCode, 
     const product = products.find((entry) => String(entry._id) === String(item.product_id));
     if (!product) throw new AppError("Sản phẩm không còn khả dụng", 400);
     const productVariants = variants.filter((entry) => String(entry.product_id) === String(product._id));
-    if ((item.variant_id && !productVariants.some((entry) => String(entry._id) === String(item.variant_id))) || (!item.variant_id && productVariants.length)) throw new AppError("Phiên bản sản phẩm không hợp lệ", 400);
+    const variantDoc = item.variant_id
+      ? productVariants.find((entry) => String(entry._id) === String(item.variant_id))
+      : null;
+    if ((item.variant_id && !variantDoc) || (!item.variant_id && productVariants.length)) {
+      throw new AppError("Phiên bản sản phẩm không hợp lệ", 400);
+    }
     const pricing = await pricingService.resolvePrice(
       product,
-      item.variant_id || null,
+      variantDoc || item.variant_id || null,
       now,
       userId,
       bundle,

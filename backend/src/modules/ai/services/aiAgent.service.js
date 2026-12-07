@@ -17,6 +17,14 @@ import { toNoAccent } from "../../../common/utils/removeAccents.js";
 import logger from "../../../common/logger.js";
 import crypto from "crypto";
 import { requireSecret } from "../../../common/utils/requireSecret.js";
+import {
+  extractVariantSummary,
+  getProductSummary,
+  getProductReviewSummary,
+  resolveActiveProduct,
+  formatPriceVnd,
+} from "./productInsights.service.js";
+import { consultSize } from "./sizeConsultant.service.js";
 
 const ACTION_SECRET = requireSecret("ACTION_SECRET");
 
@@ -273,11 +281,37 @@ export class AiToolRegistry {
       {
         name: "get_product_details",
         description:
-          "Lấy thông tin chi tiết của sản phẩm (giá, màu sắc, kích thước, tồn kho từng biến thể, mô tả) bằng ID, slug hoặc tên sản phẩm.",
+          "Lấy thông tin chi tiết của sản phẩm (giá, màu sắc, kích thước, tồn kho từng biến thể, chất liệu, phom dáng, mô tả) bằng ID, slug hoặc tên sản phẩm.",
         parameters: {
           type: "object",
           properties: {
             product_id: { type: "string", description: "ID hoặc Tên sản phẩm" },
+            slug: { type: "string", description: "Slug của sản phẩm" },
+            keyword: { type: "string", description: "Từ khóa tên sản phẩm" },
+          },
+        },
+      },
+      {
+        name: "get_product_summary",
+        description:
+          "Tóm tắt đầy đủ và chính xác về một sản phẩm (điểm nổi bật, chất liệu, phom dáng, chi tiết chế tác, giá bán, màu sắc/size còn hàng, điểm đánh giá). Dùng khi khách hỏi 'tóm tắt sản phẩm', 'sản phẩm này có gì nổi bật', 'giới thiệu nhanh về sản phẩm...'.",
+        parameters: {
+          type: "object",
+          properties: {
+            product_id: { type: "string", description: "ID, slug hoặc tên sản phẩm" },
+            slug: { type: "string", description: "Slug của sản phẩm" },
+            keyword: { type: "string", description: "Từ khóa tên sản phẩm" },
+          },
+        },
+      },
+      {
+        name: "get_product_review_summary",
+        description:
+          "Tổng hợp và tóm tắt đánh giá thực tế của khách hàng về một sản phẩm (điểm trung bình, tổng số đánh giá, phân bố 1-5 sao, tỷ lệ tích cực, các chủ đề được khen/góp ý như chất liệu, phom dáng, đường may, giao hàng). Dùng khi khách hỏi 'tóm tắt đánh giá', 'review sản phẩm này', 'khách hàng nhận xét thế nào', 'sản phẩm này có tốt không'.",
+        parameters: {
+          type: "object",
+          properties: {
+            product_id: { type: "string", description: "ID, slug hoặc tên sản phẩm" },
             slug: { type: "string", description: "Slug của sản phẩm" },
             keyword: { type: "string", description: "Từ khóa tên sản phẩm" },
           },
@@ -426,6 +460,57 @@ export class AiToolRegistry {
             },
           },
           required: ["query"],
+        },
+      },
+      {
+        name: "get_product_price",
+        description:
+          "Lấy giá bán hiện tại thực tế (đã tính khuyến mãi/campaign đang áp dụng), giá gốc và phần trăm giảm giá của một sản phẩm.",
+        parameters: {
+          type: "object",
+          properties: {
+            product_id: { type: "string", description: "ID, slug hoặc tên sản phẩm" },
+          },
+        },
+      },
+      {
+        name: "get_shipping_info",
+        description:
+          "Tra cứu thông tin giao hàng, phí vận chuyển mặc định, thời gian giao hàng và điều kiện freeship của cửa hàng.",
+        parameters: {
+          type: "object",
+          properties: {
+            query: { type: "string", description: "Câu hỏi chi tiết về giao hàng (tùy chọn)" },
+          },
+        },
+      },
+      {
+        name: "get_return_policy",
+        description:
+          "Tra cứu chính sách đổi trả & hoàn tiền chính thức của cửa hàng (và chính sách riêng của sản phẩm nếu có).",
+        parameters: {
+          type: "object",
+          properties: {
+            product_id: { type: "string", description: "ID/slug/tên sản phẩm nếu hỏi cho sản phẩm cụ thể" },
+          },
+        },
+      },
+      {
+        name: "consult_size",
+        description:
+          "Tư vấn chọn size chính xác dựa trên bảng size thực tế trong cơ sở dữ liệu kết hợp chiều cao, cân nặng, số đo vòng ngực/eo/hông, giới tính (nếu khách cung cấp) và sở thích phom dáng. Luôn giải thích mức độ chắc chắn và hỏi thêm số đo khi cần.",
+        parameters: {
+          type: "object",
+          properties: {
+            height: { type: "string", description: "Chiều cao (ví dụ: '1m70', '170cm', '165')" },
+            weight: { type: "string", description: "Cân nặng (ví dụ: '65kg', '52')" },
+            bust: { type: "number", description: "Vòng ngực (cm)" },
+            waist: { type: "number", description: "Vòng eo (cm)" },
+            hips: { type: "number", description: "Vòng hông (cm)" },
+            gender: { type: "string", description: "Giới tính nếu khách tự chọn (nam, nu, unisex)" },
+            fit_preference: { type: "string", description: "Sở thích phom dáng (ôm, vừa vặn, rộng/oversize)" },
+            product_id: { type: "string", description: "ID/slug/tên sản phẩm cụ thể nếu có" },
+          },
         },
       },
     ];
@@ -593,19 +678,13 @@ export class AiToolRegistry {
           if (!product) return "Không tìm thấy sản phẩm.";
 
           const [variants, resolvedPrice] = await Promise.all([
-            ProductVariant.find({ product_id: product._id })
-              .select("_id color size stock image_url")
+            ProductVariant.find({ product_id: product._id, is_active: { $ne: false } })
+              .select("_id color colorName size sizes stock image_url is_active")
               .lean(),
             pricingService.resolvePrice(product).catch(() => null),
           ]);
 
-          const inStock = variants.filter((v) => Number(v.stock || 0) > 0);
-          const colors = [...new Set(inStock.map((v) => v.color).filter(Boolean))];
-          const sizes = [...new Set(inStock.map((v) => v.size).filter(Boolean))];
-          const totalStock =
-            variants.length > 0
-              ? inStock.reduce((sum, v) => sum + Number(v.stock || 0), 0)
-              : Number(product.stock || 0);
+          const variantSummary = extractVariantSummary(product, variants);
           const finalPrice = Number(resolvedPrice?.finalPrice ?? product.new_price ?? 0);
 
           this.metrics.successfulCalls++;
@@ -613,23 +692,76 @@ export class AiToolRegistry {
             id: String(product._id),
             name: product.name,
             slug: product.slug,
+            short_description: product.shortDescription || "",
             description: product.description,
+            material: product.material || "",
+            composition: product.composition || "",
+            fit_description: product.fitDescription || "",
+            craft_details: Array.isArray(product.craftDetails) ? product.craftDetails : [],
+            care_instructions: product.careInstructions || "",
+            size_guide_tip: product.sizeGuideTip || "",
             price_number: finalPrice,
             new_price: `${finalPrice.toLocaleString("vi-VN")}đ`,
             old_price: `${Number(product.old_price || finalPrice).toLocaleString("vi-VN")}đ`,
-            rating: product.rating,
-            sold: product.sold,
-            available_colors: colors,
-            available_sizes: sizes,
-            total_stock: totalStock,
-            image: product.displayProduct?.[0] || variants[0]?.image_url || null,
-            variants: inStock.map((v) => ({
-              variant_id: String(v._id),
-              color: v.color,
-              size: v.size,
-              stock: v.stock,
-            })),
+            rating: Number(product.avgRating ?? product.rating ?? 0),
+            review_count: Number(product.reviewCount ?? 0),
+            sold: Number(product.soldCount ?? product.sold ?? 0),
+            available_colors: variantSummary.available_colors,
+            available_sizes: variantSummary.available_sizes,
+            total_stock: variantSummary.total_stock,
+            image: variantSummary.image,
+            variants: variantSummary.variants,
           };
+        }
+
+        case "getProductSummary":
+        case "get_product_summary":
+        case "summarize_product": {
+          const identifier =
+            rawArgs?.product_id ||
+            rawArgs?.productId ||
+            rawArgs?.slug ||
+            rawArgs?.keyword ||
+            rawArgs?.name ||
+            authContext?.currentProductId;
+          if (!identifier) {
+            this.metrics.validationFailures++;
+            return {
+              success: false,
+              code: "MISSING_PRODUCT_ID",
+              message: "Vui lòng cung cấp ID, slug hoặc tên sản phẩm để tóm tắt.",
+            };
+          }
+          const summary = await getProductSummary(identifier, { userId, role: userRole });
+          if (summary?.success) {
+            this.metrics.successfulCalls++;
+          }
+          return summary;
+        }
+
+        case "getProductReviewSummary":
+        case "get_product_review_summary":
+        case "summarize_product_reviews": {
+          const identifier =
+            rawArgs?.product_id ||
+            rawArgs?.productId ||
+            rawArgs?.slug ||
+            rawArgs?.keyword ||
+            rawArgs?.name ||
+            authContext?.currentProductId;
+          if (!identifier) {
+            this.metrics.validationFailures++;
+            return {
+              success: false,
+              code: "MISSING_PRODUCT_ID",
+              message: "Vui lòng cung cấp ID, slug hoặc tên sản phẩm để tóm tắt đánh giá.",
+            };
+          }
+          const reviewSummary = await getProductReviewSummary(identifier, { userId, role: userRole });
+          if (reviewSummary?.success) {
+            this.metrics.successfulCalls++;
+          }
+          return reviewSummary;
         }
 
         
@@ -1196,6 +1328,7 @@ export class AiToolRegistry {
           };
         }
 
+        case "get_cart":
         case "get_my_cart": {
           if (!userId) {
             this.metrics.blockedAuthCalls++;
@@ -1238,6 +1371,7 @@ export class AiToolRegistry {
           };
         }
 
+        case "get_order_status":
         case "check_order_status": {
           const parsed = checkOrderStatusArgsSchema.safeParse(rawArgs || {});
           if (!parsed.success) {
@@ -1362,55 +1496,47 @@ export class AiToolRegistry {
           return cats.map((c) => ({ name: c.name, slug: c.slug }));
         }
 
+        case "getProductReviews":
         case "get_product_reviews": {
-          const parsed = getProductReviewsArgsSchema.safeParse(rawArgs || {});
+          const identifier =
+            rawArgs?.product_id ||
+            rawArgs?.productId ||
+            rawArgs?.slug ||
+            rawArgs?.keyword ||
+            rawArgs?.name ||
+            authContext?.currentProductId;
+          const parsed = getProductReviewsArgsSchema.safeParse({ product_id: identifier });
           if (!parsed.success) {
             this.metrics.validationFailures++;
             return "Vui lòng cung cấp ID hoặc tên sản phẩm để xem đánh giá.";
           }
-          const identifier = parsed.data.product_id;
-          let targetId = identifier;
 
-          if (!/^[a-f\d]{24}$/i.test(identifier)) {
-            const cleanTerm = toNoAccent(String(identifier).trim());
-            const escaped = cleanTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-            const product = await Product.findOne({
-              is_active: true,
-              $or: [
-                { slug: identifier },
-                { name_no_accents: { $regex: escaped, $options: "i" } },
-                { name: { $regex: escaped, $options: "i" } },
-              ],
-            })
-              .select("_id")
-              .lean();
-            if (product) targetId = product._id;
+          const reviewSummary = await getProductReviewSummary(parsed.data.product_id, {
+            userId,
+            role: userRole,
+          });
+          if (!reviewSummary?.success) {
+            return reviewSummary?.message || "Không tìm thấy sản phẩm để xem đánh giá.";
           }
-
-          if (!mongoose.Types.ObjectId.isValid(targetId)) {
-            return "Không tìm thấy sản phẩm để xem đánh giá.";
+          if (!reviewSummary.has_reviews) {
+            return "Sản phẩm chưa có đánh giá nào.";
           }
-
-          const reviews = await Review.find({ product_id: targetId })
-            .sort({ createdAt: -1 })
-            .limit(5)
-            .select("rating content createdAt")
-            .lean();
-
-          if (!reviews.length) return "Sản phẩm chưa có đánh giá nào.";
-
-          const avgRating = (
-            reviews.reduce((s, r) => s + Number(r.rating || 0), 0) / reviews.length
-          ).toFixed(1);
 
           this.metrics.successfulCalls++;
           return {
-            average_rating: avgRating,
-            total_reviews: reviews.length,
-            reviews: reviews.map((r) => ({
-              rating: `${r.rating}/5`,
-              comment: r.content?.text || "",
-              date: new Date(r.createdAt).toLocaleDateString("vi-VN"),
+            product_id: reviewSummary.product_id,
+            product_name: reviewSummary.product_name,
+            average_rating: String(reviewSummary.average_rating),
+            total_reviews: reviewSummary.total_reviews,
+            positive_rate: reviewSummary.positive_rate,
+            rating_distribution: reviewSummary.rating_distribution,
+            aspect_insights: reviewSummary.aspect_insights,
+            reviews: reviewSummary.recent_reviews.map((r) => ({
+              rating: r.rating_label,
+              comment: r.comment,
+              author: r.author,
+              has_images: r.has_images,
+              date: r.date,
             })),
           };
         }
@@ -1480,28 +1606,33 @@ export class AiToolRegistry {
 
         case "checkStock":
         case "check_stock": {
-          const prodId = rawArgs.product_id || rawArgs.productId;
+          const prodId = rawArgs.product_id || rawArgs.productId || rawArgs.slug || authContext?.currentProductId;
           const variantId = rawArgs.variant_id || rawArgs.variantId;
+          const requestedColor = rawArgs.color ? toNoAccent(String(rawArgs.color).trim()).toLowerCase() : null;
+          const requestedSize = rawArgs.size ? String(rawArgs.size).trim().toUpperCase() : null;
           const requestedQty = Math.max(1, Number(rawArgs.quantity || 1));
           if (!prodId) {
             return { success: false, code: "MISSING_PRODUCT_ID", message: "Vui lòng cung cấp ID sản phẩm cần kiểm tra tồn kho." };
           }
-          let product = null;
-          if (mongoose.Types.ObjectId.isValid(prodId)) {
-            product = await Product.findById(prodId).lean();
-          }
-          if (!product) {
-            product = await Product.findOne({ slug: String(prodId) }).lean();
-          }
+          const product = await resolveActiveProduct(prodId, { userId, role: userRole });
           if (!product) {
             return { success: false, code: "NOT_FOUND", message: "Không tìm thấy sản phẩm trong hệ thống." };
           }
-          let availableStock = Number(product.stock || 0);
-          if (variantId && mongoose.Types.ObjectId.isValid(variantId)) {
-            const variant = await ProductVariant.findById(variantId).lean();
-            if (variant) {
-              availableStock = Number(variant.stock || 0);
-            }
+          const variants = await ProductVariant.find({ product_id: product._id, is_active: { $ne: false } }).lean();
+          const vSum = extractVariantSummary(product, variants);
+          let availableStock = vSum.total_stock;
+
+          if (variantId || requestedColor || requestedSize) {
+            const matched = vSum.variants.filter((v) => {
+              const idOk = !variantId || String(v.variant_id) === String(variantId);
+              const colorOk =
+                !requestedColor ||
+                toNoAccent(String(v.color || "")).toLowerCase().includes(requestedColor);
+              const sizeOk =
+                !requestedSize || String(v.size || "").toUpperCase() === requestedSize;
+              return idOk && colorOk && sizeOk;
+            });
+            availableStock = matched.reduce((sum, v) => sum + Number(v.stock || 0), 0);
           }
           this.metrics.successfulCalls++;
           return {
@@ -1511,7 +1642,108 @@ export class AiToolRegistry {
             requested: requestedQty,
             productId: String(product._id),
             productName: product.name,
+            available_colors: vSum.available_colors,
+            available_sizes: vSum.available_sizes,
           };
+        }
+
+        case "getProductPrice":
+        case "get_product_price": {
+          const identifier =
+            rawArgs?.product_id ||
+            rawArgs?.productId ||
+            rawArgs?.slug ||
+            rawArgs?.keyword ||
+            authContext?.currentProductId;
+          if (!identifier) {
+            return { success: false, code: "MISSING_PRODUCT_ID", message: "Vui lòng cung cấp ID hoặc tên sản phẩm để kiểm tra giá." };
+          }
+          const product = await resolveActiveProduct(identifier, { userId, role: userRole });
+          if (!product) {
+            return { success: false, code: "NOT_FOUND", message: "Không tìm thấy sản phẩm để tra cứu giá." };
+          }
+          const resolvedPrice = await pricingService.resolvePrice(product).catch(() => null);
+          const finalPrice = Number(resolvedPrice?.finalPrice ?? product.new_price ?? 0);
+          const oldPrice = Number(resolvedPrice?.originalPrice ?? product.old_price ?? finalPrice);
+          const isSale = oldPrice > finalPrice && finalPrice > 0;
+          const discountPercent = isSale ? Math.round(((oldPrice - finalPrice) / oldPrice) * 100) : 0;
+          this.metrics.successfulCalls++;
+          return {
+            success: true,
+            product_id: String(product._id),
+            product_name: product.name,
+            price_number: finalPrice,
+            price_formatted: formatPriceVnd(finalPrice),
+            old_price_number: oldPrice,
+            old_price_formatted: formatPriceVnd(oldPrice),
+            is_sale: isSale,
+            discount_percent: discountPercent,
+            currency: "VND",
+          };
+        }
+
+        case "getShippingInfo":
+        case "get_shipping_info": {
+          const query = String(rawArgs?.query || "chính sách giao hàng phí vận chuyển thời gian giao hàng");
+          const defaultFee = Number(process.env.DEFAULT_SHIPPING_FEE || 30000);
+          const retrieval = await ragService
+            .retrieveContext(query, { sourceTypes: ["page", "settings"], topK: 3, minScore: 0.2 }, { userId, role: userRole })
+            .catch(() => ({ chunks: [] }));
+          this.metrics.successfulCalls++;
+          return {
+            success: true,
+            default_shipping_fee: defaultFee,
+            default_shipping_fee_formatted: formatPriceVnd(defaultFee),
+            carrier: "Giao Hàng Nhanh (GHN) & giao nội thành Atelier Vérité",
+            estimated_delivery: "1–3 ngày làm việc tại nội thành, 3–5 ngày toàn quốc",
+            policy_excerpts: (retrieval.chunks || []).map((c) => ({
+              title: c.title,
+              content: String(c.content || "").slice(0, 400),
+            })),
+          };
+        }
+
+        case "getReturnPolicy":
+        case "get_return_policy": {
+          const prodId = rawArgs?.product_id || rawArgs?.slug || authContext?.currentProductId;
+          let productReturnPolicy = "";
+          if (prodId) {
+            const product = await resolveActiveProduct(prodId, { userId, role: userRole }).catch(() => null);
+            productReturnPolicy = product?.returnPolicy || "";
+          }
+          const retrieval = await ragService
+            .retrieveContext("chính sách đổi trả hoàn tiền bảo hành", { sourceTypes: ["page", "settings"], topK: 3, minScore: 0.2 }, { userId, role: userRole })
+            .catch(() => ({ chunks: [] }));
+          this.metrics.successfulCalls++;
+          return {
+            success: true,
+            product_specific_policy: productReturnPolicy || null,
+            standard_policy:
+              "Atelier Vérité hỗ trợ đổi trả trong vòng 7 ngày kể từ ngày nhận hàng với điều kiện sản phẩm còn nguyên tem mác, chưa qua sử dụng hoặc giặt ủi.",
+            policy_excerpts: (retrieval.chunks || []).map((c) => ({
+              title: c.title,
+              content: String(c.content || "").slice(0, 450),
+            })),
+          };
+        }
+
+        case "consultSize":
+        case "consult_size": {
+          const consultation = await consultSize({
+            height: rawArgs?.height ?? rawArgs?.height_cm,
+            weight: rawArgs?.weight ?? rawArgs?.weight_kg,
+            bust: rawArgs?.bust ?? rawArgs?.bust_cm,
+            waist: rawArgs?.waist ?? rawArgs?.waist_cm,
+            hips: rawArgs?.hips ?? rawArgs?.hips_cm,
+            gender: rawArgs?.gender,
+            fit_preference: rawArgs?.fit_preference ?? rawArgs?.fitPreference,
+            product_id: rawArgs?.product_id ?? rawArgs?.productId,
+            slug: rawArgs?.slug,
+            keyword: rawArgs?.keyword,
+            authContext: { userId, role: userRole, currentProductId: authContext?.currentProductId },
+          });
+          this.metrics.successfulCalls++;
+          return consultation;
         }
 
         case "updateCart":
@@ -1921,6 +2153,7 @@ export class AiToolRegistry {
         }
 
         case "getMyProfile":
+        case "get_customer_profile":
         case "get_my_profile": {
           if (!userId) {
             return { success: false, code: "AUTH_REQUIRED", message: "Quý khách cần đăng nhập để xem thông tin hồ sơ." };

@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 import { Product, ProductVariant } from '@/shared/types';
 import { formatCurrency } from '@/shared/utils/formatters';
 import { PurchaseGlassPanel } from './PurchaseGlassPanel';
+import { ModalPortal, useFocusTrap, useModal } from '@/shared/context/ModalContext';
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const DESKTOP_BREAKPOINT_PX = 768;
@@ -112,6 +113,16 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [lightboxZoomed, setLightboxZoomed] = useState(false);
+  const heroLightboxRef = useRef<HTMLDivElement>(null);
+  const { overlayZIndex: heroLightboxZ, isTop: isHeroLightboxTop } = useModal({
+    id: 'product-hero-lightbox',
+    isOpen: lightboxOpen,
+    onClose: () => {
+      setLightboxOpen(false);
+      setLightboxZoomed(false);
+    },
+  });
+  useFocusTrap(heroLightboxRef, lightboxOpen && isHeroLightboxTop);
 
   const heroRef = useRef<HTMLElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -838,7 +849,7 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
 
         {/* Mobile Counter Pill */}
         {displayedImages.length > 1 && (
-          <div className="md:hidden mt-2.5 flex items-center justify-between px-4 text-[11px] font-mono tracking-[0.12em] text-[var(--text-muted)]">
+          <div className="md:hidden mt-2.5 flex items-center justify-between px-4 text-xs font-mono tracking-[0.12em] text-[var(--text-muted)]">
             <span>{formattedCounter}</span>
             <span>Vuốt ngang xem ảnh →</span>
           </div>
@@ -891,11 +902,11 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
         className="av-pd-mobile-sticky-cta items-center justify-between gap-3 px-4 py-3 bg-[var(--bg-page)] border-t border-[var(--border)] shadow-[0_-6px_24px_rgba(0,0,0,0.08)]"
       >
         <div className="min-w-0">
-          <p className="text-[11px] font-mono text-[var(--text-muted)] truncate">
+          <p className="text-xs font-mono text-[var(--text-muted)] truncate">
             {activeVariant.colorName}
             {selectedSize ? ` · Size ${selectedSize}` : ''}
           </p>
-          <p className="text-[15px] font-semibold text-[var(--text-primary)] tabular-nums">
+          <p className="text-[16px] font-semibold text-[var(--text-primary)] tabular-nums">
             {formatCurrency(product.price)}
           </p>
         </div>
@@ -903,7 +914,7 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
           type="button"
           onClick={onAddToCart}
           disabled={!isAvailable || isAdding || isBuyingNow}
-          className="h-[42px] px-5 rounded-[6px] bg-[var(--text-primary)] text-[var(--bg-page)] text-[12px] font-mono font-semibold uppercase tracking-[0.12em] whitespace-nowrap cursor-pointer disabled:opacity-45"
+          className="h-[42px] px-5 rounded-[6px] bg-[var(--text-primary)] text-[var(--bg-page)] text-[13px] font-mono font-semibold uppercase tracking-[0.12em] whitespace-nowrap cursor-pointer disabled:opacity-45"
         >
           {justAdded ? 'ĐÃ THÊM' : isAvailable ? 'THÊM VÀO GIỎ' : 'HẾT HÀNG'}
         </button>
@@ -911,16 +922,20 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
 
       {/* Lightbox / Fullscreen Zoom Modal */}
       {lightboxOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Xem ảnh lớn ${product.name}`}
-          onClick={() => {
-            setLightboxOpen(false);
-            setLightboxZoomed(false);
-          }}
-          className="fixed inset-0 z-[9999] bg-black/95 flex items-center justify-center p-4 sm:p-8"
-        >
+        <ModalPortal>
+          <div
+            ref={heroLightboxRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Xem ảnh lớn ${product.name}`}
+            style={{ zIndex: heroLightboxZ }}
+            onClick={() => {
+              setLightboxOpen(false);
+              setLightboxZoomed(false);
+            }}
+            className="fixed inset-0 bg-black/95 flex items-center justify-center p-4 sm:p-8 focus:outline-none"
+          >
           <div
             onClick={(e) => e.stopPropagation()}
             className="absolute top-4 right-4 sm:top-6 sm:right-6 flex items-center gap-2 z-20"
@@ -1002,7 +1017,8 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
               {String(displayedImages.length).padStart(2, '0')}
             </span>
           </div>
-        </div>
+          </div>
+        </ModalPortal>
       )}
     </section>
   );

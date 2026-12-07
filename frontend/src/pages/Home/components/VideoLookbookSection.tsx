@@ -25,7 +25,7 @@ interface LookbookItem {
 const LOOKBOOK_ITEMS: LookbookItem[] = [
   {
     id: 'reel-01',
-    lookNumber: 'LOOK 01',
+    lookNumber: 'BỘ PHỐI 01',
     title: 'Áo Khoác Len Biella Cấu Trúc',
     videoSrc: '/videos/lookbook/lookbook-01.mp4',
     posterSrc: '/videos/lookbook/lookbook-01-poster.webp',
@@ -42,7 +42,7 @@ const LOOKBOOK_ITEMS: LookbookItem[] = [
   },
   {
     id: 'reel-02',
-    lookNumber: 'LOOK 02',
+    lookNumber: 'BỘ PHỐI 02',
     title: 'Đầm Lụa Charmeuse Canh Xéo',
     videoSrc: '/videos/lookbook/lookbook-02.mp4',
     posterSrc: '/videos/lookbook/lookbook-02-poster.webp',
@@ -59,7 +59,7 @@ const LOOKBOOK_ITEMS: LookbookItem[] = [
   },
   {
     id: 'reel-03',
-    lookNumber: 'LOOK 03',
+    lookNumber: 'BỘ PHỐI 03',
     title: 'Âu Phục Hai Hàng Khuy Savile Row',
     videoSrc: '/videos/lookbook/lookbook-03.mp4',
     posterSrc: '/videos/lookbook/lookbook-03-poster.webp',
@@ -76,7 +76,7 @@ const LOOKBOOK_ITEMS: LookbookItem[] = [
   },
   {
     id: 'reel-04',
-    lookNumber: 'LOOK 04',
+    lookNumber: 'BỘ PHỐI 04',
     title: 'Blazer Corset Điêu Khắc Peplum',
     videoSrc: '/videos/lookbook/lookbook-04.mp4',
     posterSrc: '/videos/lookbook/lookbook-04-poster.webp',
@@ -93,7 +93,7 @@ const LOOKBOOK_ITEMS: LookbookItem[] = [
   },
   {
     id: 'reel-05',
-    lookNumber: 'LOOK 05',
+    lookNumber: 'BỘ PHỐI 05',
     title: 'Túi Da Box Calfskin & Khoá Khối',
     videoSrc: '/videos/lookbook/lookbook-05.mp4',
     posterSrc: '/videos/lookbook/lookbook-05-poster.webp',

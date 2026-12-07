@@ -4,6 +4,7 @@ import { productsApi, recommendationsApi } from '../../../shared/api';
 import { Product } from '../../../shared/types';
 import { adaptBackendProduct } from '../../../shared/utils/productAdapter';
 import { ProductCard, ProductCardSkeleton } from '../../../shared/components/ProductCard';
+import { EmptyState, ErrorState } from '../../../shared/components/StatePanel';
 import { MagneticLink, MaskHeading, ensureGsapSettle } from '../../../shared/motion';
 import { HOME_NEW_ARRIVALS_LIMIT } from '../../../shared/config/product.config';
 
@@ -59,7 +60,7 @@ const LazyCarouselCard = React.memo<{
           priority={index === 0}
           fallbackImage={product.fallbackImage}
           scrollIndex={index}
-          enableScrollImages={isVisible}
+          enableScrollImages={false}
         />
       ) : (
         <div aria-hidden="true" className="space-y-3">
@@ -72,21 +73,6 @@ const LazyCarouselCard = React.memo<{
 });
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
-
-const FALLBACK_POOL = [
-  'https://images.unsplash.com/photo-1502716119720-b23a93e5fe1b?auto=format&fit=crop&fm=webp&w=800&q=85',
-  'https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?auto=format&fit=crop&fm=webp&w=800&q=85',
-  'https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?auto=format&fit=crop&fm=webp&w=800&q=85',
-  'https://images.unsplash.com/photo-1617137984095-74e4e5e3613f?auto=format&fit=crop&fm=webp&w=800&q=85',
-  'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&fm=webp&w=800&q=85',
-  'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&fm=webp&w=800&q=85',
-  'https://images.unsplash.com/photo-1608256246200-53e635b5b65f?auto=format&fit=crop&fm=webp&w=800&q=85',
-  'https://images.unsplash.com/photo-1485230895905-ec40ba36b9bc?auto=format&fit=crop&fm=webp&w=800&q=85',
-  'https://images.unsplash.com/photo-1516257984-b1b4d707412e?auto=format&fit=crop&fm=webp&w=800&q=85',
-  'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&fm=webp&w=800&q=85',
-  'https://images.unsplash.com/photo-1614676471928-2ed0ad1061a4?auto=format&fit=crop&fm=webp&w=800&q=85',
-  'https://images.unsplash.com/photo-1520639888713-7851133b1ed0?auto=format&fit=crop&fm=webp&w=800&q=85',
-];
 
 export const extractImageToken = (url?: string): string => {
   if (!url) return '';
@@ -119,6 +105,8 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
 }) => {
   const [rawProducts, setRawProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
   const trackRef = useRef<HTMLDivElement>(null);
   const [canScrollPrev, setCanScrollPrev] = useState(false);
@@ -128,6 +116,7 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setLoadError(false);
 
     if (sortMode === 'recommended') {
       recommendationsApi
@@ -144,6 +133,7 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
         .catch(() => {
           if (!active) return;
           setRawProducts([]);
+          setLoadError(true);
           setLoading(false);
         });
       return () => {
@@ -175,13 +165,14 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
       .catch(() => {
         if (!active) return;
         setRawProducts([]);
+        setLoadError(true);
         setLoading(false);
       });
 
     return () => {
       active = false;
     };
-  }, [sortMode]);
+  }, [sortMode, retryCount]);
 
   const products = useMemo(() => {
     const usedImages = new Set<string>();
@@ -193,18 +184,6 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
 
     const seenProducts = new Set<string>();
     const result: Array<Product & { resolvedImage: string; fallbackImage: string }> = [];
-    let fallbackIdx = 0;
-
-    const nextUniqueFallback = (): string => {
-      while (fallbackIdx < FALLBACK_POOL.length) {
-        const candidateFallback = FALLBACK_POOL[fallbackIdx++];
-        if (!isImageBlocked(candidateFallback)) {
-          usedImages.add(extractImageToken(candidateFallback));
-          return candidateFallback;
-        }
-      }
-      return FALLBACK_POOL[0];
-    };
 
     const runPass = () => {
     for (const p of rawProducts) {
@@ -228,20 +207,17 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
         .map(normalizeImgUrl)
         .filter(Boolean);
 
-      const dedicatedFallback = nextUniqueFallback();
-      const chosenImg = candidates.find((c) => !isImageBlocked(c)) || dedicatedFallback;
-
-      if (!chosenImg) continue;
+      const chosenImg = candidates.find((c) => !isImageBlocked(c)) || candidates[0] || '';
 
       if (idKey) seenProducts.add(idKey);
       if (slugKey) seenProducts.add(slugKey);
       if (nameKey) seenProducts.add(nameKey);
-      usedImages.add(extractImageToken(chosenImg));
+      if (chosenImg) usedImages.add(extractImageToken(chosenImg));
 
       result.push({
         ...p,
         resolvedImage: chosenImg,
-        fallbackImage: dedicatedFallback,
+        fallbackImage: '',
       });
 
       if (result.length >= HOME_NEW_ARRIVALS_LIMIT) break;
@@ -253,7 +229,7 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
     return result;
   }, [rawProducts]);
 
-  // 100ms Stagger entrance on product cards when scrolled into view
+  // 70ms Stagger entrance on visible batch of product cards (capped at 6 so off-screen cards stay responsive)
   useEffect(() => {
     if (loading || products.length === 0 || typeof window === 'undefined' || !trackRef.current) {
       return;
@@ -264,6 +240,7 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
     let observer: IntersectionObserver | null = null;
     let cancelSettle: (() => void) | null = null;
     let revertCtx: (() => void) | null = null;
+    let failsafeTimer: number | null = null;
 
     void import('gsap').then((gsapMod) => {
       if (disposed || !trackRef.current) return;
@@ -271,19 +248,24 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
       const el = trackRef.current;
 
       const ctx = gsap.context(() => {
-        const cards = el.querySelectorAll('.av-product-stagger-card');
-        if (!cards || cards.length === 0) return;
+        const allCards = Array.from(el.querySelectorAll('.av-product-stagger-card'));
+        const cards = allCards.slice(0, 6);
+        if (cards.length === 0) return;
 
         const playCards = () => {
+          if (failsafeTimer !== null) {
+            window.clearTimeout(failsafeTimer);
+            failsafeTimer = null;
+          }
           gsap.to(cards, {
             autoAlpha: 1,
             y: 0,
-            duration: 0.72,
-            stagger: 0.1,
+            duration: 0.65,
+            stagger: 0.07,
             ease: 'power3.out',
             overwrite: true,
           });
-          cancelSettle = ensureGsapSettle(gsap, 1250);
+          cancelSettle = ensureGsapSettle(gsap, 1080);
         };
 
         const rect = el.getBoundingClientRect();
@@ -293,7 +275,7 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
         }
 
         gsap.set(cards, { autoAlpha: 0, y: 24 });
-        if (rect.top < window.innerHeight * 0.95) {
+        if (rect.top < window.innerHeight * 0.96) {
           playCards();
           return;
         }
@@ -309,6 +291,16 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
           { threshold: 0.04, rootMargin: '0px 0px -3% 0px' }
         );
         observer.observe(el);
+
+        failsafeTimer = window.setTimeout(() => {
+          if (!trackRef.current) return;
+          const cur = trackRef.current.getBoundingClientRect();
+          if (cur.top < window.innerHeight * 1.15) {
+            observer?.disconnect();
+            observer = null;
+            playCards();
+          }
+        }, 1800);
       }, trackRef);
 
       revertCtx = () => ctx.revert();
@@ -317,6 +309,7 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
     return () => {
       disposed = true;
       observer?.disconnect();
+      if (failsafeTimer !== null) window.clearTimeout(failsafeTimer);
       cancelSettle?.();
       revertCtx?.();
     };
@@ -372,7 +365,7 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
       id={id}
       data-testid={`section-${id}`}
       aria-labelledby={`${id}-heading`}
-      className="w-full py-24 lg:py-[140px] bg-[#FAF8F3] text-[#1A1A17]"
+      className="w-full py-24 lg:py-[140px] bg-[var(--bg-page)] text-[var(--text-primary)]"
     >
       <div className="max-w-[1360px] mx-auto px-6 sm:px-8 lg:px-12">
         {/* Section Header: 1-line Masked Title + 1-line Description + CTA & Nav aligned */}
@@ -382,9 +375,9 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
               as="h2"
               id={`${id}-heading`}
               lines={[titleLines.join(' ')]}
-              className="section-title font-serif font-light text-[#1A1A17]"
+              className="section-title font-serif font-light text-[var(--text-heading)]"
             />
-            <p className="section-subtitle font-sans text-[15px] lg:text-base text-[#6E685F] leading-[1.6] font-normal">
+            <p className="section-subtitle font-sans text-[15px] lg:text-base text-[var(--text-secondary)] leading-[1.6] font-normal">
               {subtitle}
             </p>
           </div>
@@ -401,10 +394,10 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
                 onClick={() => handleScroll('prev')}
                 disabled={!canScrollPrev}
                 aria-label="Sản phẩm trước"
-                className={`w-11 h-11 rounded-full border border-[#DFD9CC] flex items-center justify-center transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                className={`w-11 h-11 rounded-full border border-[var(--border)] bg-[var(--bg-card)] flex items-center justify-center transition-colors duration-200 ${
                   canScrollPrev
-                    ? 'text-[#1A1A17] hover:opacity-70 cursor-pointer'
-                    : 'text-[#6E685F]/35 cursor-not-allowed'
+                    ? 'text-[var(--text-heading)] hover:bg-[var(--bg-sage-tint)] hover:border-[var(--color-sage-fresh)] cursor-pointer'
+                    : 'text-[var(--text-muted)]/35 cursor-not-allowed'
                 }`}
               >
                 <ArrowLeft className="w-4 h-4 stroke-[1.5]" />
@@ -414,10 +407,10 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
                 onClick={() => handleScroll('next')}
                 disabled={!canScrollNext}
                 aria-label="Sản phẩm kế tiếp"
-                className={`w-11 h-11 rounded-full border border-[#DFD9CC] flex items-center justify-center transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                className={`w-11 h-11 rounded-full border border-[var(--border)] bg-[var(--bg-card)] flex items-center justify-center transition-colors duration-200 ${
                   canScrollNext
-                    ? 'text-[#1A1A17] hover:opacity-70 cursor-pointer'
-                    : 'text-[#6E685F]/35 cursor-not-allowed'
+                    ? 'text-[var(--text-heading)] hover:bg-[var(--bg-sage-tint)] hover:border-[var(--color-sage-fresh)] cursor-pointer'
+                    : 'text-[var(--text-muted)]/35 cursor-not-allowed'
                 }`}
               >
                 <ArrowRight className="w-4 h-4 stroke-[1.5]" />
@@ -427,24 +420,37 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
         </div>
 
         {/* Unified Editorial Horizontal Product Track */}
-        <div
-          ref={trackRef}
-          className="flex gap-6 lg:gap-8 overflow-x-auto scrollbar-none snap-x snap-mandatory touch-pan-x overscroll-x-contain"
-        >
-          {loading
-            ? Array.from({ length: 4 }).map((_, idx) => (
-                <ProductCardSkeleton
-                  key={`skeleton-${idx}`}
-                  className="w-[74vw] sm:w-[calc(50%-12px)] lg:w-[calc(25%-24px)] min-w-[240px] shrink-0 snap-start"
-                />
-              ))
-            : products.map((product, idx) => (
-                <LazyCarouselCard key={product.id} product={product} index={idx} scrollRoot={trackRef} />
-              ))}
-        </div>
+        {loadError ? (
+          <ErrorState
+            title="Không thể tải sản phẩm"
+            message="Danh sách sản phẩm hiện chưa tải được từ máy chủ."
+            onRetry={() => setRetryCount((c) => c + 1)}
+          />
+        ) : !loading && products.length === 0 ? (
+          <EmptyState
+            title="Chưa có sản phẩm."
+            description="Danh mục sản phẩm hiện đang trống. Quản trị viên có thể thêm sản phẩm mới từ trang quản trị."
+          />
+        ) : (
+          <div
+            ref={trackRef}
+            className="flex gap-6 lg:gap-8 overflow-x-auto scrollbar-none snap-x snap-mandatory touch-pan-x overscroll-x-contain"
+          >
+            {loading
+              ? Array.from({ length: 4 }).map((_, idx) => (
+                  <ProductCardSkeleton
+                    key={`skeleton-${idx}`}
+                    className="w-[74vw] sm:w-[calc(50%-12px)] lg:w-[calc(25%-24px)] min-w-[240px] shrink-0 snap-start"
+                  />
+                ))
+              : products.map((product, idx) => (
+                  <LazyCarouselCard key={product.id} product={product} index={idx} scrollRoot={trackRef} />
+                ))}
+          </div>
+        )}
         {!loading && products.length > 0 && (
-          <div className="mt-8 h-px bg-[#DFD9CC] overflow-hidden" aria-label={`Tiến trình carousel ${Math.round(progress * 100)}%`}>
-            <div className="h-full bg-[#7B5F13] origin-left" style={{ transform: `scaleX(${Math.max(1 / products.length, progress)})` }} />
+          <div className="mt-8 h-px bg-[var(--border)] overflow-hidden" aria-label={`Tiến trình carousel ${Math.round(progress * 100)}%`}>
+            <div className="h-full bg-[var(--accent)] origin-left" style={{ transform: `scaleX(${Math.max(1 / products.length, progress)})` }} />
           </div>
         )}
       </div>

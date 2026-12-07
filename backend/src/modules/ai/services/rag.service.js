@@ -188,7 +188,23 @@ export class RagService {
       };
     }
 
-    const retrieval = await this.retrieveContext(cleanQuestion, effectiveOptions, effectiveAuth);
+    let retrieval;
+    try {
+      retrieval = await this.retrieveContext(cleanQuestion, effectiveOptions, effectiveAuth);
+    } catch (retrievalError) {
+      logger.warn("RAG retrieval failed, returning safe no-context fallback", {
+        error: retrievalError?.message,
+      });
+      this.metrics.noContextQueries++;
+      return {
+        answer:
+          "Xin lỗi bạn, hệ thống truy xuất dữ liệu tạm thời gián đoạn nên mình chưa thể tra cứu thông tin ngay lúc này. Bạn vui lòng thử lại sau ít phút hoặc liên hệ nhân viên hỗ trợ nhé!",
+        sources: [],
+        hasGroundedContext: false,
+        retrievalFailed: true,
+        latencyMs: Date.now() - startTime,
+      };
+    }
 
     // If no relevant context found in system, do NOT hallucinate
     if (retrieval.chunks.length === 0) {

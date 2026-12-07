@@ -38,21 +38,8 @@ export const AboutPage: React.FC = () => {
   }
 
   return (
-    <div className="w-full bg-[var(--bg)] text-[var(--text)] min-h-screen py-16 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-5xl mx-auto space-y-24">
-        {/* Header */}
-        <div className="text-center space-y-4">
-          <span className="text-[10px] font-mono uppercase tracking-ultra text-[var(--accent)]">
-            NGÔI NHÀ THỜI TRANG PARIS • KHỞI NGUỒN TỪ 2026
-          </span>
-          <h1 className="font-display text-4xl sm:text-6xl text-[var(--text)] tracking-wide">
-            {vi.brand.name}
-          </h1>
-          <p className="font-serif italic text-xl sm:text-2xl text-[var(--accent)] max-w-2xl mx-auto">
-            &ldquo;{vi.brand.slogan}&rdquo;
-          </p>
-        </div>
-
+    <div className="w-full bg-[var(--bg)] text-[var(--text)] min-h-screen py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-5xl mx-auto space-y-16">
         {/* Hero Narrative Image */}
         <div className="relative aspect-[16/9] rounded-2xl overflow-hidden bg-[var(--bg-alt)] border border-[var(--border)] shadow-xl">
           <img
@@ -137,7 +124,7 @@ export const AboutPage: React.FC = () => {
           <div>
             <Link
               to="/contact"
-              className="inline-flex items-center gap-2 px-8 py-4 bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] font-semibold text-xs uppercase tracking-widest transition-colors shadow-lg rounded-lg"
+              className="inline-flex items-center gap-2 px-8 py-4 bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] font-semibold text-xs uppercase tracking-widest transition-colors shadow-lg rounded-lg"
             >
               <span>Yêu cầu tiếp đón riêng</span>
               <ArrowRight className="w-4 h-4" />

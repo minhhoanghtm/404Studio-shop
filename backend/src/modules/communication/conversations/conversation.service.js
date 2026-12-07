@@ -197,6 +197,13 @@ class ConversationService {
           }
         }
 
+        const adminReadAtMap = new Map();
+        for (const c of items) {
+          if (c.adminLastReadAt) {
+            adminReadAtMap.set(String(c._id), new Date(c.adminLastReadAt).getTime());
+          }
+        }
+
         if (Array.isArray(customerMsgs)) {
           for (const cm of customerMsgs) {
             const cIdStr = String(cm.conversationId);
@@ -206,7 +213,10 @@ class ConversationService {
             );
 
             const lastAdminAt = lastAdminAtMap.get(cIdStr);
-            if (!lastAdminAt || new Date(cm.createdAt) > new Date(lastAdminAt)) {
+            const lastAdminMs = lastAdminAt ? new Date(lastAdminAt).getTime() : 0;
+            const adminReadMs = adminReadAtMap.get(cIdStr) || 0;
+            const effectiveReadMs = Math.max(lastAdminMs, adminReadMs);
+            if (!effectiveReadMs || new Date(cm.createdAt).getTime() > effectiveReadMs) {
               unreadCountsMap.set(cIdStr, (unreadCountsMap.get(cIdStr) || 0) + 1);
             }
           }
@@ -237,7 +247,7 @@ class ConversationService {
 
       plain.customerMessageCount = customerMessageCountsMap.get(convIdStr) || 0;
       plain.unreadCount = unreadCountsMap.get(convIdStr) || 0;
-      if (plain.status === "waiting_admin" && plain.unreadCount === 0) {
+      if (plain.status === "waiting_admin" && plain.unreadCount === 0 && !plain.adminLastReadAt) {
         plain.unreadCount = Math.max(plain.customerMessageCount, 1);
       }
       const custId = plain.customerId?._id
@@ -617,6 +627,15 @@ class ConversationService {
     const update = { lastMessageAt: date };
     if (status) update.status = status;
     return conversationRepository.updateById(conversationId, update);
+  }
+
+  async markConversationReadByAdmin(conversationId) {
+    assertObjectId(conversationId, "conversationId");
+    const updated = await conversationRepository.updateById(conversationId, {
+      adminLastReadAt: new Date(),
+    });
+    if (!updated) throw new Error("Conversation not found");
+    return updated;
   }
 }
 

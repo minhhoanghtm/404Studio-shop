@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { X, FileSpreadsheet, Download, Loader2, CheckCircle2, ShieldCheck, Filter } from 'lucide-react';
+import { FileSpreadsheet, Download, ShieldCheck, Filter } from 'lucide-react';
 import { OrderExportData, exportOrdersToExcel, normalizeOrderForExport } from '@/shared/utils/excel/orderExcel';
 import { adminApi } from '@/shared/api';
 import { useToastStore } from '@/shared/stores/useToastStore';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
-import { useModal, ModalPortal } from '@/shared/context/ModalContext';
+import { AtelierButton, AtelierModal } from '../AtelierPrimitives';
 
 interface OrderExportModalProps {
   isOpen: boolean;
@@ -25,12 +25,6 @@ export const OrderExportModal: React.FC<OrderExportModalProps> = ({
   currentSearchQuery,
   totalFilteredCount,
 }) => {
-  const { overlayZIndex, contentZIndex } = useModal({
-    id: 'order-export-modal',
-    isOpen,
-    onClose,
-  });
-
   const { addToast } = useToastStore();
   const { user } = useAuthStore();
 
@@ -138,226 +132,191 @@ export const OrderExportModal: React.FC<OrderExportModalProps> = ({
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <ModalPortal>
-      <div
-        className="fixed inset-0 bg-[rgba(26,26,23,0.55)] backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto"
-        style={{ zIndex: overlayZIndex }}
-        onClick={(e) => {
-          if (e.target === e.currentTarget && !isExporting) onClose();
-        }}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Xuất Dữ Liệu Đơn Hàng Ra Excel"
-      >
-        <div
-          className="bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] rounded-sm w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[calc(100dvh-32px)]"
-          style={{ zIndex: contentZIndex }}
-        >
-          {/* Header */}
-          <div className="px-6 py-4 border-b border-[var(--border)] flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <FileSpreadsheet className="w-5 h-5 text-[var(--accent)]" />
-              <div>
-                <h3 className="text-base font-semibold text-[var(--text)] tracking-wider uppercase font-display">
-                  Xuất Dữ Liệu Đơn Hàng Ra Excel
-                </h3>
-                <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                  Bảo vệ chống Spreadsheet Formula Injection (CWE-1236)
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
+    <AtelierModal
+      id="order-export-modal"
+      isOpen={isOpen}
+      onClose={onClose}
+      size="md"
+      mobileVariant="sheet"
+      title="Xuất Dữ Liệu Đơn Hàng Ra Excel"
+      subtitle="Bảo vệ chống Spreadsheet Formula Injection (CWE-1236)"
+      preventClose={isExporting}
+      closeOnBackdrop={!isExporting}
+      headerIcon={
+        <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-fresh)]/60 flex items-center justify-center text-[var(--text-heading)]">
+          <FileSpreadsheet className="w-5 h-5" />
+        </div>
+      }
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+            <ShieldCheck className="w-4 h-4 text-[var(--status-success)] shrink-0" />
+            <span>Định dạng .xlsx • Khử trùng công thức</span>
+          </div>
+          <div className="flex items-center gap-2.5 ml-auto">
+            <AtelierButton
+              variant="outline"
+              size="md"
               onClick={onClose}
-              aria-label="Đóng"
-              className="p-1 text-[var(--text-muted)] hover:text-[var(--text)] transition-colors rounded-sm"
+              disabled={isExporting}
             >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Body */}
-          <div className="p-6 space-y-5 text-xs">
-            {/* Scope selection */}
-            <div className="space-y-2">
-              <label className="text-[var(--text)] font-mono uppercase tracking-wider text-[11px] block">
-                Chọn Phạm Vi Xuất Dữ Liệu:
-              </label>
-              <div className="space-y-2">
-                <label
-                  className={`flex items-start gap-3 p-3 rounded-sm border cursor-pointer transition-colors ${scope === 'filtered_all'
-                    ? 'border-[var(--accent)] bg-[var(--accent)]/10'
-                    : 'border-[var(--border)] hover:border-[var(--accent)]/50 bg-[var(--bg-alt)]'
-                    }`}
-                >
-                  <input
-                    type="radio"
-                    name="exportScope"
-                    value="filtered_all"
-                    checked={scope === 'filtered_all'}
-                    onChange={() => setScope('filtered_all')}
-                    className="mt-0.5 text-[var(--accent)] focus:ring-[var(--accent)]"
-                  />
-                  <div className="flex-1">
-                    <div className="font-semibold text-[var(--text)] flex items-center justify-between">
-                      <span>Tất cả đơn phù hợp bộ lọc</span>
-                      <span className="font-mono text-[var(--accent)] text-[11px]">
-                        {totalFilteredCount} đơn hàng
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                      Tự động nạp toàn bộ các trang dữ liệu đã lọc, không bị giới hạn bởi trang hiển thị hiện tại.
-                    </p>
-                  </div>
-                </label>
-
-                <label
-                  className={`flex items-start gap-3 p-3 rounded-sm border cursor-pointer transition-colors ${scope === 'current_page'
-                    ? 'border-[var(--accent)] bg-[var(--accent)]/10'
-                    : 'border-[var(--border)] hover:border-[var(--accent)]/50 bg-[var(--bg-alt)]'
-                    }`}
-                >
-                  <input
-                    type="radio"
-                    name="exportScope"
-                    value="current_page"
-                    checked={scope === 'current_page'}
-                    onChange={() => setScope('current_page')}
-                    className="mt-0.5 text-[var(--accent)] focus:ring-[var(--accent)]"
-                  />
-                  <div className="flex-1">
-                    <div className="font-semibold text-[var(--text)] flex items-center justify-between">
-                      <span>Trang hiện tại</span>
-                      <span className="font-mono text-[var(--text-muted)] text-[11px]">
-                        {currentPageOrders.length} đơn hàng
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                      Chỉ xuất các dòng đang xem trên màn hình hiện tại.
-                    </p>
-                  </div>
-                </label>
-
-                <label
-                  className={`flex items-start gap-3 p-3 rounded-sm border cursor-pointer transition-colors ${scope === 'selected'
-                    ? 'border-[var(--accent)] bg-[var(--accent)]/10'
-                    : 'border-[var(--border)] hover:border-[var(--accent)]/50 bg-[var(--bg-alt)]'
-                    }`}
-                >
-                  <input
-                    type="radio"
-                    name="exportScope"
-                    value="selected"
-                    checked={scope === 'selected'}
-                    onChange={() => setScope('selected')}
-                    disabled={selectedOrders.length === 0}
-                    className="mt-0.5 text-[var(--accent)] focus:ring-[var(--accent)] disabled:opacity-40"
-                  />
-                  <div className="flex-1">
-                    <div className="font-semibold text-[var(--text)] flex items-center justify-between">
-                      <span className={selectedOrders.length === 0 ? 'text-[var(--text-muted)]' : 'text-[var(--text)]'}>
-                        Các đơn hàng đã chọn
-                      </span>
-                      <span className="font-mono text-[var(--text-muted)] text-[11px]">
-                        {selectedOrders.length} đã chọn
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                      {selectedOrders.length > 0
-                        ? 'Xuất các đơn hàng quý khách đã tích chọn trên bảng.'
-                        : 'Vui lòng tích chọn ít nhất 1 đơn hàng trên bảng để sử dụng tùy chọn này.'}
-                    </p>
-                  </div>
-                </label>
-              </div>
-            </div>
-
-            {/* Include items option */}
-            <div className="p-3 bg-[var(--bg-alt)] border border-[var(--border)] rounded-sm flex items-center justify-between">
-              <div>
-                <span className="font-medium text-[var(--text)] block">Kèm Chi Tiết Sản Phẩm & Biến Thể</span>
-                <span className="text-[11px] text-[var(--text-muted)]">
-                  Xuất kèm Sheet 2 chứa SKU, màu sắc, kích cỡ, số lượng, đơn giá
-                </span>
-              </div>
-              <input
-                type="checkbox"
-                checked={includeItems}
-                onChange={(e) => setIncludeItems(e.target.checked)}
-                className="w-4 h-4 rounded text-[var(--accent)] focus:ring-[var(--accent)] border-[var(--border)]"
-              />
-            </div>
-
-            {/* Active filter summary */}
-            <div className="p-2.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-sm flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
-              <Filter className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-              <span>
-                Bộ lọc: <strong className="text-[var(--text)]">{currentFilterStatus === 'all' ? 'Tất cả trạng thái' : currentFilterStatus}</strong>
-                {currentSearchQuery && <span> • Từ khóa: "{currentSearchQuery}"</span>}
-              </span>
-            </div>
-
-            {/* Export progress */}
-            {isExporting && exportProgress.total > 0 && (
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-[11px] text-[var(--text-muted)]">
-                  <span>Đang nạp dữ liệu đơn hàng...</span>
-                  <span className="font-mono text-[var(--accent)]">
-                    {exportProgress.current} / {exportProgress.total}
-                  </span>
-                </div>
-                <div className="w-full bg-[var(--track-bar)] h-1.5 rounded-full overflow-hidden">
-                  <div
-                    className="bg-[var(--accent)] h-full transition-all duration-300"
-                    style={{
-                      width: `${Math.min(100, Math.round((exportProgress.current / exportProgress.total) * 100))}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Footer */}
-          <div className="px-6 py-4 border-t border-[var(--border)] bg-[var(--surface)] flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
-              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>Định dạng .xlsx • Khử trùng công thức</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={isExporting}
-                className="px-4 py-2 border border-[var(--border)] text-[var(--text)] rounded-sm text-xs font-mono uppercase tracking-wider hover:bg-[var(--bg-alt)] transition-colors"
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                onClick={handleExport}
-                disabled={isExporting}
-                className="px-5 py-2 bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-mono font-semibold uppercase tracking-wider rounded-sm hover:bg-[var(--accent)]/90 transition-all shadow-sm flex items-center gap-1.5 disabled:opacity-50"
-              >
-                {isExporting ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Đang Xuất...</span>
-                  </>
-                ) : (
-                  <>
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Xác Nhận Xuất Excel</span>
-                  </>
-                )}
-              </button>
-            </div>
+              Hủy
+            </AtelierButton>
+            <AtelierButton
+              variant="primary"
+              size="md"
+              onClick={handleExport}
+              loading={isExporting}
+              loadingText="Đang Xuất..."
+              leftIcon={<Download className="w-4 h-4" />}
+            >
+              Xác Nhận Xuất Excel
+            </AtelierButton>
           </div>
         </div>
+      }
+    >
+      <div className="space-y-5 text-xs">
+        {/* Scope selection */}
+        <div className="space-y-2">
+          <label className="text-[var(--text-secondary)] font-sans font-semibold uppercase tracking-wider text-[11px] block">
+            Chọn Phạm Vi Xuất Dữ Liệu
+          </label>
+          <div className="space-y-2">
+            <label
+              className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${scope === 'filtered_all'
+                ? 'border-[var(--accent)] bg-[var(--bg-sage-tint)]'
+                : 'border-[var(--border)] hover:border-[var(--accent-fresh)] bg-[var(--bg-alt)]'
+                }`}
+            >
+              <input
+                type="radio"
+                name="exportScope"
+                value="filtered_all"
+                checked={scope === 'filtered_all'}
+                onChange={() => setScope('filtered_all')}
+                className="mt-0.5 text-[var(--accent)] focus:ring-[var(--accent)]"
+              />
+              <div className="flex-1">
+                <div className="font-semibold text-[var(--text-heading)] flex items-center justify-between">
+                  <span>Tất cả đơn phù hợp bộ lọc</span>
+                  <span className="font-mono text-[var(--accent)] text-[11px]">
+                    {totalFilteredCount} đơn hàng
+                  </span>
+                </div>
+                <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                  Tự động nạp toàn bộ các trang dữ liệu đã lọc, không bị giới hạn bởi trang hiển thị hiện tại.
+                </p>
+              </div>
+            </label>
+
+            <label
+              className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${scope === 'current_page'
+                ? 'border-[var(--accent)] bg-[var(--bg-sage-tint)]'
+                : 'border-[var(--border)] hover:border-[var(--accent-fresh)] bg-[var(--bg-alt)]'
+                }`}
+            >
+              <input
+                type="radio"
+                name="exportScope"
+                value="current_page"
+                checked={scope === 'current_page'}
+                onChange={() => setScope('current_page')}
+                className="mt-0.5 text-[var(--accent)] focus:ring-[var(--accent)]"
+              />
+              <div className="flex-1">
+                <div className="font-semibold text-[var(--text-heading)] flex items-center justify-between">
+                  <span>Trang hiện tại</span>
+                  <span className="font-mono text-[var(--text-muted)] text-[11px]">
+                    {currentPageOrders.length} đơn hàng
+                  </span>
+                </div>
+                <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                  Chỉ xuất các dòng đang xem trên màn hình hiện tại.
+                </p>
+              </div>
+            </label>
+
+            <label
+              className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${scope === 'selected'
+                ? 'border-[var(--accent)] bg-[var(--bg-sage-tint)]'
+                : 'border-[var(--border)] hover:border-[var(--accent-fresh)] bg-[var(--bg-alt)]'
+                }`}
+            >
+              <input
+                type="radio"
+                name="exportScope"
+                value="selected"
+                checked={scope === 'selected'}
+                onChange={() => setScope('selected')}
+                disabled={selectedOrders.length === 0}
+                className="mt-0.5 text-[var(--accent)] focus:ring-[var(--accent)] disabled:opacity-40"
+              />
+              <div className="flex-1">
+                <div className="font-semibold text-[var(--text-heading)] flex items-center justify-between">
+                  <span className={selectedOrders.length === 0 ? 'text-[var(--text-muted)]' : 'text-[var(--text-heading)]'}>
+                    Các đơn hàng đã chọn
+                  </span>
+                  <span className="font-mono text-[var(--text-muted)] text-[11px]">
+                    {selectedOrders.length} đã chọn
+                  </span>
+                </div>
+                <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                  {selectedOrders.length > 0
+                    ? 'Xuất các đơn hàng quý khách đã tích chọn trên bảng.'
+                    : 'Vui lòng tích chọn ít nhất 1 đơn hàng trên bảng để sử dụng tùy chọn này.'}
+                </p>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        {/* Include items option */}
+        <label className="p-3.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-xl flex items-center justify-between gap-3 cursor-pointer">
+          <div>
+            <span className="font-semibold text-[var(--text-heading)] block">Kèm Chi Tiết Sản Phẩm &amp; Biến Thể</span>
+            <span className="text-[11px] text-[var(--text-muted)]">
+              Xuất kèm Sheet 2 chứa SKU, màu sắc, kích cỡ, số lượng, đơn giá
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            checked={includeItems}
+            onChange={(e) => setIncludeItems(e.target.checked)}
+            className="w-4 h-4 rounded text-[var(--accent)] focus:ring-[var(--accent)] border-[var(--border)]"
+          />
+        </label>
+
+        {/* Active filter summary */}
+        <div className="p-3 bg-[var(--bg-alt)] border border-[var(--border)] rounded-xl flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
+          <Filter className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+          <span>
+            Bộ lọc: <strong className="text-[var(--text-heading)]">{currentFilterStatus === 'all' ? 'Tất cả trạng thái' : currentFilterStatus}</strong>
+            {currentSearchQuery && <span> • Từ khóa: "{currentSearchQuery}"</span>}
+          </span>
+        </div>
+
+        {/* Export progress */}
+        {isExporting && exportProgress.total > 0 && (
+          <div className="space-y-1.5">
+            <div className="flex justify-between text-[11px] text-[var(--text-muted)]">
+              <span>Đang nạp dữ liệu đơn hàng...</span>
+              <span className="font-mono text-[var(--accent)]">
+                {exportProgress.current} / {exportProgress.total}
+              </span>
+            </div>
+            <div className="w-full bg-[var(--track-bar)] h-1.5 rounded-full overflow-hidden">
+              <div
+                className="bg-[var(--accent)] h-full transition-all duration-300"
+                style={{
+                  width: `${Math.min(100, Math.round((exportProgress.current / exportProgress.total) * 100))}%`,
+                }}
+              />
+            </div>
+          </div>
+        )}
       </div>
-    </ModalPortal>
+    </AtelierModal>
   );
 };

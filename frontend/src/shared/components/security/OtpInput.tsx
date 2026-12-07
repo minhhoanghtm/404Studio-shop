@@ -102,11 +102,11 @@ export const OtpInput: React.FC<OtpInputProps> = ({
             onPaste={handlePaste}
             className={`w-11 h-13 sm:w-12 sm:h-14 text-center text-lg sm:text-xl font-mono font-bold rounded-xl border transition-all outline-none ${
               hasError
-                ? 'border-rose-500/80 bg-rose-500/10 text-rose-500 dark:text-rose-200 focus:border-rose-400 focus:ring-1 focus:ring-rose-400'
+                ? 'border-[var(--status-error)] bg-[var(--status-error)]/10 text-[var(--status-error)] focus:border-[var(--status-error)]'
                 : isCurrentFilled
-                ? 'border-[var(--accent)] bg-[var(--bg-page)] text-[var(--text-primary)]'
-                : 'border-[var(--border)] bg-[var(--input-bg)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]/50'
-            } ${disabled ? 'opacity-40 cursor-not-allowed bg-[var(--bg-page)]' : ''}`}
+                ? 'border-[var(--accent)] bg-[var(--bg-sage-tint)] text-[var(--text-heading)]'
+                : 'border-[var(--border)] bg-[var(--input-bg)] text-[var(--text-primary)] hover:border-[var(--accent-fresh)] focus:border-[var(--accent)]'
+            } ${disabled ? 'opacity-40 cursor-not-allowed bg-[var(--bg-alt)]' : ''}`}
           />
         );
       })}

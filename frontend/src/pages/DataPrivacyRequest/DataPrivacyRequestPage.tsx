@@ -373,7 +373,7 @@ export const DataPrivacyRequestPage: React.FC = () => {
               disabled={submitting}
               className={`w-full py-3.5 rounded-xl font-semibold text-xs tracking-wider uppercase flex items-center justify-center gap-2 transition-all shadow-md ${requestType === 'ERASURE'
                 ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-600/20'
-                : 'bg-[var(--accent)] hover:bg-[#9E7B15] text-[var(--accent-contrast)] shadow-md'
+                : 'bg-[var(--accent)] hover:bg-[var(--color-accent-hover)] text-[var(--accent-contrast)] shadow-md'
                 } ${submitting ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
               {submitting ? (

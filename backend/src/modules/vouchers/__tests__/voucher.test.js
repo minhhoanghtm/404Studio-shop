@@ -465,4 +465,55 @@ describe("Voucher System — Public Feed, Validation Edge Cases, Rate Limit & Ad
       );
     });
   });
+
+  describe("GET /api/vouchers/check & GET /api/vouchers/wallet", () => {
+    it("returns normalized voucher and eligibility when code is valid", async () => {
+      const voucher = makeVoucher({ code: "ATELIER15", discountType: "percentage", discountValue: 15 });
+      mockRepo.findOne.mockResolvedValueOnce(voucher);
+      mockRepo.findOneUserVoucher.mockResolvedValueOnce(null);
+      mockRepo.countUsages.mockResolvedValueOnce(0);
+
+      const res = await request(app).get("/api/vouchers/check?code=atelier15");
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.eligible).toBe(true);
+      expect(res.body.data.voucher.code).toBe("ATELIER15");
+      expect(res.body.data.isSaved).toBe(false);
+    });
+
+    it("returns 200 with eligible=false and reason when voucher is expired", async () => {
+      const expiredVoucher = makeVoucher({
+        code: "OLDVOUCHER",
+        endDate: new Date(Date.now() - 86400_000),
+      });
+      mockRepo.findOne.mockResolvedValueOnce(expiredVoucher);
+      mockRepo.findOneUserVoucher.mockResolvedValueOnce(null);
+
+      const res = await request(app).get("/api/vouchers/check?code=OLDVOUCHER");
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.eligible).toBe(false);
+      expect(res.body.data.reason).toMatch(/hết hạn/i);
+    });
+
+    it("returns 404 when voucher code does not exist", async () => {
+      mockRepo.findOne.mockResolvedValueOnce(null);
+
+      const res = await request(app).get("/api/vouchers/check?code=KHONGTONTAI");
+
+      expect(res.status).toBe(404);
+      expect(res.body.success).toBe(false);
+    });
+
+    it("returns empty wallet array without inserting mock vouchers", async () => {
+      mockRepo.findUserWallet.mockResolvedValueOnce([]);
+
+      const res = await request(app).get("/api/vouchers/wallet");
+
+      expect(res.status).toBe(200);
+      expect(res.body.data).toEqual([]);
+      expect(mockRepo.insertManyUserVouchers).not.toHaveBeenCalled();
+    });
+  });
 });

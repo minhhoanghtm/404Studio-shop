@@ -193,7 +193,7 @@ export const ProductRecommendationsSection: React.FC<ProductRecommendationsSecti
         {/* Header: 1-line serif title + subtitle + controls on same row */}
         <div className="section-header pb-6 border-b border-[var(--border)]/80">
           <div className="section-header-copy space-y-2">
-            <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.22em] text-[var(--accent)] font-semibold">
+            <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.2em] text-[var(--accent)] font-semibold">
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
               <span>TUYỂN CHỌN CHO BẠN</span>
             </div>
@@ -202,15 +202,15 @@ export const ProductRecommendationsSection: React.FC<ProductRecommendationsSecti
               className="section-title font-serif text-[var(--text-primary)]"
               style={{
                 opacity: hasEntered ? 1 : 0,
-                transform: hasEntered || reducedMotion ? 'translateY(0)' : 'translateY(12px)',
+                transform: hasEntered || reducedMotion ? 'translateY(0)' : 'translateY(24px)',
                 transition: reducedMotion
-                  ? 'opacity 280ms ease'
-                  : 'opacity 520ms cubic-bezier(0.22,1,0.36,1), transform 520ms cubic-bezier(0.22,1,0.36,1)',
+                  ? 'opacity 200ms ease'
+                  : 'opacity 650ms cubic-bezier(0.22,1,0.36,1), transform 650ms cubic-bezier(0.22,1,0.36,1)',
               }}
             >
               Sản phẩm bạn có thể thích
             </h2>
-            <p className="section-subtitle text-sm text-[var(--text-secondary)]">
+            <p className="section-subtitle text-base text-[var(--text-secondary)]">
               Gợi ý theo phong cách của bạn
             </p>
           </div>
@@ -276,11 +276,11 @@ export const ProductRecommendationsSection: React.FC<ProductRecommendationsSecti
                   className="shrink-0 snap-start basis-[calc((100%-0.75rem)/2.25)] md:basis-[calc((100%-2.5rem)/3)] lg:basis-[calc((100%-5rem)/5)]"
                   style={{
                     opacity: hasEntered ? 1 : 0,
-                    transform: hasEntered || reducedMotion ? 'translateY(0)' : 'translateY(16px)',
+                    transform: hasEntered || reducedMotion ? 'translateY(0)' : 'translateY(24px)',
                     transition: reducedMotion
-                      ? 'opacity 260ms ease'
-                      : 'opacity 500ms cubic-bezier(0.22,1,0.36,1), transform 500ms cubic-bezier(0.22,1,0.36,1)',
-                    transitionDelay: reducedMotion ? '0ms' : `${Math.min(idx, 6) * 80}ms`,
+                      ? 'opacity 200ms ease'
+                      : 'opacity 650ms cubic-bezier(0.22,1,0.36,1), transform 650ms cubic-bezier(0.22,1,0.36,1)',
+                    transitionDelay: reducedMotion ? '0ms' : `${Math.min(idx, 5) * 70}ms`,
                   }}
                   onClickCapture={() => {
                     trackRecommendationClick(prod.id, 'product_detail_recommendations', idx + 1);

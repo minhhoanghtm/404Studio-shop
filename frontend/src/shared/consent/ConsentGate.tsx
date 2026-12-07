@@ -35,7 +35,7 @@ export const ConsentGate: React.FC<ConsentGateProps> = ({ category, children, fa
   return (
     <div className="p-4 rounded-xl border border-white/10 bg-white/[0.02] text-center space-y-2 text-xs text-white/60">
       <div className="flex items-center justify-center gap-1.5 text-white/80 font-medium">
-        <ShieldAlert className="w-4 h-4 text-[#d4af37]" />
+        <ShieldAlert className="w-4 h-4 text-[var(--accent)]" />
         <span>Tính năng yêu cầu quyền: {categoryLabels[category]}</span>
       </div>
       <p className="max-w-md mx-auto text-[11px] text-white/50">
@@ -44,7 +44,7 @@ export const ConsentGate: React.FC<ConsentGateProps> = ({ category, children, fa
       <button
         type="button"
         onClick={openPreferences}
-        className="px-3 py-1.5 rounded-lg border border-[#d4af37]/40 text-[#d4af37] hover:bg-[#d4af37]/10 transition-colors uppercase tracking-wider text-[10px] font-medium"
+        className="px-3 py-1.5 rounded-lg border border-[var(--accent)]/40 text-[var(--accent)] hover:bg-[var(--accent)]/10 transition-colors uppercase tracking-wider text-[10px] font-medium"
       >
         Mở bảng tùy chọn Cookie
       </button>
