@@ -20,7 +20,13 @@ const PROFILE = (__ENV.PROFILE || "baseline").toLowerCase();
 const ENABLE_AI_CHAT = __ENV.ENABLE_AI_CHAT === "true";
 
 const PROFILES = {
+  smoke: [{ duration: "15s", target: 3 }],
   baseline: [{ duration: "30s", target: 10 }],
+  load: [
+    { duration: "30s", target: 50 },
+    { duration: "1m", target: 50 },
+    { duration: "20s", target: 0 },
+  ],
   normal: [
     { duration: "30s", target: 50 },
     { duration: "1m", target: 50 },
@@ -198,4 +204,49 @@ export default function (data) {
   }
 
   sleep(0.5);
+}
+
+export function handleSummary(data) {
+  const profileName = PROFILE || "smoke";
+  const httpReqs = data.metrics?.http_reqs?.values?.count || 0;
+  const rps = Number(data.metrics?.http_reqs?.values?.rate || 0).toFixed(2);
+  const failedRate = ((data.metrics?.http_req_failed?.values?.rate || 0) * 100).toFixed(2);
+  const p95 = Number(data.metrics?.http_req_duration?.values?.["p(95)"] || 0).toFixed(2);
+  const avg = Number(data.metrics?.http_req_duration?.values?.avg || 0).toFixed(2);
+
+  const html = `<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>404Studio k6 Report — ${profileName}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem; background: #faf8f3; color: #1a1a17; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+    .meta { color: #5c584e; margin-bottom: 1.5rem; font-size: 0.9rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .card { background: #fff; border: 1px solid #e6e0d4; border-radius: 10px; padding: 1rem; }
+    .label { font-size: 0.75rem; text-transform: uppercase; color: #6e6a5e; }
+    .val { font-size: 1.4rem; font-weight: 600; margin-top: 0.25rem; }
+    pre { background: #141411; color: #f6f2ea; padding: 1rem; border-radius: 10px; overflow: auto; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <h1>404Studio k6 Performance Report (${profileName.toUpperCase()})</h1>
+  <div class="meta">Target: ${BASE_URL} | Generated: ${new Date().toISOString()}</div>
+  <div class="grid">
+    <div class="card"><div class="label">Total Requests</div><div class="val">${httpReqs}</div></div>
+    <div class="card"><div class="label">Throughput</div><div class="val">${rps} req/s</div></div>
+    <div class="card"><div class="label">Avg Latency</div><div class="val">${avg} ms</div></div>
+    <div class="card"><div class="label">p95 Latency</div><div class="val">${p95} ms</div></div>
+    <div class="card"><div class="label">Error Rate</div><div class="val">${failedRate}%</div></div>
+  </div>
+  <h2>Raw Summary JSON</h2>
+  <pre>${JSON.stringify(data.metrics, null, 2)}</pre>
+</body>
+</html>`;
+
+  return {
+    [`load-tests/results/k6-${profileName}-summary.json`]: JSON.stringify(data, null, 2),
+    [`load-tests/results/k6-${profileName}-report.html`]: html,
+  };
 }

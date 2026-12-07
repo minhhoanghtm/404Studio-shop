@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>404Studio Staging Performance Report</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem; background: #faf8f3; color: #1a1a17; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+    .meta { color: #5c584e; margin-bottom: 1.5rem; font-size: 0.9rem; }
+    table { border-collapse: collapse; width: 100%; margin: 1rem 0 2rem; background: #fff; }
+    th, td { border: 1px solid #e5dfd3; padding: 0.6rem 0.8rem; text-align: left; font-size: 0.9rem; }
+    th { background: #f3efe6; }
+  </style>
+</head>
+<body>
+  <h1>404Studio Staging Performance &amp; N+1 Report</h1>
+  <div class="meta">DB: atelier_verite_perf_staging | Timestamp: 2026-12-07T17:12:37.951Z | Node: v24.13.0</div>
+  <h2>1000-Item Scale Query Count &amp; Latency</h2>
+  <table>
+    <thead><tr><th>Endpoint / Service</th><th>Query Count</th><th>p50</th><th>p95</th></tr></thead>
+    <tbody><tr><td>productsListUncached</td><td>2</td><td>54.23 ms</td><td>71.66 ms</td></tr><tr><td>productDetail</td><td>2</td><td>8.65 ms</td><td>43.27 ms</td></tr><tr><td>categories</td><td>2</td><td>8.88 ms</td><td>9.1 ms</td></tr><tr><td>cartGet</td><td>7</td><td>17.16 ms</td><td>19.47 ms</td></tr><tr><td>bestForCart</td><td>5</td><td>25.76 ms</td><td>28.66 ms</td></tr><tr><td>campaignBySlug</td><td>5</td><td>15.37 ms</td><td>36.13 ms</td></tr><tr><td>activeCampaigns</td><td>1</td><td>9.24 ms</td><td>57.25 ms</td></tr><tr><td>userOrders</td><td>4</td><td>29.32 ms</td><td>29.98 ms</td></tr><tr><td>adminKpi</td><td>5</td><td>99.65 ms</td><td>112.07 ms</td></tr><tr><td>adminRevenue</td><td>3</td><td>20.81 ms</td><td>21.48 ms</td></tr><tr><td>recommendations</td><td>2</td><td>8.02 ms</td><td>122.17 ms</td></tr><tr><td>expireVoucherService</td><td>5</td><td>14.38 ms</td><td>28.63 ms</td></tr><tr><td>adjustSoldCountService</td><td>2</td><td>15.65 ms</td><td>19.26 ms</td></tr><tr><td>reviewSummaryCacheHit</td><td>4</td><td>6.36 ms</td><td>15.09 ms</td></tr></tbody>
+  </table>
+  <h2>Concurrent Load Benchmarks</h2>
+  <table>
+    <thead><tr><th>Concurrency</th><th>Total Requests</th><th>RPS</th><th>p50</th><th>p95</th><th>Error Rate</th></tr></thead>
+    <tbody><tr><td>10 VUs</td><td>449</td><td>126.84</td><td>56.99 ms</td><td>200.04 ms</td><td>0%</td></tr><tr><td>50 VUs</td><td>606</td><td>165.31</td><td>289.12 ms</td><td>423.02 ms</td><td>0%</td></tr><tr><td>100 VUs</td><td>656</td><td>171.51</td><td>583.96 ms</td><td>698.09 ms</td><td>0%</td></tr><tr><td>300 VUs</td><td>716</td><td>144.23</td><td>1706.59 ms</td><td>2551.49 ms</td><td>0%</td></tr></tbody>
+  </table>
+</body>
+</html>
