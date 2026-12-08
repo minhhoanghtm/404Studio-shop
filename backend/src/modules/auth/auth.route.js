@@ -13,6 +13,7 @@ import {
   refreshAccessToken,
   signOutAllDevices,
   signInWithGoogle,
+  verifyGoogleRegisterOtpController,
   sendRegisterOtpController,
   verifyRegisterController,
   sendLoginOtpController,
@@ -40,6 +41,7 @@ import {
   validateResetPasswordWithOtp,
   validateResetPasswordToken,
   validateResendOtp,
+  validateVerifyGoogleOtp,
 } from "./auth.validator.js";
 import {
   signInLimiter,
@@ -112,5 +114,6 @@ router.post("/sendResetOTP", sendOtpLimiter, validateSendOTP, sendResetOTPContro
 router.post("/verify-otp", verifyOtpLimiter, validateVerifyOTP, verifyOTP);
 router.post("/resetPassword", resetPasswordLimiter, validateResetPassword, resetPassword);
 router.post("/google", signInWithGoogle);
+router.post("/google/verify-otp", verifyOtpLimiter, validateVerifyGoogleOtp, verifyGoogleRegisterOtpController);
 
 export default router;

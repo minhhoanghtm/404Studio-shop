@@ -18,6 +18,8 @@ const authServiceMock = {
   forgotPassword: jest.fn(),
   resetPasswordWithToken: jest.fn(),
   signInWithGoogle: jest.fn(),
+  verifyGoogleRegisterOtp: jest.fn(),
+  resendOtp: jest.fn(),
 };
 
 jest.unstable_mockModule("../auth.service.js", () => ({
@@ -288,5 +290,80 @@ describe("Auth routes", () => {
     expect(response.status).toBe(200);
     expect(response.body.success).toBe(true);
     expect(response.body.data.accessToken).toBe("google-access-token");
+  });
+
+  test("POST /api/auth/google returns requiresOtp when Gmail account is not registered", async () => {
+    authServiceMock.signInWithGoogle.mockResolvedValue({
+      requiresOtp: true,
+      email: "newuser@gmail.com",
+      fullName: "New Gmail User",
+      cooldown: 60,
+      ttl: 300,
+      message: "Tài khoản Gmail chưa được đăng ký. Mã OTP xác thực đã được gửi đến email của bạn.",
+    });
+
+    const response = await request(app)
+      .post("/api/auth/google")
+      .send({ credential: "google-new-user-jwt" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.success).toBe(true);
+    expect(response.body.data.requiresOtp).toBe(true);
+    expect(response.body.data.email).toBe("newuser@gmail.com");
+    expect(response.body.data.accessToken).toBeUndefined();
+    expect(response.headers["set-cookie"]).toBeUndefined();
+  });
+
+  test("POST /api/auth/google/verify-otp verifies OTP, sets cookie, and returns tokens", async () => {
+    authServiceMock.verifyGoogleRegisterOtp.mockResolvedValue({
+      accessToken: "google-otp-access-token",
+      refreshToken: "google-otp-refresh-token",
+      user: { id: "user-new-google", fullName: "New Gmail User", email: "newuser@gmail.com" },
+    });
+
+    const response = await request(app)
+      .post("/api/auth/google/verify-otp")
+      .send({ email: "newuser@gmail.com", otp: "123456" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.success).toBe(true);
+    expect(response.body.data.accessToken).toBe("google-otp-access-token");
+    expect(response.headers["set-cookie"].join(";")).toContain("refreshToken=google-otp-refresh-token");
+    expect(authServiceMock.verifyGoogleRegisterOtp).toHaveBeenCalledWith(
+      "newuser@gmail.com",
+      "123456",
+      expect.any(String),
+      undefined
+    );
+  });
+
+  test("POST /api/auth/google/verify-otp validates 6-digit OTP format", async () => {
+    const response = await request(app)
+      .post("/api/auth/google/verify-otp")
+      .send({ email: "newuser@gmail.com", otp: "123" });
+
+    expect(response.status).toBe(400);
+    expect(response.body.success).toBe(false);
+  });
+
+  test("POST /api/auth/otp/resend accepts google_register purpose", async () => {
+    authServiceMock.resendOtp.mockResolvedValue({
+      identifier: "newuser@gmail.com",
+      cooldown: 60,
+      ttl: 300,
+      message: "Mã OTP mới đã được gửi thành công.",
+    });
+
+    const response = await request(app)
+      .post("/api/auth/otp/resend")
+      .send({ email: "newuser@gmail.com", purpose: "google_register" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.success).toBe(true);
+    expect(authServiceMock.resendOtp).toHaveBeenCalledWith(
+      "newuser@gmail.com",
+      "google_register",
+      expect.any(String)
+    );
   });
 });

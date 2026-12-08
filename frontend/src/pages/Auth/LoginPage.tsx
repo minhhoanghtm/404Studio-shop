@@ -111,10 +111,24 @@ export const LoginPage: React.FC = () => {
     setIsLoading(true);
     setError(null);
     try {
-      const success = await loginWithGoogle(credential);
-      if (success) {
+      const result = await loginWithGoogle(credential);
+      if (result.authenticated) {
         addToast('Đăng nhập Google thành công!', 'success');
         navigate(getRedirectDestination(), { replace: true });
+      } else if (result.requiresOtp && result.email) {
+        addToast(
+          result.message || 'Tài khoản Gmail chưa được đăng ký. Mã OTP đã được gửi tới email của quý khách.',
+          'info'
+        );
+        const redirectDest = getRedirectDestination();
+        const params = new URLSearchParams({
+          email: result.email,
+          purpose: 'google_register',
+        });
+        if (redirectDest && redirectDest !== '/') {
+          params.set('redirect', redirectDest);
+        }
+        navigate(`/verify-otp?${params.toString()}`);
       } else {
         const fallbackMsg = 'Đăng nhập Google không thành công. Vui lòng thử lại.';
         setError(fallbackMsg);

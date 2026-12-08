@@ -154,7 +154,7 @@ const resendOtpSchema = z
     identifier: z.string().optional(),
     phone: z.string().optional(),
     email: z.string().optional(),
-    purpose: z.enum(["register", "login", "reset_password", "verify_phone"], {
+    purpose: z.enum(["register", "login", "reset_password", "verify_phone", "google_register"], {
       message: "Mục đích OTP không hợp lệ",
     }),
   })
@@ -183,6 +183,14 @@ const registerSchema = z
     message: "Vui lòng nhập họ và tên (ít nhất 2 ký tự)",
     path: ["fullName"],
   });
+
+const verifyGoogleOtpSchema = z.object({
+  email: zodEmail,
+  otp: z
+    .string({ required_error: "Mã OTP là bắt buộc" })
+    .trim()
+    .length(6, "Mã OTP phải gồm 6 chữ số"),
+});
 
 const forgotPasswordTokenSchema = z.object({
   email: zodEmail,
@@ -220,3 +228,4 @@ export const validateForgotPasswordToken = validate(forgotPasswordTokenSchema);
 export const validateResetPasswordWithOtp = validate(resetPasswordWithOtpSchema);
 export const validateResetPasswordToken = validate(resetPasswordTokenBodySchema);
 export const validateResendOtp = validate(resendOtpSchema);
+export const validateVerifyGoogleOtp = validate(verifyGoogleOtpSchema);

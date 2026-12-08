@@ -20,7 +20,24 @@ export const authApi = {
     api.post<ApiResponse<{ message: string }>>(`/auth/reset-password/${encodeURIComponent(token)}`, payload),
 
   loginWithGoogle: (credential: string) =>
-    api.post<ApiResponse<{ user: any; accessToken: string; refreshToken?: string }>>('/auth/google', { credential }),
+    api.post<
+      ApiResponse<{
+        user?: any;
+        accessToken?: string;
+        refreshToken?: string;
+        requiresOtp?: boolean;
+        email?: string;
+        fullName?: string;
+        cooldown?: number;
+        ttl?: number;
+      }>
+    >('/auth/google', { credential }),
+
+  verifyGoogleOtp: (payload: { email: string; otp: string }) =>
+    api.post<ApiResponse<{ user: any; accessToken: string; refreshToken?: string }>>(
+      '/auth/google/verify-otp',
+      payload
+    ),
 
   signUp: (payload: { email: string; passWord: string; fullName: string; phone?: string; termsAccepted: true; privacyAccepted: true; marketingAccepted?: boolean; policyVersion: string }) =>
     api.post<ApiResponse<{ message: string; user?: any; accessToken?: string; refreshToken?: string }>>('/auth/signUp', payload),

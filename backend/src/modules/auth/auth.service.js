@@ -5,6 +5,7 @@ import { AppError } from "../../common/exceptions/AppError.js";
 import { normalizeEmail } from "../../common/utils/normalizeEmail.js";
 import { generateOTP } from "../../common/helpers/generateOTP.js";
 import { addEmailJob } from "../../queues/index.js";
+import { sendOTP as sendEmailOtpDirect } from "../../providers/email.provider.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
@@ -36,6 +37,8 @@ const ACCESS_TOKEN_SECRET = requireSecret("ACCESS_TOKEN_SECRET");
 // Refresh tokens are opaque today, but require the configured secret so a future
 // signed refresh-token implementation cannot silently run with weak config.
 const REFRESH_TOKEN_SECRET = requireSecret("REFRESH_TOKEN_SECRET");
+const GOOGLE_PENDING_TTL_SECONDS = 10 * 60; // 10 minutes
+const pendingGoogleMemoryStore = new Map();
 
 const hashToken = (token) => {
   return crypto.createHash("sha256").update(token).digest("hex");
@@ -560,6 +563,16 @@ class AuthService {
       ? normalizeVietnamesePhone(cleanInput)
       : normalizeEmail(cleanInput);
 
+    if (purpose === "google_register") {
+      const pending = await this.getPendingGoogleProfile(normIdentifier);
+      if (!pending) {
+        throw new AppError(
+          "Phiên đăng ký Google đã hết hạn hoặc không tồn tại. Vui lòng tiếp tục lại với Google.",
+          400
+        );
+      }
+    }
+
     // Check cooldown & rate limit
     const { otp, cooldown, ttl } = await otpService.createAndStoreOtp(
       normIdentifier,
@@ -574,7 +587,7 @@ class AuthService {
         purpose,
       });
     } else {
-      await addEmailJob(normIdentifier, otp);
+      await this.sendEmailOtpWithFallback(normIdentifier, otp);
     }
 
     console.log(`✅ [Auth Service] Gửi lại OTP thành công tới ${isPhone ? maskPhone(normIdentifier) : normIdentifier} (Mục đích: ${purpose}, Cooldown: ${cooldown}s)`);
@@ -1085,9 +1098,64 @@ class AuthService {
     };
   }
 
+  getGooglePendingKey(normalizedEmail) {
+    return `google:pending:${normalizedEmail}`;
+  }
+
+  async savePendingGoogleProfile(normalizedEmail, profile) {
+    const key = this.getGooglePendingKey(normalizedEmail);
+    try {
+      await redis.set(key, JSON.stringify(profile), "EX", GOOGLE_PENDING_TTL_SECONDS);
+    } catch {
+      pendingGoogleMemoryStore.set(key, {
+        ...profile,
+        expiresAt: Date.now() + GOOGLE_PENDING_TTL_SECONDS * 1000,
+      });
+    }
+  }
+
+  async getPendingGoogleProfile(normalizedEmail) {
+    const key = this.getGooglePendingKey(normalizedEmail);
+    try {
+      const raw = await redis.get(key);
+      if (raw) {
+        return JSON.parse(raw);
+      }
+    } catch {
+      // Fallback to memory store
+    }
+    const mem = pendingGoogleMemoryStore.get(key);
+    if (!mem) return null;
+    if (Date.now() > mem.expiresAt) {
+      pendingGoogleMemoryStore.delete(key);
+      return null;
+    }
+    return mem;
+  }
+
+  async deletePendingGoogleProfile(normalizedEmail) {
+    const key = this.getGooglePendingKey(normalizedEmail);
+    try {
+      await redis.del(key);
+    } catch {
+      // Ignore redis error
+    }
+    pendingGoogleMemoryStore.delete(key);
+  }
+
+  async sendEmailOtpWithFallback(email, otp) {
+    try {
+      await addEmailJob(email, otp);
+    } catch (queueErr) {
+      logger.warn("Không thể đẩy email OTP vào queue, gửi trực tiếp:", queueErr?.message);
+      await sendEmailOtpDirect(email, otp);
+    }
+  }
+
   /**
    * Google OAuth 2.0 Sign In / Sign Up (POST /api/auth/google)
-   * Verifies Google ID Token / credential, creates or links account, issues full JWT session
+   * - If user already exists: links Google profile if needed and issues full JWT session.
+   * - If user does not exist: stores pending Google profile, sends OTP to Gmail, and requires OTP verification before creating user.
    */
   async signInWithGoogle(idToken, ip = null, ua = null) {
     if (!idToken) throw new AppError("Thiếu idToken / credential Google", 400);
@@ -1115,18 +1183,92 @@ class AuthService {
     const googleId = payload.sub;
     const normalizedEmail = normalizeEmail(email);
 
-    let user = (await userRepository.findByGoogleId(googleId)) || (await userRepository.findByEmail(normalizedEmail));
+    const user = (await userRepository.findByGoogleId(googleId)) || (await userRepository.findByEmail(normalizedEmail));
+
+    if (!user) {
+      await this.savePendingGoogleProfile(normalizedEmail, {
+        email: normalizedEmail,
+        fullName,
+        avatarUrl,
+        googleId,
+      });
+
+      const { otp, cooldown, ttl } = await otpService.createAndStoreOtp(
+        normalizedEmail,
+        "google_register",
+        ip
+      );
+
+      await this.sendEmailOtpWithFallback(normalizedEmail, otp);
+
+      return {
+        requiresOtp: true,
+        email: normalizedEmail,
+        fullName,
+        cooldown,
+        ttl,
+        message: "Tài khoản Gmail chưa được đăng ký. Mã OTP xác thực đã được gửi đến email của bạn.",
+      };
+    }
+
+    if (user.status === "blocked" || user.status === "locked" || user.isActive === false) {
+      throw new AppError("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ với shop để giải quyết.", 403);
+    }
+    let modified = false;
+    if (!user.googleId && googleId) {
+      user.googleId = googleId;
+      modified = true;
+    }
+    if (!user.avatar && avatarUrl) {
+      user.avatar = avatarUrl;
+      modified = true;
+    }
+    if (!user.avatar_url && avatarUrl) {
+      user.avatar_url = avatarUrl;
+      modified = true;
+    }
+    if (modified) {
+      await user.save();
+    }
+
+    return await this.issueAuthSession(user, ip, ua);
+  }
+
+  /**
+   * Verify OTP for new Google / Gmail registration (POST /api/auth/google/verify-otp)
+   */
+  async verifyGoogleRegisterOtp(email, otp, ip = null, ua = null) {
+    if (!email || !otp) {
+      throw new AppError("Thiếu email hoặc mã OTP xác thực.", 400);
+    }
+
+    const normalizedEmail = normalizeEmail(email);
+    const pending = await this.getPendingGoogleProfile(normalizedEmail);
+    if (!pending) {
+      throw new AppError(
+        "Phiên đăng ký Google đã hết hạn hoặc không tồn tại. Vui lòng tiếp tục lại với Google.",
+        400
+      );
+    }
+
+    await otpService.verifyOtp(normalizedEmail, "google_register", otp);
+
+    let user =
+      (pending.googleId ? await userRepository.findByGoogleId(pending.googleId) : null) ||
+      (await userRepository.findByEmail(normalizedEmail));
 
     if (!user) {
       const randomPassword = crypto.randomBytes(32).toString("hex");
       const hashedPass = await bcrypt.hash(randomPassword, 10);
       user = await userRepository.create({
         passWord: hashedPass,
-        fullName,
+        fullName: pending.fullName || "Google User",
         email: normalizedEmail,
-        googleId,
-        avatar: avatarUrl,
-        avatar_url: avatarUrl,
+        googleId: pending.googleId,
+        avatar: pending.avatarUrl,
+        avatar_url: pending.avatarUrl,
+        role: "user",
+        status: "active",
         legal_consents: {
           terms_accepted: true,
           privacy_accepted: true,
@@ -1139,22 +1281,24 @@ class AuthService {
         throw new AppError("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ với shop để giải quyết.", 403);
       }
       let modified = false;
-      if (!user.googleId && googleId) {
-        user.googleId = googleId;
+      if (!user.googleId && pending.googleId) {
+        user.googleId = pending.googleId;
         modified = true;
       }
-      if (!user.avatar && avatarUrl) {
-        user.avatar = avatarUrl;
+      if (!user.avatar && pending.avatarUrl) {
+        user.avatar = pending.avatarUrl;
         modified = true;
       }
-      if (!user.avatar_url && avatarUrl) {
-        user.avatar_url = avatarUrl;
+      if (!user.avatar_url && pending.avatarUrl) {
+        user.avatar_url = pending.avatarUrl;
         modified = true;
       }
       if (modified) {
         await user.save();
       }
     }
+
+    await this.deletePendingGoogleProfile(normalizedEmail);
 
     return await this.issueAuthSession(user, ip, ua);
   }

@@ -366,7 +366,23 @@ export const signInWithGoogle = async (req, res, next) => {
     const idToken = req.body.credential || req.body.idToken;
     const ip = req.ip || req.headers["x-forwarded-for"] || req.socket.remoteAddress;
     const ua = req.headers["user-agent"];
-    const { accessToken, refreshToken, user } = await authService.signInWithGoogle(idToken, ip, ua);
+    const result = await authService.signInWithGoogle(idToken, ip, ua);
+
+    if (result?.requiresOtp) {
+      return successResponse(
+        res,
+        {
+          requiresOtp: true,
+          email: result.email,
+          fullName: result.fullName,
+          cooldown: result.cooldown,
+          ttl: result.ttl,
+        },
+        result.message || "Tài khoản Gmail chưa được đăng ký. Mã OTP xác thực đã được gửi đến email của bạn."
+      );
+    }
+
+    const { accessToken, refreshToken, user } = result;
 
     // Maintenance Mode Guard: When maintenance mode is active, only admin role can sign in
     const settings = await getSystemSettings();
@@ -396,6 +412,52 @@ export const signInWithGoogle = async (req, res, next) => {
       res,
       { accessToken, refreshToken, userId: user._id || user.id, user },
       `User ${user.fullName} đã login bằng Google!, UserId: ${user._id || user.id}`
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const verifyGoogleRegisterOtpController = async (req, res, next) => {
+  try {
+    const { email, otp } = req.body;
+    const ip = req.ip || req.headers["x-forwarded-for"] || req.socket.remoteAddress;
+    const ua = req.headers["user-agent"];
+    const { accessToken, refreshToken, user } = await authService.verifyGoogleRegisterOtp(
+      email,
+      otp,
+      ip,
+      ua
+    );
+
+    // Maintenance Mode Guard: When maintenance mode is active, only admin role can sign in
+    const settings = await getSystemSettings();
+    if (settings?.maintenanceMode && user?.role !== "admin") {
+      return res.status(503).json({
+        success: false,
+        code: "MAINTENANCE",
+        message:
+          settings.maintenanceMessage ||
+          "Hệ thống đang trong chế độ bảo trì. Chỉ tài khoản Quản trị viên (Admin) mới có quyền truy cập.",
+        maintenanceUntil: settings.maintenanceUntil || null,
+      });
+    }
+
+    const anonymousId = req.body.anonymous_id || req.headers["x-anonymous-id"];
+    if (anonymousId && (user?._id || user?.id)) {
+      trackingService
+        .mergeAnonymousToUser(anonymousId, user._id || user.id)
+        .catch((err) =>
+          console.error("Lỗi khi gộp anonymous profile vào user (Google OTP):", err.message)
+        );
+    }
+
+    res.cookie("refreshToken", refreshToken, getCookieOptions(req));
+
+    return successResponse(
+      res,
+      { accessToken, refreshToken, userId: user._id || user.id, user },
+      "Xác thực OTP và đăng ký bằng Google thành công!"
     );
   } catch (error) {
     next(error);

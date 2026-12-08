@@ -87,6 +87,15 @@ const readInitialPermissions = (): string[] => {
   }
 };
 
+export interface GoogleLoginResult {
+  authenticated: boolean;
+  requiresOtp?: boolean;
+  email?: string;
+  fullName?: string;
+  cooldown?: number;
+  message?: string;
+}
+
 interface AuthState {
   isAuthenticated: boolean;
   user: User | null;
@@ -94,7 +103,8 @@ interface AuthState {
   isPermissionsLoaded: boolean;
   orders: Order[];
   login: (email: string, password?: string) => Promise<boolean>;
-  loginWithGoogle: (credential: string) => Promise<boolean>;
+  loginWithGoogle: (credential: string) => Promise<GoogleLoginResult>;
+  verifyGoogleOtp: (email: string, otp: string) => Promise<boolean>;
   register: (name: string, email: string, password?: string) => Promise<boolean>;
   logout: () => void;
   updateProfile: (profile: Partial<User>) => Promise<boolean>;
@@ -225,6 +235,44 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   loginWithGoogle: async (credential: string) => {
     try {
       const response = await authApi.loginWithGoogle(credential);
+      const data = response.data;
+      if (data?.requiresOtp) {
+        return {
+          authenticated: false,
+          requiresOtp: true,
+          email: data.email,
+          fullName: data.fullName,
+          cooldown: data.cooldown,
+          message: response.message,
+        };
+      }
+      if (!data?.accessToken || !data?.user) {
+        return { authenticated: false };
+      }
+
+      const u = toUser(data.user);
+      setAuthTokens(data.accessToken, data.refreshToken);
+      persistUserToStorage(u);
+      set({ isAuthenticated: true, user: u, orders: [] });
+
+      try {
+        const permRes = await authApi.getPermissions();
+        const perms = Array.isArray(permRes.data?.permissions) ? permRes.data.permissions : [];
+        set({ permissions: perms, isPermissionsLoaded: true });
+        localStorage.setItem('atelier_user_permissions', JSON.stringify(perms));
+      } catch {
+        set({ permissions: [], isPermissionsLoaded: true });
+      }
+
+      return { authenticated: true };
+    } catch (err: any) {
+      throw err;
+    }
+  },
+
+  verifyGoogleOtp: async (email: string, otp: string) => {
+    try {
+      const response = await authApi.verifyGoogleOtp({ email, otp });
       const data = response.data;
       if (!data?.accessToken || !data?.user) return false;
 

@@ -2,16 +2,19 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ShieldCheck, ArrowRight, RotateCw, ArrowLeft } from 'lucide-react';
 import { authApi } from '@/shared/api';
+import { useAuthStore } from '@/shared/stores/useAuthStore';
 import { useToastStore } from '@/shared/stores/useToastStore';
 
 export const VerifyOtpPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { addToast } = useToastStore();
+  const verifyGoogleOtp = useAuthStore((s) => s.verifyGoogleOtp);
 
   const emailParam = searchParams.get('email') || '';
   const phoneParam = searchParams.get('phone') || '';
   const purpose = searchParams.get('purpose') || 'register';
+  const redirectParam = searchParams.get('redirect') || '/';
 
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [countdown, setCountdown] = useState(60);
@@ -57,6 +60,21 @@ export const VerifyOtpPage: React.FC = () => {
 
     setIsLoading(true);
     try {
+      if (purpose === 'google_register') {
+        if (!emailParam) {
+          addToast('Thiếu địa chỉ email để xác thực OTP.', 'error');
+          return;
+        }
+        const success = await verifyGoogleOtp(emailParam, fullOtp);
+        if (success) {
+          addToast('Xác thực OTP và đăng ký bằng Gmail thành công! Chào mừng quý khách.', 'success');
+          navigate(redirectParam, { replace: true });
+        } else {
+          addToast('Xác thực OTP thất bại. Vui lòng thử lại.', 'error');
+        }
+        return;
+      }
+
       await authApi.verifyOtp({
         email: emailParam || undefined,
         phone: phoneParam || undefined,
@@ -66,8 +84,10 @@ export const VerifyOtpPage: React.FC = () => {
       addToast('Xác thực tài khoản thành công! Chào mừng quý khách.', 'success');
       navigate('/login');
     } catch (err: any) {
-      // In demo/test mode fallback
-      addToast(err?.message || 'Mã xác thực không chính xác hoặc đã hết hạn', 'error');
+      addToast(
+        err?.data?.message || err?.response?.data?.message || err?.message || 'Mã xác thực không chính xác hoặc đã hết hạn',
+        'error'
+      );
     } finally {
       setIsLoading(false);
     }
@@ -76,18 +96,26 @@ export const VerifyOtpPage: React.FC = () => {
   const handleResend = async () => {
     if (!canResend) return;
     try {
-      await authApi.sendOtp({
-        email: emailParam || undefined,
-        phone: phoneParam || undefined,
-        purpose,
-      });
+      if (purpose === 'google_register') {
+        await authApi.resendOtp({
+          identifier: emailParam,
+          purpose: 'google_register',
+        });
+      } else {
+        await authApi.sendOtp({
+          email: emailParam || undefined,
+          phone: phoneParam || undefined,
+          purpose,
+        });
+      }
       addToast('Mã OTP mới đã được gửi tới hòm thư của quý khách.', 'success');
       setCountdown(60);
       setCanResend(false);
     } catch (err: any) {
-      addToast(err?.message || 'Đã gửi lại mã xác nhận thành công.', 'info');
-      setCountdown(60);
-      setCanResend(false);
+      addToast(
+        err?.data?.message || err?.response?.data?.message || err?.message || 'Không thể gửi lại mã OTP. Vui lòng thử lại sau.',
+        'error'
+      );
     }
   };
 
@@ -103,7 +131,9 @@ export const VerifyOtpPage: React.FC = () => {
           </span>
           <h1 className="font-serif text-2xl tracking-wide text-[var(--text)]">Xác Thực Mã OTP</h1>
           <p className="text-xs text-[var(--text-muted)] mt-2">
-            Mã 6 chữ số vừa được gửi tới{' '}
+            {purpose === 'google_register'
+              ? 'Tài khoản Gmail chưa được đăng ký. Mã 6 chữ số đã được gửi tới '
+              : 'Mã 6 chữ số vừa được gửi tới '}
             <strong className="text-[var(--text)] font-medium">{emailParam || phoneParam || 'quý khách'}</strong>
           </p>
         </div>
@@ -134,7 +164,7 @@ export const VerifyOtpPage: React.FC = () => {
               <RotateCw className="w-4 h-4 animate-spin" />
             ) : (
               <>
-                <span>Xác Nhận Kích Hoạt</span>
+                <span>{purpose === 'google_register' ? 'Xác Nhận Đăng Ký' : 'Xác Nhận Kích Hoạt'}</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
