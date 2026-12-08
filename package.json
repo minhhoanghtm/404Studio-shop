@@ -27,6 +27,7 @@
     "lint:backend": "npm --prefix backend run lint"
   },
   "devDependencies": {
-    "concurrently": "^9.2.1"
+    "concurrently": "^9.2.1",
+    "wrangler": "^4.171.1"
   }
 }

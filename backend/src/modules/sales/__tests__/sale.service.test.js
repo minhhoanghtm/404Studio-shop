@@ -54,6 +54,10 @@ jest.unstable_mockModule("../../tracking/tracking.service.js", () => ({
   },
 }));
 
+jest.unstable_mockModule("../../orders/orderEmail.service.js", () => ({
+  sendOrderThankYouEmailForOrder: jest.fn(async () => ({ sent: false, reason: "test_mock" })),
+}));
+
 const { Product, ProductVariant } = await import("../../products/product.model.js");
 const { default: Campaign } = await import("../../campaigns/campaign.model.js");
 const { default: CampaignProduct } = await import("../../campaigns/campaignProduct.model.js");
