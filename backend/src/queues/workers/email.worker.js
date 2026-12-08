@@ -1,6 +1,6 @@
 import { Worker } from "bullmq";
 import { getRedisConnection } from "../../configs/redis.js";
-import { sendOTP } from "../../providers/email.provider.js";
+import { sendOTP, sendOrderThankYouEmail } from "../../providers/email.provider.js";
 
 const connection = getRedisConnection();
 
@@ -12,6 +12,9 @@ export const initEmailWorker = () => {
       if (job.name === "sendOTPEmail") {
         const { email, otp } = job.data;
         await sendOTP(email, otp);
+      } else if (job.name === "sendOrderThankYouEmail") {
+        const { email, orderDetails } = job.data;
+        await sendOrderThankYouEmail(email, orderDetails);
       }
     },
     { connection }

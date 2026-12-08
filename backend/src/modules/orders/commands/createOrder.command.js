@@ -604,6 +604,16 @@ const createOrderUnlocked = async (userId, orderData, idempotencyMeta = {}) => {
     }
 
     if (createdOrder) {
+      if (createdOrder.payment_method === "cod" || createdOrder.payment_status === "paid") {
+        import("../orderEmail.service.js")
+          .then(({ sendOrderThankYouEmailForOrder }) =>
+            sendOrderThankYouEmailForOrder(createdOrder, { items: orderItems })
+          )
+          .catch((err) =>
+            console.warn("[OrderEmail] Lỗi gửi email cảm ơn (createOrder):", err.message)
+          );
+      }
+
       import("../../../sockets/events.js")
         .then(({ emitOrderNotification }) => {
           emitOrderNotification(createdOrder);
@@ -977,6 +987,16 @@ export const createOrderWithoutTransaction = async (userId, orderData, guest = {
     throw error;
   }
 
+  if (order && (order.payment_method === "cod" || order.payment_status === "paid")) {
+    import("../orderEmail.service.js")
+      .then(({ sendOrderThankYouEmailForOrder }) =>
+        sendOrderThankYouEmailForOrder(order, { items: orderItems })
+      )
+      .catch((err) =>
+        console.warn("[OrderEmail] Lỗi gửi email cảm ơn (fallback):", err.message)
+      );
+  }
+
   import("../../../sockets/events.js")
     .then(({ emitOrderNotification }) => {
       emitOrderNotification(order);
@@ -1047,6 +1067,11 @@ export const paymentOrder = async (userId, orderId, payment_method, { guestAutho
     order.status = "confirmed";
     await order.save();
     emitChangedOrder();
+    import("../orderEmail.service.js")
+      .then(({ sendOrderThankYouEmailForOrder }) => sendOrderThankYouEmailForOrder(order))
+      .catch((err) =>
+        console.warn("[OrderEmail] Lỗi gửi email cảm ơn (paymentOrder COD):", err.message)
+      );
     return {
       success: true,
       message:

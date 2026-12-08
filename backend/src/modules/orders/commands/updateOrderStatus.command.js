@@ -84,6 +84,14 @@ export const updateOrderStatus = async (id, status, paymentStatus = undefined) =
   
   await order.save();
 
+  if (order.payment_status === "paid") {
+    import("../orderEmail.service.js")
+      .then(({ sendOrderThankYouEmailForOrder }) => sendOrderThankYouEmailForOrder(order))
+      .catch((err) =>
+        console.warn("[OrderEmail] Lỗi gửi email cảm ơn (updateOrderStatus):", err.message)
+      );
+  }
+
   await syncOrderSoldCountOnTransition({
     orderId: order._id,
     oldStatus,
@@ -119,6 +127,11 @@ export const paymentCallback = async (orderId, status, transactionId) => {
           trackingService.trackPurchaseCompleted(order);
         })
         .catch((err) => console.warn("[Tracking] Lỗi ghi nhận purchase_completed qua payment callback:", err.message));
+      import("../orderEmail.service.js")
+        .then(({ sendOrderThankYouEmailForOrder }) => sendOrderThankYouEmailForOrder(order))
+        .catch((err) =>
+          console.warn("[OrderEmail] Lỗi gửi email cảm ơn (paymentCallback):", err.message)
+        );
     }
   } else {
     order.payment_status = "failed";

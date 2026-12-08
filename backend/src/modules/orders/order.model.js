@@ -55,6 +55,10 @@ const orderSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    thank_you_email_sent_at: {
+      type: Date,
+      default: null,
+    },
     payment_expires_at: { type: Date, default: null, index: true },
     payment_status_history: { type: [{ status: String, source: { type: String, enum: ["gateway", "admin", "system"] }, at: { type: Date, default: Date.now } }], default: [] },
     stock_deducted: {

@@ -184,6 +184,12 @@ class PaymentController {
           console.warn("[Tracking] Lỗi xử lý purchase tracking VNPay:", trackEx.message);
         }
 
+        import("../orders/orderEmail.service.js")
+          .then(({ sendOrderThankYouEmailForOrder }) => sendOrderThankYouEmailForOrder(updatedOrder))
+          .catch((err) =>
+            console.warn("[OrderEmail] Lỗi gửi email cảm ơn (VNPay IPN):", err.message)
+          );
+
         return res.status(200).json({ RspCode: "00", Message: "Confirm success" });
       } else {
         const updatedOrder = await Order.findOneAndUpdate(
@@ -398,6 +404,12 @@ class PaymentController {
         } catch (trackEx) {
           console.warn("[Tracking] Lỗi xử lý purchase tracking MoMo:", trackEx.message);
         }
+
+        import("../orders/orderEmail.service.js")
+          .then(({ sendOrderThankYouEmailForOrder }) => sendOrderThankYouEmailForOrder(updatedOrder))
+          .catch((err) =>
+            console.warn("[OrderEmail] Lỗi gửi email cảm ơn (MoMo IPN):", err.message)
+          );
 
         return res.status(200).json({
           success: true,

@@ -17,3 +17,7 @@ export const emailQueue = new Queue("emailQueue", {
 export const addEmailJob = async (email, otp) => {
   await emailQueue.add("sendOTPEmail", { email, otp });
 };
+
+export const addOrderThankYouEmailJob = async (email, orderDetails) => {
+  await emailQueue.add("sendOrderThankYouEmail", { email, orderDetails });
+};
