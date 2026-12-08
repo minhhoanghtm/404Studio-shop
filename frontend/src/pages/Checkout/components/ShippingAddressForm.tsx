@@ -192,10 +192,10 @@ export const ShippingAddressForm: React.FC<ShippingAddressFormProps> = ({
 
         {/* GHN Directory Helper when available */}
         {provinces.length > 0 && (
-          <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-[var(--bg-alt)] border border-[var(--border)]">
-            <div>
-              <label htmlFor="co-ghn-province" className={labelCls}>
-                Chọn nhanh Tỉnh / Thành (GHN)
+          <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end p-3.5 bg-[var(--bg-alt)] border border-[var(--border)]">
+            <div className="flex flex-col justify-end min-w-0">
+              <label htmlFor="co-ghn-province" className={`${labelCls} truncate`}>
+                Tỉnh / Thành (GHN)
               </label>
               <select
                 id="co-ghn-province"
@@ -211,8 +211,8 @@ export const ShippingAddressForm: React.FC<ShippingAddressFormProps> = ({
                 ))}
               </select>
             </div>
-            <div>
-              <label htmlFor="co-ghn-district" className={labelCls}>
+            <div className="flex flex-col justify-end min-w-0">
+              <label htmlFor="co-ghn-district" className={`${labelCls} truncate`}>
                 Quận / Huyện (GHN)
               </label>
               <select
@@ -230,8 +230,8 @@ export const ShippingAddressForm: React.FC<ShippingAddressFormProps> = ({
                 ))}
               </select>
             </div>
-            <div>
-              <label htmlFor="co-ghn-ward" className={labelCls}>
+            <div className="flex flex-col justify-end min-w-0">
+              <label htmlFor="co-ghn-ward" className={`${labelCls} truncate`}>
                 Phường / Xã (GHN)
               </label>
               <select

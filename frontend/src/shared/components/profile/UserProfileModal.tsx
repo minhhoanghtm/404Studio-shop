@@ -73,7 +73,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [avatarUploadProgress, setAvatarUploadProgress] = useState(0);
+  const [avatarError, setAvatarError] = useState(false);
   const avatarInputRef = React.useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [user?.avatar]);
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -408,10 +413,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       bodyClassName="!p-0"
       headerIcon={
         <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-fresh)]/60 flex items-center justify-center text-[var(--text-heading)] font-semibold text-base shrink-0 overflow-hidden">
-          {user?.avatar ? (
+          {user?.avatar && !avatarError ? (
             <img
               src={user.avatar}
               alt={user.name || 'Avatar'}
+              referrerPolicy="no-referrer"
+              onError={() => setAvatarError(true)}
               className="w-full h-full object-cover"
             />
           ) : user?.name ? (
@@ -477,10 +484,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <div className="flex items-center gap-3">
                     <div className="relative group">
                       <div className="w-12 h-12 rounded-full bg-[var(--accent)]/15 border-2 border-[var(--accent)] flex items-center justify-center font-display text-lg text-[var(--accent)] shrink-0 overflow-hidden">
-                        {user?.avatar ? (
+                        {user?.avatar && !avatarError ? (
                           <img
                             src={user.avatar}
                             alt={user.name || 'Avatar'}
+                            referrerPolicy="no-referrer"
+                            onError={() => setAvatarError(true)}
                             className="w-full h-full object-cover"
                           />
                         ) : user?.name ? (

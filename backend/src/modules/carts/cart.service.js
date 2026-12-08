@@ -167,10 +167,59 @@ class CartService {
     }
 
     await this._requireOwnedCart(cartItem.cart_id, userId);
-    if (!updateData || Object.keys(updateData).some((key) => key !== "quantity") || !Number.isInteger(Number(updateData.quantity)) || Number(updateData.quantity) < 1 || Number(updateData.quantity) > 1000) throw new AppError("Số lượng không hợp lệ", 400);
-    const availableStock = await inventoryReservationService.getAvailableStock(cartItem.product_id, cartItem.variant_id, cartItem.size);
-    if (Number(updateData.quantity) > availableStock) throw new AppError("Số lượng vượt quá tồn kho khả dụng", 400);
-    await CartItem.findOneAndUpdate({ _id: itemId, cart_id: cartItem.cart_id }, { $set: { quantity: Number(updateData.quantity) } }, { runValidators: true });
+    const allowedKeys = new Set(["quantity", "variant_id", "size", "color"]);
+    if (!updateData || Object.keys(updateData).length === 0 || Object.keys(updateData).some((key) => !allowedKeys.has(key))) {
+      throw new AppError("Dữ liệu cập nhật giỏ hàng không hợp lệ", 400);
+    }
+
+    const nextQty = updateData.quantity !== undefined ? Number(updateData.quantity) : Number(cartItem.quantity);
+    if (!Number.isInteger(nextQty) || nextQty < 1 || nextQty > 1000) {
+      throw new AppError("Số lượng không hợp lệ", 400);
+    }
+
+    const nextVariantId = updateData.variant_id || cartItem.variant_id;
+    const nextSize = updateData.size !== undefined ? String(updateData.size || "").trim().toUpperCase() : cartItem.size;
+    if (updateData.variant_id && !mongoose.isValidObjectId(updateData.variant_id)) {
+      throw new AppError("Biến thể sản phẩm không hợp lệ", 400);
+    }
+    if (nextVariantId) {
+      const variant = await ProductVariant.findOne({ _id: nextVariantId, product_id: cartItem.product_id }).lean();
+      if (!variant) {
+        throw new AppError("Biến thể sản phẩm không tồn tại", 404);
+      }
+      if (Array.isArray(variant.sizes) && variant.sizes.length > 0) {
+        const sizeMatch = variant.sizes.find((s) => String(s.size).toUpperCase() === nextSize && s.is_active !== false);
+        if (!sizeMatch) {
+          throw new AppError("Kích cỡ đã chọn không tồn tại trên biến thể này", 400);
+        }
+      }
+    }
+
+    // If changing variant/size into an existing cart item, merge quantities safely
+    const duplicateItem = await CartItem.findOne({
+      _id: { $ne: itemId },
+      cart_id: cartItem.cart_id,
+      product_id: cartItem.product_id,
+      variant_id: nextVariantId,
+      size: nextSize,
+    });
+
+    const targetQty = duplicateItem ? Number(duplicateItem.quantity || 0) + nextQty : nextQty;
+    const availableStock = await inventoryReservationService.getAvailableStock(cartItem.product_id, nextVariantId, nextSize);
+    if (targetQty > availableStock) {
+      throw new AppError("Số lượng vượt quá tồn kho khả dụng", 400);
+    }
+
+    if (duplicateItem) {
+      await CartItem.findByIdAndUpdate(duplicateItem._id, { $set: { quantity: targetQty } });
+      await CartItem.findOneAndDelete({ _id: itemId, cart_id: cartItem.cart_id });
+    } else {
+      await CartItem.findOneAndUpdate(
+        { _id: itemId, cart_id: cartItem.cart_id },
+        { $set: { quantity: nextQty, variant_id: nextVariantId, size: nextSize } },
+        { runValidators: true }
+      );
+    }
     return await this._recalculateCart(cartItem.cart_id);
   }
 

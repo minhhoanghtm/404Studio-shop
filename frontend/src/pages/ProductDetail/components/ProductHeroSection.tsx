@@ -558,17 +558,21 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
         setLightboxOpen(false);
         setLightboxZoomed(false);
       } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        e.stopPropagation();
         setLightboxIndex((prev) => (prev + 1) % displayedImages.length);
         setLightboxZoomed(false);
       } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        e.stopPropagation();
         setLightboxIndex((prev) => (prev - 1 + displayedImages.length) % displayedImages.length);
         setLightboxZoomed(false);
       }
     };
 
-    window.addEventListener('keydown', handleKey);
+    window.addEventListener('keydown', handleKey, true);
     return () => {
-      window.removeEventListener('keydown', handleKey);
+      window.removeEventListener('keydown', handleKey, true);
       if ((window as any).lenis?.start) (window as any).lenis.start();
     };
   }, [lightboxOpen, displayedImages.length]);
@@ -965,25 +969,29 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
             <>
               <button
                 type="button"
+                onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
+                  e.preventDefault();
                   e.stopPropagation();
                   setLightboxIndex((prev) => (prev - 1 + displayedImages.length) % displayedImages.length);
                   setLightboxZoomed(false);
                 }}
                 aria-label="Ảnh trước"
-                className="absolute left-4 top-1/2 -translate-y-1/2 z-20 p-3 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/20 cursor-pointer"
+                className="absolute left-4 top-1/2 -translate-y-1/2 z-30 p-3 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/25 cursor-pointer transition-colors"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
               <button
                 type="button"
+                onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
+                  e.preventDefault();
                   e.stopPropagation();
                   setLightboxIndex((prev) => (prev + 1) % displayedImages.length);
                   setLightboxZoomed(false);
                 }}
                 aria-label="Ảnh kế tiếp"
-                className="absolute right-4 top-1/2 -translate-y-1/2 z-20 p-3 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/20 cursor-pointer"
+                className="absolute right-4 top-1/2 -translate-y-1/2 z-30 p-3 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/25 cursor-pointer transition-colors"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
@@ -992,7 +1000,7 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
 
           <div
             onClick={(e) => e.stopPropagation()}
-            className="max-w-5xl max-h-[85vh] w-full h-full flex items-center justify-center overflow-auto"
+            className="relative z-10 max-w-5xl max-h-[85vh] w-full h-full flex items-center justify-center overflow-auto"
           >
             <img
               src={displayedImages[lightboxIndex] || displayedImages[0]}
@@ -1010,7 +1018,7 @@ export const ProductHeroSection: React.FC<ProductHeroSectionProps> = ({
 
           <div
             onClick={(e) => e.stopPropagation()}
-            className="absolute bottom-5 inset-x-0 flex items-center justify-center gap-3 text-xs font-mono text-white/80"
+            className="pointer-events-none z-20 absolute bottom-5 inset-x-0 flex items-center justify-center gap-3 text-xs font-mono text-white/80"
           >
             <span>
               {String(lightboxIndex + 1).padStart(2, '0')} /{' '}

@@ -195,6 +195,7 @@ class PaymentController {
           {
             $set: {
               payment_status: "failed",
+              payment_expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
             },
           },
           { returnDocument: "after" }
@@ -413,6 +414,7 @@ class PaymentController {
           {
             $set: {
               payment_status: "failed",
+              payment_expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
             },
           },
           { returnDocument: "after" }

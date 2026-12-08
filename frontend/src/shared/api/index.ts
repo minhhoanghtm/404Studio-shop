@@ -79,6 +79,12 @@ export const authApi = {
 
   addAddress: (addressData: any) =>
     api.post<ApiResponse<any>>('/user/addresses', addressData),
+
+  setDefaultAddress: (addressId: string) =>
+    api.put<ApiResponse<any>>(`/user/addresses/${encodeURIComponent(addressId)}/default`, {}),
+
+  removeAddress: (addressId: string) =>
+    api.delete<ApiResponse<any>>(`/user/addresses/${encodeURIComponent(addressId)}`),
 };
 
 // ============================================================================

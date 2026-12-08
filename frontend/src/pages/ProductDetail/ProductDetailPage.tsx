@@ -1,16 +1,18 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useCurtainNavigate } from '@/shared/motion';
-import { productsApi } from '@/shared/api';
+import { productsApi, sizeRecommendationsApi, SizeMeasurementsInput, SizeRecommendationResult } from '@/shared/api';
 import { adaptBackendProduct } from '@/shared/utils/productAdapter';
 import { Product, ProductVariant } from '@/shared/types';
 import { useCartStore } from '@/shared/stores/useCartStore';
+import { useAuthStore } from '@/shared/stores/useAuthStore';
 import { useWishlistStore } from '@/shared/stores/useWishlistStore';
 import { useToastStore } from '@/shared/stores/useToastStore';
 import { useProductContextStore } from '@/shared/stores/useProductContextStore';
 import { vi } from '@/shared/locales/vi/common';
 import { ProductHeroSection } from './components/ProductHeroSection';
 import { ProductStoryDeckSection } from './components/ProductStoryDeckSection';
+import { SmartSizeModal } from './components/SmartSizeModal';
 import {
   CompleteTheLookSection,
   FrequentlyBoughtTogetherSection,
@@ -46,10 +48,17 @@ export const ProductDetailPage: React.FC = () => {
   const [justAdded, setJustAdded] = useState(false);
   const [isBuyingNow, setIsBuyingNow] = useState(false);
 
+  const [smartSizeOpen, setSmartSizeOpen] = useState(false);
+  const [smartSizeLoading, setSmartSizeLoading] = useState(false);
+  const [smartSizeResult, setSmartSizeResult] = useState<SizeRecommendationResult | null>(null);
+  const [smartSizeError, setSmartSizeError] = useState<string | null>(null);
+  const [pendingActionIntent, setPendingActionIntent] = useState<'cart' | 'buy_now'>('cart');
+
   const sizeRowRef = useRef<HTMLDivElement | null>(null);
   const justAddedTimerRef = useRef<number | null>(null);
 
   const { addItem, closeDrawer } = useCartStore();
+  const isAuthenticated = useAuthStore((s) => Boolean(s.user));
   const { isInWishlist, toggleWishlist, isSyncing: wishlistPending } = useWishlistStore();
   const { addToast } = useToastStore();
   const { trackProductView, trackAddToCart: trackAddCartEvent } = useBehaviorTracking();
@@ -187,9 +196,10 @@ export const ProductDetailPage: React.FC = () => {
     }
   };
 
-  const performAddToCart = async (): Promise<boolean> => {
+  const performAddToCart = async (overrideSize?: string): Promise<boolean> => {
     if (!product) return false;
-    if (activeVariant.sizes.length > 0 && !selectedSize) {
+    const effectiveSelectedSize = overrideSize || selectedSize;
+    if (activeVariant.sizes.length > 0 && !effectiveSelectedSize) {
       setSizeError(true);
       setShakeKey((k) => k + 1);
       safeScrollIntoView(sizeRowRef.current, { behavior: 'smooth', block: 'nearest' });
@@ -197,7 +207,7 @@ export const ProductDetailPage: React.FC = () => {
     }
     if (!isAvailable) return false;
 
-    const sizeToUse = selectedSize || 'FREE';
+    const sizeToUse = effectiveSelectedSize || 'FREE';
     const matchedSizeObj = activeVariant.sizes.find((s) => s.size === sizeToUse);
     const now = Date.now();
     const variantSaleActive =
@@ -230,12 +240,109 @@ export const ProductDetailPage: React.FC = () => {
     return true;
   };
 
+  const getGuestMeasurements = (): SizeMeasurementsInput | null => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const raw = window.localStorage.getItem('alver_size_profile');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const triggerSmartSize = async (intent: 'cart' | 'buy_now') => {
+    if (!product || !activeVariant) return;
+    setPendingActionIntent(intent);
+    setSmartSizeOpen(true);
+    setSmartSizeLoading(true);
+    setSmartSizeError(null);
+    setSmartSizeResult(null);
+    try {
+      const guestMeasurements = isAuthenticated ? null : getGuestMeasurements();
+      const res = await sizeRecommendationsApi.recommend({
+        productId: product.id,
+        variantId: activeVariant.id,
+        measurements: guestMeasurements,
+      });
+      setSmartSizeResult(res?.data || null);
+    } catch (err: any) {
+      setSmartSizeError(err?.message || 'Không thể kết nối AI Smart Size');
+    } finally {
+      setSmartSizeLoading(false);
+    }
+  };
+
+  const handleSmartSizeSubmitMeasurements = async (
+    measurements: SizeMeasurementsInput,
+    saveProfile: boolean
+  ) => {
+    if (!product || !activeVariant) return;
+    if (saveProfile) {
+      if (isAuthenticated) {
+        await sizeRecommendationsApi.updateProfile(measurements).catch(() => undefined);
+      } else if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem('alver_size_profile', JSON.stringify(measurements));
+        } catch {
+          // ignore storage error
+        }
+      }
+    }
+    setSmartSizeLoading(true);
+    setSmartSizeError(null);
+    try {
+      const res = await sizeRecommendationsApi.recommend({
+        productId: product.id,
+        variantId: activeVariant.id,
+        measurements,
+      });
+      setSmartSizeResult(res?.data || null);
+    } catch (err: any) {
+      setSmartSizeError(err?.message || 'Không thể tính toán gợi ý size');
+    } finally {
+      setSmartSizeLoading(false);
+    }
+  };
+
+  const handleConfirmSmartSize = async (chosenSize: string) => {
+    setSelectedSize(chosenSize);
+    setSizeError(false);
+    setSmartSizeOpen(false);
+    if (pendingActionIntent === 'buy_now') {
+      setIsBuyingNow(true);
+      try {
+        const ok = await performAddToCart(chosenSize);
+        if (ok) {
+          closeDrawer();
+          navigate('/checkout');
+        }
+      } finally {
+        setIsBuyingNow(false);
+      }
+      return;
+    }
+
+    setIsAdding(true);
+    try {
+      const ok = await performAddToCart(chosenSize);
+      if (ok) {
+        setJustAdded(true);
+        if (justAddedTimerRef.current !== null) {
+          window.clearTimeout(justAddedTimerRef.current);
+        }
+        justAddedTimerRef.current = window.setTimeout(() => {
+          setJustAdded(false);
+        }, 2000);
+      }
+    } finally {
+      setIsAdding(false);
+    }
+  };
+
   const handleAddToCart = async () => {
     if (isAdding || isBuyingNow) return;
     if (activeVariant.sizes.length > 0 && !selectedSize) {
-      setSizeError(true);
-      setShakeKey((k) => k + 1);
-      safeScrollIntoView(sizeRowRef.current, { behavior: 'smooth', block: 'nearest' });
+      await triggerSmartSize('cart');
       return;
     }
 
@@ -259,9 +366,7 @@ export const ProductDetailPage: React.FC = () => {
   const handleBuyNow = async () => {
     if (isBuyingNow || isAdding) return;
     if (activeVariant.sizes.length > 0 && !selectedSize) {
-      setSizeError(true);
-      setShakeKey((k) => k + 1);
-      safeScrollIntoView(sizeRowRef.current, { behavior: 'smooth', block: 'nearest' });
+      await triggerSmartSize('buy_now');
       return;
     }
 
@@ -437,6 +542,20 @@ export const ProductDetailPage: React.FC = () => {
           ========================================================================= */}
       <ProductRecommendationsSection key={`rec-${product.id}`} currentProduct={product} />
 
+      <SmartSizeModal
+        isOpen={smartSizeOpen}
+        isLoading={smartSizeLoading}
+        productName={product.name}
+        colorName={activeVariant.colorName}
+        recommendation={smartSizeResult}
+        apiError={smartSizeError}
+        availableSizes={activeVariant.sizes}
+        isAuthenticated={isAuthenticated}
+        initialMeasurements={getGuestMeasurements()}
+        onClose={() => setSmartSizeOpen(false)}
+        onConfirmSize={handleConfirmSmartSize}
+        onSubmitMeasurements={handleSmartSizeSubmitMeasurements}
+      />
     </div>
   );
 };

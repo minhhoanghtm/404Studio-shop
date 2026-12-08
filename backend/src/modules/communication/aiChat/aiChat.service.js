@@ -18,6 +18,7 @@ import { addTrackingJob } from "../../../queues/tracking.queue.js";
 import logger from "../../../common/logger.js";
 import aiTokenBudget from "./aiTokenBudget.service.js";
 import { getAiSafetyResponse } from "./safetyPolicy.js";
+import { runIntelligentFallback } from "./fallback/intelligentFallback.service.js";
 import {
   getProductSummary,
   formatProductSummaryMarkdown,
@@ -215,6 +216,7 @@ class AiChatService {
     let lastProductId = currentPageIdentifier || data.metadata?.lastProductId || null;
     let lastIntent = data.metadata?.lastIntent || null;
     let pendingAction = data.metadata?.pendingAction || null;
+    let lastProducts = Array.isArray(data.metadata?.lastProducts) ? data.metadata.lastProducts : [];
 
     if (userId && conversation) {
       if (!conversation.metadata) {
@@ -230,6 +232,9 @@ class AiChatService {
       }
       if (conversation.metadata.lastIntent) {
         lastIntent = conversation.metadata.lastIntent;
+      }
+      if (Array.isArray(conversation.metadata.lastProducts) && lastProducts.length === 0) {
+        lastProducts = conversation.metadata.lastProducts;
       }
       if (conversation.metadata.pendingAction && !pendingAction) {
         pendingAction = conversation.metadata.pendingAction;
@@ -945,6 +950,12 @@ class AiChatService {
               lastIntent = "search_products";
               if (Array.isArray(result) && result.length > 0) {
                 collectedProducts = result;
+                lastProducts = result.slice(0, 6).map((p) => ({
+                  id: String(p.id || p._id || ""),
+                  name: p.name || p.product_name || "Sản phẩm",
+                  slug: p.slug || "",
+                  price_number: Number(p.price_number ?? p.new_price ?? 0),
+                }));
                 const recommendedId = result[0].id;
                 if (recommendedId) {
                   lastProductId = String(recommendedId);
@@ -1024,18 +1035,26 @@ class AiChatService {
         finalResponse = response.content;
       }
     } catch (llmError) {
-      logger.warn("LLM provider failed in AiChatService, executing grounded fallback:", {
+      logger.warn("LLM provider failed in AiChatService, executing intelligent fallback:", {
         error: llmError.message,
       });
       const fallbackData = await this._buildFallbackAgentResponse(
         data.content,
         { userId, role: userRole, currentProductId: lastProductId },
         ragRetrieval,
-        lastProductId
+        lastProductId,
+        { lastIntent, lastProductId, lastProducts }
       );
       finalResponse = typeof fallbackData === "string" ? fallbackData : fallbackData.text;
       if (typeof fallbackData === "object" && Array.isArray(fallbackData.products) && fallbackData.products.length > 0) {
         collectedProducts = fallbackData.products;
+      }
+      if (fallbackData?.nextMemory) {
+        lastIntent = fallbackData.nextMemory.lastIntent || lastIntent;
+        lastProductId = fallbackData.nextMemory.lastProductId || lastProductId;
+        if (Array.isArray(fallbackData.nextMemory.lastProducts) && fallbackData.nextMemory.lastProducts.length > 0) {
+          lastProducts = fallbackData.nextMemory.lastProducts;
+        }
       }
     }
 
@@ -1180,6 +1199,7 @@ class AiChatService {
         ...conversation.metadata,
         lastIntent,
         lastProductId,
+        lastProducts,
         pendingAction,
       };
       conversation.markModified("metadata");
@@ -1221,6 +1241,7 @@ class AiChatService {
       metadata: {
         lastIntent,
         lastProductId,
+        lastProducts,
         products: collectedProducts,
         pendingAction,
         promptInjectionDetected: ragRetrieval.promptInjectionDetected,
@@ -1228,90 +1249,27 @@ class AiChatService {
     };
   }
 
-  async _buildFallbackAgentResponse(content, authContext, ragRetrieval, lastProductId = null) {
+  async _buildFallbackAgentResponse(
+    content,
+    authContext,
+    ragRetrieval,
+    lastProductId = null,
+    memory = null
+  ) {
     try {
-      const lower = String(content || "").toLowerCase().normalize("NFC");
-      const isReviewSummaryIntent =
-        /(?:t[óo]m\s*t[ắa]t\s*đ[áa]nh\s*gi[áa]|đ[áa]nh\s*gi[áa]|review|feedback|nh[ậa]n\s*x[ée]t|c[óo]\s*t[ốo]t\s*kh[ôo]ng|m[ọo]i\s*ng[ưứ][ờo]i\s*khen|ưu\s*nh[ưứ][ợo]c\s*đi[ểe]m)/iu.test(
-          lower
-        );
-      const isProductSummaryIntent =
-        /(?:t[óo]m\s*t[ắa]t\s*s[ảa]n\s*ph[ẩa]m|t[óo]m\s*t[ắa]t\s*m[ẫa]u|t[óo]m\s*t[ắa]t\s*v[ềe]|đi[ểe]m\s*n[ổo]i\s*b[ậa]t|t[ổo]ng\s*quan|gi[ớo]i\s*thi[ệe]u\s*ng[ắa]n|s[ảa]n\s*ph[ẩa]m\s*n[àa]y\s*c[óo]\s*g[ìi])/iu.test(
-          lower
-        );
-
-      const stripSummaryPhrase = (rawText) =>
-        String(rawText || "")
-          .replace(
-            /(?<!\p{L})(?:h[ãa]y|gi[úu]p\s*(?:t[ôo]i|m[ìi]nh|em)|cho\s*(?:t[ôo]i|m[ìi]nh|em)|xem|h[ỏo]i|v[ềe]|c[ủu]a|t[óo]m\s*t[ắa]t|đ[áa]nh\s*gi[áa]|review|feedback|nh[ậa]n\s*x[ée]t|đi[ểe]m\s*n[ổo]i\s*b[ậa]t|t[ổo]ng\s*quan|s[ảa]n\s*ph[ẩa]m\s*n[àa]y|m[ẫa]u\s*n[àa]y|c[áa]i\s*n[àa]y|em\s*n[àa]y|s[ảa]n\s*ph[ẩa]m|c[óo]\s*t[ốo]t\s*kh[ôo]ng|nh[ưứ]\s*th[ếe]\s*n[àa]o|ra\s*sao|kh[ôo]ng)(?!\p{L})|[?.,!]/giu,
-            " "
-          )
-          .replace(/\s+/g, " ")
-          .trim();
-
-      if (isReviewSummaryIntent) {
-        const extractedTarget = stripSummaryPhrase(content);
-        const targetIdentifier = extractedTarget.length >= 2 ? extractedTarget : lastProductId;
-        if (targetIdentifier) {
-          const reviewRes = await executeTool(
-            "get_product_review_summary",
-            { product_id: targetIdentifier },
-            authContext
-          );
-          if (reviewRes && typeof reviewRes === "object" && reviewRes.success) {
-            return {
-              text: formatReviewSummaryMarkdown(reviewRes),
-              products: [],
-            };
-          }
-        }
-      }
-
-      if (isProductSummaryIntent) {
-        const extractedTarget = stripSummaryPhrase(content);
-        const targetIdentifier = extractedTarget.length >= 2 ? extractedTarget : lastProductId;
-        if (targetIdentifier) {
-          const summaryRes = await executeTool(
-            "get_product_summary",
-            { product_id: targetIdentifier },
-            authContext
-          );
-          if (summaryRes && typeof summaryRes === "object" && summaryRes.success) {
-            return {
-              text: formatProductSummaryMarkdown(summaryRes),
-              products: [summaryRes],
-            };
-          }
-        }
-      }
-
-      const searchRes = await executeTool(
-        "search_products",
-        { keyword: content, limit: 4 },
-        authContext
-      );
-
-      if (Array.isArray(searchRes) && searchRes.length > 0) {
-        return {
-          text: "Dưới đây là các mẫu thiết kế phù hợp đang có sẵn tại 404Studio:",
-          products: searchRes,
-        };
-      }
-
-      if (ragRetrieval?.chunks?.length > 0) {
-        return {
-          text: ragService._buildDeterministicGroundedAnswer(ragRetrieval.chunks),
-          products: [],
-        };
-      }
+      return await runIntelligentFallback({
+        content,
+        authContext,
+        ragRetrieval,
+        memory: memory || { lastProductId, lastProducts: [] },
+      });
     } catch (fallbackErr) {
       logger.warn("Error inside _buildFallbackAgentResponse:", fallbackErr.message);
+      return {
+        text: "Xin lỗi quý khách, hiện tại tôi chưa tìm thấy thông tin phù hợp. Quý khách vui lòng mô tả chi tiết hơn giúp tôi nhé.",
+        products: [],
+      };
     }
-
-    return {
-      text: "Xin lỗi bạn, hiện tại hệ thống chưa tìm thấy sản phẩm hoặc thông tin khớp với yêu cầu này tại 404Studio.",
-      products: [],
-    };
   }
 
   async handoffToSupport({ userId, sourceConversationId, reason }) {

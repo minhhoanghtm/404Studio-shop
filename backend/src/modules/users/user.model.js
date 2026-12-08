@@ -3,10 +3,30 @@ import { isBase64MediaString } from "../uploads/mediaAsset.model.js";
 
 const addressSchema = new mongoose.Schema(
   {
+    name: {
+      type: String,
+      trim: true,
+      default: "Tư gia",
+    },
+    firstName: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    lastName: {
+      type: String,
+      trim: true,
+      default: "",
+    },
     fullName: {
       type: String,
       trim: true,
       required: true,
+    },
+    email: {
+      type: String,
+      trim: true,
+      default: "",
     },
     phone: {
       type: String,
@@ -18,6 +38,12 @@ const addressSchema = new mongoose.Schema(
     districtCode: String,
     wardCode: String,
     addressDetail: String,
+    city: { type: String, trim: true, default: "" },
+    state: { type: String, trim: true, default: "" },
+    postalCode: { type: String, trim: true, default: "" },
+    addressLine1: { type: String, trim: true, default: "" },
+    addressLine2: { type: String, trim: true, default: "" },
+    country: { type: String, trim: true, default: "Việt Nam" },
     isDefault: {
       type: Boolean,
       default: false,

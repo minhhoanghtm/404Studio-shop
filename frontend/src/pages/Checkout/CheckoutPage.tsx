@@ -18,7 +18,7 @@ import type { PaymentMethod } from './components/PaymentMethodSelector';
 import { CheckoutSummary } from './components/CheckoutSummary';
 import { ErrorState, LoadingState } from '@/shared/components/StatePanel';
 import { vi } from '@/shared/locales/vi/common';
-import { ArrowLeft, AlertTriangle, Trash2, Lock } from 'lucide-react';
+import { ArrowLeft, AlertTriangle, Trash2, Lock, MapPin, CheckCircle2 } from 'lucide-react';
 import {
   clearPreferredVoucherCode,
   getPreferredVoucherCode,
@@ -39,7 +39,7 @@ export const CheckoutPage: React.FC = () => {
   const reservationId = searchParams.get('reservationId');
   const { items, appliedCoupon, clearCart, removeInvalidItems, removeCoupon } = useCartStore();
 
-  const { user } = useAuthStore();
+  const { user, setDefaultAddress, addAddress } = useAuthStore();
   const { addToast } = useToastStore();
   const [reservedItems, setReservedItems] = useState<CartItem[]>([]);
   const [reservationLoading, setReservationLoading] = useState(Boolean(reservationId));
@@ -216,18 +216,75 @@ export const CheckoutPage: React.FC = () => {
   const objectId = /^[a-f\d]{24}$/i;
   const invalidItems = checkoutItems.filter((item) => !objectId.test(item.productId));
 
-  const [formData, setFormData] = useState<ShippingAddress>({
-    firstName: user?.name?.split(' ')?.[0] || '',
-    lastName: user?.name?.split(' ')?.slice(1)?.join(' ') || '',
-    email: user?.email || '',
-    phone: user?.phone || '',
-    addressLine1: user?.addresses?.[0]?.addressLine1 || '',
-    addressLine2: user?.addresses?.[0]?.addressLine2 || '',
-    city: user?.addresses?.[0]?.city || '',
-    state: user?.addresses?.[0]?.state || '',
-    postalCode: user?.addresses?.[0]?.postalCode || '',
-    country: user?.addresses?.[0]?.country || 'Việt Nam',
+  const savedAddresses = Array.isArray(user?.addresses) ? user.addresses : [];
+  const defaultAddressIndex = Math.max(
+    0,
+    savedAddresses.findIndex((a) => a.isDefault)
+  );
+  const defaultAddress = savedAddresses[defaultAddressIndex];
+
+  const [selectedAddressIdx, setSelectedAddressIdx] = useState<number>(defaultAddressIndex);
+  const [showAddressPicker, setShowAddressPicker] = useState(false);
+  const [saveAsDefaultAddress, setSaveAsDefaultAddress] = useState(false);
+
+  const buildFormFromAddress = (addr?: ShippingAddress): ShippingAddress => ({
+    firstName: addr?.firstName || user?.name?.split(' ')?.[0] || '',
+    lastName: addr?.lastName || user?.name?.split(' ')?.slice(1)?.join(' ') || '',
+    email: addr?.email || user?.email || '',
+    phone: addr?.phone || user?.phone || '',
+    addressLine1: addr?.addressLine1 || '',
+    addressLine2: addr?.addressLine2 || '',
+    city: addr?.city || '',
+    state: addr?.state || '',
+    postalCode: addr?.postalCode || '',
+    country: addr?.country || 'Việt Nam',
   });
+
+  const [formData, setFormData] = useState<ShippingAddress>(() =>
+    buildFormFromAddress(defaultAddress)
+  );
+
+  useEffect(() => {
+    if (savedAddresses.length === 0) return;
+    const idx = Math.max(
+      0,
+      savedAddresses.findIndex((a) => a.isDefault)
+    );
+    setSelectedAddressIdx(idx);
+    if (!formData.addressLine1 && savedAddresses[idx]) {
+      setFormData(buildFormFromAddress(savedAddresses[idx]));
+    }
+  }, [savedAddresses.length]);
+
+  const handleSelectSavedAddress = (idx: number) => {
+    const chosen = savedAddresses[idx];
+    if (!chosen) return;
+    setSelectedAddressIdx(idx);
+    setFormData(buildFormFromAddress(chosen));
+    setShowAddressPicker(false);
+  };
+
+  const handleMakeDefaultOnCheckout = async (idx: number) => {
+    const ok = await setDefaultAddress(idx);
+    if (ok) {
+      setSelectedAddressIdx(idx);
+      const chosen = savedAddresses[idx];
+      if (chosen) {
+        setFormData(buildFormFromAddress(chosen));
+      }
+      addToast({
+        type: 'success',
+        title: 'Đã cập nhật địa chỉ mặc định',
+        message: 'Địa chỉ này đã được đặt làm địa chỉ nhận hàng mặc định.',
+      });
+    } else {
+      addToast({
+        type: 'error',
+        title: 'Không thể đặt mặc định',
+        message: 'Vui lòng thử lại sau.',
+      });
+    }
+  };
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
   const [isProcessing, setIsProcessing] = useState(false);
@@ -387,6 +444,8 @@ export const CheckoutPage: React.FC = () => {
             ...(item.variantId && objectId.test(item.variantId)
               ? { variant_id: item.variantId }
               : {}),
+            ...(item.selectedSize ? { size: item.selectedSize } : {}),
+            ...(item.selectedColor ? { color: item.selectedColor } : {}),
             quantity: item.quantity,
             price: item.price,
           })),
@@ -408,10 +467,18 @@ export const CheckoutPage: React.FC = () => {
         setPendingOrderId(orderId);
       }
 
+      if (user && saveAsDefaultAddress && formData.city && formData.addressLine1) {
+        void addAddress({
+          ...formData,
+          name: 'Địa chỉ giao hàng',
+          isDefault: true,
+        });
+      }
+
       if (paymentMethod === 'cod') {
         clearCart();
         setPendingOrderId(null);
-        navigate('/order-success', { state: { order } });
+        navigate(`/order-success?orderId=${encodeURIComponent(orderId)}`, { state: { order } });
         return;
       }
 
@@ -538,6 +605,144 @@ export const CheckoutPage: React.FC = () => {
           className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start"
         >
           <div className="lg:col-span-7 space-y-6">
+            {user && (
+              <div className="p-5 bg-[var(--bg-card)] border border-[var(--border)] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <MapPin className="w-4 h-4 text-[var(--accent)]" />
+                    <span className="font-sans text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-heading)]">
+                      Địa chỉ nhận hàng đã lưu ({savedAddresses.length})
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {savedAddresses.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAddressPicker((prev) => !prev)}
+                        className="text-xs font-medium text-[var(--accent)] hover:underline cursor-pointer"
+                      >
+                        {showAddressPicker ? 'Đóng danh sách' : 'Thay đổi địa chỉ'}
+                      </button>
+                    )}
+                    <Link
+                      to="/account/addresses"
+                      className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--accent)] underline"
+                    >
+                      Quản lý sổ địa chỉ
+                    </Link>
+                  </div>
+                </div>
+
+                {savedAddresses.length > 0 && savedAddresses[selectedAddressIdx] && !showAddressPicker && (
+                  <div className="p-3.5 bg-[var(--bg-alt)] border border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-[var(--text-primary)]">
+                          {savedAddresses[selectedAddressIdx].name || 'Địa chỉ'} •{' '}
+                          {savedAddresses[selectedAddressIdx].firstName}{' '}
+                          {savedAddresses[selectedAddressIdx].lastName}
+                        </span>
+                        {savedAddresses[selectedAddressIdx].isDefault && (
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--accent)]/15 text-[var(--accent)] text-[10px] font-mono uppercase">
+                            Mặc định
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[var(--text-muted)]">
+                        {savedAddresses[selectedAddressIdx].addressLine1},{' '}
+                        {savedAddresses[selectedAddressIdx].postalCode},{' '}
+                        {savedAddresses[selectedAddressIdx].state},{' '}
+                        {savedAddresses[selectedAddressIdx].city} •{' '}
+                        {savedAddresses[selectedAddressIdx].phone}
+                      </p>
+                    </div>
+                    {!savedAddresses[selectedAddressIdx].isDefault && (
+                      <button
+                        type="button"
+                        onClick={() => handleMakeDefaultOnCheckout(selectedAddressIdx)}
+                        className="text-[11px] font-medium text-[var(--accent)] hover:underline shrink-0"
+                      >
+                        Đặt làm mặc định
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {showAddressPicker && savedAddresses.length > 0 && (
+                  <div className="space-y-2 pt-1">
+                    {savedAddresses.map((addr, idx) => {
+                      const isSelected = idx === selectedAddressIdx;
+                      return (
+                        <div
+                          key={addr.id || idx}
+                          className={`p-3.5 border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
+                            isSelected
+                              ? 'bg-[var(--accent)]/5 border-[var(--accent)]'
+                              : 'bg-[var(--bg-alt)] border-[var(--border)] hover:border-[var(--accent)]/50'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleSelectSavedAddress(idx)}
+                            className="text-left flex-1 space-y-0.5 cursor-pointer"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-[var(--text-primary)]">
+                                {addr.name || `Địa chỉ #${idx + 1}`} — {addr.firstName} {addr.lastName}
+                              </span>
+                              {addr.isDefault && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--accent)]/15 text-[var(--accent)] text-[10px] font-mono uppercase">
+                                  <CheckCircle2 className="w-3 h-3" /> Mặc định
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[var(--text-muted)]">
+                              {addr.addressLine1}, {addr.postalCode}, {addr.state}, {addr.city} • {addr.phone}
+                            </p>
+                          </button>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            {!addr.isDefault && (
+                              <button
+                                type="button"
+                                onClick={() => handleMakeDefaultOnCheckout(idx)}
+                                className="px-2.5 py-1.5 border border-[var(--border)] hover:border-[var(--accent)] text-[11px] text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors"
+                              >
+                                Đặt mặc định
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleSelectSavedAddress(idx)}
+                              className="px-3 py-1.5 bg-[var(--accent)] text-[var(--accent-contrast)] text-[11px] font-medium"
+                            >
+                              {isSelected ? 'Đang chọn' : 'Chọn địa chỉ'}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {savedAddresses.length === 0 && (
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Tài khoản chưa có địa chỉ đã lưu. Bạn có thể nhập địa chỉ bên dưới và lưu làm mặc định cho các lần mua sau.
+                  </p>
+                )}
+
+                <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer pt-1">
+                  <input
+                    type="checkbox"
+                    checked={saveAsDefaultAddress}
+                    onChange={(e) => setSaveAsDefaultAddress(e.target.checked)}
+                    className="accent-[var(--accent)]"
+                  />
+                  <span>Lưu địa chỉ đang nhập vào sổ địa chỉ &amp; đặt làm mặc định mới</span>
+                </label>
+              </div>
+            )}
+
             <ShippingAddressForm
               formData={formData}
               onChange={handleChange}

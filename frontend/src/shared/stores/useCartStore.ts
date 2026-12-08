@@ -64,6 +64,18 @@ interface CartState {
   addItem: (item: CartItem) => Promise<boolean>;
   removeItem: (productId: string, selectedColor: string, selectedSize: string) => void;
   updateQuantity: (productId: string, selectedColor: string, selectedSize: string, quantity: number) => void;
+  updateItemVariant: (
+    productId: string,
+    oldColor: string,
+    oldSize: string,
+    next: {
+      variantId?: string;
+      selectedColor: string;
+      selectedColorHex: string;
+      selectedSize: string;
+      image?: string;
+    }
+  ) => Promise<void>;
   clearCart: () => void;
   applyCoupon: (code: string) => boolean;
   applyServerVoucher: (code: string) => Promise<boolean>;
@@ -286,7 +298,8 @@ export const useCartStore = create<CartState>((set, get) => ({
         if (customerScope() !== scope || revision !== cartReadRevision) return;
         const items: CartItem[] = serverItems.filter((entry: any) => entry.product_id?._id).map((entry: any) => {
           const product = entry.product_id; const variant = entry.variant_id;
-          return { cartItemId: String(entry._id), productId: String(product._id), variantId: variant?._id ? String(variant._id) : undefined, productSlug: String(product.slug || ''), name: String(product.name || ''), price: Number(entry.current_price ?? entry.price ?? 0), quantity: Number(entry.quantity), selectedColor: String(variant?.color || 'Mặc định'), selectedColorHex: String(variant?.color_code || '#1E1E24'), selectedSize: String(variant?.size || 'Freesize'), image: String(variant?.image_url || product.displayProduct?.[0] || '') };
+          const rawSize = entry.size || (variant?.size && variant.size !== '__MULTI__' ? variant.size : '');
+          return { cartItemId: String(entry._id), productId: String(product._id), variantId: variant?._id ? String(variant._id) : undefined, productSlug: String(product.slug || ''), name: String(product.name || ''), price: Number(entry.current_price ?? entry.price ?? 0), quantity: Number(entry.quantity), selectedColor: String(variant?.colorName || variant?.color || 'Mặc định'), selectedColorHex: String(variant?.colorHex || variant?.color_code || '#1E1E24'), selectedSize: String(rawSize || 'Freesize'), image: String(variant?.image_url || product.displayProduct?.[0] || '') };
         });
         saveCart(items, scope); set({ items });
       } catch (error) {
@@ -372,6 +385,86 @@ export const useCartStore = create<CartState>((set, get) => ({
         }
         return item;
       });
+      saveCart(updatedItems);
+      return { items: updatedItems };
+    });
+  },
+
+  updateItemVariant: async (productId, oldColor, oldSize, next) => {
+    const scope = customerScope();
+    if (scope) {
+      const operation = cartMutationQueue.catch(() => undefined).then(async () => {
+        if (customerScope() !== scope) return;
+        const item = get().items.find(
+          (entry) =>
+            entry.productId === productId &&
+            entry.selectedColor === oldColor &&
+            entry.selectedSize === oldSize
+        );
+        if (!item?.cartItemId) return;
+        try {
+          await cartApi.updateItem(item.cartItemId, {
+            ...(next.variantId && OBJECT_ID_REGEX.test(next.variantId) ? { variant_id: next.variantId } : {}),
+            color: next.selectedColor,
+            size: next.selectedSize,
+          });
+          if (customerScope() === scope) await get().validateCartWithBackend();
+        } catch (error) {
+          if (customerScope() === scope) {
+            useToastStore.getState().addToast({
+              type: 'error',
+              title: 'Không thể đổi phân loại',
+              message: error instanceof Error ? error.message : 'Vui lòng thử lại.',
+            });
+          }
+        }
+      });
+      cartMutationQueue = operation.then(() => undefined);
+      await operation;
+      return;
+    }
+
+    set((state) => {
+      const targetIdx = state.items.findIndex(
+        (item) =>
+          item.productId === productId &&
+          item.selectedColor === oldColor &&
+          item.selectedSize === oldSize
+      );
+      if (targetIdx === -1) return state;
+
+      const movingItem = state.items[targetIdx];
+      const existingIdx = state.items.findIndex(
+        (item, idx) =>
+          idx !== targetIdx &&
+          item.productId === productId &&
+          item.selectedColor === next.selectedColor &&
+          item.selectedSize === next.selectedSize
+      );
+
+      let updatedItems: CartItem[];
+      if (existingIdx > -1) {
+        updatedItems = state.items
+          .map((item, idx) =>
+            idx === existingIdx
+              ? { ...item, quantity: item.quantity + movingItem.quantity }
+              : item
+          )
+          .filter((_, idx) => idx !== targetIdx);
+      } else {
+        updatedItems = state.items.map((item, idx) =>
+          idx === targetIdx
+            ? {
+                ...item,
+                variantId: next.variantId ?? item.variantId,
+                selectedColor: next.selectedColor,
+                selectedColorHex: next.selectedColorHex,
+                selectedSize: next.selectedSize,
+                image: next.image || item.image,
+              }
+            : item
+        );
+      }
       saveCart(updatedItems);
       return { items: updatedItems };
     });

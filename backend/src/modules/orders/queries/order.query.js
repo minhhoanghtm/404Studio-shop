@@ -22,6 +22,7 @@ export const getMyOrders = async (userIdString) => {
         status: 1,
         payment_method: 1,
         payment_status: 1,
+        payment_expires_at: 1,
         shipping_address: 1,
         phone_number: 1,
         createdAt: 1,
@@ -71,6 +72,7 @@ export const getMyOrders = async (userIdString) => {
           {
             $addFields: {
               product_slug: { $ifNull: ["$product_slug", "$product.slug"] },
+              product_sku: { $ifNull: ["$variant.sku", "$product.sku"] },
             },
           },
           {
@@ -79,10 +81,12 @@ export const getMyOrders = async (userIdString) => {
               product_name: 1,
               product_image: 1,
               product_slug: 1,
+              product_sku: 1,
               quantity: 1,
               price: 1,
               "variant.color": 1,
               "variant.size": 1,
+              "variant.sku": 1,
               "variant.stock": 1,
               "variant.image_url": 1,
             },

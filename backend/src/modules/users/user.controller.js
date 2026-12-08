@@ -93,3 +93,33 @@ export const verifyAndUpdatePhoneController = async (req, res, next) => {
     next(error);
   }
 };
+
+export const addUserAddressController = async (req, res, next) => {
+  try {
+    const userId = req.user.userId;
+    const addresses = await userService.addUserAddress(userId, req.body);
+    return successResponse(res, { addresses }, "Đã thêm địa chỉ giao hàng mới");
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const setDefaultUserAddressController = async (req, res, next) => {
+  try {
+    const userId = req.user.userId;
+    const addresses = await userService.setDefaultUserAddress(userId, req.params.addressId);
+    return successResponse(res, { addresses }, "Đã cập nhật địa chỉ mặc định");
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const removeUserAddressController = async (req, res, next) => {
+  try {
+    const userId = req.user.userId;
+    const addresses = await userService.removeUserAddress(userId, req.params.addressId);
+    return successResponse(res, { addresses }, "Đã xóa địa chỉ giao hàng");
+  } catch (error) {
+    next(error);
+  }
+};
