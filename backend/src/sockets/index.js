@@ -1,8 +1,13 @@
 import { Server } from "socket.io";
 import { createAdapter } from "@socket.io/redis-adapter";
 import { handleSocketEvents } from "./events.js";
-import { isOriginAllowed } from "../app.js";
+import { getCorsConfig } from "../configs/network.config.js";
 import { getRedisConnection } from "../configs/redis.js";
+
+const isOriginAllowed = (origin) => {
+  if (!origin) return true;
+  return getCorsConfig(process.env).includes(origin);
+};
 
 let io = null;
 
