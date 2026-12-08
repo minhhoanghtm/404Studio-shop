@@ -67,10 +67,10 @@
     "mongoose": "^9.3.0",
     "multer": "^2.1.1",
     "node-cron": "^4.2.1",
-    "nodemailer": "^8.0.5",
+    "nodemailer": "^10.6.4",
     "qs": "^6.15.2",
     "remove-accents": "^0.5.0",
-    "sharp": "^0.34.5",
+    "sharp": "^0.35.6",
     "slugify": "^1.6.8",
     "socket.io": "^4.8.3",
     "winston": "^3.19.0",
@@ -83,5 +83,10 @@
     "playwright": "^1.64.1",
     "supertest": "^7.2.2",
     "wait-on": "^9.0.10"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "^0.12.5"
+    }
   }
 }
