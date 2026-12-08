@@ -4,6 +4,7 @@ import { createSlug } from "../../../common/utils/slug.js";
 import { toNoAccent } from "../../../common/utils/removeAccents.js";
 import mongoose from "mongoose";
 import { triggerProductVectorSync } from "../../ai/queues/vectorSync.queue.js";
+import { invalidateProductSearchCache } from "../productSearchCache.helper.js";
 
 export const updateProduct = async (id, productData, options = {}) => {
   const { variants, ...productBody } = productData;
@@ -49,6 +50,7 @@ export const updateProduct = async (id, productData, options = {}) => {
   }
 
   triggerProductVectorSync(id).catch(() => {});
+  invalidateProductSearchCache().catch(() => {});
 
   return updatedProduct;
 };

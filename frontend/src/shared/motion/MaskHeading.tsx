@@ -98,7 +98,7 @@ export const MaskHeading: React.FC<MaskHeadingProps> = ({
       }, headingRef);
 
       revertCtx = () => ctx.revert();
-    });
+    }, () => {});
 
     return () => {
       disposed = true;

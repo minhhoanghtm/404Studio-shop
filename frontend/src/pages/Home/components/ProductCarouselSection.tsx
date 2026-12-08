@@ -304,7 +304,7 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
       }, trackRef);
 
       revertCtx = () => ctx.revert();
-    });
+    }, () => {});
 
     return () => {
       disposed = true;

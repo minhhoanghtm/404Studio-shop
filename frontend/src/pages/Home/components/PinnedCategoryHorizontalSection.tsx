@@ -175,7 +175,7 @@ export const PinnedCategoryHorizontalSection: React.FC = () => {
         if (cancelled) return;
         gsapRef.current = gsap;
         applyLayout(gsap, true);
-      });
+      }, () => {});
     }
 
     return () => {

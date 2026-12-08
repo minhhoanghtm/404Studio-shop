@@ -69,7 +69,7 @@ function useMagneticEffect(
         gsap.set(el, { clearProps: 'transform' });
         if (inner) gsap.set(inner, { clearProps: 'transform' });
       };
-    });
+    }, () => {});
 
     return () => {
       disposed = true;

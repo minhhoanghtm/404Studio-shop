@@ -151,7 +151,8 @@ export const RevealImage: React.FC<RevealImageProps> = ({
         }, frameRef);
 
         revertCtx = () => ctx.revert();
-      }
+      },
+      () => {}
     );
 
     return () => {

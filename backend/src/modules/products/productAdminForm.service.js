@@ -4,6 +4,7 @@ import { Product, ProductVariant, recomputeProductAggregates } from "./product.m
 import { toNoAccent } from "../../common/utils/removeAccents.js";
 import { AppError } from "../../common/exceptions/AppError.js";
 import { triggerProductVectorSync } from "../ai/queues/vectorSync.queue.js";
+import { invalidateProductSearchCache } from "./productSearchCache.helper.js";
 
 import {
   buildVariantSku as buildVariantSkuFromHelper,
@@ -285,6 +286,7 @@ export const createAdminFormProduct = async (payload) => {
         throw error;
       }
       triggerProductVectorSync(created._id).catch(() => {});
+      invalidateProductSearchCache().catch(() => {});
       return created;
     } catch (error) {
       if (!isDuplicateSlugError(error) || attempt === MAX_CREATE_ATTEMPTS - 1) throw error;
@@ -330,5 +332,6 @@ export const updateAdminFormProduct = async (id, payload) => {
   if (prevHash !== nextHash) {
     triggerProductVectorSync(updated._id).catch(() => {});
   }
+  invalidateProductSearchCache().catch(() => {});
   return updated;
 };

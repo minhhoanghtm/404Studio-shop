@@ -18,6 +18,7 @@ import {
   formatProductStatsAndVariants,
   enrichProductsForResponse,
 } from "../productStats.service.js";
+import { withProductSearchCache } from "../productSearchCache.helper.js";
 
 export const getAllProducts = async (limit = PRODUCTS_PAGE_SIZE) => {
   const safeLimit = Math.min(Math.max(Number(limit) || PRODUCTS_PAGE_SIZE, 1), PRODUCTS_MAX_PAGE_SIZE);
@@ -103,7 +104,7 @@ export const getProductBySlug = async (slug) => {
   return await enrichProductWithPricing(product);
 };
 
-export const searchProducts = async (filterQuery) => {
+const executeProductSearch = async (filterQuery) => {
   const {
     search = "",
     keyword = "",
@@ -335,6 +336,9 @@ export const searchProducts = async (filterQuery) => {
     },
   };
 };
+
+export const searchProducts = async (filterQuery) =>
+  withProductSearchCache(filterQuery, () => executeProductSearch(filterQuery));
 
 export const suggestProducts = async (keyword) => {
   if (!keyword) {

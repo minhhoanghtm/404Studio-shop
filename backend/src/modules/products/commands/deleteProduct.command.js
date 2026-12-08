@@ -3,6 +3,7 @@ import { AppError } from "../../../common/exceptions/AppError.js";
 import mongoose from "mongoose";
 import { withTransaction } from "../../../common/transaction.helper.js";
 import { triggerProductVectorRemove } from "../../ai/queues/vectorSync.queue.js";
+import { invalidateProductSearchCache } from "../productSearchCache.helper.js";
 
 export const deleteProduct = async (id) => {
   const deleted = await withTransaction(async (session) => {
@@ -16,6 +17,7 @@ export const deleteProduct = async (id) => {
   });
 
   triggerProductVectorRemove(id).catch(() => {});
+  invalidateProductSearchCache().catch(() => {});
 
   return deleted;
 };

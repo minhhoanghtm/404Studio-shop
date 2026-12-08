@@ -139,7 +139,7 @@ export const EditorialFinalSection: React.FC = () => {
         { autoAlpha: 0, x: 18 },
         { autoAlpha: 1, x: 0, duration: 0.52, ease: 'power3.out', overwrite: true }
       );
-    });
+    }, () => {});
     return () => {
       disposed = true;
     };
