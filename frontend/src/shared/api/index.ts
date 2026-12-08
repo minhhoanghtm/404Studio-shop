@@ -305,8 +305,19 @@ export const uploadApi = {
 // ============================================================================
 // CATEGORIES APIs
 // ============================================================================
+let inFlightCategoriesPromise: Promise<ApiResponse<any[]>> | null = null;
+
 export const categoriesApi = {
-  getCategories: () => api.get<ApiResponse<any[]>>('/categories'),
+  getCategories: () => {
+    if (!inFlightCategoriesPromise) {
+      inFlightCategoriesPromise = api
+        .get<ApiResponse<any[]>>('/categories')
+        .finally(() => {
+          inFlightCategoriesPromise = null;
+        });
+    }
+    return inFlightCategoriesPromise;
+  },
   getCategoryById: (id: string) => api.get<ApiResponse<any>>(`/categories/${id}`),
 };
 
@@ -392,8 +403,14 @@ export const cartApi = {
   getItems: (cartId: string) => api.get<ApiResponse<any[]>>(`/cart_items/${encodeURIComponent(cartId)}`),
   addItem: (payload: { product_id: string; variant_id?: string; color?: string; size?: string; quantity: number }) =>
     api.post<ApiResponse<any>>('/cart_items', payload),
-  updateItem: (id: string, quantity: number) =>
-    api.put<ApiResponse<any>>(`/cart_items/${id}`, { quantity }),
+  updateItem: (
+    id: string,
+    payload: number | { quantity?: number; variant_id?: string; size?: string; color?: string }
+  ) =>
+    api.put<ApiResponse<any>>(
+      `/cart_items/${id}`,
+      typeof payload === 'number' ? { quantity: payload } : payload
+    ),
   removeItem: (id: string) =>
     api.delete<ApiResponse<any>>(`/cart_items/${id}`),
 };
@@ -405,7 +422,7 @@ export const ordersApi = {
   quote: (payload: { items: Array<{ product_id: string; variant_id?: string; quantity: number }>; voucher_code?: string; reservation_id?: string }) =>
     api.post<ApiResponse<{ items: Array<{ product_id: string; variant_id: string | null; quantity: number; unitPrice: number }>; subtotal: number; shipping: number; discount: number; tax: number; total: number }>>('/order/quote', payload),
   createOrder: (orderPayload: {
-    items: Array<{ product_id: string; variant_id?: string; quantity: number; price?: number }>;
+    items: Array<{ product_id: string; variant_id?: string; size?: string; color?: string; quantity: number; price?: number }>;
     shipping_address: Record<string, unknown>;
     payment_method: 'cod' | 'momo' | 'vnpay';
     voucher_code?: string;
@@ -1380,6 +1397,45 @@ export const loyaltyApi = {
   updateTierSettings: (data: any) => api.put<ApiResponse<any>>('/loyalty/admin/tiers', data),
   adjustPoints: (data: { customerId: string; pointsDelta: number; reason: string; referenceCode?: string }) =>
     api.post<ApiResponse<any>>('/loyalty/admin/adjust', data),
+};
+
+export interface SizeMeasurementsInput {
+  heightCm?: number | null;
+  weightKg?: number | null;
+  chestCm?: number | null;
+  waistCm?: number | null;
+  hipsCm?: number | null;
+  shoulderCm?: number | null;
+  footLengthCm?: number | null;
+  fitPreference?: 'slim' | 'regular' | 'relaxed' | 'oversized';
+  gender?: 'Nam' | 'Nữ' | 'Unisex' | '';
+}
+
+export interface SizeRecommendationResult {
+  recommendedSize: string | null;
+  confidence: number;
+  needsConfirmation: boolean;
+  outOfStock: boolean;
+  needsProfileInput: boolean;
+  fitType: string;
+  reason: string;
+  alternativeSizes: string[];
+  inStock: boolean;
+  availableSizes: Array<{ size: string; stock: number; sku?: string }>;
+  hasSizeChart: boolean;
+  source: string;
+}
+
+export const sizeRecommendationsApi = {
+  recommend: (payload: {
+    productId: string;
+    variantId?: string | null;
+    measurements?: SizeMeasurementsInput | null;
+  }) => api.post<ApiResponse<SizeRecommendationResult>>('/size-recommendations', payload),
+  getProfile: () => api.get<ApiResponse<SizeMeasurementsInput | null>>('/size-recommendations/profile'),
+  updateProfile: (data: SizeMeasurementsInput) =>
+    api.put<ApiResponse<SizeMeasurementsInput>>('/size-recommendations/profile', data),
+  deleteProfile: () => api.delete<ApiResponse<null>>('/size-recommendations/profile'),
 };
 
 export * from './communicationApi';

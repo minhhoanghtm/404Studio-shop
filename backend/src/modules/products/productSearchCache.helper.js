@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import getRedisConnection from "../../configs/redis.js";
+import { invalidateCategoriesCache } from "../categories/categoryCache.helper.js";
 
 const CATALOG_VERSION_KEY = "search:catalog_version";
 const SEARCH_CACHE_TTL_SEC = 120;
@@ -64,6 +65,7 @@ export const getSearchCatalogVersion = async () => {
 };
 
 export const invalidateProductSearchCache = async () => {
+  await invalidateCategoriesCache().catch(() => null);
   const redis = getRedisConnection();
   if (!redis || redis.status !== "ready") return null;
   try {
