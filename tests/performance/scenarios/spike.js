@@ -5,13 +5,16 @@ import { buildPerformanceSummary } from "../helpers/report.js";
 
 assertSafeTarget();
 
+const peakVus = Number(__ENV.SPIKE_PEAK_VUS || 350);
+const holdDur = __ENV.SPIKE_HOLD_DURATION || "1m";
+
 export const options = {
   stages: [
-    { duration: "30s", target: 10 },
-    { duration: "15s", target: 350 },
-    { duration: "1m", target: 350 },
-    { duration: "20s", target: 10 },
-    { duration: "30s", target: 10 },
+    { duration: "10s", target: 10 },
+    { duration: "5s", target: peakVus },
+    { duration: holdDur, target: peakVus },
+    { duration: "10s", target: 10 },
+    { duration: "10s", target: 10 },
   ],
   thresholds: SPIKE_THRESHOLDS,
 };

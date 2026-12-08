@@ -1,6 +1,9 @@
 ﻿import jwt from "jsonwebtoken";
 import User from "../modules/users/user.model.js";
 import { isAccessValid } from "../modules/auth/auth.redis.service.js";
+import getRedisConnection from "../configs/redis.js";
+
+const AUTH_USER_META_TTL_SEC = 15;
 
 const extractBearerToken = (req) => {
   const authHeader = req.headers.authorization;
@@ -38,8 +41,34 @@ export const protectedRoute = async (req, res, next) => {
   try {
     const decoded = await verifyAccessToken(token);
     
-    // Query User once with status and role
-    const user = await User.findById(decoded.userId).select("status role");
+    // Query User status/role (with short 15s Redis cache outside unit tests)
+    let user = null;
+    const canUseAuthCache = process.env.NODE_ENV !== "test";
+    const authMetaKey = `auth:user_meta:${decoded.userId}`;
+    if (canUseAuthCache) {
+      try {
+        const redis = getRedisConnection();
+        if (redis && redis.status === "ready") {
+          const cached = await redis.get(authMetaKey);
+          if (cached) user = JSON.parse(cached);
+        }
+      } catch {
+        // Fallback to DB
+      }
+    }
+    if (!user) {
+      user = await User.findById(decoded.userId).select("status role").lean();
+      if (canUseAuthCache && user) {
+        try {
+          const redis = getRedisConnection();
+          if (redis && redis.status === "ready") {
+            await redis.set(authMetaKey, JSON.stringify({ status: user.status, role: user.role }), "EX", AUTH_USER_META_TTL_SEC);
+          }
+        } catch {
+          // Ignore cache write error
+        }
+      }
+    }
     if (!user || user.status === "blocked" || user.status === "locked" || user.isActive === false) {
       return res.status(403).json({
         success: false,
