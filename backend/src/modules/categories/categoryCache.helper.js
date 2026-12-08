@@ -1,4 +1,4 @@
-import getRedisConnection from "../../configs/redis.js";
+import { getRedisConnection } from "../../configs/redis.js";
 
 const CATEGORIES_VERSION_KEY = "categories:catalog_version";
 const CATEGORIES_CACHE_TTL_SEC = 120;

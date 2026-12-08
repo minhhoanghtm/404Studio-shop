@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import getRedisConnection from "../../configs/redis.js";
+import { getRedisConnection } from "../../configs/redis.js";
 import { invalidateCategoriesCache } from "../categories/categoryCache.helper.js";
 
 const CATALOG_VERSION_KEY = "search:catalog_version";

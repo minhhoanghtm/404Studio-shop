@@ -16,7 +16,7 @@ const mockRedis = {
 };
 
 jest.unstable_mockModule("../../../configs/redis.js", () => ({
-  default: () => mockRedis,
+  getRedisConnection: () => mockRedis,
 }));
 
 const {
