@@ -464,7 +464,8 @@ export function useScrollCardImages({
             applyTransforms(0);
           }
         }
-      }
+      },
+      () => {}
     );
 
     const onResize = () => scheduleScrollTriggerRefresh(180);

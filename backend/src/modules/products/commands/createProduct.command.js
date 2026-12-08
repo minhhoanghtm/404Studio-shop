@@ -3,6 +3,7 @@ import { createSlug } from "../../../common/utils/slug.js";
 import { toNoAccent } from "../../../common/utils/removeAccents.js";
 import { withTransaction } from "../../../common/transaction.helper.js";
 import { triggerProductVectorSync } from "../../ai/queues/vectorSync.queue.js";
+import { invalidateProductSearchCache } from "../productSearchCache.helper.js";
 
 export const addProduct = async (productData) => {
   const createdProduct = await withTransaction(async (session) => {
@@ -48,6 +49,7 @@ export const addProduct = async (productData) => {
   if (createdProduct?._id) {
     triggerProductVectorSync(createdProduct._id).catch(() => {});
   }
+  invalidateProductSearchCache().catch(() => {});
 
   return createdProduct;
 };

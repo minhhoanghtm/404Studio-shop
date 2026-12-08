@@ -8,6 +8,7 @@ import mongoose from "mongoose";
 
 // 1. Mock Redis (offline/null để tránh phụ thuộc network)
 jest.unstable_mockModule("../../../configs/redis.js", () => ({
+  default: jest.fn().mockReturnValue(null),
   getRedisConnection: jest.fn().mockReturnValue(null),
 }));
 

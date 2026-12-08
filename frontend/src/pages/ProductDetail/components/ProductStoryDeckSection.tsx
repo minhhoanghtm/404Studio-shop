@@ -544,7 +544,8 @@ export const ProductStoryDeckSection: React.FC<ProductStoryDeckSectionProps> = (
           });
         });
         scheduleRefresh();
-      }
+      },
+      () => {}
     );
 
     return () => {

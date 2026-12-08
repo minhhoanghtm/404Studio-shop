@@ -211,7 +211,7 @@ export const AsymmetricBannerCollage: React.FC = () => {
       }, sectionRef);
 
       revertCtx = () => ctx.revert();
-    });
+    }, () => {});
 
     return () => {
       disposed = true;

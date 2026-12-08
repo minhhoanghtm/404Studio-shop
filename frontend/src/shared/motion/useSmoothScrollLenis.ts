@@ -92,7 +92,7 @@ export function useSmoothScrollLenis(enabled = true): void {
             delete (window as any).lenis;
           }
         };
-      });
+      }, () => {});
     };
 
     bootOrTeardown();
