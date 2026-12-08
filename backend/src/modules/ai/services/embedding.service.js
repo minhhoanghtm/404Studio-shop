@@ -3,10 +3,17 @@ import logger from "../../../common/logger.js";
 import { AppError } from "../../../common/exceptions/AppError.js";
 import { createEmbeddingProvider } from "../providers/createEmbeddingProvider.js";
 import { LocalEmbeddingProvider } from "../providers/LocalEmbeddingProvider.js";
+import getRedisConnection from "../../../configs/redis.js";
 
 const MAX_INPUT_CHARS = 12000;
 const QUERY_CACHE_MAX_SIZE = 500;
 const QUERY_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const REDIS_CACHE_TTL_SEC = 30 * 60; // 30 minutes
+const REDIS_FALLBACK_TTL_SEC = 5 * 60; // 5 minutes
+const DEFAULT_EMBED_TIMEOUT_MS = Number(process.env.EMBEDDING_TIMEOUT_MS || 5000);
+const BILLING_COOLDOWN_MS = Number(process.env.EMBEDDING_BILLING_COOLDOWN_MS || 15 * 60 * 1000);
+const TRANSIENT_COOLDOWN_MS = Number(process.env.EMBEDDING_TRANSIENT_COOLDOWN_MS || 2 * 60 * 1000);
+const CIRCUIT_FAILURE_THRESHOLD = 3;
 
 export class EmbeddingService {
   constructor({ provider = null, maxRetries = 2, retryDelayMs = 400, batchSize = 25 } = {}) {
@@ -17,6 +24,16 @@ export class EmbeddingService {
 
     // LRU-like in-memory query embedding cache: hash -> { vector, model, dimensions, expiresAt }
     this.cache = new Map();
+    // Single-flight map to prevent cache stampede on concurrent identical queries
+    this._inFlight = new Map();
+    // Circuit breaker state per provider
+    this._circuit = {
+      state: "CLOSED",
+      failures: 0,
+      openedAt: 0,
+      cooldownMs: TRANSIENT_COOLDOWN_MS,
+      reason: null,
+    };
 
     // Token, cost & performance metrics
     this.metrics = {
@@ -26,6 +43,8 @@ export class EmbeddingService {
       totalTokens: 0,
       totalCostUsd: 0,
       cacheHits: 0,
+      redisCacheHits: 0,
+      circuitBreaks: 0,
       retryCount: 0,
       errorCount: 0,
       fallbackCount: 0,
@@ -151,14 +170,127 @@ export class EmbeddingService {
     }
   }
 
+  _isBillingOrAuthError(error) {
+    if (!error) return false;
+    const status = Number(error.status || 0);
+    if (status === 401 || status === 402 || status === 403) return true;
+    const msg = String(error.message || "").toLowerCase();
+    return (
+      msg.includes("402") ||
+      msg.includes("insufficient credits") ||
+      msg.includes("quota") ||
+      msg.includes("unauthorized") ||
+      msg.includes("invalid api key")
+    );
+  }
+
+  async _isCircuitOpen(providerName) {
+    if (this._circuit.state === "OPEN") {
+      if (Date.now() - this._circuit.openedAt < this._circuit.cooldownMs) {
+        return true;
+      }
+      this._circuit.state = "HALF_OPEN";
+      return false;
+    }
+    try {
+      const redis = getRedisConnection();
+      if (redis && redis.status === "ready") {
+        const flag = await redis.get(`emb:circuit:open:${providerName}`);
+        if (flag) {
+          this._circuit.state = "OPEN";
+          this._circuit.openedAt = Date.now();
+          this._circuit.cooldownMs = BILLING_COOLDOWN_MS;
+          this._circuit.reason = flag;
+          return true;
+        }
+      }
+    } catch {
+      // Ignore Redis errors for circuit state
+    }
+    return false;
+  }
+
+  async _recordCircuitFailure(providerName, error) {
+    const isBilling = this._isBillingOrAuthError(error);
+    this._circuit.failures += 1;
+    if (isBilling || this._circuit.failures >= CIRCUIT_FAILURE_THRESHOLD) {
+      this._circuit.state = "OPEN";
+      this._circuit.openedAt = Date.now();
+      this._circuit.cooldownMs = isBilling ? BILLING_COOLDOWN_MS : TRANSIENT_COOLDOWN_MS;
+      this._circuit.reason = error?.message || "provider_error";
+      this.metrics.circuitBreaks += 1;
+      logger.warn("Embedding circuit breaker opened", {
+        provider: providerName,
+        cooldownMs: this._circuit.cooldownMs,
+        reason: this._circuit.reason,
+      });
+      try {
+        const redis = getRedisConnection();
+        if (redis && redis.status === "ready") {
+          const ttlSec = Math.max(30, Math.round(this._circuit.cooldownMs / 1000));
+          await redis.set(`emb:circuit:open:${providerName}`, String(this._circuit.reason).slice(0, 180), "EX", ttlSec);
+        }
+      } catch {
+        // Ignore Redis write error
+      }
+    }
+  }
+
+  _resetCircuit() {
+    this._circuit.state = "CLOSED";
+    this._circuit.failures = 0;
+    this._circuit.openedAt = 0;
+    this._circuit.reason = null;
+  }
+
+  _setL1Cache(contentHash, entry) {
+    if (this.cache.size >= QUERY_CACHE_MAX_SIZE) {
+      const oldestKey = this.cache.keys().next().value;
+      this.cache.delete(oldestKey);
+    }
+    this.cache.set(contentHash, {
+      ...entry,
+      expiresAt: Date.now() + QUERY_CACHE_TTL_MS,
+    });
+  }
+
+  async _getL2RedisCache(contentHash) {
+    try {
+      const redis = getRedisConnection();
+      if (!redis || redis.status !== "ready") return null;
+      const raw = await redis.get(`emb:v1:${contentHash}`);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed?.vector) && parsed.vector.length > 0) {
+        return parsed;
+      }
+    } catch {
+      // Ignore Redis read errors
+    }
+    return null;
+  }
+
+  async _setL2RedisCache(contentHash, entry, ttlSec = REDIS_CACHE_TTL_SEC) {
+    try {
+      const redis = getRedisConnection();
+      if (!redis || redis.status !== "ready") return;
+      await redis.set(`emb:v1:${contentHash}`, JSON.stringify(entry), "EX", ttlSec);
+    } catch {
+      // Ignore Redis write errors
+    }
+  }
+
   /**
-   * Embed a single text with caching, retry, and optional local fallback
+   * Embed a single text with L1/L2 Redis caching, single-flight stampede protection,
+   * circuit breaker, retry, and independent local fallback.
    */
   async embedText(rawText, options = {}) {
     const normalized = this.normalizeText(rawText);
     const activeProvider = this.provider;
     const modelName = activeProvider.model || "default";
-    const contentHash = this.computeContentHash(normalized, modelName);
+    const providerName = activeProvider.providerName || "unknown";
+    const cacheText = options.caseSensitive ? normalized : normalized.toLowerCase();
+    const contentHash = this.computeContentHash(cacheText, modelName);
 
     if (options.useCache !== false) {
       const cached = this.cache.get(contentHash);
@@ -170,56 +302,43 @@ export class EmbeddingService {
           dimensions: cached.dimensions,
           contentHash,
           fromCache: true,
+          fallback: Boolean(cached.fallback),
+          usage: { promptTokens: 0, totalTokens: 0, costUsd: 0 },
+        };
+      }
+
+      const redisCached = await this._getL2RedisCache(contentHash);
+      if (redisCached) {
+        this.metrics.cacheHits++;
+        this.metrics.redisCacheHits++;
+        this._setL1Cache(contentHash, redisCached);
+        return {
+          vector: redisCached.vector,
+          model: redisCached.model,
+          dimensions: redisCached.dimensions,
+          contentHash,
+          fromCache: true,
+          fallback: Boolean(redisCached.fallback),
           usage: { promptTokens: 0, totalTokens: 0, costUsd: 0 },
         };
       }
     }
 
-    const startTime = Date.now();
-    this.metrics.totalRequests++;
+    if (this._inFlight.has(contentHash)) {
+      return this._inFlight.get(contentHash);
+    }
 
-    try {
-      const result = await this._executeWithRetry(
-        () => activeProvider.embedText(normalized, options),
-        options
-      );
-      const latencyMs = Date.now() - startTime;
-      this._recordLatency(latencyMs);
-      this._recordUsage(result.usage, 1);
+    const workPromise = (async () => {
+      const startTime = Date.now();
+      this.metrics.totalRequests++;
 
-      if (options.useCache !== false && Array.isArray(result.vector) && result.vector.length > 0) {
-        if (this.cache.size >= QUERY_CACHE_MAX_SIZE) {
-          const oldestKey = this.cache.keys().next().value;
-          this.cache.delete(oldestKey);
-        }
-        this.cache.set(contentHash, {
-          vector: result.vector,
-          model: result.model || modelName,
-          dimensions: result.dimensions || result.vector.length,
-          expiresAt: Date.now() + QUERY_CACHE_TTL_MS,
-        });
-      }
-
-      return {
-        vector: result.vector,
-        model: result.model || modelName,
-        dimensions: result.dimensions || result.vector.length,
-        contentHash,
-        fromCache: false,
-        latencyMs,
-        usage: result.usage || { promptTokens: 0, totalTokens: 0, costUsd: 0 },
-      };
-    } catch (error) {
-      if (options.allowLocalFallback && activeProvider.providerName !== "local") {
+      const runLocalFallback = async (reasonMsg) => {
         this.metrics.fallbackCount++;
-        logger.warn("Embedding provider failed, using LocalEmbeddingProvider fallback", {
-          error: error.message,
-        });
         const localProvider = new LocalEmbeddingProvider({
           dimensions: activeProvider.dimensions || 1536,
         });
         const fallbackResult = await localProvider.embedText(normalized);
-        return {
+        const payload = {
           vector: fallbackResult.vector,
           model: fallbackResult.model,
           dimensions: fallbackResult.dimensions,
@@ -229,8 +348,79 @@ export class EmbeddingService {
           latencyMs: Date.now() - startTime,
           usage: fallbackResult.usage,
         };
+        if (options.useCache !== false && Array.isArray(payload.vector) && payload.vector.length > 0) {
+          const cacheEntry = {
+            vector: payload.vector,
+            model: payload.model,
+            dimensions: payload.dimensions,
+            fallback: true,
+          };
+          this._setL1Cache(contentHash, cacheEntry);
+          await this._setL2RedisCache(contentHash, cacheEntry, REDIS_FALLBACK_TTL_SEC);
+        }
+        return payload;
+      };
+
+      const circuitOpen = activeProvider.providerName !== "local" && (await this._isCircuitOpen(providerName));
+      if (circuitOpen) {
+        if (options.allowLocalFallback) {
+          return await runLocalFallback(this._circuit.reason);
+        }
+        throw new AppError("Dịch vụ embedding tạm thời ngắt mạch (circuit open)", 503);
       }
-      throw error;
+
+      try {
+        const result = await this._executeWithRetry(
+          () =>
+            activeProvider.embedText(normalized, {
+              ...options,
+              timeoutMs: options.timeoutMs || DEFAULT_EMBED_TIMEOUT_MS,
+            }),
+          options
+        );
+        this._resetCircuit();
+        const latencyMs = Date.now() - startTime;
+        this._recordLatency(latencyMs);
+        this._recordUsage(result.usage, 1);
+
+        if (options.useCache !== false && Array.isArray(result.vector) && result.vector.length > 0) {
+          const cacheEntry = {
+            vector: result.vector,
+            model: result.model || modelName,
+            dimensions: result.dimensions || result.vector.length,
+            fallback: false,
+          };
+          this._setL1Cache(contentHash, cacheEntry);
+          await this._setL2RedisCache(contentHash, cacheEntry, REDIS_CACHE_TTL_SEC);
+        }
+
+        return {
+          vector: result.vector,
+          model: result.model || modelName,
+          dimensions: result.dimensions || result.vector.length,
+          contentHash,
+          fromCache: false,
+          latencyMs,
+          usage: result.usage || { promptTokens: 0, totalTokens: 0, costUsd: 0 },
+        };
+      } catch (error) {
+        await this._recordCircuitFailure(providerName, error);
+        if (options.allowLocalFallback && activeProvider.providerName !== "local") {
+          logger.warn("Embedding provider failed, using LocalEmbeddingProvider fallback", {
+            error: error.message,
+            circuitState: this._circuit.state,
+          });
+          return await runLocalFallback(error.message);
+        }
+        throw error;
+      }
+    })();
+
+    this._inFlight.set(contentHash, workPromise);
+    try {
+      return await workPromise;
+    } finally {
+      this._inFlight.delete(contentHash);
     }
   }
 

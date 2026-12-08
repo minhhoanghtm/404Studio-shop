@@ -176,7 +176,7 @@ export default defineConfig(({ mode, command }) => {
     test: {
       globals: true,
       environment: 'jsdom',
-      pool: 'vmThreads',
+      pool: process.platform === 'win32' ? 'vmThreads' : 'threads',
       setupFiles: './src/test/setup.ts',
       include: ['src/test/**/*.{test,spec}.{ts,tsx}'],
       exclude: ['e2e/**', 'node_modules/**'],

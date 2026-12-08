@@ -14,11 +14,11 @@ class CartService {
   }
 
   async getCart(userId) {
-    const cart = await cartRepository.findByUserId(userId);
+    const cart = await cartRepository.findByUserId(userId, { lean: true });
     if (!cart) {
       return null;
     }
-    const { cart: recalculatedCart } = await this._recalculateCart(cart._id, false);
+    const { cart: recalculatedCart } = await this._recalculateCart(cart._id, false, cart);
     return recalculatedCart || cart;
   }
 
@@ -187,9 +187,22 @@ class CartService {
   }
 
   // Private helper to recalculate cart totals directly from server pricing at current time
-  async _recalculateCart(cartId, populate = true) {
+  async _recalculateCart(cartId, populate = true, existingCart = null) {
     const now = new Date();
     const rawItems = await cartRepository.findItemsWithDetails({ cart_id: cartId });
+    if (
+      rawItems.length === 0 &&
+      existingCart &&
+      existingCart.total_items === 0 &&
+      Number(existingCart.total_price || 0) === 0
+    ) {
+      return {
+        items: populate ? [] : null,
+        cart: existingCart,
+        total: 0,
+      };
+    }
+
     const bundle = rawItems.length ? await pricingService.getActiveCampaignsBundle(now) : null;
 
     let totalItemsCount = 0;
@@ -269,11 +282,19 @@ class CartService {
       await CartItem.bulkWrite(priceBulkOps, { ordered: false }).catch(() => {});
     }
 
-    const updatedCart = await Cart.findByIdAndUpdate(
-      cartId,
-      { total_items: totalItemsCount, total_price: totalPrice },
-      { returnDocument: 'after' }
-    );
+    const totalsChanged =
+      !existingCart ||
+      Number(existingCart.total_items || 0) !== totalItemsCount ||
+      Math.abs(Number(existingCart.total_price || 0) - totalPrice) > 0.01 ||
+      priceBulkOps.length > 0;
+
+    const updatedCart = totalsChanged
+      ? await Cart.findByIdAndUpdate(
+          cartId,
+          { total_items: totalItemsCount, total_price: totalPrice },
+          { returnDocument: "after" }
+        )
+      : existingCart;
 
     return {
       items: populate ? populatedItems : null,

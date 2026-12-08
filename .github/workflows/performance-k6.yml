@@ -1,0 +1,90 @@
+name: Performance Testing (Grafana k6)
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: "k6 scenario to execute"
+        required: true
+        default: "smoke"
+        type: choice
+        options:
+          - smoke
+          - load
+          - stress
+          - spike
+          - soak
+      api_url:
+        description: "Target Staging/Preview API URL (leave empty to boot local CI backend)"
+        required: false
+        default: ""
+      base_url:
+        description: "Target Staging/Preview Frontend URL"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  k6-performance:
+    name: k6 ${{ inputs.scenario || 'smoke' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Load CI ENV Configuration
+        if: ${{ inputs.api_url == '' }}
+        run: grep -E '^[A-Z0-9_]+=' .env.ci >> "$GITHUB_ENV"
+
+      - name: Start isolated CI services if no external api_url provided
+        if: ${{ inputs.api_url == '' }}
+        run: |
+          docker run -d --name k6_mongo -p "${MONGO_INTERNAL_PORT}:${MONGO_INTERNAL_PORT}" mongo:7
+          docker run -d --name k6_redis -p "${REDIS_PORT}:${REDIS_INTERNAL_PORT}" redis:7-alpine
+          cd backend
+          npm ci --no-audit --no-fund
+          export NODE_ENV=test
+          export APP_ENV=ci
+          export MONGO_CONNECTIONSTRING="mongodb://${MONGO_HOST}:${MONGO_INTERNAL_PORT}/atelier_verite_k6_ci"
+          export ACCESS_TOKEN_SECRET="$(openssl rand -hex 32)"
+          export REFRESH_TOKEN_SECRET="$(openssl rand -hex 32)"
+          export OTP_SECRET="$(openssl rand -hex 32)"
+          export ACTION_SECRET="$(openssl rand -hex 32)"
+          export DISABLE_RATE_LIMIT_FOR_TESTS=true
+          nohup node src/server.js > /tmp/k6-backend.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf "${BACKEND_URL}/api/health/liveness" >/dev/null; then
+              echo "Backend ready"
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Run k6 ${{ inputs.scenario || 'smoke' }}
+        env:
+          API_URL: ${{ inputs.api_url || format('{0}/api', env.BACKEND_URL) }}
+          BASE_URL: ${{ inputs.base_url || env.FRONTEND_URL }}
+          K6_SCENARIO_NAME: ${{ inputs.scenario || 'smoke' }}
+          SMOKE_DURATION: "20s"
+        run: |
+          k6 run "tests/performance/scenarios/${{ inputs.scenario || 'smoke' }}.js"
+
+      - name: Upload k6 HTML & JSON reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-${{ inputs.scenario || 'smoke' }}-reports
+          path: tests/performance/reports/*
+          retention-days: 14
