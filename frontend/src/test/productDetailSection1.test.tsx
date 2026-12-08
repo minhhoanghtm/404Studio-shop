@@ -372,11 +372,19 @@ describe('ProductDetail Section 1', () => {
     const panel = await screen.findByRole('complementary', { name: 'Bảng mua hàng' });
     const panelQueries = within(panel);
 
-    // Clicking THÊM VÀO GIỎ before selecting size shows warning and shakes panel
-    fireEvent.click(panelQueries.getByRole('button', { name: 'THÊM VÀO GIỎ' }));
-    expect(panelQueries.getByRole('alert')).toHaveTextContent('Vui lòng chọn size');
-    expect(container.querySelector('[data-shaking="true"]')).toBeInTheDocument();
+    // Clicking THÊM VÀO GIỎ before selecting size triggers Smart Size modal instead of adding immediately
+    await act(async () => {
+      fireEvent.click(panelQueries.getByRole('button', { name: 'THÊM VÀO GIỎ' }));
+    });
+    const smartSizeDialog = await screen.findByRole('dialog');
+    expect(smartSizeDialog).toBeInTheDocument();
     expect(addItemSpy).not.toHaveBeenCalled();
+
+    // Close Smart Size modal before continuing manual size assertions
+    const closeBtn = within(smartSizeDialog).getByRole('button', { name: /đóng/i });
+    await act(async () => {
+      fireEvent.click(closeBtn);
+    });
 
     // Selecting low-stock size S (stockCount = 3) shows remaining indicator
     fireEvent.click(panelQueries.getByRole('button', { name: 'Size S' }));
