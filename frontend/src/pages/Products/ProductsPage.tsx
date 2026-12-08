@@ -32,6 +32,7 @@ export const ProductsPage: React.FC = () => {
 
   return (
     <div className="w-full min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)]">
+      <h1 className="sr-only">Bộ Sưu Tập Sản Phẩm — Atelier Vérité</h1>
       <div className="max-w-7xl mx-auto py-8 sm:py-10 px-4 sm:px-6 lg:px-8 space-y-8">
         <CategoryCarouselStrip
           selectedCategory={selectedCategory}
