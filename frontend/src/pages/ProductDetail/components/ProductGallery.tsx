@@ -244,21 +244,31 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
           {/* Lightbox Navigation Buttons */}
           {validImages.length > 1 && (
             <div
-              className="absolute inset-x-4 top-1/2 -translate-y-1/2 flex justify-between pointer-events-none"
+              className="absolute inset-x-4 top-1/2 -translate-y-1/2 z-30 flex justify-between pointer-events-none"
               onClick={(e) => e.stopPropagation()}
             >
               <button
                 type="button"
-                onClick={handlePrev}
-                className="pointer-events-auto p-3 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-colors"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handlePrev();
+                }}
+                className="pointer-events-auto p-3 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/25 transition-colors cursor-pointer"
                 aria-label="Hình trước"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
               <button
                 type="button"
-                onClick={handleNext}
-                className="pointer-events-auto p-3 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-colors"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleNext();
+                }}
+                className="pointer-events-auto p-3 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/25 transition-colors cursor-pointer"
                 aria-label="Hình kế tiếp"
               >
                 <ChevronRight className="w-5 h-5" />

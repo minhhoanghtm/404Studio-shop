@@ -10,6 +10,29 @@ import { broadcastAuthLogout, isJwtExpired } from '../utils/authSync';
 import { Order, ShippingAddress, User } from '../types';
 import { clearLocalBehaviorSignals } from '../tracking/useBehaviorTracking';
 
+const mapBackendAddress = (addr: any): ShippingAddress => {
+  const fullName = String(addr?.fullName || '').trim();
+  const parts = fullName ? fullName.split(/\s+/) : [];
+  const firstName = String(addr?.firstName || parts[0] || '').trim();
+  const lastName = String(addr?.lastName || parts.slice(1).join(' ') || '').trim();
+
+  return {
+    id: addr?._id ? String(addr._id) : addr?.id ? String(addr.id) : undefined,
+    name: String(addr?.name || 'Tư gia'),
+    firstName,
+    lastName,
+    email: String(addr?.email || ''),
+    phone: String(addr?.phone || ''),
+    addressLine1: String(addr?.addressLine1 || addr?.addressDetail || addr?.detail || ''),
+    addressLine2: String(addr?.addressLine2 || ''),
+    city: String(addr?.city || addr?.provinceCode || ''),
+    state: String(addr?.state || addr?.districtCode || ''),
+    postalCode: String(addr?.postalCode || addr?.wardCode || ''),
+    country: String(addr?.country || 'Việt Nam'),
+    isDefault: Boolean(addr?.isDefault),
+  };
+};
+
 export const toUser = (value: any): User => ({
   id: String(value?.id || value?._id || ''),
   name: value?.fullName || value?.name || '',
@@ -18,7 +41,7 @@ export const toUser = (value: any): User => ({
   avatar: value?.avatar || value?.avatar_url,
   role: value?.role || (value?.vipTier === 'admin' ? 'admin' : 'customer'),
   vipTier: value?.vipTier || value?.tier || (value?.role === 'admin' ? 'admin' : 'Thành viên'),
-  addresses: Array.isArray(value?.addresses) ? value.addresses : [],
+  addresses: Array.isArray(value?.addresses) ? value.addresses.map(mapBackendAddress) : [],
 });
 
 export const persistUserToStorage = (user: User | null) => {
@@ -278,9 +301,72 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  addAddress: async () => false,
-  removeAddress: async () => false,
-  setDefaultAddress: async () => false,
+  addAddress: async (address) => {
+    const currentUser = get().user;
+    if (!currentUser) return false;
+    try {
+      const response = await authApi.addAddress({
+        ...address,
+        fullName: `${address.firstName || ''} ${address.lastName || ''}`.trim() || currentUser.name,
+        provinceCode: address.city,
+        districtCode: address.state,
+        wardCode: address.postalCode,
+        addressDetail: address.addressLine1,
+        isDefault: true,
+      });
+      const rawAddresses = response.data?.addresses;
+      const mapped = Array.isArray(rawAddresses)
+        ? rawAddresses.map(mapBackendAddress)
+        : [{ ...address, isDefault: true }, ...currentUser.addresses.map((a) => ({ ...a, isDefault: false }))];
+      const nextUser: User = { ...currentUser, addresses: mapped };
+      persistUserToStorage(nextUser);
+      set({ user: nextUser });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  removeAddress: async (index) => {
+    const currentUser = get().user;
+    if (!currentUser) return false;
+    const target = currentUser.addresses[index];
+    const targetKey = target?.id || String(index);
+    try {
+      const response = await authApi.removeAddress(targetKey);
+      const rawAddresses = response.data?.addresses;
+      const mapped = Array.isArray(rawAddresses)
+        ? rawAddresses.map(mapBackendAddress)
+        : currentUser.addresses.filter((_, i) => i !== index);
+      if (mapped.length > 0 && !mapped.some((a) => a.isDefault)) {
+        mapped[0] = { ...mapped[0], isDefault: true };
+      }
+      const nextUser: User = { ...currentUser, addresses: mapped };
+      persistUserToStorage(nextUser);
+      set({ user: nextUser });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  setDefaultAddress: async (index) => {
+    const currentUser = get().user;
+    if (!currentUser) return false;
+    const target = currentUser.addresses[index];
+    const targetKey = target?.id || String(index);
+    try {
+      const response = await authApi.setDefaultAddress(targetKey);
+      const rawAddresses = response.data?.addresses;
+      const mapped = Array.isArray(rawAddresses)
+        ? rawAddresses.map(mapBackendAddress)
+        : currentUser.addresses.map((a, i) => ({ ...a, isDefault: i === index }));
+      const nextUser: User = { ...currentUser, addresses: mapped };
+      persistUserToStorage(nextUser);
+      set({ user: nextUser });
+      return true;
+    } catch {
+      return false;
+    }
+  },
   createOrder: () => {
     throw new Error('Đơn hàng phải được tạo qua ordersApi.createOrder.');
   },

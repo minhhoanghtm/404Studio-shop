@@ -9,6 +9,9 @@ import {
   updateUser,
   sendUpdatePhoneOtpController,
   verifyAndUpdatePhoneController,
+  addUserAddressController,
+  setDefaultUserAddressController,
+  removeUserAddressController,
 } from "./user.controller.js";
 import { protectedRoute, adminOnly } from "../../middlewares/auth.middleware.js";
 import { authenticate, authorize } from "../../middlewares/rbac.middleware.js";
@@ -31,6 +34,9 @@ router.put("/updatePassword", validateUpdatePassword, updatePassword);
 router.put("/updateProfile", validateUpdateProfile, updateProfile);
 router.put("/phone/send-otp", sendOtpLimiter, validateSendPhoneOtp, sendUpdatePhoneOtpController);
 router.put("/phone/verify", validateVerifyPhoneOtp, verifyAndUpdatePhoneController);
+router.post("/addresses", addUserAddressController);
+router.put("/addresses/:addressId/default", setDefaultUserAddressController);
+router.delete("/addresses/:addressId", removeUserAddressController);
 
 // RBAC Protected Admin User endpoints
 router.get("/admin/users", authenticate, authorize("user:view"), getAllUsers);

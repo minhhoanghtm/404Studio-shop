@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AccountLayout } from './AccountLayout';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
 import { useToastStore } from '@/shared/stores/useToastStore';
+import { shippingApi } from '@/shared/api';
 import { MapPin, Plus, Trash2, CheckCircle2 } from 'lucide-react';
 import { ShippingAddress } from '@/shared/types';
 import { AtelierButton, AtelierModal } from '@/shared/components/AtelierPrimitives';
@@ -11,7 +12,15 @@ export const AccountAddressesPage: React.FC = () => {
   const { addToast } = useToastStore();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [formData, setFormData] = useState<ShippingAddress>({
+  const [provinces, setProvinces] = useState<any[]>([]);
+  const [districts, setDistricts] = useState<any[]>([]);
+  const [wards, setWards] = useState<any[]>([]);
+  const [selectedProvinceId, setSelectedProvinceId] = useState('');
+  const [selectedDistrictId, setSelectedDistrictId] = useState('');
+  const [selectedWardCode, setSelectedWardCode] = useState('');
+  const [provincesFailed, setProvincesFailed] = useState(false);
+
+  const createInitialFormData = (): ShippingAddress => ({
     name: 'Tư gia',
     firstName: user?.name.split(' ')[0] || 'Geneviève',
     lastName: user?.name.split(' ')[1] || 'Laurent',
@@ -26,37 +35,149 @@ export const AccountAddressesPage: React.FC = () => {
     isDefault: false,
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [formData, setFormData] = useState<ShippingAddress>(createInitialFormData);
+
+  useEffect(() => {
+    if (!isModalOpen || provinces.length > 0) return;
+    let active = true;
+    shippingApi
+      .getProvinces()
+      .then((res) => {
+        if (!active) return;
+        const list = Array.isArray(res?.data) ? res.data : [];
+        setProvinces(list);
+        setProvincesFailed(list.length === 0);
+      })
+      .catch(() => {
+        if (!active) return;
+        setProvincesFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isModalOpen, provinces.length]);
+
+  const handleProvinceChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const pid = e.target.value;
+    setSelectedProvinceId(pid);
+    setSelectedDistrictId('');
+    setSelectedWardCode('');
+    setDistricts([]);
+    setWards([]);
+
+    const found = provinces.find((p) => String(p.ProvinceID) === pid);
+    setFormData((prev) => ({
+      ...prev,
+      city: found?.ProvinceName || '',
+      state: '',
+      postalCode: '',
+      addressLine1: '',
+    }));
+
+    if (pid) {
+      shippingApi
+        .getDistricts(Number(pid))
+        .then((res) => {
+          setDistricts(Array.isArray(res?.data) ? res.data : []);
+        })
+        .catch(() => {});
+    }
+  };
+
+  const handleDistrictChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const did = e.target.value;
+    setSelectedDistrictId(did);
+    setSelectedWardCode('');
+    setWards([]);
+
+    const found = districts.find((d) => String(d.DistrictID) === did);
+    setFormData((prev) => ({
+      ...prev,
+      state: found?.DistrictName || '',
+      postalCode: '',
+      addressLine1: '',
+    }));
+
+    if (did) {
+      shippingApi
+        .getWards(Number(did))
+        .then((res) => {
+          setWards(Array.isArray(res?.data) ? res.data : []);
+        })
+        .catch(() => {});
+    }
+  };
+
+  const handleWardChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const wcode = e.target.value;
+    setSelectedWardCode(wcode);
+    const found = wards.find((w) => String(w.WardCode) === wcode);
+    setFormData((prev) => ({
+      ...prev,
+      postalCode: found?.WardName || '',
+    }));
+  };
+
+  const isRegionSelected = Boolean(
+    formData.city.trim() &&
+      formData.state.trim() &&
+      (wards.length === 0 || formData.postalCode.trim())
+  );
+
+  const resetModalState = () => {
+    setSelectedProvinceId('');
+    setSelectedDistrictId('');
+    setSelectedWardCode('');
+    setDistricts([]);
+    setWards([]);
+    setFormData(createInitialFormData());
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.addressLine1 || !formData.city || !formData.postalCode) {
+    if (!formData.city.trim() || !formData.state.trim()) {
+      addToast({
+        type: 'error',
+        title: 'Chưa chọn khu vực',
+        message: 'Vui lòng chọn Tỉnh/Thành phố và Quận/Huyện trước khi nhập địa chỉ cụ thể.',
+      });
+      return;
+    }
+    if (wards.length > 0 && !formData.postalCode.trim()) {
+      addToast({
+        type: 'error',
+        title: 'Chưa chọn Phường/Xã',
+        message: 'Vui lòng chọn Phường/Xã trước khi lưu địa chỉ.',
+      });
+      return;
+    }
+    if (!formData.addressLine1.trim()) {
       addToast({
         type: 'error',
         title: 'Chưa đủ thông tin',
-        message: 'Vui lòng điền đầy đủ các thông tin địa chỉ bắt buộc.',
+        message: 'Vui lòng nhập địa chỉ đường / số nhà cụ thể.',
       });
       return;
     }
 
-    addAddress(formData);
-    setIsModalOpen(false);
-    setFormData({
-      name: 'Tư gia',
-      firstName: user?.name.split(' ')[0] || 'Geneviève',
-      lastName: user?.name.split(' ')[1] || 'Laurent',
-      email: user?.email || 'patron@verite-atelier.com',
-      phone: user?.phone || '+84 90 123 4567',
-      addressLine1: '',
-      addressLine2: '',
-      city: '',
-      state: '',
-      postalCode: '',
-      country: 'Việt Nam',
-      isDefault: false,
+    const ok = await addAddress({
+      ...formData,
+      postalCode: formData.postalCode.trim() || '700000',
     });
+    if (!ok) {
+      addToast({
+        type: 'error',
+        title: 'Không thể lưu địa chỉ',
+        message: 'Vui lòng kiểm tra lại số điện thoại (9-11 chữ số) và thông tin địa chỉ.',
+      });
+      return;
+    }
+    setIsModalOpen(false);
+    resetModalState();
     addToast({
       type: 'success',
       title: 'Đã thêm địa chỉ',
-      message: 'Địa chỉ giao hàng mới đã được lưu thành công vào hồ sơ của quý khách.',
+      message: 'Địa chỉ mới nhất đã được lưu và đặt làm địa chỉ mặc định.',
     });
   };
 
@@ -212,54 +333,6 @@ export const AccountAddressesPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-[var(--text-muted)] mb-1">Địa chỉ đường / số nhà *</label>
-                  <input
-                    type="text"
-                    value={formData.addressLine1}
-                    onChange={(e) => setFormData({ ...formData, addressLine1: e.target.value })}
-                    required
-                    placeholder="Số nhà, tên đường..."
-                    className="w-full px-4 py-2.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-lg text-[var(--text)] outline-none focus:border-[var(--accent)]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[var(--text-muted)] mb-1">Căn hộ / Tòa nhà (Tùy chọn)</label>
-                  <input
-                    type="text"
-                    value={formData.addressLine2 || ''}
-                    onChange={(e) => setFormData({ ...formData, addressLine2: e.target.value })}
-                    placeholder="Phòng, số tầng..."
-                    className="w-full px-4 py-2.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-lg text-[var(--text)] outline-none focus:border-[var(--accent)]"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[var(--text-muted)] mb-1">Thành phố *</label>
-                    <input
-                      type="text"
-                      value={formData.city}
-                      onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                      required
-                      placeholder="TP. Hồ Chí Minh"
-                      className="w-full px-4 py-2.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-lg text-[var(--text)] outline-none focus:border-[var(--accent)]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[var(--text-muted)] mb-1">Mã bưu chính *</label>
-                    <input
-                      type="text"
-                      value={formData.postalCode}
-                      onChange={(e) => setFormData({ ...formData, postalCode: e.target.value })}
-                      required
-                      placeholder="700000"
-                      className="w-full px-4 py-2.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-lg text-[var(--text)] outline-none focus:border-[var(--accent)] font-mono"
-                    />
-                  </div>
-                </div>
-
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[var(--text-muted)] mb-1">Số điện thoại *</label>
@@ -285,6 +358,117 @@ export const AccountAddressesPage: React.FC = () => {
                       <option value="United States">Hoa Kỳ</option>
                     </select>
                   </div>
+                </div>
+
+                {/* Step 1: Select City/Province -> District -> Ward */}
+                {!provincesFailed ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[var(--text-muted)] mb-1">Tỉnh / Thành phố *</label>
+                      <select
+                        value={selectedProvinceId}
+                        onChange={handleProvinceChange}
+                        required
+                        className="w-full px-3 py-2.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-lg text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                      >
+                        <option value="">-- Chọn Tỉnh/TP --</option>
+                        {provinces.map((p) => (
+                          <option key={p.ProvinceID} value={String(p.ProvinceID)}>
+                            {p.ProvinceName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[var(--text-muted)] mb-1">Quận / Huyện *</label>
+                      <select
+                        value={selectedDistrictId}
+                        onChange={handleDistrictChange}
+                        required
+                        disabled={!selectedProvinceId || districts.length === 0}
+                        className="w-full px-3 py-2.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-lg text-[var(--text)] outline-none focus:border-[var(--accent)] disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <option value="">-- Chọn Quận/Huyện --</option>
+                        {districts.map((d) => (
+                          <option key={d.DistrictID} value={String(d.DistrictID)}>
+                            {d.DistrictName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[var(--text-muted)] mb-1">Phường / Xã *</label>
+                      <select
+                        value={selectedWardCode}
+                        onChange={handleWardChange}
+                        required={wards.length > 0}
+                        disabled={!selectedDistrictId || wards.length === 0}
+                        className="w-full px-3 py-2.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-lg text-[var(--text)] outline-none focus:border-[var(--accent)] disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <option value="">-- Chọn Phường/Xã --</option>
+                        {wards.map((w) => (
+                          <option key={w.WardCode} value={String(w.WardCode)}>
+                            {w.WardName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[var(--text-muted)] mb-1">Tỉnh / Thành phố *</label>
+                      <input
+                        type="text"
+                        value={formData.city}
+                        onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                        required
+                        placeholder="TP. Hồ Chí Minh"
+                        className="w-full px-4 py-2.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-lg text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[var(--text-muted)] mb-1">Quận / Huyện *</label>
+                      <input
+                        type="text"
+                        value={formData.state}
+                        onChange={(e) => setFormData({ ...formData, state: e.target.value })}
+                        required
+                        placeholder="Quận 1"
+                        className="w-full px-4 py-2.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-lg text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Step 2: Specific street/house address (enabled after selecting city & district) */}
+                <div>
+                  <label className="block text-[var(--text-muted)] mb-1">Địa chỉ đường / số nhà *</label>
+                  <input
+                    type="text"
+                    value={formData.addressLine1}
+                    onChange={(e) => setFormData({ ...formData, addressLine1: e.target.value })}
+                    required
+                    disabled={!isRegionSelected}
+                    placeholder={
+                      isRegionSelected
+                        ? 'Số nhà, tên đường...'
+                        : 'Vui lòng chọn Tỉnh/Thành phố, Quận/Huyện và Phường/Xã trước...'
+                    }
+                    className="w-full px-4 py-2.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-lg text-[var(--text)] outline-none focus:border-[var(--accent)] disabled:opacity-55 disabled:cursor-not-allowed"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[var(--text-muted)] mb-1">Căn hộ / Tòa nhà (Tùy chọn)</label>
+                  <input
+                    type="text"
+                    value={formData.addressLine2 || ''}
+                    onChange={(e) => setFormData({ ...formData, addressLine2: e.target.value })}
+                    disabled={!isRegionSelected}
+                    placeholder="Phòng, số tầng..."
+                    className="w-full px-4 py-2.5 bg-[var(--bg-alt)] border border-[var(--border)] rounded-lg text-[var(--text)] outline-none focus:border-[var(--accent)] disabled:opacity-55 disabled:cursor-not-allowed"
+                  />
                 </div>
           </form>
         </AtelierModal>

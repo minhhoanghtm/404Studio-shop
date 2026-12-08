@@ -161,9 +161,9 @@ export const PurchaseGlassPanel: React.FC<PurchaseGlassPanelProps> = ({
       <div
         key={shakeKey > 0 ? `shake-${shakeKey}` : 'steady'}
         data-shaking={shakeKey > 0 ? 'true' : 'false'}
-        className={`av-pd-glass-scroll p-5 md:p-6 ${shakeKey > 0 ? 'av-pd-shake' : ''}`}
+        className={`av-pd-glass-scroll p-4 md:p-5 ${shakeKey > 0 ? 'av-pd-shake' : ''}`}
       >
-        <div className="flex flex-col gap-3.5 pb-24 md:pb-0">
+        <div className="flex flex-col gap-2.5 pb-24 md:pb-0">
           {/* 1. Product Name (Serif, line-by-line entry reveal) */}
           <div className="space-y-1">
             <h1 className="font-serif text-[26px] sm:text-[28px] leading-[1.16] tracking-[-0.015em] text-[var(--text-primary)] font-medium">

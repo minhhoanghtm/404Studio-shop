@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCurtainNavigate } from '@/shared/motion';
 import { useCartStore } from '@/shared/stores/useCartStore';
+import { productsApi } from '@/shared/api';
+import { adaptBackendProduct } from '@/shared/utils/productAdapter';
+import { ProductVariant } from '@/shared/types';
 import { CartItemList } from './components/CartItemList';
 import { CouponBox } from './components/CouponBox';
 import { CartSummary } from './components/CartSummary';
@@ -15,6 +18,7 @@ export const CartPage: React.FC = () => {
     items,
     removeItem,
     updateQuantity,
+    updateItemVariant,
     clearCart,
     appliedCoupon,
     couponError,
@@ -31,6 +35,42 @@ export const CartPage: React.FC = () => {
 
   const objectId = /^[a-f\d]{24}$/i;
   const invalidItems = items.filter((item) => !objectId.test(item.productId));
+  const [variantsByProductId, setVariantsByProductId] = useState<Record<string, ProductVariant[]>>({});
+
+  useEffect(() => {
+    const missingIds = Array.from(
+      new Set(items.map((it) => it.productId).filter((id) => objectId.test(id) && !variantsByProductId[id]))
+    );
+    if (missingIds.length === 0) return;
+
+    let active = true;
+    Promise.all(
+      missingIds.map(async (id) => {
+        try {
+          const res = await productsApi.getProductDetail(id);
+          const raw = res?.data || res;
+          if (!raw || !(raw._id || raw.id)) return null;
+          const adapted = adaptBackendProduct(raw);
+          return [id, adapted.variants] as const;
+        } catch {
+          return null;
+        }
+      })
+    ).then((entries) => {
+      if (!active) return;
+      const next: Record<string, ProductVariant[]> = {};
+      for (const entry of entries) {
+        if (entry) next[entry[0]] = entry[1];
+      }
+      if (Object.keys(next).length > 0) {
+        setVariantsByProductId((prev) => ({ ...prev, ...next }));
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [items, variantsByProductId]);
 
   const count = getItemsCount();
   const subtotal = getSubtotal();
@@ -121,7 +161,9 @@ export const CartPage: React.FC = () => {
           <div className="lg:col-span-8 space-y-8">
             <CartItemList
               items={items}
+              variantsByProductId={variantsByProductId}
               onUpdateQuantity={updateQuantity}
+              onUpdateVariant={updateItemVariant}
               onRemoveItem={removeItem}
             />
 

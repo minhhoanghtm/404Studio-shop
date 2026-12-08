@@ -298,6 +298,7 @@ const RootLayout: React.FC = () => {
   const isHomeRoute = location.pathname === '/';
   const isProductDetailRoute = /^\/products\/[^/]+\/?$/.test(location.pathname);
   const isCheckoutRoute = location.pathname.startsWith('/checkout');
+  const isOrderSuccessRoute = location.pathname.startsWith('/order-success');
   const isCartOrAccountRoute =
     location.pathname.startsWith('/cart') || location.pathname.startsWith('/account') || location.pathname.startsWith('/orders');
   const isCartDrawerOpen = useCartStore((s) => s.isDrawerOpen);
@@ -433,13 +434,14 @@ const RootLayout: React.FC = () => {
       <main id="main-content" tabIndex={-1} className={`site-main flex-1 flex flex-col outline-none ${isHomeRoute ? 'site-main-home' : 'site-main-standard'}`}>
         <AnimatedOutlet />
       </main>
-      {isFooterReady ? (
-        <Suspense fallback={<div className="min-h-[420px] bg-[var(--bg-alt)]" aria-hidden="true" />}>
-          <Footer />
-        </Suspense>
-      ) : (
-        <div className="min-h-[420px] bg-[var(--bg-alt)]" aria-hidden="true" />
-      )}
+      {!isOrderSuccessRoute &&
+        (isFooterReady ? (
+          <Suspense fallback={<div className="min-h-[420px] bg-[var(--bg-alt)]" aria-hidden="true" />}>
+            <Footer />
+          </Suspense>
+        ) : (
+          <div className="min-h-[420px] bg-[var(--bg-alt)]" aria-hidden="true" />
+        ))}
       {isCartDrawerOpen && (
         <Suspense fallback={null}>
           <CartDrawer />

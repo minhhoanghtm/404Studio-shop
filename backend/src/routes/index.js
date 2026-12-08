@@ -4,6 +4,7 @@ import userRouter from "../modules/users/user.route.js";
 import categoryRouter from "../modules/categories/category.route.js";
 import { productRouter, productVariantRouter } from "../modules/products/product.route.js";
 import { sizeChartRouter, adminSizeChartRouter } from "../modules/sizeCharts/sizeChart.route.js";
+import sizeRecommendationRouter from "../modules/sizeRecommendations/sizeRecommendation.route.js";
 import importRouter from "../services/import/import.route.js";
 import reviewRouter, { adminReviewRouter } from "../modules/reviews/review.route.js";
 import { cartRouter, cartItemRouter } from "../modules/carts/cart.route.js";
@@ -122,6 +123,7 @@ rootRouter.use("/categories", categoryRouter);
 rootRouter.use("/products", productRouter);
 rootRouter.use("/product_variants", productVariantRouter);
 rootRouter.use("/size-charts", sizeChartRouter);
+rootRouter.use("/size-recommendations", sizeRecommendationRouter);
 rootRouter.use("/admin/size-charts", adminSizeChartRouter);
 rootRouter.use("/admin/import", importRouter);
 rootRouter.use("/admin/products/import", (req, res, next) => {

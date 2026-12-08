@@ -4,6 +4,9 @@ import { Link } from 'react-router-dom';
 import { useCurtainNavigate } from '../motion';
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, Tag, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { useCartStore } from '../stores/useCartStore';
+import { productsApi } from '../api';
+import { adaptBackendProduct } from '../utils/productAdapter';
+import { ProductVariant } from '../types';
 import { formatCurrency } from '../utils/formatters';
 import { vi } from '../locales/vi/common';
 import { useModal } from '../context/ModalContext';
@@ -18,6 +21,7 @@ export const CartDrawer: React.FC = () => {
     closeDrawer,
     removeItem,
     updateQuantity,
+    updateItemVariant,
     appliedCoupon,
     couponError,
     applyServerVoucher,
@@ -36,6 +40,43 @@ export const CartDrawer: React.FC = () => {
 
   const [couponInput, setCouponInput] = useState(() => getPreferredVoucherCode());
   const [couponSuccessMessage, setCouponSuccessMessage] = useState<string | null>(null);
+  const [variantsByProductId, setVariantsByProductId] = useState<Record<string, ProductVariant[]>>({});
+
+  useEffect(() => {
+    if (!isDrawerOpen) return;
+    const missingIds = Array.from(
+      new Set(items.map((it) => it.productId).filter((id) => objectId.test(id) && !variantsByProductId[id]))
+    );
+    if (missingIds.length === 0) return;
+
+    let active = true;
+    Promise.all(
+      missingIds.map(async (id) => {
+        try {
+          const res = await productsApi.getProductDetail(id);
+          const raw = res?.data || res;
+          if (!raw || !(raw._id || raw.id)) return null;
+          const adapted = adaptBackendProduct(raw);
+          return [id, adapted.variants] as const;
+        } catch {
+          return null;
+        }
+      })
+    ).then((entries) => {
+      if (!active) return;
+      const next: Record<string, ProductVariant[]> = {};
+      for (const entry of entries) {
+        if (entry) next[entry[0]] = entry[1];
+      }
+      if (Object.keys(next).length > 0) {
+        setVariantsByProductId((prev) => ({ ...prev, ...next }));
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [isDrawerOpen, items, variantsByProductId]);
 
   useEffect(() => {
     const syncVoucher = () => {
@@ -266,7 +307,17 @@ export const CartDrawer: React.FC = () => {
           ) : (
             /* Danh sách thẻ sản phẩm */
             <div className="divide-y divide-[var(--border)]">
-              {items.map((item) => (
+              {items.map((item) => {
+                const productVariants = variantsByProductId[item.productId] || [];
+                const activeVariant =
+                  productVariants.find(
+                    (v) =>
+                      (item.variantId && v.id === item.variantId) ||
+                      v.colorName.toLowerCase() === item.selectedColor.toLowerCase()
+                  ) || productVariants[0];
+                const sizeOptions = activeVariant?.sizes || [];
+
+                return (
                 <div
                   key={`${item.productId}-${item.selectedColor}-${item.selectedSize}`}
                   className="p-4 sm:px-6 flex gap-3.5 items-start"
@@ -288,7 +339,7 @@ export const CartDrawer: React.FC = () => {
                   </Link>
 
                   {/* Nội dung bên phải */}
-                  <div className="flex-1 min-w-0 flex flex-col justify-between h-[96px]">
+                  <div className="flex-1 min-w-0 flex flex-col justify-between min-h-[96px] gap-1.5">
                     {/* Hàng trên: Tên sản phẩm & Nút xóa */}
                     <div className="flex items-start justify-between gap-2">
                       <Link
@@ -310,9 +361,71 @@ export const CartDrawer: React.FC = () => {
                       </button>
                     </div>
 
-                    {/* Dòng giữa: Màu · Cỡ */}
-                    <div className="text-[11px] text-[var(--text-muted)] font-sans mt-0.5 truncate">
-                      {item.selectedColor} · {item.selectedSize}
+                    {/* Dòng giữa: Dropdown Màu & Cỡ */}
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)] font-sans">
+                      {productVariants.length > 0 ? (
+                        <select
+                          aria-label={`Chọn màu cho ${item.name}`}
+                          value={activeVariant?.id || item.selectedColor}
+                          onChange={(e) => {
+                            const nextVar = productVariants.find(
+                              (v) => v.id === e.target.value || v.colorName === e.target.value
+                            );
+                            if (!nextVar) return;
+                            const matchingSize =
+                              nextVar.sizes.find((s) => s.size === item.selectedSize && s.inStock)?.size ||
+                              nextVar.sizes.find((s) => s.inStock)?.size ||
+                              item.selectedSize;
+                            const sizeObj = nextVar.sizes.find((s) => s.size === matchingSize);
+                            updateItemVariant(item.productId, item.selectedColor, item.selectedSize, {
+                              variantId: sizeObj?.variantId || nextVar.id,
+                              selectedColor: nextVar.colorName,
+                              selectedColorHex: nextVar.colorHex,
+                              selectedSize: matchingSize,
+                              image: nextVar.images?.[0] || item.image,
+                            });
+                          }}
+                          className="h-6 px-1.5 rounded-[2px] border border-[var(--border)] bg-[var(--bg-alt)] text-[11px] text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none cursor-pointer"
+                        >
+                          {productVariants.map((v) => (
+                            <option key={v.id || v.colorName} value={v.id || v.colorName}>
+                              {v.colorName}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span>{item.selectedColor}</span>
+                      )}
+                      <span aria-hidden="true">·</span>
+                      {sizeOptions.length > 0 ? (
+                        <select
+                          aria-label={`Chọn kích cỡ cho ${item.name}`}
+                          value={item.selectedSize}
+                          onChange={(e) => {
+                            const nextSize = e.target.value;
+                            const sizeObj = sizeOptions.find((s) => s.size === nextSize);
+                            updateItemVariant(item.productId, item.selectedColor, item.selectedSize, {
+                              variantId: sizeObj?.variantId || activeVariant?.id || item.variantId,
+                              selectedColor: activeVariant?.colorName || item.selectedColor,
+                              selectedColorHex: activeVariant?.colorHex || item.selectedColorHex,
+                              selectedSize: nextSize,
+                              image: activeVariant?.images?.[0] || item.image,
+                            });
+                          }}
+                          className="h-6 px-1.5 rounded-[2px] border border-[var(--border)] bg-[var(--bg-alt)] text-[11px] font-mono text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none cursor-pointer"
+                        >
+                          {!sizeOptions.some((s) => s.size === item.selectedSize) && (
+                            <option value={item.selectedSize}>{item.selectedSize}</option>
+                          )}
+                          {sizeOptions.map((s) => (
+                            <option key={s.size} value={s.size} disabled={!s.inStock}>
+                              {s.size}{!s.inStock ? ' (Hết)' : ''}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span>{item.selectedSize}</span>
+                      )}
                     </div>
 
                     {/* Hàng dưới: Bộ chỉnh số lượng & Giá căn phải */}
@@ -347,7 +460,8 @@ export const CartDrawer: React.FC = () => {
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

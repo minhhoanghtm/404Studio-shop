@@ -259,6 +259,11 @@ export const Header: React.FC = () => {
   const { trackSearch } = useBehaviorTracking();
   const brandName = (useWebsiteSettingsStore((state) => state.siteName) || 'ATELIER VÉRITÉ').toUpperCase();
   const logoUrl = useWebsiteSettingsStore((state) => state.logoUrl);
+  const [avatarError, setAvatarError] = useState(false);
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [user?.avatar]);
 
   const isHome = location.pathname === '/';
 
@@ -558,10 +563,12 @@ export const Header: React.FC = () => {
                   aria-expanded={userDropdownOpen}
                   title={`Tài khoản: ${user?.name || 'Patron'}`}
                 >
-                  {user?.avatar ? (
+                  {user?.avatar && !avatarError ? (
                     <img
                       src={user.avatar}
                       alt={user.name || 'Avatar'}
+                      referrerPolicy="no-referrer"
+                      onError={() => setAvatarError(true)}
                       className="w-6 h-6 rounded-full object-cover border border-[var(--accent)]"
                     />
                   ) : (
@@ -577,8 +584,14 @@ export const Header: React.FC = () => {
                     <div className="px-3 py-2.5 border-b border-[var(--border)] pb-3 mb-2">
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-full bg-[var(--accent)]/15 border border-[var(--accent)]/40 flex items-center justify-center font-sans font-semibold text-sm text-[var(--accent)] shrink-0 overflow-hidden">
-                          {user?.avatar ? (
-                            <img src={user.avatar} alt={user.name || 'Avatar'} className="w-full h-full object-cover" />
+                          {user?.avatar && !avatarError ? (
+                            <img
+                              src={user.avatar}
+                              alt={user.name || 'Avatar'}
+                              referrerPolicy="no-referrer"
+                              onError={() => setAvatarError(true)}
+                              className="w-full h-full object-cover"
+                            />
                           ) : user?.name ? (
                             user.name.charAt(0).toUpperCase()
                           ) : (

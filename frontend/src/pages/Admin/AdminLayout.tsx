@@ -66,6 +66,11 @@ const AdminChrome: React.FC<AdminLayoutProps> = ({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [user?.avatar]);
   const [inventoryConfig, setInventoryConfig] = useState<InventoryConfig>({
     enabled: false,
     remoteDatabase: false,
@@ -361,8 +366,14 @@ const AdminChrome: React.FC<AdminLayoutProps> = ({
               aria-label="Xem thông tin cá nhân và quản lý mật khẩu"
             >
               <div className="w-7 h-7 rounded-full bg-[var(--accent)]/15 border border-[var(--accent)]/40 flex items-center justify-center text-[var(--accent)] font-semibold text-xs shrink-0 group-hover:border-[var(--accent)] transition-colors overflow-hidden">
-                {user?.avatar ? (
-                  <img src={user.avatar} alt={user.name || 'Avatar'} className="w-full h-full object-cover" />
+                {user?.avatar && !avatarError ? (
+                  <img
+                    src={user.avatar}
+                    alt={user.name || 'Avatar'}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarError(true)}
+                    className="w-full h-full object-cover"
+                  />
                 ) : user?.name ? (
                   user.name.charAt(0).toUpperCase()
                 ) : (

@@ -1,24 +1,49 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Trash2, Plus, Minus } from 'lucide-react';
-import { CartItem } from '../../../shared/types';
+import { CartItem, ProductVariant } from '../../../shared/types';
 import { formatCurrency } from '../../../shared/utils/formatters';
 import { AtelierImage } from '../../../shared/components/AtelierImage';
 
 interface CartItemListProps {
   items: CartItem[];
+  variantsByProductId?: Record<string, ProductVariant[]>;
   onUpdateQuantity: (productId: string, color: string, size: string, qty: number) => void;
+  onUpdateVariant?: (
+    productId: string,
+    oldColor: string,
+    oldSize: string,
+    next: {
+      variantId?: string;
+      selectedColor: string;
+      selectedColorHex: string;
+      selectedSize: string;
+      image?: string;
+    }
+  ) => Promise<void> | void;
   onRemoveItem: (productId: string, color: string, size: string) => void;
 }
 
 export const CartItemList: React.FC<CartItemListProps> = ({
   items,
+  variantsByProductId = {},
   onUpdateQuantity,
+  onUpdateVariant,
   onRemoveItem,
 }) => {
   return (
     <div className="divide-y divide-[var(--border)]">
-      {items.map((item) => (
+      {items.map((item) => {
+        const productVariants = variantsByProductId[item.productId] || [];
+        const activeVariant =
+          productVariants.find(
+            (v) =>
+              (item.variantId && v.id === item.variantId) ||
+              v.colorName.toLowerCase() === item.selectedColor.toLowerCase()
+          ) || productVariants[0];
+        const sizeOptions = activeVariant?.sizes || [];
+
+        return (
         <div
           key={`${item.productId}-${item.selectedColor}-${item.selectedSize}`}
           className="py-6 first:pt-0 flex flex-col sm:flex-row gap-6 items-start sm:items-center justify-between"
@@ -36,23 +61,92 @@ export const CartItemList: React.FC<CartItemListProps> = ({
               />
             </Link>
 
-            <div className="space-y-1.5 min-w-0 flex-1">
+            <div className="space-y-2 min-w-0 flex-1">
               <Link
                 to={`/products/${item.productSlug}`}
                 className="font-sans text-[15px] sm:text-base font-semibold text-[var(--text-heading)] hover:text-[var(--accent)] transition-colors block break-words line-clamp-2"
               >
                 {item.name}
               </Link>
-              <div className="flex items-center gap-3 text-xs text-[var(--text-muted)] font-sans">
-                <span className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2.5 text-xs text-[var(--text-muted)] font-sans">
+                {/* Color Dropdown */}
+                <label className="inline-flex items-center gap-1.5">
                   <span
-                    className="w-2.5 h-2.5 rounded-full border border-[var(--border)] inline-block"
+                    className="w-2.5 h-2.5 rounded-full border border-[var(--border)] inline-block shrink-0"
                     style={{ backgroundColor: item.selectedColorHex }}
                   />
-                  {item.selectedColor}
-                </span>
-                <span>•</span>
-                <span>Cỡ: {item.selectedSize}</span>
+                  {onUpdateVariant && productVariants.length > 0 ? (
+                    <select
+                      aria-label={`Chọn màu cho ${item.name}`}
+                      value={activeVariant?.id || item.selectedColor}
+                      onChange={(e) => {
+                        const nextVar = productVariants.find(
+                          (v) => v.id === e.target.value || v.colorName === e.target.value
+                        );
+                        if (!nextVar) return;
+                        const matchingSize =
+                          nextVar.sizes.find(
+                            (s) => s.size === item.selectedSize && s.inStock
+                          )?.size ||
+                          nextVar.sizes.find((s) => s.inStock)?.size ||
+                          item.selectedSize;
+                        const sizeObj = nextVar.sizes.find((s) => s.size === matchingSize);
+                        onUpdateVariant(item.productId, item.selectedColor, item.selectedSize, {
+                          variantId: sizeObj?.variantId || nextVar.id,
+                          selectedColor: nextVar.colorName,
+                          selectedColorHex: nextVar.colorHex,
+                          selectedSize: matchingSize,
+                          image: nextVar.images?.[0] || item.image,
+                        });
+                      }}
+                      className="h-7 px-2 pr-5 rounded-[2px] border border-[var(--border)] bg-[var(--bg-card)] text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none cursor-pointer"
+                    >
+                      {productVariants.map((v) => (
+                        <option key={v.id || v.colorName} value={v.id || v.colorName}>
+                          {v.colorName}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span>{item.selectedColor}</span>
+                  )}
+                </label>
+
+                <span aria-hidden="true">•</span>
+
+                {/* Size Dropdown */}
+                <label className="inline-flex items-center gap-1.5">
+                  <span>Cỡ:</span>
+                  {onUpdateVariant && sizeOptions.length > 0 ? (
+                    <select
+                      aria-label={`Chọn kích cỡ cho ${item.name}`}
+                      value={item.selectedSize}
+                      onChange={(e) => {
+                        const nextSize = e.target.value;
+                        const sizeObj = sizeOptions.find((s) => s.size === nextSize);
+                        onUpdateVariant(item.productId, item.selectedColor, item.selectedSize, {
+                          variantId: sizeObj?.variantId || activeVariant?.id || item.variantId,
+                          selectedColor: activeVariant?.colorName || item.selectedColor,
+                          selectedColorHex: activeVariant?.colorHex || item.selectedColorHex,
+                          selectedSize: nextSize,
+                          image: activeVariant?.images?.[0] || item.image,
+                        });
+                      }}
+                      className="h-7 px-2 pr-5 rounded-[2px] border border-[var(--border)] bg-[var(--bg-card)] text-xs font-mono text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none cursor-pointer"
+                    >
+                      {!sizeOptions.some((s) => s.size === item.selectedSize) && (
+                        <option value={item.selectedSize}>{item.selectedSize}</option>
+                      )}
+                      {sizeOptions.map((s) => (
+                        <option key={s.size} value={s.size} disabled={!s.inStock}>
+                          {s.size}{!s.inStock ? ' (Hết hàng)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span>{item.selectedSize}</span>
+                  )}
+                </label>
               </div>
               <span className="font-sans av-num-tabular text-sm text-[var(--accent)] font-semibold block sm:hidden pt-1">
                 {formatCurrency(item.price)}
@@ -120,7 +214,8 @@ export const CartItemList: React.FC<CartItemListProps> = ({
             </button>
           </div>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 };

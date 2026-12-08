@@ -4,22 +4,51 @@ import { normalizeEmail } from "../../common/utils/normalizeEmail.js";
 import bcrypt from "bcrypt";
 import { Order } from "../orders/order.model.js";
 
-const normalizeAddress = (address = {}) => ({
-  fullName: address.fullName || "",
-  phone: address.phone || "",
-  provinceCode: address.provinceCode || address.city || "",
-  districtCode: address.districtCode || address.district || "",
-  wardCode: address.wardCode || address.ward || "",
-  addressDetail: address.addressDetail || address.detail || "",
-  isDefault: address.isDefault || false,
-});
+const normalizePhoneDigits = (raw = "") => {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (digits.startsWith("84") && digits.length >= 11) {
+    return `0${digits.slice(2)}`;
+  }
+  return digits;
+};
+
+const normalizeAddress = (address = {}) => {
+  const firstName = String(address.firstName || "").trim();
+  const lastName = String(address.lastName || "").trim();
+  const fullName =
+    String(address.fullName || `${firstName} ${lastName}`.trim() || "Khách hàng").trim();
+  const city = String(address.city || address.provinceCode || "").trim();
+  const state = String(address.state || address.districtCode || "").trim();
+  const postalCode = String(address.postalCode || address.wardCode || "").trim();
+  const addressLine1 = String(address.addressLine1 || address.addressDetail || address.detail || "").trim();
+
+  return {
+    name: String(address.name || "Tư gia").trim(),
+    firstName,
+    lastName,
+    fullName,
+    email: String(address.email || "").trim(),
+    phone: normalizePhoneDigits(address.phone),
+    provinceCode: city,
+    districtCode: state,
+    wardCode: postalCode,
+    addressDetail: addressLine1,
+    city,
+    state,
+    postalCode,
+    addressLine1,
+    addressLine2: String(address.addressLine2 || "").trim(),
+    country: String(address.country || "Việt Nam").trim(),
+    isDefault: Boolean(address.isDefault),
+  };
+};
 
 const normalizeAddresses = (addresses) => {
   if (!addresses) {
     return [];
   }
   const addressList = Array.isArray(addresses) ? addresses : [addresses];
-  return addressList.filter(Boolean).slice(0, 1).map(normalizeAddress);
+  return addressList.filter(Boolean).map(normalizeAddress);
 };
 
 class UserService {
@@ -280,6 +309,93 @@ class UserService {
 
     await user.save();
     return await userRepository.findByIdWithoutPassword(userId);
+  }
+
+  async addUserAddress(userId, payload = {}) {
+    const user = await userRepository.findById(userId);
+    if (!user) {
+      throw new AppError("Người dùng không tồn tại", 404);
+    }
+
+    const normalized = normalizeAddress({
+      ...payload,
+      isDefault: true,
+    });
+
+    if (!normalized.phone || !/^[0-9]{9,11}$/.test(normalized.phone)) {
+      throw new AppError("Số điện thoại không hợp lệ (9-11 chữ số)", 400);
+    }
+    if (!normalized.city || !normalized.addressDetail) {
+      throw new AppError("Vui lòng nhập đầy đủ tỉnh/thành phố và địa chỉ cụ thể", 400);
+    }
+
+    const existing = Array.isArray(user.addresses)
+      ? user.addresses.map((addr) => ({
+          ...(addr.toObject ? addr.toObject() : addr),
+          isDefault: false,
+        }))
+      : [];
+
+    // Newest address is always set as the default address
+    user.addresses = [normalized, ...existing];
+    await user.save();
+    return user.addresses;
+  }
+
+  async setDefaultUserAddress(userId, addressIdOrIndex) {
+    const user = await userRepository.findById(userId);
+    if (!user) {
+      throw new AppError("Người dùng không tồn tại", 404);
+    }
+    const list = Array.isArray(user.addresses) ? user.addresses : [];
+    if (list.length === 0) {
+      throw new AppError("Không tìm thấy địa chỉ", 404);
+    }
+
+    let matched = false;
+    const numericIdx = /^\d+$/.test(String(addressIdOrIndex)) ? Number(addressIdOrIndex) : -1;
+
+    user.addresses.forEach((addr, idx) => {
+      const isTarget =
+        String(addr._id) === String(addressIdOrIndex) ||
+        (numericIdx >= 0 && idx === numericIdx);
+      if (isTarget) matched = true;
+      addr.isDefault = isTarget;
+    });
+
+    if (!matched) {
+      throw new AppError("Không tìm thấy địa chỉ cần đặt mặc định", 404);
+    }
+
+    await user.save();
+    return user.addresses;
+  }
+
+  async removeUserAddress(userId, addressIdOrIndex) {
+    const user = await userRepository.findById(userId);
+    if (!user) {
+      throw new AppError("Người dùng không tồn tại", 404);
+    }
+    const list = Array.isArray(user.addresses) ? user.addresses : [];
+    const numericIdx = /^\d+$/.test(String(addressIdOrIndex)) ? Number(addressIdOrIndex) : -1;
+
+    const remaining = list.filter(
+      (addr, idx) =>
+        String(addr._id) !== String(addressIdOrIndex) &&
+        !(numericIdx >= 0 && idx === numericIdx)
+    );
+
+    if (remaining.length === list.length) {
+      throw new AppError("Không tìm thấy địa chỉ cần xóa", 404);
+    }
+
+    if (remaining.length > 0 && !remaining.some((addr) => addr.isDefault)) {
+      remaining[0].isDefault = true;
+    }
+
+    user.addresses = remaining;
+    await user.save();
+    return user.addresses;
   }
 }
 

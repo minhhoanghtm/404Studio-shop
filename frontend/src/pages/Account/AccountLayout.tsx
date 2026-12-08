@@ -58,10 +58,12 @@ export const AccountLayout: React.FC<{ children: React.ReactNode; activeTab?: st
           </button>
         </div>
 
-        {/* Main Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-          {/* Sidebar Nav (Wrap tabs cleanly on <=1023px, vertical rail on desktop) */}
-          <aside className="lg:col-span-3 rounded-[2px] bg-[var(--bg-card)] border border-[var(--border)] p-2 lg:p-3 flex flex-wrap lg:flex-col gap-1.5 lg:gap-1 text-xs font-sans">
+        {/* Horizontal Top Navigation + Full-width Content */}
+        <div className="space-y-6">
+          <nav
+            aria-label="Điều hướng tài khoản"
+            className="rounded-[2px] bg-[var(--bg-card)] border border-[var(--border)] p-2 flex flex-wrap items-center gap-1.5 text-xs font-sans"
+          >
             {navItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -70,7 +72,7 @@ export const AccountLayout: React.FC<{ children: React.ReactNode; activeTab?: st
                   to={item.to}
                   end={item.end}
                   className={({ isActive }) =>
-                    `flex items-center gap-2.5 px-3.5 py-2.5 lg:px-4 lg:py-3 rounded-[2px] transition-colors font-mono text-[11px] uppercase tracking-[0.1em] whitespace-nowrap shrink-0 cursor-pointer ${
+                    `flex items-center gap-2 px-3.5 py-2.5 rounded-[2px] transition-colors font-mono text-[11px] uppercase tracking-[0.1em] whitespace-nowrap shrink-0 cursor-pointer ${
                       isActive
                         ? 'bg-[var(--inverse-bg)] text-[var(--inverse-text)] font-semibold'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-alt)]'
@@ -82,10 +84,10 @@ export const AccountLayout: React.FC<{ children: React.ReactNode; activeTab?: st
                 </NavLink>
               );
             })}
-          </aside>
+          </nav>
 
           {/* Account Content Area */}
-          <main className="lg:col-span-9 p-5 sm:p-8 rounded-[2px] bg-[var(--bg-card)] border border-[var(--border)] min-h-[420px]">
+          <main className="p-5 sm:p-8 rounded-[2px] bg-[var(--bg-card)] border border-[var(--border)] min-h-[420px]">
             {children}
           </main>
         </div>
