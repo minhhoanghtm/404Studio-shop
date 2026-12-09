@@ -14,6 +14,7 @@ import {
 import { Link } from 'react-router-dom';
 import { useConsentStore } from '@/shared/consent';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
+import { getApiBaseUrl } from '@/shared/config/env';
 
 interface DataSubjectRequestItem {
   _id: string;
@@ -33,7 +34,7 @@ export const DataPrivacyPage: React.FC = () => {
   useEffect(() => {
     if (isAuthenticated) {
       setLoadingRequests(true);
-      fetch('/api/privacy/data-requests', {
+      fetch(`${getApiBaseUrl()}/privacy/data-requests`, {
         headers: {
           Authorization: `Bearer ${localStorage.getItem('atelier_access_token') || ''}`,
         },

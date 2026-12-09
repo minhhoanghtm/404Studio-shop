@@ -3,6 +3,7 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { ShieldCheck, AlertCircle, Lock, Download, Trash2, CheckCircle2, Clock, ArrowLeft } from 'lucide-react';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
 import { useToastStore } from '@/shared/stores/useToastStore';
+import { getApiBaseUrl } from '@/shared/config/env';
 
 export const DataPrivacyRequestPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -60,7 +61,7 @@ export const DataPrivacyRequestPage: React.FC = () => {
     try {
       if (isAuthenticated) {
         if (requestType === 'EXPORT') {
-          const res = await fetch('/api/privacy/data-export', {
+          const res = await fetch(`${getApiBaseUrl()}/privacy/data-export`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -93,7 +94,7 @@ export const DataPrivacyRequestPage: React.FC = () => {
             throw new Error(data.message || 'Mật khẩu xác thực không chính xác.');
           }
         } else {
-          const res = await fetch('/api/privacy/data-requests', {
+          const res = await fetch(`${getApiBaseUrl()}/privacy/data-requests`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -144,7 +145,7 @@ export const DataPrivacyRequestPage: React.FC = () => {
           }
         }
       } else {
-        await fetch('/api/support/tickets', {
+        await fetch(`${getApiBaseUrl()}/support/tickets`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

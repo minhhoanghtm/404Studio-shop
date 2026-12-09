@@ -9,6 +9,7 @@ import {
 import { api, getAccessToken } from '@/shared/api/client';
 import { useToastStore } from '@/shared/stores/useToastStore';
 import { AtelierButton, AtelierModal } from '@/shared/components/AtelierPrimitives';
+import { getApiBaseUrl } from '@/shared/config/env';
 
 export interface ImportDialogProps {
   isOpen: boolean;
@@ -108,7 +109,7 @@ export const ImportDialog: React.FC<ImportDialogProps> = ({
   const handleDownloadTemplate = async () => {
     try {
       const token = getAccessToken();
-      const resp = await fetch(`/api/admin/import/${encodeURIComponent(feature)}/template`, {
+      const resp = await fetch(`${getApiBaseUrl()}/admin/import/${encodeURIComponent(feature)}/template`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         credentials: 'include',
       });

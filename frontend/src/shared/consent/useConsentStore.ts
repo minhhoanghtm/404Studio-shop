@@ -13,6 +13,7 @@ import {
   saveConsentRecord,
 } from './ConsentStorage';
 import { TrackingRegistry } from '../tracking/TrackingRegistry';
+import { getApiBaseUrl } from '../config/env';
 
 let pendingConsentSync: Promise<Response | void> | undefined;
 
@@ -229,7 +230,7 @@ export const useConsentStore = create<ConsentState>((set, get) => ({
         anonymous_token: record.anonymousToken,
       };
 
-      const request = fetch('/api/privacy/consent', {
+      const request = fetch(`${getApiBaseUrl()}/privacy/consent`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

@@ -5,6 +5,7 @@ import { generateProductExcelTemplate } from '@/shared/utils/excel/productExcel'
 import { categoriesApi, adminApi } from '@/shared/api';
 import { getAccessToken } from '@/shared/api/client';
 import { useToastStore } from '@/shared/stores/useToastStore';
+import { getApiBaseUrl } from '@/shared/config/env';
 
 interface ExcelTemplateButtonProps {
   type: 'category' | 'product' | 'stock-receipts';
@@ -26,7 +27,7 @@ export const ExcelTemplateButton: React.FC<ExcelTemplateButtonProps> = ({
         addToast('Đã tải xuống tệp mẫu danh mục: category-import-template.xlsx', 'success');
       } else if (type === 'stock-receipts') {
         const token = getAccessToken();
-        const resp = await fetch('/api/admin/import/stock-receipts/template', {
+        const resp = await fetch(`${getApiBaseUrl()}/admin/import/stock-receipts/template`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
           credentials: 'include',
         });

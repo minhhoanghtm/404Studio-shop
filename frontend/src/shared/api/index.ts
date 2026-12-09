@@ -1,4 +1,5 @@
 import { api, ApiResponse } from './client';
+import { getApiBaseUrl } from '../config/env';
 
 export * from './client';
 export * from './adminAiApi';
@@ -1027,7 +1028,7 @@ export const adminApi = {
 
   // Product Excel with Embedded Images
   downloadProductTemplate: async () => {
-    const res = await fetch('/api/products/excel/template', {
+    const res = await fetch(`${getApiBaseUrl()}/products/excel/template`, {
       method: 'GET',
       credentials: 'include',
     });
@@ -1045,7 +1046,7 @@ export const adminApi = {
   }) => {
     const { getAccessToken } = await import('./client');
     const token = getAccessToken();
-    const res = await fetch('/api/products/excel/export', {
+    const res = await fetch(`${getApiBaseUrl()}/products/excel/export`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -1073,7 +1074,7 @@ export const adminApi = {
   downloadErrorReport: async (previewId: string) => {
     const { getAccessToken } = await import('./client');
     const token = getAccessToken();
-    const res = await fetch(`/api/products/excel/error-report/${encodeURIComponent(previewId)}`, {
+    const res = await fetch(`${getApiBaseUrl()}/products/excel/error-report/${encodeURIComponent(previewId)}`, {
       method: 'GET',
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),

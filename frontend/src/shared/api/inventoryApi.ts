@@ -1,4 +1,5 @@
 import { api, getAccessToken } from './client';
+import { getApiBaseUrl } from '../config/env';
 
 interface ApiResponse<T> {
   success: boolean;
@@ -223,7 +224,7 @@ export const inventoryApi = {
       if (v !== undefined && v !== null && v !== '' && v !== 'all') sp.set(k, String(v));
     });
     const token = getAccessToken();
-    const resp = await fetch(`/api/admin/inventory/stock-movements/export?${sp.toString()}`, {
+    const resp = await fetch(`${getApiBaseUrl()}/admin/inventory/stock-movements/export?${sp.toString()}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       credentials: 'include',
     });
