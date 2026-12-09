@@ -10,6 +10,9 @@ const formatShippingAddress = (addr) => {
 
 export const sendOrderThankYouEmailForOrder = async (order, { items = null } = {}) => {
   if (!order?._id) return { sent: false, reason: "missing_order" };
+  if (Order?.db && Order.db.readyState !== 1) {
+    return { sent: false, reason: "db_not_connected" };
+  }
 
   try {
     const claimed = await Order.findOneAndUpdate(
