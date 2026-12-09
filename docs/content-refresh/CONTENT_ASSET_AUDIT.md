@@ -1,0 +1,27 @@
+# Content & Asset Audit — 404Studio (Atelier Vérité)
+
+**Ngày kiểm toán:** 2026-12-09  
+**Phạm vi:** Toàn bộ `frontend/src`, `frontend/index.html`, `frontend/public`, `backend/src`, `backend/seed`, và dữ liệu API Production.
+
+| File / Vị trí | Nội dung hiện tại trước khi sửa | Loại dữ liệu | Vấn đề | Hành động thay thế | Trạng thái |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `frontend/index.html` | `images.unsplash.com/photo-1490481651871-ab68de25d43d` (preload + SSR hero) | Ảnh Hero | Hotlink CDN ngoài | Thay bằng `/assets/atelier/hero-editorial-1.webp` & `-mobile.webp` | **Đã xử lý** |
+| `frontend/src/pages/Home/components/HeroHorizontalSlider.tsx` | 6 URL Unsplash cho 3 slide desktop/mobile | Ảnh Hero | Hotlink CDN ngoài | Thay bằng `/assets/atelier/hero-editorial-1..3(.webp / -mobile.webp)` | **Đã xử lý** |
+| `frontend/src/pages/Home/components/AsymmetricBannerCollage.tsx` | 3 URL Unsplash (`photo-1539109...`, `1593030...`, `1594223...`) | Ảnh danh mục | Hotlink CDN ngoài | Thay bằng `/assets/atelier/collage-womens.webp`, `collage-mens.webp`, `collage-accessories.webp` | **Đã xử lý** |
+| `frontend/src/pages/Home/components/SaleCountdownSection.tsx` | `FALLBACK_IMAGE` Unsplash | Ảnh dự phòng | Hotlink CDN ngoài | Thay bằng `/assets/atelier/fallback-garment.webp` | **Đã xử lý** |
+| `frontend/src/pages/Home/components/EditorialFinalSection.tsx` | URL Unsplash chân dung | Ảnh editorial | Hotlink CDN ngoài | Thay bằng `/assets/atelier/editorial-portrait.webp` | **Đã xử lý** |
+| `frontend/src/pages/About/AboutPage.tsx` | URL Unsplash + alt `Xưởng may Paris` | Ảnh giới thiệu | Hotlink CDN ngoài | Thay bằng `/assets/atelier/about-salon.webp` | **Đã xử lý** |
+| `frontend/src/pages/Vouchers/SalePage.tsx` | Banner fallback Unsplash | Ảnh banner | Hotlink CDN ngoài | Thay bằng `/assets/atelier/hero-editorial-1.webp` | **Đã xử lý** |
+| `frontend/src/shared/components/Header.tsx` & `MegaMenu.tsx` | 7 URL Unsplash trong mega-menu | Ảnh menu | Hotlink CDN ngoài | Thay bằng `/assets/atelier/mega-tailoring.webp`, `mega-womens.webp`, `hero-editorial-1..2.webp`, `about-salon.webp` | **Đã xử lý** |
+| `frontend/src/shared/components/ProductCard.tsx`, `productAdapter.ts`, `ThreeClothStudy.tsx` | 4 URL Unsplash fallback | Ảnh dự phòng | Hotlink CDN ngoài | Thay bằng `/assets/atelier/fallback-garment.webp`, `garment-silk.webp`, `cloth-study.webp` | **Đã xử lý** |
+| `frontend/src/pages/Admin/*` (`AdminCategoriesPage`, `AdminProductsPage`, `AdminProductEditPage`, `PopupPreviewModal`) | 5 URL Unsplash fallback | Ảnh Admin | Hotlink CDN ngoài | Thay bằng `/assets/atelier/fallback-garment.webp`, `hero-editorial-1.webp` | **Đã xử lý** |
+| `frontend/src/shared/cms/BlockRenderer.tsx` | `via.placeholder.com/800x450`, `600x450`, fake `product_grid` (`Tác Phẩm Haute Couture #1..4`, `18,500,000 ₫`), fake `featured_product` giá `18500000` | Placeholder & Mock Commerce | Hiển thị ảnh/sản phẩm/giá giả khi chưa cấu hình | Thay ảnh bằng `/assets/atelier/fallback-garment.webp`, bỏ fake `product_grid` & giá mặc định giả | **Đã xử lý** |
+| `frontend/src/shared/cms/blockLibrary.ts` & `templates.ts` | `youtube.com/watch?v=dQw4w9WgXcQ` (Rickroll) + 10 URL Unsplash | Video & ảnh mẫu CMS | Link Rickroll + hotlink | Xóa link Rickroll (`''`), thay toàn bộ ảnh mẫu sang `/assets/atelier/*.webp` | **Đã xử lý** |
+| `frontend/src/shared/components/PromotionalPopup.tsx` | `DEFAULT_POSTER` `"Black Friday Sale - Giảm đến 50% + Voucher 20%"` | Promo giả | Hiển thị khuyến mãi giả khi DB không có campaign | Bỏ hiển thị `DEFAULT_POSTER`; chỉ mở popup khi DB có campaign/banner thật | **Đã xử lý** |
+| `frontend/src/pages/Lookbooks/LookbooksPage.tsx` | `FALLBACK_LOOKBOOKS` có 5 sản phẩm giả (`58.5M`, `49.5M`, `68M`) & 8 URL Unsplash | Mock Lookbook | Giá & slug giả không có trong DB | Thay cover sang `/assets/atelier/*.webp`, xóa `featuredProducts` giả | **Đã xử lý** |
+| `frontend/src/pages/Home/sections/PatronReviewsSection.tsx` | 4 đánh giá giả (`Nguyễn Khánh Linh`, `Trần Minh Đức`, `Valerie Dang`, `Charles Vũ`) + `4.98 / 5.0 TỪ 1,200+ HỘI VIÊN` | Review giả | Testimonial bịa đặt | Xóa toàn bộ review giả, giữ CTA tới `/products` (`WhiteEditorialHome` dùng `CustomerReviewsSection` dữ liệu thật) | **Đã xử lý** |
+| `frontend/src/pages/Journal/JournalPage.tsx` & `JournalDetailPage.tsx` | `/api/journal` trả `articles: []` | Nội dung Journal | Trang `/journal` trống | Tạo `curatedArticles.ts` gồm 7 bài viết nguyên bản kèm ảnh `/assets/atelier/*.webp` | **Đã xử lý** |
+| `backend/src/modules/users/user.model.js` | `https://cdn.sforum.vn/sforum/wp-content/uploads/2023/10/avatar-trang-4.jpg` | Avatar mặc định | Hotlink blog bên thứ ba | Thay bằng `/assets/atelier/default-avatar.svg` | **Đã xử lý** |
+| `backend/src/configs/constants.js` | 2 URL Unsplash cho `DEFAULT_LOOKBOOK_*` | Hằng số ảnh | Hotlink CDN ngoài | Thay bằng `/assets/atelier/mega-womens.webp`, `/assets/atelier/hero-editorial-1.webp` | **Đã xử lý** |
+| `frontend/public/assets/` (`japanese-tower.html`, `landscape.html`, `spark-badge.html`, `synthralos-halftone.html`, `landing-pages/*`, `sketchbook/*`, `manus-routes.json`) | ~49 file HTML/ảnh demo không thuộc Atelier Vérité | Demo dư thừa | Phục vụ trang demo lạc đề trên Production | Đã xóa toàn bộ khỏi `frontend/public/` | **Đã xử lý** |
+| `frontend/public/robots.txt` & `sitemap.xml` | Không tồn tại | SEO | Thiếu file điều hướng crawler | Tạo mới `robots.txt` và `sitemap.xml` | **Đã xử lý** |
