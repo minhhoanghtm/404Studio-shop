@@ -13,6 +13,7 @@ export interface ProductCarouselSectionProps {
   titleLines: string[];
   subtitle: string;
   sortMode?: 'newest' | 'bestseller' | 'recommended';
+  layout?: 'carousel' | 'grid';
   viewAllLink: string;
   viewAllLabel: string;
   excludeProductKeys?: string[];
@@ -100,9 +101,11 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
   titleLines,
   subtitle,
   sortMode = 'newest',
+  layout = 'carousel',
   viewAllLink,
   viewAllLabel,
 }) => {
+  const isGrid = layout === 'grid';
   const [rawProducts, setRawProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -388,38 +391,40 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
               <ArrowUpRight className="w-4 h-4 stroke-[1.5]" />
             </MagneticLink>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => handleScroll('prev')}
-                disabled={!canScrollPrev}
-                aria-label="Sản phẩm trước"
-                className={`w-11 h-11 rounded-full border border-[var(--border)] bg-[var(--bg-card)] flex items-center justify-center transition-colors duration-200 ${
-                  canScrollPrev
-                    ? 'text-[var(--text-heading)] hover:bg-[var(--bg-sage-tint)] hover:border-[var(--color-sage-fresh)] cursor-pointer'
-                    : 'text-[var(--text-muted)]/35 cursor-not-allowed'
-                }`}
-              >
-                <ArrowLeft className="w-4 h-4 stroke-[1.5]" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleScroll('next')}
-                disabled={!canScrollNext}
-                aria-label="Sản phẩm kế tiếp"
-                className={`w-11 h-11 rounded-full border border-[var(--border)] bg-[var(--bg-card)] flex items-center justify-center transition-colors duration-200 ${
-                  canScrollNext
-                    ? 'text-[var(--text-heading)] hover:bg-[var(--bg-sage-tint)] hover:border-[var(--color-sage-fresh)] cursor-pointer'
-                    : 'text-[var(--text-muted)]/35 cursor-not-allowed'
-                }`}
-              >
-                <ArrowRight className="w-4 h-4 stroke-[1.5]" />
-              </button>
-            </div>
+            {!isGrid && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleScroll('prev')}
+                  disabled={!canScrollPrev}
+                  aria-label="Sản phẩm trước"
+                  className={`w-11 h-11 rounded-full border border-[var(--border)] bg-[var(--bg-card)] flex items-center justify-center transition-colors duration-200 ${
+                    canScrollPrev
+                      ? 'text-[var(--text-heading)] hover:bg-[var(--bg-sage-tint)] hover:border-[var(--color-sage-fresh)] cursor-pointer'
+                      : 'text-[var(--text-muted)]/35 cursor-not-allowed'
+                  }`}
+                >
+                  <ArrowLeft className="w-4 h-4 stroke-[1.5]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleScroll('next')}
+                  disabled={!canScrollNext}
+                  aria-label="Sản phẩm kế tiếp"
+                  className={`w-11 h-11 rounded-full border border-[var(--border)] bg-[var(--bg-card)] flex items-center justify-center transition-colors duration-200 ${
+                    canScrollNext
+                      ? 'text-[var(--text-heading)] hover:bg-[var(--bg-sage-tint)] hover:border-[var(--color-sage-fresh)] cursor-pointer'
+                      : 'text-[var(--text-muted)]/35 cursor-not-allowed'
+                  }`}
+                >
+                  <ArrowRight className="w-4 h-4 stroke-[1.5]" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Unified Editorial Horizontal Product Track */}
+        {/* Unified Editorial Product Grid or Horizontal Track */}
         {loadError ? (
           <ErrorState
             title="Không thể tải sản phẩm"
@@ -431,6 +436,27 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
             title="Chưa có sản phẩm."
             description="Danh mục sản phẩm hiện đang trống. Quản trị viên có thể thêm sản phẩm mới từ trang quản trị."
           />
+        ) : isGrid ? (
+          <div
+            ref={trackRef}
+            className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 sm:gap-6 lg:gap-8"
+          >
+            {loading
+              ? Array.from({ length: 8 }).map((_, idx) => (
+                  <ProductCardSkeleton key={`skeleton-${idx}`} />
+                ))
+              : products.map((product, idx) => (
+                  <div key={product.id} className="av-product-stagger-card">
+                    <ProductCard
+                      product={{ ...product, featuredImage: product.resolvedImage }}
+                      priority={idx < 4}
+                      fallbackImage={product.fallbackImage}
+                      scrollIndex={idx}
+                      enableScrollImages={false}
+                    />
+                  </div>
+                ))}
+          </div>
         ) : (
           <div
             ref={trackRef}
@@ -448,7 +474,7 @@ export const ProductCarouselSection: React.FC<ProductCarouselSectionProps> = ({
                 ))}
           </div>
         )}
-        {!loading && products.length > 0 && (
+        {!isGrid && !loading && products.length > 0 && (
           <div className="mt-8 h-px bg-[var(--border)] overflow-hidden" aria-label={`Tiến trình carousel ${Math.round(progress * 100)}%`}>
             <div className="h-full bg-[var(--accent)] origin-left" style={{ transform: `scaleX(${Math.max(1 / products.length, progress)})` }} />
           </div>

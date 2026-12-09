@@ -178,6 +178,7 @@ export const WhiteEditorialHome: React.FC = () => {
             titleLines={['Những sản phẩm bạn có thể thích']}
             subtitle="Gợi ý dành riêng cho phong cách của bạn."
             sortMode="recommended"
+            layout="grid"
             viewAllLink="/products"
             viewAllLabel="Xem tất cả"
           />
