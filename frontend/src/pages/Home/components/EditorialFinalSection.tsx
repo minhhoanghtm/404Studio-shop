@@ -267,7 +267,7 @@ export const EditorialFinalSection: React.FC = () => {
           <div className="lg:col-span-5 relative">
             <div className="relative p-2.5 rounded-t-[200px] rounded-b-[18px] border border-[#C5AD7A]/60 bg-[#FDFCF9] shadow-[0_18px_40px_-20px_rgba(52,72,59,0.2)]">
               <RevealImage
-                src="https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&fm=webp&w=1000&h=1250&q=85"
+                src="/assets/atelier/editorial-portrait.webp"
                 alt="Không gian tư vấn phong cách riêng tư Atelier Vérité"
                 width={1000}
                 height={1250}

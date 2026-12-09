@@ -105,8 +105,8 @@ export function adaptBackendProduct(raw: any): Product {
     uniqueCandidateImages.length > 0
       ? uniqueCandidateImages
       : [
-          'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&fm=webp&w=800&q=85',
-          'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&fm=webp&w=800&q=85',
+          '/assets/atelier/fallback-garment.webp',
+          '/assets/atelier/garment-silk.webp',
         ];
 
   // Group backend variants by color

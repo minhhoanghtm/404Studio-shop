@@ -378,7 +378,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
                     <figure className="space-y-2">
                       <div className="overflow-hidden rounded-lg border border-white/10 bg-black/40">
                         <img
-                          src={safeUrl || 'https://via.placeholder.com/800x450'}
+                          src={safeUrl || '/assets/atelier/fallback-garment.webp'}
                           alt={content.alt || 'Hình ảnh Atelier'}
                           className="w-full h-auto object-cover max-h-[600px]"
                           loading="lazy"
@@ -490,7 +490,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
                       <div className={isLeft ? '' : 'md:col-start-2'}>
                         <div className="overflow-hidden rounded-lg border border-white/10 bg-black/40 aspect-[4/3]">
                           <img
-                            src={safeImg || 'https://via.placeholder.com/600x450'}
+                            src={safeImg || '/assets/atelier/fallback-garment.webp'}
                             alt={content.title || 'Hình ảnh & Nội dung'}
                             className="w-full h-full object-cover"
                             loading="lazy"
@@ -561,6 +561,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
 
                 // ================= COMMERCE =================
                 case 'product_grid': {
+                  const gridItems = Array.isArray(content.products) ? content.products : [];
                   return (
                     <div className="space-y-4">
                       {content.title && (
@@ -568,28 +569,43 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
                           {content.title}
                         </h3>
                       )}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                        {[1, 2, 3, 4].map((i) => (
-                          <div
-                            key={i}
-                            className="rounded-lg border border-white/10 bg-white/[0.02] p-3 space-y-2 group"
+                      {gridItems.length > 0 ? (
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                          {gridItems.map((item: any, i: number) => (
+                            <Link
+                              key={item.id || i}
+                              to={sanitizeUrl(item.link) || '/products'}
+                              className="rounded-lg border border-white/10 bg-white/[0.02] p-3 space-y-2 group block"
+                            >
+                              <div className="aspect-[3/4] bg-white/5 rounded overflow-hidden">
+                                <img
+                                  src={sanitizeUrl(item.image) || '/assets/atelier/fallback-garment.webp'}
+                                  alt={item.name || 'Sản phẩm Atelier Vérité'}
+                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                />
+                              </div>
+                              <div className="text-xs font-serif uppercase text-white/90 truncate">
+                                {item.name}
+                              </div>
+                              {typeof item.price === 'number' && (
+                                <div className="text-xs font-mono text-[#d4af37]">
+                                  {item.price.toLocaleString('vi-VN')} ₫
+                                </div>
+                              )}
+                            </Link>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="rounded-xl border border-white/10 bg-white/[0.02] p-6 text-center space-y-3">
+                          <p className="text-sm text-white/70">Khám phá toàn bộ sản phẩm thực tế trong kho lưu trữ.</p>
+                          <Link
+                            to="/products"
+                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded bg-[#d4af37] text-black text-xs uppercase font-semibold tracking-wider hover:bg-[#e5c158] transition-colors"
                           >
-                            <div className="aspect-[3/4] bg-white/5 rounded overflow-hidden">
-                              <img
-                                src={`https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?q=80&w=400&auto=format&fit=crop`}
-                                alt={`Product ${i}`}
-                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                              />
-                            </div>
-                            <div className="text-xs font-serif uppercase text-white/90 truncate">
-                              Tác Phẩm Haute Couture #{i}
-                            </div>
-                            <div className="text-xs font-mono text-[#d4af37]">
-                              18,500,000 ₫
-                            </div>
-                          </div>
-                        ))}
-                      </div>
+                            Xem danh mục sản phẩm
+                          </Link>
+                        </div>
+                      )}
                     </div>
                   );
                 }
@@ -599,7 +615,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
                     <div className="rounded-xl border border-[#d4af37]/30 bg-white/[0.02] p-6 flex flex-col md:flex-row gap-6 items-center">
                       <div className="w-full md:w-1/3 aspect-[3/4] rounded-lg overflow-hidden border border-white/10">
                         <img
-                          src={sanitizeUrl(content.imageUrl)}
+                          src={sanitizeUrl(content.imageUrl) || '/assets/atelier/fallback-garment.webp'}
                           alt={content.productTitle || 'Sản phẩm nổi bật'}
                           className="w-full h-full object-cover"
                         />
@@ -609,21 +625,25 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
                           Sản Phẩm Tâm Điểm
                         </span>
                         <h3 className="font-serif text-2xl sm:text-3xl text-white font-medium">
-                          {content.productTitle || 'Áo Khoác Dạ Dáng Dài Khâu Tay'}
+                          {content.productTitle || 'Thiết kế chọn lọc Atelier Vérité'}
                         </h3>
-                        <div className="flex items-center gap-3">
-                          <span className="font-mono text-xl text-[#d4af37] font-semibold">
-                            {Number(content.price || 18500000).toLocaleString('vi-VN')} ₫
-                          </span>
-                          {content.originalPrice && (
-                            <span className="font-mono text-sm text-white/40 line-through">
-                              {Number(content.originalPrice).toLocaleString('vi-VN')} ₫
+                        {content.price ? (
+                          <div className="flex items-center gap-3">
+                            <span className="font-mono text-xl text-[#d4af37] font-semibold">
+                              {Number(content.price).toLocaleString('vi-VN')} ₫
                             </span>
-                          )}
-                        </div>
-                        <p className="text-sm text-white/70 leading-relaxed">
-                          Sản phẩm được chế tác hoàn toàn thủ công từ len cashmere thượng hạng. Giới hạn 20 chiếc trên toàn quốc.
-                        </p>
+                            {content.originalPrice && (
+                              <span className="font-mono text-sm text-white/40 line-through">
+                                {Number(content.originalPrice).toLocaleString('vi-VN')} ₫
+                              </span>
+                            )}
+                          </div>
+                        ) : null}
+                        {content.description ? (
+                          <p className="text-sm text-white/70 leading-relaxed">
+                            {content.description}
+                          </p>
+                        ) : null}
                         <div className="pt-2">
                           <Link
                             to={sanitizeUrl(content.productLink) || '/products'}

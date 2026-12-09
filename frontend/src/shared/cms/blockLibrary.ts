@@ -166,7 +166,7 @@ export const BLOCK_DEFINITIONS: BlockDefinition[] = [
     description: 'Ảnh sắc nét với tỉ lệ chuẩn, hỗ trợ xem trước và chú thích',
     iconName: 'Image',
     defaultContent: {
-      url: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=1200&auto=format&fit=crop',
+      url: '/assets/atelier/hero-editorial-1.webp',
       alt: 'Ảnh Lookbook Atelier',
       caption: 'Bộ sưu tập Đông Xuân — Haute Couture Limited',
     },
@@ -187,15 +187,15 @@ export const BLOCK_DEFINITIONS: BlockDefinition[] = [
       columns: 3,
       images: [
         {
-          url: 'https://images.unsplash.com/photo-1445205170230-053b83016050?q=80&w=800&auto=format&fit=crop',
+          url: '/assets/atelier/hero-editorial-2.webp',
           caption: 'Góc nhìn 01 — Đường nét cắt may',
         },
         {
-          url: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?q=80&w=800&auto=format&fit=crop',
-          caption: 'Góc nhìn 02 — Họa tiết dệt kim',
+          url: '/assets/atelier/garment-silk.webp',
+          caption: 'Góc nhìn 02 — Chất liệu tự nhiên',
         },
         {
-          url: 'https://images.unsplash.com/photo-1483985988355-763728e1935b?q=80&w=800&auto=format&fit=crop',
+          url: '/assets/atelier/hero-editorial-3.webp',
           caption: 'Góc nhìn 03 — Phong thái đương đại',
         },
       ],
@@ -211,7 +211,7 @@ export const BLOCK_DEFINITIONS: BlockDefinition[] = [
     description: 'Video giới thiệu sàn diễn từ YouTube hoặc Vimeo',
     iconName: 'Video',
     defaultContent: {
-      videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      videoUrl: '',
       title: 'Sàn Diễn Thời Trang Thu / Đông',
     },
     defaultStyles: {
@@ -226,7 +226,7 @@ export const BLOCK_DEFINITIONS: BlockDefinition[] = [
     description: 'Hình nền trải rộng kèm tiêu đề và nút kêu gọi hành động',
     iconName: 'Layers',
     defaultContent: {
-      imageUrl: 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?q=80&w=1600&auto=format&fit=crop',
+      imageUrl: '/assets/atelier/hero-editorial-2.webp',
       title: 'DI SẢN MAY ĐO THỜI GIAN',
       subtitle: 'Khám phá bộ sưu tập độc bản mùa này',
       buttonText: 'Khám Phá Ngay',
@@ -246,7 +246,7 @@ export const BLOCK_DEFINITIONS: BlockDefinition[] = [
     description: 'Bố cục 2 cột: Một bên là hình ảnh, một bên là nội dung thuyết minh',
     iconName: 'Columns',
     defaultContent: {
-      imageUrl: 'https://images.unsplash.com/photo-1539109136881-3be0616acf4b?q=80&w=800&auto=format&fit=crop',
+      imageUrl: '/assets/atelier/collage-womens.webp',
       imagePosition: 'left',
       title: 'Triết Lý Sáng Tạo Độc Bản',
       content: 'Chúng tôi tin rằng vẻ đẹp thực sự bắt nguồn từ sự chân thực và tôn trọng phẩm giá tự nhiên của chất liệu.',
@@ -355,7 +355,7 @@ export const BLOCK_DEFINITIONS: BlockDefinition[] = [
       productTitle: 'Áo Khoác Dạ Dáng Dài Khâu Tay',
       price: 18500000,
       originalPrice: 22000000,
-      imageUrl: 'https://images.unsplash.com/photo-1539533018447-63fcce2678e3?q=80&w=800&auto=format&fit=crop',
+      imageUrl: '/assets/atelier/fallback-garment.webp',
       productLink: '/products',
     },
     defaultStyles: {
@@ -373,8 +373,8 @@ export const BLOCK_DEFINITIONS: BlockDefinition[] = [
     defaultContent: {
       title: 'Tuyển Tập Lookbook Sàn Diễn',
       photos: [
-        { url: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=800&auto=format&fit=crop' },
-        { url: 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?q=80&w=800&auto=format&fit=crop' },
+        { url: '/assets/atelier/hero-editorial-1.webp' },
+        { url: '/assets/atelier/mega-womens.webp' },
       ],
     },
     defaultStyles: {

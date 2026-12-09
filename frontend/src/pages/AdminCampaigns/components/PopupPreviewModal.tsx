@@ -98,7 +98,7 @@ export const PopupPreviewModal: React.FC<PopupPreviewProps> = ({
                   }`}
               >
                 <img
-                  src={currentImage || 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=1200'}
+                  src={currentImage || '/assets/atelier/hero-editorial-1.webp'}
                   alt={title || 'Campaign Mockup'}
                   className="w-full h-full object-cover object-center"
                 />

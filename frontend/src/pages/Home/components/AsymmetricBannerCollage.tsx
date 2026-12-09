@@ -274,10 +274,10 @@ export const AsymmetricBannerCollage: React.FC = () => {
             className="av-collage-card av-cover-frame editorial-dark-card group lg:col-span-7 relative min-h-[380px] sm:min-h-[440px] lg:min-h-[540px] flex flex-col overflow-hidden rounded-[14px] border border-[#EAE5DB] md:hover:border-[#A8BFA9] md:hover:-translate-y-[5px] md:hover:shadow-[0_20px_42px_-16px_rgba(52,72,59,0.24)] active:scale-[0.98] transition-all duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] bg-[#DCE8DC]/40 will-change-transform"
           >
             <RevealImage
-              src="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&fm=webp&w=1400&h=1200&q=85"
+              src="/assets/atelier/collage-womens.webp"
               alt="Trang phục Nữ Atelier Vérité"
-              width={1400}
-              height={1200}
+              width={1200}
+              height={1028}
               managedReveal
               parallax
               wrapperClassName="w-full h-full flex-1 flex flex-col justify-end p-7 sm:p-10"
@@ -319,7 +319,7 @@ export const AsymmetricBannerCollage: React.FC = () => {
               className="av-collage-card av-cover-frame editorial-dark-card group relative min-h-[250px] lg:flex-[1.1] flex flex-col overflow-hidden rounded-[14px] border border-[#EAE5DB] md:hover:border-[#A8BFA9] md:hover:-translate-y-[4px] md:hover:shadow-[0_18px_36px_-14px_rgba(52,72,59,0.22)] active:scale-[0.98] transition-all duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] bg-[#DCE8DC]/40 will-change-transform"
             >
               <RevealImage
-                src="https://images.unsplash.com/photo-1593030761757-71fae45fa0e7?auto=format&fit=crop&fm=webp&w=1000&h=800&q=85"
+                src="/assets/atelier/collage-mens.webp"
                 alt="Âu phục Nam Atelier Vérité"
                 width={1000}
                 height={800}
@@ -359,7 +359,7 @@ export const AsymmetricBannerCollage: React.FC = () => {
               className="av-collage-card av-cover-frame editorial-dark-card group relative min-h-[230px] lg:flex-[0.9] flex flex-col overflow-hidden rounded-[14px] border border-[#EAE5DB] md:hover:border-[#A8BFA9] md:hover:-translate-y-[4px] md:hover:shadow-[0_18px_36px_-14px_rgba(52,72,59,0.22)] active:scale-[0.98] transition-all duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] bg-[#DCE8DC]/40 will-change-transform"
             >
               <RevealImage
-                src="https://images.unsplash.com/photo-1594223274512-ad4803739b7c?auto=format&fit=crop&fm=webp&w=1000&h=750&q=85"
+                src="/assets/atelier/collage-accessories.webp"
                 alt="Đồ da thủ công Atelier Vérité"
                 width={1000}
                 height={750}

@@ -19,8 +19,7 @@ import {
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const TOUCH_COARSE_QUERY = '(hover: none), (pointer: coarse)';
-const DEFAULT_FALLBACK_IMAGE =
-  'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&fm=webp&w=800&q=85';
+const DEFAULT_FALLBACK_IMAGE = '/assets/atelier/fallback-garment.webp';
 const MAX_CARD_IMAGES = 4;
 const HOVER_CYCLE_MS = 1200;
 

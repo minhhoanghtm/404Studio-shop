@@ -45,8 +45,7 @@ interface TimeParts {
   totalSeconds: number;
 }
 
-const FALLBACK_IMAGE =
-  'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&fm=webp&w=600&q=80';
+const FALLBACK_IMAGE = '/assets/atelier/fallback-garment.webp';
 
 function toWebpUrl(url?: string | null): string {
   if (!url) return FALLBACK_IMAGE;

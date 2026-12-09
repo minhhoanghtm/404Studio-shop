@@ -67,7 +67,7 @@ export const PAGE_TEMPLATES: PageTemplate[] = [
           {
             ...createBlockInstance('image_text'),
             content: {
-              imageUrl: 'https://images.unsplash.com/photo-1539109136881-3be0616acf4b?q=80&w=800&auto=format&fit=crop',
+              imageUrl: '/assets/atelier/collage-womens.webp',
               imagePosition: 'left',
               title: 'Cảm Hứng Đêm Đông Paris',
               content: 'Lấy cảm hứng từ ánh đèn vàng phản chiếu trên mặt đá hoa cương ướt mưa của đại lộ Montaigne, bộ sưu tập hướng tới sự điềm đạm, sang trọng và trường tồn.',
@@ -170,7 +170,7 @@ export const PAGE_TEMPLATES: PageTemplate[] = [
           {
             ...createBlockInstance('banner'),
             content: {
-              imageUrl: 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?q=80&w=1600&auto=format&fit=crop',
+              imageUrl: '/assets/atelier/about-salon.webp',
               title: 'TRẢI NGHIỆM THỬ ĐỒ TẠI ATELIER',
               subtitle: 'Mỗi buổi tư vấn trang phục riêng tư kéo dài 60 phút cùng chuyên gia tạo mẫu.',
               buttonText: 'Đặt Lịch Hẹn Ngay',
@@ -262,7 +262,7 @@ export const PAGE_TEMPLATES: PageTemplate[] = [
           {
             ...createBlockInstance('banner'),
             content: {
-              imageUrl: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=1600&auto=format&fit=crop',
+              imageUrl: '/assets/atelier/hero-editorial-1.webp',
               title: 'ƯU ĐÃI ĐẶC QUYỀN VIP 2026',
               subtitle: 'Đặc quyền trải nghiệm may đo dành riêng cho khách hàng thân thiết hạng Vàng và Kim Cương.',
               buttonText: 'Xem Ưu Đãi Ngay',

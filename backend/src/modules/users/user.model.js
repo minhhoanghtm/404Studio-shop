@@ -107,8 +107,7 @@ const userSchema = new mongoose.Schema(
     },
     avatar_url: {
       type: String,
-      default:
-        "https://cdn.sforum.vn/sforum/wp-content/uploads/2023/10/avatar-trang-4.jpg",
+      default: "/assets/atelier/default-avatar.svg",
       validate: {
         validator: (val) => !val || !isBase64MediaString(val),
         message: "Không được lưu ảnh Base64 trong MongoDB.",

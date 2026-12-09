@@ -22,6 +22,7 @@ import {
   toggleLocalJournalBookmark,
 } from '@/shared/utils/journalBookmarks';
 import { JournalCard } from './components/JournalCard';
+import { CURATED_JOURNAL_ARTICLES } from './data/curatedArticles';
 import './Journal.css';
 
 const PAGE_SIZE = 6;
@@ -133,6 +134,22 @@ export const JournalPage: React.FC = () => {
         const payload = res?.data;
         const rawArticles = Array.isArray(payload?.articles) ? payload.articles : [];
         const normalized = rawArticles.map(normalizeArticle);
+
+        if (normalized.length === 0) {
+          const curated =
+            activeCategory === 'all'
+              ? CURATED_JOURNAL_ARTICLES
+              : CURATED_JOURNAL_ARTICLES.filter((a) => a.category === activeCategory);
+          setArticles(curated);
+          setPage(1);
+          setHasMore(false);
+          setCategories(Array.from(new Set(CURATED_JOURNAL_ARTICLES.map((a) => a.category))));
+          if (activeCategory === 'all') {
+            setFeaturedList(CURATED_JOURNAL_ARTICLES.filter((a) => a.is_featured));
+            setFeaturedIndex(0);
+          }
+          return;
+        }
 
         setArticles(normalized);
         setPage(payload?.pagination?.page ?? 1);

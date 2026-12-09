@@ -43,8 +43,10 @@ export const AboutPage: React.FC = () => {
         {/* Hero Narrative Image */}
         <div className="relative aspect-[16/9] rounded-2xl overflow-hidden bg-[var(--bg-alt)] border border-[var(--border)] shadow-xl">
           <img
-            src="https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=1600&q=85"
-            alt="Xưởng may Paris Atelier Vérité"
+            src="/assets/atelier/about-salon.webp"
+            alt="Xưởng may Atelier Vérité"
+            width={1600}
+            height={900}
             className="w-full h-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-8">

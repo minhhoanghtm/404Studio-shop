@@ -22,10 +22,8 @@ export const HERO_SLIDES: HeroSlideData[] = [
     titleLines: ['Phom dáng', 'đương đại'],
     subtitle: 'Len nguyên bản và lụa tơ tằm hoàn thiện thủ công.',
     cta: { label: 'Xem bộ sưu tập', href: '/collections' },
-    desktopImage:
-      'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&fm=webp&w=1920&h=1152&q=80',
-    mobileImage:
-      'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&fm=webp&w=900&h=1350&q=75',
+    desktopImage: '/assets/atelier/hero-editorial-1.webp',
+    mobileImage: '/assets/atelier/hero-editorial-1-mobile.webp',
     alt: 'Bộ sưu tập trang phục may đo đương đại Atelier Vérité',
     kenBurnsVariant: 'left',
     transformOrigin: '62% 38%',
@@ -36,10 +34,8 @@ export const HERO_SLIDES: HeroSlideData[] = [
     titleLines: ['Đường cắt', 'vai chuẩn mực'],
     subtitle: 'Tỷ lệ cân bằng tạo độ rủ tự nhiên theo chuyển động.',
     cta: { label: 'Khám phá thời trang nam', href: '/products?category=men' },
-    desktopImage:
-      'https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&fm=webp&w=1920&h=1152&q=80',
-    mobileImage:
-      'https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&fm=webp&w=900&h=1350&q=75',
+    desktopImage: '/assets/atelier/hero-editorial-2.webp',
+    mobileImage: '/assets/atelier/hero-editorial-2-mobile.webp',
     alt: 'Không gian trưng bày trang phục may đo Atelier Vérité',
     kenBurnsVariant: 'up',
     transformOrigin: '48% 64%',
@@ -50,10 +46,8 @@ export const HERO_SLIDES: HeroSlideData[] = [
     titleLines: ['Chất liệu', 'thuần tự nhiên'],
     subtitle: 'Sợi dệt tuyển chọn, bền phom mềm mại qua nhiều mùa.',
     cta: { label: 'Xem phụ kiện da', href: '/products?category=accessories' },
-    desktopImage:
-      'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&fm=webp&w=1920&h=1152&q=80',
-    mobileImage:
-      'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&fm=webp&w=900&h=1350&q=75',
+    desktopImage: '/assets/atelier/hero-editorial-3.webp',
+    mobileImage: '/assets/atelier/hero-editorial-3-mobile.webp',
     alt: 'Chất liệu tự nhiên và kỹ nghệ thủ công Atelier Vérité',
     kenBurnsVariant: 'right',
     transformOrigin: '36% 44%',

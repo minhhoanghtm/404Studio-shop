@@ -283,7 +283,7 @@ export const AdminCategoriesPage: React.FC = () => {
                                 alt={cat.name}
                                 className="w-10 h-10 rounded-sm object-cover bg-noir-950 border border-white/10"
                                 onError={(e) => {
-                                  (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=200';
+                                  (e.target as HTMLImageElement).src = '/assets/atelier/fallback-garment.webp';
                                 }}
                               />
                             ) : (

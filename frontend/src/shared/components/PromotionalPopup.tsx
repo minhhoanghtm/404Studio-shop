@@ -121,20 +121,9 @@ export const PromotionalPopup: React.FC = () => {
           return;
         }
 
-        // 4. Default Fallback: Always show promotional poster on first visit unless dismissed
-        if (canShowCampaignPopup(DEFAULT_POSTER._id, 'once_per_session')) {
-          setActiveCampaign(DEFAULT_POSTER);
-          setAssociatedBanner(DEFAULT_POSTER.bannerId as CampaignBanner);
-          setIsOpen(true);
-        }
+        // Only show promotional popup when a real active campaign or banner exists in DB.
       } catch (err) {
         console.warn('[PromotionalPopup] Could not fetch campaigns:', err);
-        // Fallback gracefully on error
-        if (canShowCampaignPopup(DEFAULT_POSTER._id, 'once_per_session')) {
-          setActiveCampaign(DEFAULT_POSTER);
-          setAssociatedBanner(DEFAULT_POSTER.bannerId as CampaignBanner);
-          setIsOpen(true);
-        }
       }
     }
 

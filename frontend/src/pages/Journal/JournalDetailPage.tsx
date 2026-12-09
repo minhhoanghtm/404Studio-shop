@@ -22,6 +22,7 @@ import {
   toggleLocalJournalBookmark,
 } from '@/shared/utils/journalBookmarks';
 import { JournalCard } from './components/JournalCard';
+import { CURATED_JOURNAL_ARTICLES } from './data/curatedArticles';
 import './Journal.css';
 
 function normalizeArticle(raw: any): JournalArticle {
@@ -63,11 +64,27 @@ export const JournalDetailPage: React.FC = () => {
       .then((res: any) => {
         if (!active) return;
         const doc = res?.data?.article || res?.data || res?.article || null;
-        setArticle(doc ? normalizeArticle(doc) : null);
+        if (doc) {
+          setArticle(normalizeArticle(doc));
+          return;
+        }
+        const curated = CURATED_JOURNAL_ARTICLES.find((a) => a.slug === slug) || null;
+        if (curated) {
+          const related = CURATED_JOURNAL_ARTICLES.filter((a) => a.slug !== slug).slice(0, 3);
+          setArticle({ ...curated, relatedArticles: related });
+        } else {
+          setArticle(null);
+        }
       })
       .catch(() => {
         if (!active) return;
-        setArticle(null);
+        const curated = CURATED_JOURNAL_ARTICLES.find((a) => a.slug === slug) || null;
+        if (curated) {
+          const related = CURATED_JOURNAL_ARTICLES.filter((a) => a.slug !== slug).slice(0, 3);
+          setArticle({ ...curated, relatedArticles: related });
+        } else {
+          setArticle(null);
+        }
       })
       .finally(() => {
         if (active) setLoading(false);

@@ -130,7 +130,7 @@ export const AdminProductEditPage: React.FC = () => {
             is_featured: data.is_featured ?? false,
             displayProduct: Array.isArray(data.displayProduct) && data.displayProduct.length > 0
               ? data.displayProduct
-              : [data.image || 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=800&q=80'],
+              : [data.image || '/assets/atelier/fallback-garment.webp'],
             variants: mappedVariants,
           });
           const stockMap = new Map<string, number>();

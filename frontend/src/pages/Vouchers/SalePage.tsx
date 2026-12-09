@@ -562,7 +562,7 @@ export function SalePage() {
               <img
                 src={
                   campaign?.bannerUrl ||
-                  'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&fm=webp&w=720&h=540&q=82'
+                  '/assets/atelier/hero-editorial-1.webp'
                 }
                 alt="Sale Atelier Editorial"
                 width={720}

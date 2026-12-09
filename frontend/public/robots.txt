@@ -1,0 +1,28 @@
+User-agent: *
+Allow: /
+Allow: /products
+Allow: /collections
+Allow: /lookbooks
+Allow: /about
+Allow: /journal
+Allow: /vouchers
+Allow: /sale
+Allow: /contact
+Allow: /support
+
+Disallow: /admin
+Disallow: /account
+Disallow: /api
+Disallow: /cart
+Disallow: /checkout
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /verify-otp
+Disallow: /reset-password
+Disallow: /search
+Disallow: /wishlist
+Disallow: /orders
+Disallow: /payment
+
+Sitemap: https://404studio-shop.minhhoanghtm-2004.workers.dev/sitemap.xml

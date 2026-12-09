@@ -69,7 +69,7 @@ export const ThreeClothStudy: React.FC<ThreeClothStudyProps> = ({
           ) : (
             <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-noir-900 to-noir-950">
               <img
-                src="https://images.unsplash.com/photo-1566174053879-31528523f8ae?auto=format&fit=crop&w=1000&q=80"
+                src="/assets/atelier/cloth-study.webp"
                 alt="Độ rủ lụa tơ tằm"
                 className="w-full h-full object-cover opacity-60 filter grayscale contrast-125"
               />

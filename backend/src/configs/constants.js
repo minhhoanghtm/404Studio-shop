@@ -1,5 +1,5 @@
-export const DEFAULT_LOOKBOOK_THUMBNAIL = "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=800&auto=format&fit=crop";
-export const DEFAULT_LOOKBOOK_BANNER = "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=1600&auto=format&fit=crop";
+export const DEFAULT_LOOKBOOK_THUMBNAIL = "/assets/atelier/mega-womens.webp";
+export const DEFAULT_LOOKBOOK_BANNER = "/assets/atelier/hero-editorial-1.webp";
 
 export const LOOKBOOK_LIST_PROJECTION = {
   title: 1,

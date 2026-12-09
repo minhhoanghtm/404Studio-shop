@@ -30,7 +30,7 @@ export const MegaMenu: React.FC<MegaMenuProps> = ({ isOpen, onClose }) => {
             className="group block relative aspect-[4/5] overflow-hidden rounded-sm bg-[var(--bg-page)]"
           >
             <img
-              src="https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=800&q=85"
+              src="/assets/atelier/mega-womens.webp"
               alt="Bộ sưu tập Noir Absolu"
               className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
             />

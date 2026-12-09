@@ -10,6 +10,10 @@
     <meta property="og:site_name" content="Atelier Vérité" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="vi_VN" />
+    <meta property="og:title" content="ATELIER VÉRITÉ — Thời Trang Haute Couture & May Mặc Kiến Trúc Đương Đại" />
+    <meta property="og:description" content="Thương hiệu thời trang Haute Couture đương đại Atelier Vérité — May đo kiến trúc, chất liệu tuyển chọn và phụ kiện thủ công cao cấp." />
+    <meta property="og:image" content="https://404studio-shop.minhhoanghtm-2004.workers.dev/assets/atelier/hero-editorial-1.webp" />
+    <link rel="canonical" href="https://404studio-shop.minhhoanghtm-2004.workers.dev/" />
 
     <!-- Synchronous anti-FOUC theme initialization -->
     <script>
@@ -27,9 +31,6 @@
       })();
     </script>
 
-    <!-- Preconnect to image CDN for fast product & editorial LCP -->
-    <link rel="preconnect" href="https://images.unsplash.com" crossorigin />
-
     <!-- Preload Homepage LCP Hero Image ONLY on '/' so product pages keep full bandwidth for their own LCP -->
     <script>
       (function() {
@@ -40,8 +41,8 @@
         l.type = 'image/webp';
         l.setAttribute('fetchpriority', 'high');
         l.href = window.innerWidth < 768
-          ? 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&fm=webp&w=900&h=1350&q=75'
-          : 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&fm=webp&w=1920&h=1152&q=80';
+          ? '/assets/atelier/hero-editorial-1-mobile.webp'
+          : '/assets/atelier/hero-editorial-1.webp';
         document.head.appendChild(l);
       })();
     </script>
@@ -55,8 +56,8 @@
     <div id="root">
       <section id="av-ssr-hero" aria-hidden="true" style="position:relative;width:100%;height:100svh;min-height:640px;overflow:hidden;background:#1C2520;display:flex;align-items:flex-end;">
         <picture style="display:contents;">
-          <source media="(max-width: 767px)" srcset="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&fm=webp&w=900&h=1350&q=75" width="900" height="1350" />
-          <img src="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&fm=webp&w=1920&h=1152&q=80" alt="Atelier Vérité" width="1920" height="1152" fetchpriority="high" decoding="sync" style="position:absolute;top:1px;left:0;right:0;bottom:0;width:100%;height:calc(100% - 1px);object-fit:cover;object-position:center 25%;" />
+          <source media="(max-width: 767px)" srcset="/assets/atelier/hero-editorial-1-mobile.webp" width="900" height="1350" />
+          <img src="/assets/atelier/hero-editorial-1.webp" alt="Atelier Vérité" width="1920" height="1152" fetchpriority="high" decoding="sync" style="position:absolute;top:1px;left:0;right:0;bottom:0;width:100%;height:calc(100% - 1px);object-fit:cover;object-position:center 25%;" />
         </picture>
         <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(24,34,28,0.72) 0%,rgba(24,34,28,0.32) 34%,transparent 64%);pointer-events:none;"></div>
         <div style="position:relative;z-index:2;width:100%;max-width:1360px;margin:0 auto;padding:24px 24px 96px;">
