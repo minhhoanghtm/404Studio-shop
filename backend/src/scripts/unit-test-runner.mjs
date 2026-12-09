@@ -20,4 +20,11 @@ const result = spawnSync(
   }
 );
 
+if (result.error) {
+  console.error("[unit-test-runner] spawnSync error:", result.error);
+}
+if (result.signal) {
+  console.error("[unit-test-runner] Jest exited via signal:", result.signal);
+}
+
 process.exit(result.status ?? 1);
