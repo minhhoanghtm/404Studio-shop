@@ -28,6 +28,7 @@ jobs:
   security:
     name: Security & Secret Scan
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@v4
@@ -57,6 +58,7 @@ jobs:
   frontend:
     name: Frontend Quality Gates
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: ./frontend
@@ -101,6 +103,7 @@ jobs:
   backend:
     name: Backend Quality Gates
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: ./backend
@@ -150,23 +153,137 @@ jobs:
             echo "OTP_SECRET=$(openssl rand -hex 32)"
           } >> "$GITHUB_ENV"
 
-      - name: Run Backend Deterministic Node Unit Tests
+      - name: Run Backend Deterministic Node Unit Tests (CI_SAFE, DB-free)
         run: |
-          node --test --test-force-exit \
+          node --test \
+            src/configs/__tests__/network.config.node.test.mjs \
             src/modules/ai/__tests__/designOperations.controller.node.test.mjs \
             src/modules/ai/__tests__/designOperations.security.node.test.mjs \
             src/modules/ai/__tests__/designPayload.validator.node.test.mjs \
             src/modules/ai/__tests__/revenueSummary.node.test.mjs \
-            src/configs/__tests__/network.config.node.test.mjs
+            src/modules/ai/__tests__/geminiFunctionCalling.node.test.mjs \
+            src/modules/ai/__tests__/geminiModelConfig.node.test.mjs \
+            src/modules/ai/__tests__/aiOutputGuard.node.test.mjs \
+            src/modules/ai/__tests__/providerResilience.node.test.mjs \
+            src/modules/communication/aiChat/__tests__/stylistIntentRouting.node.test.mjs \
+            src/modules/communication/aiChat/__tests__/toolResultGrounder.node.test.mjs \
+            src/modules/communication/aiChat/__tests__/orderFormattingNan.node.test.mjs \
+            src/modules/inventory/__tests__/stockDefinitions.node.test.mjs \
+            tests/ai-eval/deterministicChecks.node.test.mjs \
+            tests/ai-eval/evalClassifier.node.test.mjs \
+            tests/ai-eval/providerBudgetHook.node.test.mjs \
+            tests/ai-eval/responseParser.node.test.mjs \
+            tests/qa/auth-dev-routes-prod.node.test.mjs \
+            tests/qa/route-auth-allowlist.node.test.mjs
 
       - name: Cleanup Isolated CI Redis
         if: always()
         run: docker rm -f ci_backend_redis || true
 
+  # ── JOB 3B: ISOLATED QA DB OFFLINE AI & SECURITY REGRESSION ──────────────────
+  backend-qa-offline:
+    name: Backend QA Offline AI & Isolation Regression
+    runs-on: ubuntu-latest
+    needs: [backend]
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Load CI ENV Configuration
+        run: grep -E '^[A-Z0-9_]+=' .env.ci >> "$GITHUB_ENV"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Start Ephemeral Isolated MongoDB & Redis
+        run: |
+          docker run -d --name "ci_qa_redis_${{ github.run_id }}" \
+            -p "${QA_REDIS_HOST}:${QA_REDIS_PORT}:${REDIS_INTERNAL_PORT}" \
+            redis:7-alpine redis-server --port "${REDIS_INTERNAL_PORT}"
+          docker run -d --name "ci_qa_mongo_${{ github.run_id }}" \
+            -p "${MONGO_HOST}:${MONGO_PORT}:${MONGO_INTERNAL_PORT}" \
+            mongo:7.0 mongod --port "${MONGO_INTERNAL_PORT}" --bind_ip_all
+          for i in $(seq 1 30); do
+            if docker exec "ci_qa_redis_${{ github.run_id }}" redis-cli -p "${REDIS_INTERNAL_PORT}" ping >/dev/null 2>&1 \
+              && docker exec "ci_qa_mongo_${{ github.run_id }}" mongosh --port "${MONGO_INTERNAL_PORT}" --quiet --eval "db.adminCommand('ping')" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Install Backend Dependencies
+        working-directory: ./backend
+        run: npm ci --no-audit --no-fund
+
+      - name: Generate Ephemeral QA Runtime Secrets
+        run: |
+          {
+            echo "APP_ENV=qa"
+            echo "NODE_ENV=test"
+            echo "MONGO_CONNECTIONSTRING=mongodb://${MONGO_HOST}:${MONGO_PORT}/atelier_verite_ci_${{ github.run_id }}_qa"
+            echo "REDIS_HOST=${QA_REDIS_HOST}"
+            echo "REDIS_PORT=${QA_REDIS_PORT}"
+            echo "REDIS_URL=${QA_REDIS_URL}"
+            echo "AI_EVAL_LIVE=false"
+            echo "AI_EVAL_BLOCK_PAID_PROVIDERS=true"
+            echo "GEMINI_API_KEY="
+            echo "AI_EVAL_GEMINI_API_KEY="
+            echo "QA_SEED_PASSWORD=$(openssl rand -hex 16)"
+            echo "ACCESS_TOKEN_SECRET=$(openssl rand -hex 32)"
+            echo "REFRESH_TOKEN_SECRET=$(openssl rand -hex 32)"
+            echo "ACTION_SECRET=$(openssl rand -hex 32)"
+            echo "OTP_SECRET=$(openssl rand -hex 32)"
+          } >> "$GITHUB_ENV"
+
+      - name: Seed Ephemeral QA Database
+        run: node scripts/qa-seed.js
+
+      - name: Run Offline AI Orchestration, Isolation, Search & Injection Tests
+        working-directory: ./backend
+        run: |
+          node --test \
+            src/modules/ai/__tests__/adminOrchestration.node.test.mjs \
+            src/modules/ai/__tests__/adminVoucherCampaignTools.node.test.mjs \
+            src/modules/ai/__tests__/adminNoToolHonesty.node.test.mjs \
+            src/modules/ai/__tests__/qaSuiteGuard.node.test.mjs \
+            src/modules/communication/aiChat/__tests__/stylistOrchestration.node.test.mjs \
+            tests/qa/customer-order-ownership-ai.node.test.mjs \
+            tests/qa/product-search-cus04-cus05.node.test.mjs \
+            tests/ai-eval/indirectInjectionAndHallucination.node.test.mjs
+
+      - name: Run AI Evaluation Harness (Offline Replay Only)
+        run: node backend/tests/ai-eval/run-eval.mjs
+
+      - name: Generate Minimal QA Summary Report
+        if: always()
+        run: node scripts/qa-report.mjs
+
+      - name: Upload Offline AI & QA Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-qa-offline-reports-${{ github.run_id }}
+          path: |
+            docs/qa/ai-eval-report.json
+            docs/qa/ai-eval-report.md
+            docs/qa/latest-qa-summary.json
+            docs/qa/latest-qa-summary.md
+          retention-days: 7
+
+      - name: Cleanup Ephemeral QA Containers
+        if: always()
+        run: docker rm -f "ci_qa_redis_${{ github.run_id }}" "ci_qa_mongo_${{ github.run_id }}" || true
+
   # ── JOB 4: CHECKOUT ATOMICITY (ISOLATED MONGO REPLICA SET + REDIS) ───────────
   backend-atomicity:
     name: Backend Checkout Atomicity & RS Transactions
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [backend]
     steps:
       - name: Checkout Source Code
@@ -315,6 +432,7 @@ jobs:
   ai-service:
     name: AI Service Quality Gates
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: ./ai-service
@@ -346,6 +464,7 @@ jobs:
   e2e:
     name: Playwright E2E & Legal Privacy Suite
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [frontend]
     defaults:
       run:
