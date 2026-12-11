@@ -892,6 +892,9 @@ class AiChatService {
     const isCancelCheckoutIntent = aiToolRegistry.detectCancelCheckoutIntent(data.content);
     const isCartActionIntent = !isCheckoutIntent && !isCancelCheckoutIntent && aiToolRegistry.detectCartActionIntent(data.content);
 
+    const allowedToolNames = new Set(shopTools.map((t) => t.name));
+    const seenToolSignatures = new Set();
+
     try {
       while (!finalResponse && iterations < MAX_TOOL_ITERATIONS) {
         iterations++;
@@ -906,7 +909,10 @@ class AiChatService {
         totalUsage.completion_tokens += Number(response.usage?.completion_tokens || 0);
         logger.info("AI chat provider usage", {
           userId: userId ? String(userId) : null,
+          conversationId: conversation?._id ? String(conversation._id) : null,
           provider: this.provider.constructor.name,
+          effectiveModel: response.model || null,
+          iteration: iterations,
           promptTokens: Number(response.usage?.prompt_tokens || 0),
           completionTokens: Number(response.usage?.completion_tokens || 0),
           totalTokens: Number(response.usage?.total_tokens || 0),
@@ -921,11 +927,61 @@ class AiChatService {
           });
 
           for (const toolCall of toolCalls) {
-            const result = await executeTool(toolCall.name, toolCall.args, {
-              userId,
-              role: userRole,
-              confirmed: false,
-              currentProductId: lastProductId,
+            const toolName = String(toolCall?.name || "");
+            const safeArgs =
+              toolCall?.args && typeof toolCall.args === "object" && !Array.isArray(toolCall.args)
+                ? toolCall.args
+                : {};
+
+            if (!allowedToolNames.has(toolName)) {
+              logger.warn("Blocked disallowed tool call from AI", { toolName, iteration: iterations });
+              aiMessages.push({
+                role: "tool",
+                name: toolName || "unknown_tool",
+                tool_call_id: toolCall?.id,
+                content: JSON.stringify({ success: false, error: "TOOL_NOT_ALLOWED" }),
+              });
+              continue;
+            }
+
+            const sig = `${toolName}:${JSON.stringify(safeArgs)}`;
+            if (seenToolSignatures.has(sig)) {
+              logger.warn("Prevented duplicate tool call loop", { toolName, iteration: iterations });
+              aiMessages.push({
+                role: "tool",
+                name: toolName,
+                tool_call_id: toolCall?.id,
+                content: JSON.stringify({ success: false, skipped: true, reason: "DUPLICATE_TOOL_CALL_PREVENTED" }),
+              });
+              continue;
+            }
+            seenToolSignatures.add(sig);
+
+            const toolStartedAt = Date.now();
+            let result;
+            try {
+              result = await executeTool(toolName, safeArgs, {
+                userId,
+                role: userRole,
+                confirmed: false,
+                currentProductId: lastProductId,
+              });
+            } catch (toolErr) {
+              logger.warn("Customer AI tool execution error", {
+                toolName,
+                error: toolErr.message,
+                latencyMs: Date.now() - toolStartedAt,
+              });
+              result = { success: false, error: "TOOL_EXECUTION_FAILED", message: toolErr.message };
+            }
+
+            logger.info("Customer AI tool executed", {
+              conversationId: conversation?._id ? String(conversation._id) : null,
+              effectiveModel: response.model || null,
+              toolName,
+              iteration: iterations,
+              latencyMs: Date.now() - toolStartedAt,
+              status: result?.success === false ? "error" : "ok",
             });
 
             if (
@@ -1028,6 +1084,7 @@ class AiChatService {
             }
             aiMessages.push({
               role: "tool",
+              name: toolCall.name,
               tool_call_id: toolCall.id,
               content: serializedResult,
             });
@@ -1036,6 +1093,9 @@ class AiChatService {
         }
 
         finalResponse = response.content;
+      }
+      if (!finalResponse) {
+        throw new Error("MAX_TOOL_ITERATIONS_EXCEEDED");
       }
     } catch (llmError) {
       logger.warn("LLM provider failed in AiChatService, executing intelligent fallback:", {

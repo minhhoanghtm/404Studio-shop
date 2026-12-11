@@ -1,5 +1,10 @@
 import { AIProvider } from "./AIProvider.js";
 import { getGeminiGenerationModel } from "../../../ai/config/geminiModelConfig.js";
+import {
+  toGeminiFunctionDeclarations,
+  serializeMessagesToGemini,
+  parseGeminiResponse,
+} from "../../../ai/providers/geminiFunctionCalling.js";
 
 export class GeminiProvider extends AIProvider {
   constructor({ apiKey = process.env.GEMINI_API_KEY, model = null, maxTokens = Number(process.env.AI_CHAT_MAX_TOKENS) || 800 } = {}) {
@@ -9,8 +14,25 @@ export class GeminiProvider extends AIProvider {
     this.maxTokens = maxTokens;
   }
 
-  async chat({ messages }) {
+  async chat({ messages, tools = [], temperature = 0.4 }) {
     if (!this.apiKey) throw new Error("GEMINI_API_KEY is required");
+
+    const { systemInstruction, contents } = serializeMessagesToGemini(messages);
+    const geminiTools = toGeminiFunctionDeclarations(tools);
+
+    const body = {
+      contents,
+      generationConfig: {
+        temperature,
+        maxOutputTokens: this.maxTokens,
+      },
+    };
+    if (systemInstruction) {
+      body.systemInstruction = systemInstruction;
+    }
+    if (geminiTools) {
+      body.tools = geminiTools;
+    }
 
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`,
@@ -18,13 +40,7 @@ export class GeminiProvider extends AIProvider {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: AbortSignal.timeout(Number(process.env.AI_REQUEST_TIMEOUT_MS || 15000)),
-        body: JSON.stringify({
-          contents: messages.map((message) => ({
-            role: message.role === "assistant" ? "model" : "user",
-            parts: [{ text: message.content }],
-          })),
-          generationConfig: { maxOutputTokens: this.maxTokens },
-        }),
+        body: JSON.stringify(body),
       }
     );
 
@@ -33,13 +49,12 @@ export class GeminiProvider extends AIProvider {
     }
 
     const data = await response.json();
+    const parsed = parseGeminiResponse(data);
     return {
-      content: data.candidates?.[0]?.content?.parts?.[0]?.text || "",
-      usage: {
-        prompt_tokens: data.usageMetadata?.promptTokenCount || 0,
-        completion_tokens: data.usageMetadata?.candidatesTokenCount || 0,
-        total_tokens: data.usageMetadata?.totalTokenCount || 0,
-      },
+      content: parsed.content,
+      toolCalls: parsed.toolCalls,
+      usage: parsed.usage,
+      model: this.model,
       raw: data,
     };
   }
