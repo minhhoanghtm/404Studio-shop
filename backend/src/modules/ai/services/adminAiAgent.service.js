@@ -34,6 +34,8 @@ const STAGE_TOOL_LABELS = {
   get_customer_statistics: "Thống kê khách hàng",
   get_profit_summary: "Phân tích lợi nhuận",
   search_admin_products: "Tra cứu danh mục sản phẩm",
+  get_active_vouchers: "Tra cứu voucher đang hoạt động",
+  get_active_campaigns: "Tra cứu chiến dịch sale đang chạy",
 };
 
 function emitAdminAiProgress(authContext, payload) {
@@ -763,6 +765,7 @@ export class AdminAiAgentService {
       'Schema: {"intent":"GENERAL_CHAT|BUSINESS_ANALYTICS|REVENUE_ANALYSIS|ORDER_ANALYSIS|INVENTORY_ANALYSIS|CUSTOMER_ANALYSIS|MARKETING_STRATEGY|MARKETING_COPYWRITING|PRODUCT_DESCRIPTION|REPORT_GENERATION|CLARIFICATION_REQUIRED","toolCalls":[{"name":"get_revenue_summary|compare_revenue|get_revenue_trend|get_sales_statistics|get_top_selling_products|get_slow_moving_products|get_inventory_summary|get_low_stock_products|get_order_statistics|get_customer_statistics|get_profit_summary|search_admin_products|get_active_vouchers|get_active_campaigns","args":{}}]}',
       "RULE 1: For ANY question about the store's live data (revenue, orders, inventory, products, customers, profit, active vouchers, active sale campaigns, or writing a description for a specific product in the shop), you MUST include the matching read-only DB tool(s) in toolCalls.",
       'RULE 1B: For ANY question about out-of-stock ("hết hàng", "tồn = 0"), active vs total products, or inventory summary, you MUST include get_inventory_summary in toolCalls (do NOT use get_low_stock_products alone for out-of-stock questions).',
+      'RULE 1C: For active vouchers/coupons ("voucher", "mã giảm giá"), you MUST include get_active_vouchers in toolCalls. For active sale campaigns ("chiến dịch sale", "flash sale", "chiến dịch"), you MUST include get_active_campaigns in toolCalls.',
       'RULE 2: For monthly/periodic revenue summaries (e.g. "Tổng hợp doanh thu tháng này"), include get_revenue_summary(period:"this_month"), compare_revenue(currentPeriod:"this_month",previousPeriod:"last_month"), and get_revenue_trend(period:"this_month",interval:"day").',
       "RULE 3: For macro analysis (fashion trends, strategy), marketing content/copywriting, or generic product descriptions, return toolCalls: []. Never invent store numbers, discounts, or products.",
       `User request: ${message}`,
@@ -888,12 +891,19 @@ export class AdminAiAgentService {
       "get_revenue_summary", "compare_revenue", "get_revenue_trend", "get_sales_statistics", "get_top_selling_products",
       "get_slow_moving_products", "get_inventory_summary", "get_low_stock_products", "get_order_statistics",
       "get_customer_statistics", "get_profit_summary", "search_admin_products",
+      "get_active_vouchers", "get_active_campaigns",
     ]);
 
+    const seenSignatures = new Set();
     const plannedCalls = (Array.isArray(plan.toolCalls) ? plan.toolCalls.slice(0, 3) : [])
       .filter((call) => allowedTools.has(call?.name));
     if (plannedCalls.length > 0) {
       for (const call of plannedCalls) {
+        const args = call.args && typeof call.args === "object" && !Array.isArray(call.args) ? call.args : {};
+        const sig = `${call.name}:${JSON.stringify(args)}`;
+        if (seenSignatures.has(sig)) continue;
+        seenSignatures.add(sig);
+
         const stepLabel = STAGE_TOOL_LABELS[call.name] || "Truy vấn dữ liệu cửa hàng";
         emitAdminAiProgress(authContext, {
           conversationId: conv._id ? String(conv._id) : conversationId || null,
@@ -901,8 +911,12 @@ export class AdminAiAgentService {
           label: stepLabel,
           status: "in_progress",
         });
-        const args = call.args && typeof call.args === "object" ? call.args : {};
-        const result = await this.executeTool(call.name, args, authContext);
+        let result;
+        try {
+          result = await this.executeTool(call.name, args, authContext);
+        } catch (toolErr) {
+          result = { success: false, code: toolErr.code || "TOOL_EXECUTION_FAILED", error: toolErr.message };
+        }
         toolExecutions.push({ id: `tool_${Date.now()}_${toolExecutions.length}`, toolName: call.name, args, result });
         emitAdminAiProgress(authContext, {
           conversationId: conv._id ? String(conv._id) : conversationId || null,
@@ -923,7 +937,7 @@ export class AdminAiAgentService {
     const finalPrompt = [
       "Respond in 100% natural Vietnamese Markdown (headings, bullet lists, tables for metrics, bold highlights). Never include Chinese characters or machine-translated phrases.",
       "Never mention internal tool or function names (such as get_inventory_summary, get_revenue_summary, or TOOL_RESULTS) in your answer.",
-      "STRICT GROUNDING RULE: Any store-specific numbers, products, orders, revenue, stock, or customer data MUST come strictly from TOOL_RESULTS. If TOOL_RESULTS is empty because you do NOT have a read-only tool for that domain (for example: vouchers/coupons or sale campaigns), NEVER say 'chưa có dữ liệu' or 'không có dữ liệu'—instead state clearly: 'Tôi chưa có công cụ tra cứu trực tiếp dữ liệu này' and direct the admin to the corresponding Admin page (/admin/coupons or /admin/campaigns). Only state 'không có dữ liệu' when a tool actually queried the DB and returned 0 records.",
+      "STRICT GROUNDING RULE: Any store-specific numbers, products, orders, revenue, stock, vouchers, campaigns, or customer data MUST come strictly from TOOL_RESULTS. If TOOL_RESULTS contains 0 vouchers or 0 campaigns from get_active_vouchers / get_active_campaigns, state clearly that there are currently no active vouchers or campaigns. If TOOL_RESULTS is empty because you do NOT have a read-only tool for a specific domain, state clearly that you do not have a direct lookup tool for that domain and direct the admin to the corresponding Admin page. Never fabricate store metrics.",
       "For macro analysis (fashion market trends, strategy), marketing copywriting, or product descriptions, use your LLM knowledge to write accurate, well-structured Markdown content without fabricating store metrics.",
       "This assistant is strictly read-only: never claim to have created, updated, or deleted any voucher, campaign, banner, order, or product.",
       `USER_REQUEST: ${message}`,
