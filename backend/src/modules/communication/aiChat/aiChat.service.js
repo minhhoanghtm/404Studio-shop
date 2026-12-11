@@ -18,6 +18,7 @@ import { addTrackingJob } from "../../../queues/tracking.queue.js";
 import logger from "../../../common/logger.js";
 import aiTokenBudget from "./aiTokenBudget.service.js";
 import { getAiSafetyResponse } from "./safetyPolicy.js";
+import { sanitizeAndValidateAiOutput } from "../../ai/services/aiOutputGuard.js";
 import { runIntelligentFallback } from "./fallback/intelligentFallback.service.js";
 import {
   getProductSummary,
@@ -117,6 +118,7 @@ class AiChatService {
   }
 
   _createEphemeralTurn({ userId, conversation, userContent, aiContent, userMetadata, aiMetadata }) {
+    const safeAiContent = sanitizeAndValidateAiOutput(aiContent).text;
     const userMessage = {
       _id: new mongoose.Types.ObjectId().toString(),
       conversationId: conversation ? conversation._id : null,
@@ -134,7 +136,7 @@ class AiChatService {
       senderType: "ai",
       senderId: null,
       messageType: "text",
-      content: aiContent,
+      content: safeAiContent,
       metadata: { ...(aiMetadata || {}), isEphemeral: true },
       createdAt: new Date(),
     };
@@ -143,6 +145,7 @@ class AiChatService {
   }
 
   async _persistTurn({ userId, conversation, userContent, aiContent, userMetadata, aiMetadata }) {
+    const safeAiContent = sanitizeAndValidateAiOutput(aiContent).text;
     let userMessage = {
       senderType: "user",
       content: userContent,
@@ -164,7 +167,7 @@ class AiChatService {
 
     let aiMessage = {
       senderType: "ai",
-      content: aiContent,
+      content: safeAiContent,
       metadata: aiMetadata || {},
       createdAt: new Date(),
     };
@@ -175,7 +178,7 @@ class AiChatService {
           senderType: "ai",
           senderId: null,
           messageType: "text",
-          content: aiContent,
+          content: safeAiContent,
           metadata: aiMetadata || {},
         },
         { userId, role: "user" }

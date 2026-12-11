@@ -10,6 +10,12 @@ import AdminDesignProject from "../models/adminDesignProject.model.js";
 import AdminAiInsight from "../models/adminAiInsight.model.js";
 import crypto from "crypto";
 import moment from "moment";
+import {
+  LOW_STOCK_THRESHOLD,
+  computeEffectiveProductStock as sharedComputeEffectiveStock,
+  isLowStockProduct,
+  summarizeInventoryMetrics,
+} from "../../inventory/stockDefinitions.js";
 
 // ============================================================================
 // DATE RANGE PARSER
@@ -825,56 +831,44 @@ async function loadVariantMapForProducts(productIds) {
 }
 
 export async function getInventorySummary() {
-  const products = await Product.find({ is_active: true })
-    .select("_id stock totalStock")
+  const allProducts = await Product.find({})
+    .select("_id stock totalStock is_active")
     .lean();
 
-  const variantMap = await loadVariantMapForProducts(products.map((p) => p._id));
-
-  let totalStock = 0;
-  let outOfStockCount = 0;
-  let lowStockCount = 0;
-
-  for (const product of products) {
-    const effectiveStock = computeEffectiveProductStock(product, variantMap.get(String(product._id)) || []);
-    totalStock += effectiveStock;
-    if (effectiveStock <= 0) {
-      outOfStockCount += 1;
-    } else if (effectiveStock <= 5) {
-      lowStockCount += 1;
-    }
-  }
+  const variantMap = await loadVariantMapForProducts(allProducts.map((p) => p._id));
+  const summary = summarizeInventoryMetrics(allProducts, variantMap, LOW_STOCK_THRESHOLD);
 
   return {
-    totalActiveProducts: products.length,
-    totalStockUnits: totalStock,
-    outOfStockCount,
-    lowStockCount,
-    healthStatus: outOfStockCount > 5 ? "Cảnh báo hết hàng cục bộ" : "Tồn kho an toàn",
+    ...summary,
+    definitionNote: `Sản phẩm hết hàng = đang mở bán (is_active=true) và tổng tồn = 0; Sắp hết = đang mở bán và 1..${LOW_STOCK_THRESHOLD}.`,
+    healthStatus: summary.outOfStockCount > 5 ? "Cảnh báo hết hàng cục bộ" : "Tồn kho an toàn",
   };
 }
 
-export async function getLowStockProducts({ threshold = 5 } = {}) {
-  const limitThreshold = Number(threshold);
-  const products = await Product.find({ is_active: true })
-    .select("name slug stock totalStock new_price sold displayProduct category_id")
+export async function getLowStockProducts({ threshold = LOW_STOCK_THRESHOLD } = {}) {
+  const limitThreshold = Math.max(1, Number(threshold) || LOW_STOCK_THRESHOLD);
+  const allProducts = await Product.find({})
+    .select("name slug stock totalStock new_price sold displayProduct category_id is_active")
     .populate("category_id", "name")
     .lean();
 
-  const variantMap = await loadVariantMapForProducts(products.map((p) => p._id));
+  const variantMap = await loadVariantMapForProducts(allProducts.map((p) => p._id));
+  const summary = summarizeInventoryMetrics(allProducts, variantMap, limitThreshold);
 
-  const items = products
+  const items = allProducts
+    .filter((p) => p.is_active !== false)
     .map((p) => ({
       ...p,
-      effectiveStock: computeEffectiveProductStock(p, variantMap.get(String(p._id)) || []),
+      effectiveStock: sharedComputeEffectiveStock(p, variantMap.get(String(p._id)) || []),
     }))
-    .filter((p) => p.effectiveStock > 0 && p.effectiveStock <= limitThreshold)
+    .filter((p) => isLowStockProduct(p.effectiveStock, true, limitThreshold))
     .sort((a, b) => a.effectiveStock - b.effectiveStock)
     .slice(0, 20);
 
   return {
     threshold: limitThreshold,
     count: items.length,
+    summary,
     products: items.map((p) => ({
       id: String(p._id),
       name: p.name,

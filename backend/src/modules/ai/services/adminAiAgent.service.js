@@ -17,6 +17,7 @@ import { createCampaignSchema } from "../../campaigns/campaign.validator.js";
 import { Order } from "../../orders/order.model.js";
 import * as tools from "./adminAiTools.service.js";
 import aiRouter from "./aiRouter.service.js";
+import { sanitizeAndValidateAiOutput } from "./aiOutputGuard.js";
 import { validateDesignAssets } from "../designAssetPolicy.js";
 import { getSocketIO } from "../../../sockets/index.js";
 
@@ -358,13 +359,13 @@ export const ADMIN_TOOL_DEFINITIONS = [
   // --- Inventory & Products Tools ---
   {
     name: "get_inventory_summary",
-    description: "Lấy tổng quan tình trạng tồn kho toàn cửa hàng: tổng số lượng, số mặt hàng sắp hết, số mặt hàng đã hết hoàn toàn.",
+    description: "Lấy tổng quan tình trạng tồn kho toàn cửa hàng: tổng sản phẩm, số sản phẩm đang hoạt động, số mặt hàng HẾT HÀNG (tồn = 0), số mặt hàng sắp hết (1..5), và số size hết hàng. BẮT BUỘC dùng khi hỏi hết hàng hoặc tổng quan kho.",
     level: 1,
     parameters: { type: "object", properties: {} },
   },
   {
     name: "get_low_stock_products",
-    description: "Lấy danh sách các sản phẩm có tồn kho thấp dưới ngưỡng quy định.",
+    description: "Chỉ lấy danh sách các sản phẩm CÒN HÀNG nhưng sắp hết (1 <= stock <= threshold, KHÔNG bao gồm sản phẩm hết hàng = 0).",
     level: 1,
     parameters: {
       type: "object",
@@ -707,6 +708,7 @@ export class AdminAiAgentService {
       "Return ONLY valid JSON for a read-only fashion-commerce admin analytics & content assistant.",
       'Schema: {"intent":"GENERAL_CHAT|BUSINESS_ANALYTICS|REVENUE_ANALYSIS|ORDER_ANALYSIS|INVENTORY_ANALYSIS|CUSTOMER_ANALYSIS|MARKETING_STRATEGY|MARKETING_COPYWRITING|PRODUCT_DESCRIPTION|REPORT_GENERATION|CLARIFICATION_REQUIRED","toolCalls":[{"name":"get_revenue_summary|compare_revenue|get_revenue_trend|get_sales_statistics|get_top_selling_products|get_slow_moving_products|get_inventory_summary|get_low_stock_products|get_order_statistics|get_customer_statistics|get_profit_summary|search_admin_products","args":{}}]}',
       "RULE 1: For ANY question about the store's live data (revenue, orders, inventory, products, customers, profit, or writing a description for a specific product in the shop), you MUST include the matching read-only DB tool(s) in toolCalls.",
+      'RULE 1B: For ANY question about out-of-stock ("hết hàng", "tồn = 0"), active vs total products, or inventory summary, you MUST include get_inventory_summary in toolCalls (do NOT use get_low_stock_products alone for out-of-stock questions).',
       'RULE 2: For monthly/periodic revenue summaries (e.g. "Tổng hợp doanh thu tháng này"), include get_revenue_summary(period:"this_month"), compare_revenue(currentPeriod:"this_month",previousPeriod:"last_month"), and get_revenue_trend(period:"this_month",interval:"day").',
       "RULE 3: For macro analysis (fashion trends, strategy), marketing content/copywriting, or generic product descriptions, return toolCalls: []. Never invent store numbers, discounts, or products.",
       `User request: ${message}`,
@@ -880,7 +882,11 @@ export class AdminAiAgentService {
       mode,
       authContext,
     });
-    const assistantContent = String(finalResult.message || "").trim();
+    const rawAssistantContent = String(finalResult.message || "").trim();
+    const guardedOutput = sanitizeAndValidateAiOutput(rawAssistantContent, {
+      allowForeignScript: /\b(english|tiếng anh|in english|translate)\b/i.test(message),
+    });
+    const assistantContent = guardedOutput.text;
     const providerUsed = finalResult.actualProvider || finalResult.primaryProvider || finalResult.provider || provider || "auto";
     if (!assistantContent) {
       emitAdminAiProgress(authContext, {
