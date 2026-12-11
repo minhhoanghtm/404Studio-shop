@@ -27,6 +27,8 @@ if (!qaGeminiKey) {
 }
 
 const isPlanOnly = process.argv.includes("--plan");
+const fromArg = process.argv.find((a) => a.startsWith("--from="));
+const startStep = fromArg ? Math.max(1, Number(fromArg.split("=")[1]) || 1) : 1;
 
 // Force QA-only Gemini key and disable all paid providers & retries
 process.env.GEMINI_API_KEY = qaGeminiKey;
@@ -36,7 +38,7 @@ process.env.ANTHROPIC_API_KEY = "";
 process.env.GROQ_API_KEY = "";
 process.env.EMBEDDING_MAX_RETRIES = "0";
 
-const MAX_SMOKE_REQUESTS = 3;
+const MAX_SMOKE_REQUESTS = startStep > 1 ? 2 : 3;
 const MIN_INTERVAL_MS = 6000;
 const logFile = path.join(evalRoot, "phase4a3-smoke-provider-log.json");
 
@@ -104,7 +106,7 @@ const steps = [
         messages: [{ role: "user", content: "Trả lời ngắn gọn 1 câu: Xác nhận kết nối Admin Copilot 404Studio." }],
         model: genModel,
       });
-      return { content: res?.content || res?.text || "", model: res?.model, usage: res?.usage };
+      return { content: res?.message || res?.content || res?.text || "", model: res?.model, usage: res?.usage };
     },
   },
   {
@@ -113,16 +115,24 @@ const steps = [
     run: async () => {
       const p = new GeminiEmbeddingProvider({ apiKey: qaGeminiKey });
       const res = await p.embedText("Áo sơ mi lụa công sở 404Studio");
+      const vec = Array.isArray(res.vector) ? res.vector : [];
+      const allFinite = vec.length === 768 && vec.every((n) => typeof n === "number" && Number.isFinite(n));
       return {
-        vectorLength: Array.isArray(res.vector) ? res.vector.length : 0,
+        vectorLength: vec.length,
+        allValuesFinite: allFinite,
         dimensions: res.dimensions,
         model: res.model,
+        sample: vec.slice(0, 4),
       };
     },
   },
 ];
 
-for (const step of steps) {
+for (let i = 0; i < steps.length; i++) {
+  const step = steps[i];
+  if (i + 1 < startStep) {
+    continue;
+  }
   if (aborted) {
     results.push({ name: step.name, status: "SKIPPED_AFTER_FAILURE" });
     continue;

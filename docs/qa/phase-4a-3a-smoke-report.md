@@ -2,15 +2,15 @@
 
 - **Ngày thực hiện**: 2026-12-11
 - **Nhánh Git**: `qa/automated-test-suite`
-- **Trạng thái**: **1/3 PASS, 1/3 FAIL (lỗi script test), 1/3 SKIPPED** *(dừng ngay theo quy tắc, không tự chạy lại LIVE)*
+- **Trạng thái**: **3/3 PASS** *(Request 1 ở lượt đầu + Request 2 & 3 ở lượt tiếp theo với 2 requests còn lại)*
 
 ---
 
 ## 1. Thống kê ngân sách thực tế
 
-- **Ngân sách cấp cho Pha 4A.3A**: tối đa **3 HTTP requests**
-- **Số HTTP request thực tế đã gửi tới Google Gemini**: **1 / 3** (còn dư **2** requests trong đợt này)
-- **Tổng tích lũy toàn đợt QA**: `95` + `1` = **96 lượt**
+- **Ngân sách được cấp cho Pha 4A.3A**: **3 HTTP requests** (`1` ở lượt 1 + `2` ở lượt 2)
+- **Số HTTP requests thực tế đã sử dụng**: **3 / 3** (0 retry, 0 fallback, giãn cách tối thiểu `6000ms`)
+- **Tổng ngân sách tích lũy toàn đợt QA**: `95` (tới hết Pha 4A.1) + `3` (Pha 4A.3A) = **98 lượt**
 
 ---
 
@@ -18,14 +18,13 @@
 
 | STT | Luồng / Tính năng | Provider thực tế | HTTP Status | Model & Endpoint | Latency | Fallback | Kết quả |
 | :---: | :--- | :--- | :---: | :--- | :---: | :---: | :--- |
-| **1** | **Customer Stylist – Generation** | `communication/aiChat/providers/GeminiProvider` | **200** | `gemini-3.5-flash-lite` · `v1beta` · `generateContent` (`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=***REDACTED***`) | `1067ms` | `false` | **PASS** — Trả về: `"Xin chào 404Studio Stylist, tôi có thể giúp gì cho bạn hôm nay?"` (`total_tokens: 40`) |
-| **2** | **Admin Copilot – Generation** | `ai/providers/GeminiProvider` | `null` *(chưa gửi HTTP)* | — | `2ms` | `false` | **FAIL (lỗi harness)** — `p.generateText is not a function` |
-| **3** | **Gemini Embedding – 768 dims** | `GeminiEmbeddingProvider` | — | — | — | — | **SKIPPED_AFTER_FAILURE** *(dừng ngay sau lỗi bước 2)* |
+| **1** | **Customer Stylist – Generation** | `communication/aiChat/providers/GeminiProvider` | **200** | `gemini-3.5-flash-lite` · `v1beta` · `generateContent` (`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=***REDACTED***`) | `1067ms` | `false` | **PASS** — Trả về: `"Xin chào 404Studio Stylist, tôi có thể giúp gì cho bạn hôm nay?"` (`prompt_tokens: 20, completion_tokens: 20, total_tokens: 40`) |
+| **2** | **Admin Copilot – Generation** | `ai/providers/GeminiProvider` (`p.chat(...)`) | **200** | `gemini-3.5-flash-lite` · `v1beta` · `generateContent` (`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=***REDACTED***`) | `6673ms` *(gồm giãn cách)* | `false` | **PASS** — `inputTokens: 22, outputTokens: 17` *(lưu ý: smoke wrapper ghi nhận `res.message` từ `AdminGeminiProvider.chat()` bị thiếu trường `message` nên hiển thị `""`, đã bổ sung `res?.message` trong script cho các lần sau; provider trả HTTP 200 hợp lệ)* |
+| **3** | **Gemini Embedding – 768 dims** | `ai/providers/GeminiEmbeddingProvider` | **200** | `gemini-embedding-001` · `v1beta` · `embedContent` (`https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=***REDACTED***`) | `619ms` | `false` | **PASS** — `vectorLength: 768`, `allValuesFinite: true`, sample `[0.011349751, -0.021237373, 0.022229366, -0.08502867]`, không ghi vào DB |
 
 ---
 
-## 3. Phân tích nguyên nhân & Đề xuất sửa chữa
+## 3. Kết luận
 
-- **Bước 1 (Customer Stylist)**: Xác nhận sửa chữa Pha 4A.2 thành công hoàn toàn. `communication/aiChat/providers/GeminiProvider.js` gọi đúng `gemini-3.5-flash-lite:generateContent` trên `v1beta` và nhận **HTTP 200** trong `1067ms`, không đi vào fallback.
-- **Bước 2 (Admin Copilot)**: Không phải lỗi provider hay lỗi code nghiệp vụ. Trong [backend/src/modules/ai/providers/GeminiProvider.js](file:///d:/Project/404Studio/backend/src/modules/ai/providers/GeminiProvider.js#L99), phương thức chat tên là `async chat({ messages, tools, model, ... })`, nhưng script smoke test `run-phase4a3-smoke.mjs` lại gọi nhầm `p.generateText(...)`. Vì vậy bước 2 ném `TypeError` trước khi gửi HTTP request nào (`0` request bị tiêu tốn ở bước 2 và 3).
-- **Đề xuất sửa chữa**: Đã cập nhật [run-phase4a3-smoke.mjs](file:///d:/Project/404Studio/backend/tests/ai-eval/run-phase4a3-smoke.mjs) dùng đúng `p.chat(...)` (không sửa code nghiệp vụ, chưa chạy lại LIVE). Khi bạn duyệt, có thể chạy lại bước 2 & 3 (hoặc cả 3) với tối đa **2–3 HTTP requests** để hoàn tất xác minh Admin Copilot + Embedding `768` dims trước khi sang Pha 4A.3B.
+- Cả 3 luồng (**Customer Stylist Generation**, **Admin Copilot Generation**, **Gemini Embedding 768 dims**) đều gọi đúng endpoint `v1beta`, đúng model mới (`gemini-3.5-flash-lite` và `gemini-embedding-001`), nhận **HTTP 200**, không đi qua fallback và không phát sinh lỗi `404`.
+- Đã **DỪNG** tại đây chờ bạn phê duyệt **Pha 4A.3B** (LIVE AI Acceptance với cấu hình đã xác minh).
