@@ -33,8 +33,8 @@ if (process.env.APP_ENV !== "qa") {
   throw new Error("QA_GUARD_ABORT: APP_ENV must be 'qa'.");
 }
 
-const SYSTEM_PROMPT_VERSION = "v3-no-tool-honesty";
-const TOOL_SCHEMA_VERSION = "v2-stock-sot";
+const SYSTEM_PROMPT_VERSION = "v4-function-calling";
+const TOOL_SCHEMA_VERSION = "v3-gemini-tools";
 
 const isLive = process.env.AI_EVAL_LIVE === "true";
 const maxCalls = Number(process.env.AI_EVAL_MAX_CALLS || 48);
