@@ -15,6 +15,7 @@
       "description": "Deterministic tests independent of Production DB, shared QA DB, and LIVE AI providers. Safe for Pull Request CI.",
       "staticAndSecurity": [
         "node scripts/check-hardcoded-ports.mjs",
+        "node --test scripts/__tests__/qualityGate.node.test.mjs",
         "npm --prefix frontend run lint",
         "npm --prefix frontend exec tsc -- -b",
         "npm --prefix backend run lint",

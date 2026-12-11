@@ -1,0 +1,47 @@
+{
+  "gateName": "Quality Gate",
+  "commitSha": "local-working-tree",
+  "workflow": "CI Quality Gates & Security",
+  "overallStatus": "PASS",
+  "exitCode": 0,
+  "jobSummary": {
+    "security": {
+      "required": true,
+      "status": "PASS"
+    },
+    "frontend": {
+      "required": true,
+      "status": "PASS"
+    },
+    "backend": {
+      "required": true,
+      "status": "PASS"
+    },
+    "backend-qa-offline": {
+      "required": true,
+      "status": "PASS"
+    },
+    "backend-atomicity": {
+      "required": true,
+      "status": "PASS"
+    },
+    "docker": {
+      "required": true,
+      "status": "PASS"
+    },
+    "ai-service": {
+      "required": true,
+      "status": "PASS"
+    },
+    "e2e": {
+      "required": true,
+      "status": "PASS"
+    },
+    "dev-startup-smoke": {
+      "required": true,
+      "status": "PASS"
+    }
+  },
+  "failures": [],
+  "reportingStatusNote": "Reporting status (PASS) is isolated from gate decision."
+}

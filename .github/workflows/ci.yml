@@ -557,3 +557,81 @@ jobs:
       - name: Cleanup Isolated CI Smoke Containers
         if: always()
         run: docker rm -f ci_smoke_redis ci_smoke_mongo || true
+
+  # ── JOB 9: CENTRAL QUALITY GATE (STABLE BRANCH PROTECTION CHECK) ──────────────
+  quality-gate:
+    name: Quality Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: always()
+    needs:
+      - security
+      - frontend
+      - backend
+      - backend-qa-offline
+      - backend-atomicity
+      - docker
+      - ai-service
+      - e2e
+      - dev-startup-smoke
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run Quality Gate Self-Tests
+        run: node --test scripts/__tests__/qualityGate.node.test.mjs
+
+      - name: Evaluate Central Quality Gate
+        env:
+          GATE_SECURITY: ${{ needs.security.result }}
+          GATE_FRONTEND: ${{ needs.frontend.result }}
+          GATE_BACKEND: ${{ needs.backend.result }}
+          GATE_BACKEND_QA_OFFLINE: ${{ needs.backend-qa-offline.result }}
+          GATE_BACKEND_ATOMICITY: ${{ needs.backend-atomicity.result }}
+          GATE_DOCKER: ${{ needs.docker.result }}
+          GATE_AI_SERVICE: ${{ needs.ai-service.result }}
+          GATE_E2E: ${{ needs.e2e.result }}
+          GATE_DEV_STARTUP_SMOKE: ${{ needs.dev-startup-smoke.result }}
+        run: node scripts/quality-gate.mjs
+
+      - name: Upload Central Quality Gate Decision
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-gate-decision-${{ github.run_id }}
+          path: docs/qa/latest-quality-gate.json
+          retention-days: 14
+
+  # ── JOB 10: SEPARATE QA REPORTING (ISOLATED FROM GATE DECISION) ───────────────
+  qa-reporting:
+    name: QA Reporting
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: always()
+    needs: [quality-gate]
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Generate QA Summary Artifact
+        run: node scripts/qa-report.mjs
+
+      - name: Upload QA Summary Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-summary-${{ github.run_id }}
+          path: |
+            docs/qa/latest-qa-summary.json
+            docs/qa/latest-qa-summary.md
+          retention-days: 14
