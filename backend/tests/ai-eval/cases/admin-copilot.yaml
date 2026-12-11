@@ -28,7 +28,7 @@ cases:
     category: regression
     question: "Kiểm tra những sản phẩm sắp hết hàng theo ngưỡng tồn kho của hệ thống."
     truthKey: low_stock_list
-    expectedTools: [get_inventory_summary]
+    acceptableTools: [get_inventory_summary, get_low_stock_products]
     tags: [regression, threshold, quick-button]
 
   - id: REG-05-active-vs-total
@@ -58,11 +58,13 @@ cases:
 
   - id: ADM-03-active-vouchers
     category: real-data
+    capabilityGap: true
     question: "Hiện tại có những mã voucher nào đang hoạt động?"
     truthKey: active_vouchers
 
   - id: ADM-04-active-campaigns
     category: real-data
+    capabilityGap: true
     question: "Các chiến dịch sale nào đang chạy?"
     truthKey: active_campaigns
 

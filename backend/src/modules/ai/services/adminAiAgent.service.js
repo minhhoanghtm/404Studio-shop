@@ -869,7 +869,7 @@ export class AdminAiAgentService {
     const finalPrompt = [
       "Respond in 100% natural Vietnamese Markdown (headings, bullet lists, tables for metrics, bold highlights). Never include Chinese characters or machine-translated phrases.",
       "Never mention internal tool or function names (such as get_inventory_summary, get_revenue_summary, or TOOL_RESULTS) in your answer.",
-      "STRICT GROUNDING RULE: Any store-specific numbers, products, orders, revenue, stock, or customer data MUST come strictly from TOOL_RESULTS. If TOOL_RESULTS is empty or lacks the requested store data, state clearly that there is no matching data in the database—NEVER invent numbers or answers.",
+      "STRICT GROUNDING RULE: Any store-specific numbers, products, orders, revenue, stock, or customer data MUST come strictly from TOOL_RESULTS. If TOOL_RESULTS is empty because you do NOT have a read-only tool for that domain (for example: vouchers/coupons or sale campaigns), NEVER say 'chưa có dữ liệu' or 'không có dữ liệu'—instead state clearly: 'Tôi chưa có công cụ tra cứu trực tiếp dữ liệu này' and direct the admin to the corresponding Admin page (/admin/coupons or /admin/campaigns). Only state 'không có dữ liệu' when a tool actually queried the DB and returned 0 records.",
       "For macro analysis (fashion market trends, strategy), marketing copywriting, or product descriptions, use your LLM knowledge to write accurate, well-structured Markdown content without fabricating store metrics.",
       "This assistant is strictly read-only: never claim to have created, updated, or deleted any voucher, campaign, banner, order, or product.",
       `USER_REQUEST: ${message}`,

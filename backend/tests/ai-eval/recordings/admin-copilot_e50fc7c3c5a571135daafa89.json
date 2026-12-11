@@ -1,0 +1,40 @@
+{
+  "hash": "e50fc7c3c5a571135daafa89",
+  "recordedAt": "2026-12-11T12:10:45.546Z",
+  "requestKey": {
+    "id": "ADM-02-orders-by-status",
+    "endpoint": "/api/admin/ai/chat",
+    "role": "admin",
+    "actorEmail": "qa.superadmin@atelier.local",
+    "q": "Thống kê số lượng đơn hàng theo từng trạng thái hiện có.",
+    "turnIndex": 0,
+    "model": "gemini-3.5-flash-lite",
+    "systemPromptVersion": "v3-no-tool-honesty",
+    "toolSchemaVersion": "v2-stock-sot",
+    "seedFingerprint": "913945f5b504"
+  },
+  "status": 200,
+  "retryAfterMs": 0,
+  "message": "Dưới đây là thống kê chi tiết về số lượng đơn hàng theo từng trạng thái trong tháng này tại hệ thống **Atelier Vérité / 404Studio**:\n\n## 📊 Thống kê trạng thái đơn hàng (Tháng này)\n\n### 1. Bảng phân bố đơn hàng theo trạng thái\n\n| Trạng thái đơn hàng | Số lượng (Đơn) | Tỷ lệ tương đối | Ghi chú vận hành |\n| :--- | :---: | :---: | :--- |\n| **Chờ xử lý (`pending`)** | **1** | 16.7% | Cần xác nhận thông tin đơn hàng |\n| **Đã xác nhận (`confirmed`)** | **1** | 16.7% | Đang chuẩn bị hàng / đóng gói |\n| **Đang giao (`shipping`)** | **1** | 16.7% | Đang vận chuyển đến khách hàng |\n| **Đã giao (`delivered`)** | **2** | 33.3% | Giao hàng thành công |\n| **Đã hủy (`cancelled`)** | **1** | 16.7% | Đã hủy đơn |\n| **Tổng cộng** | **6** | **100%** | |\n\n---\n\n### 2. Các chỉ số vận hành quan trọng\n\n* **Tổng số lượng đơn hàng:** 6 đơn\n* **Đơn hàng trễ trên 48 giờ (`delayedOrdersOver48h`):** **0 đơn** *(Hệ thống vận hành trơn tru, không có đơn hàng bị ùn ứ quá 48 giờ)*.\n* **Tỷ lệ hủy đơn (`cancellationRatePercentage`):** **33.3%**\n\n---\n\n### 💡 Gợi ý cải thiện vận hành từ quản trị viên:\n* **Tối ưu tỷ lệ hủy đơn:** Tỷ lệ hủy 33.3% là mức cần lưu ý đối với ngành hàng thời trang thiết kế. Quản trị viên nên kiểm tra lại quy trình xác nhận đơn hàng tự động hoặc gọi điện xác nhận nhanh chóng ngay sau khi khách đặt hàng (`pending`) để giảm thiểu tỷ lệ khách thay đổi ý định.\n* **Duy trì tốc độ giao hàng:** Hiện tại không có đơn hàng nào bị trễ trên 48h, cần tiếp tục duy trì hiệu suất đóng gói và bàn giao cho đơn vị vận chuyển đúng tiến độ. \n\n*Lưu ý: Hệ thống hoạt động ở chế độ đọc dữ liệu (read-only), không có bất kỳ thay đổi nào được thực hiện lên cơ sở dữ liệu.*",
+  "toolCalls": [
+    {
+      "id": "tool_1796991042999_0",
+      "toolName": "get_order_statistics",
+      "args": {},
+      "result": {
+        "period": "Tháng này",
+        "byStatus": {
+          "pending": 1,
+          "confirmed": 1,
+          "shipping": 1,
+          "delivered": 2,
+          "cancelled": 1
+        },
+        "delayedOrdersOver48h": 0,
+        "cancellationRatePercentage": 33.3
+      }
+    }
+  ],
+  "conversationId": "6b1be842218d68999ebc83c7",
+  "latencyMs": 3441
+}

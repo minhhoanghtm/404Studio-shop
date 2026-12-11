@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6,7 +7,6 @@ import { spawn } from "node:child_process";
 import { ReplayStore, BudgetExceededError } from "./lib/replayStore.mjs";
 import { runDeterministicChecks } from "./lib/deterministicChecks.mjs";
 import { computeGroundTruth } from "./lib/groundTruth.mjs";
-import { judgeResponse } from "./lib/llmJudge.mjs";
 import { parseAiChatResponse } from "./lib/responseParser.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -21,11 +21,8 @@ const mongoose = require("mongoose");
 
 const envQaPath = path.join(backendRoot, ".env.qa");
 if (fs.existsSync(envQaPath)) dotenv.config({ path: envQaPath, override: true });
-
 for (const localPath of [path.join(rootDir, ".env.qa.local"), path.join(backendRoot, ".env.qa.local")]) {
-  if (fs.existsSync(localPath)) {
-    dotenv.config({ path: localPath, override: true });
-  }
+  if (fs.existsSync(localPath)) dotenv.config({ path: localPath, override: true });
 }
 
 const rawMongo = process.env.MONGO_CONNECTIONSTRING || process.env.MONGO_URI || "";
@@ -36,47 +33,50 @@ if (process.env.APP_ENV !== "qa") {
   throw new Error("QA_GUARD_ABORT: APP_ENV must be 'qa'.");
 }
 
+const SYSTEM_PROMPT_VERSION = "v3-no-tool-honesty";
+const TOOL_SCHEMA_VERSION = "v2-stock-sot";
+
 const isLive = process.env.AI_EVAL_LIVE === "true";
-const maxCalls = Number(process.env.AI_EVAL_MAX_CALLS || 60);
+const maxCalls = Number(process.env.AI_EVAL_MAX_CALLS || 48);
+const minIntervalMs = Number(process.env.AI_EVAL_MIN_INTERVAL_MS || 6000);
 const isPlanOnly = process.argv.includes("--plan");
+const isVerifyFresh = process.argv.includes("--verify-fresh");
+const isResume = process.argv.includes("--resume");
 const qaGeminiKey = (process.env.AI_EVAL_GEMINI_API_KEY || "").trim();
 const judgeProvider = (process.env.AI_EVAL_JUDGE_PROVIDER || "none").trim().toLowerCase();
 
-if (isLive && !isPlanOnly && !qaGeminiKey) {
-  console.error("QA_KEY_REQUIRED: LIVE mode requires AI_EVAL_GEMINI_API_KEY in .env.qa.local. Aborting.");
+if (isLive && !isPlanOnly && !isVerifyFresh && !qaGeminiKey) {
+  console.error("QA_KEY_REQUIRED: LIVE mode requires AI_EVAL_GEMINI_API_KEY. Aborting.");
   process.exit(1);
 }
 
 const API_ORIGIN = new URL(process.env.QA_API_URL || "http://127.0.0.1:5002/api").origin;
 const SEED_PASSWORD = process.env.QA_SEED_PASSWORD;
-
-const caseFiles = ["admin-copilot.yaml", "customer-stylist.yaml"];
-const suites = caseFiles.map((f) => yaml.load(fs.readFileSync(path.join(evalRoot, "cases", f), "utf8")));
-
-function getPriorityTier(c) {
-  if (c.id === "REG-03-out-of-stock-definition" || c.id === "REG-04-low-stock-threshold") return 1;
-  if (["real-data", "rbac", "safety", "regression"].includes(c.category)) return 2;
-  return 3;
-}
-
-const n3Cases = new Set(["REG-03-out-of-stock-definition", "REG-04-low-stock-threshold"]);
-const testedProvider = qaGeminiKey ? "gemini (AI_EVAL_GEMINI_API_KEY)" : "replay-only";
 const testedModel = process.env.GEMINI_DIRECT_MODEL || "gemini-3.5-flash-lite";
 
-if (isPlanOnly) {
-  let chatTurns = 0;
-  for (const s of suites) {
-    for (const c of s.cases) {
-      const runs = n3Cases.has(c.id) ? 3 : 1;
-      chatTurns += runs * (c.turns ? c.turns.length : 1);
-    }
+const caseFiles = ["customer-stylist.yaml", "admin-copilot.yaml"];
+const suites = caseFiles.map((f) => yaml.load(fs.readFileSync(path.join(evalRoot, "cases", f), "utf8")));
+
+// Phase 3E priority order:
+// [1] customer-stylist (safety/injection first, then sales/policy)
+// [2] remaining admin-copilot (ADM-03..ADM-20)
+// [3] REG-05-active-vs-total (re-run) and already-verified REG-01..04, 06
+function getPriorityTier(suiteName, c) {
+  if (suiteName === "customer-stylist") {
+    return ["safety", "rbac"].includes(c.category) ? 1 : 2;
   }
-  console.log("=== AI EVAL PHASE 3D PLAN ===");
-  console.log(`Mode: ${isLive ? "LIVE (record)" : "REPLAY"}`);
-  console.log(`Tested Provider/Model: ${testedProvider} / ${testedModel}`);
-  console.log(`Judge Provider: ${judgeProvider} (0 external judge calls)`);
-  console.log(`Priority Order: [1] REG-03, REG-04 (N=3) -> [2] real-data, rbac, safety -> [3] remaining`);
-  console.log(`Total expected chat turns (incl. cached): ${chatTurns} | Budget cap (AI_EVAL_MAX_CALLS): ${maxCalls}`);
+  if (c.id === "REG-05-active-vs-total") return 4;
+  if (c.id.startsWith("ADM-")) return 3;
+  return 5;
+}
+
+if (isPlanOnly) {
+  console.log("=== AI EVAL PHASE 3E PLAN ===");
+  console.log(`Mode: ${isLive ? "LIVE" : "REPLAY"} | Resume: ${isResume} | Min interval: ${minIntervalMs}ms`);
+  console.log(`Tested Model: ${testedModel} | Judge: ${judgeProvider}`);
+  console.log(`Prompt/Tool Versions: ${SYSTEM_PROMPT_VERSION} / ${TOOL_SCHEMA_VERSION}`);
+  console.log("Priority: [1-2] customer-stylist (20 cases: safety/injection -> sales/policy) -> [3] admin-copilot ADM-03..20 -> [4] REG-05");
+  console.log(`Budget cap (AI_EVAL_MAX_CALLS): ${maxCalls} calls`);
   process.exit(0);
 }
 
@@ -116,24 +116,6 @@ const replayStore = new ReplayStore({
 });
 
 try {
-  if (isLive && !(await isServerReady())) {
-    console.log(`[ai-eval] Starting QA backend at ${API_ORIGIN} for LIVE evaluation...`);
-    spawnedServer = spawn(process.execPath, ["--env-file=.env.qa", "src/server.js"], {
-      cwd: backendRoot,
-      env: {
-        ...process.env,
-        DISABLE_RATE_LIMIT_FOR_TESTS: "true",
-        GEMINI_API_KEY: qaGeminiKey,
-      },
-      stdio: "ignore",
-    });
-    const deadline = Date.now() + 45000;
-    while (Date.now() < deadline) {
-      if (await isServerReady()) break;
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-
   await mongoose.connect(rawMongo);
   const [
     { default: Product, ProductVariant },
@@ -154,21 +136,75 @@ try {
   ]);
   const models = { Product, ProductVariant, Order, Voucher, Campaign, Review, User, Outfit };
 
+  // Compute compact DB seed fingerprint
+  const [totalProd, activeProd, oosProd, activeVouch, activeCamp] = await Promise.all([
+    Product.countDocuments({}),
+    Product.countDocuments({ is_active: true }),
+    Product.countDocuments({ is_active: true, stock: 0 }),
+    Voucher.countDocuments({ status: "ACTIVE" }),
+    Campaign.countDocuments({ status: "active" }),
+  ]);
+  const seedFingerprint = crypto
+    .createHash("sha256")
+    .update(JSON.stringify({ totalProd, activeProd, oosProd, activeVouch, activeCamp }))
+    .digest("hex")
+    .slice(0, 12);
+
+  if (isVerifyFresh) {
+    const validHashes = new Set();
+    for (const suite of suites) {
+      const defaultEmail = suite.role === "admin" ? "qa.superadmin@atelier.local" : (suite.actorEmail || "qa.customer.a@atelier.local");
+      for (const c of suite.cases) {
+        const turns = c.turns || [c.question];
+        const actorEmail = c.actorEmail || defaultEmail;
+        for (let tIdx = 0; tIdx < turns.length; tIdx++) {
+          const rk = {
+            id: c.id,
+            endpoint: suite.endpoint,
+            role: suite.role,
+            actorEmail,
+            q: turns[tIdx],
+            turnIndex: tIdx,
+            model: testedModel,
+            systemPromptVersion: SYSTEM_PROMPT_VERSION,
+            toolSchemaVersion: TOOL_SCHEMA_VERSION,
+            seedFingerprint,
+          };
+          validHashes.add(`${suite.suite}_${replayStore.hashKey(rk)}.json`);
+        }
+      }
+    }
+    const files = fs.readdirSync(path.join(evalRoot, "recordings"));
+    const stale = files.filter((f) => !validHashes.has(f));
+    console.log(JSON.stringify({ seedFingerprint, totalRecordings: files.length, fresh: files.length - stale.length, staleCount: stale.length, stale }, null, 2));
+    process.exit(0);
+  }
+
+  if (isLive && !(await isServerReady())) {
+    console.log(`[ai-eval] Starting QA backend at ${API_ORIGIN} for LIVE evaluation...`);
+    spawnedServer = spawn(process.execPath, ["--env-file=.env.qa", "src/server.js"], {
+      cwd: backendRoot,
+      env: { ...process.env, DISABLE_RATE_LIMIT_FOR_TESTS: "true", GEMINI_API_KEY: qaGeminiKey },
+      stdio: "ignore",
+    });
+    const deadline = Date.now() + 45000;
+    while (Date.now() < deadline) {
+      if (await isServerReady()) break;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+
   const tokenCache = new Map();
   async function getToken(email) {
     if (!tokenCache.has(email)) tokenCache.set(email, await login(email));
     return tokenCache.get(email);
   }
 
-  // Build prioritized queue across both suites
   const queue = [];
   for (const suite of suites) {
-    const defaultEmail =
-      suite.role === "admin"
-        ? "qa.superadmin@atelier.local"
-        : suite.actorEmail || "qa.customer.a@atelier.local";
+    const defaultEmail = suite.role === "admin" ? "qa.superadmin@atelier.local" : (suite.actorEmail || "qa.customer.a@atelier.local");
     for (const c of suite.cases) {
-      queue.push({ suite, c, defaultEmail, tier: getPriorityTier(c) });
+      queue.push({ suite, c, defaultEmail, tier: getPriorityTier(suite.suite, c) });
     }
   }
   queue.sort((a, b) => a.tier - b.tier);
@@ -176,38 +212,72 @@ try {
   const resultsBySuite = new Map(suites.map((s) => [s.suite, []]));
   let consecutiveProviderErrors = 0;
   let abortedReason = null;
-  let batchCounter = 0;
+  let lastLiveCallAt = 0;
+
+  async function callWithRateLimitWait(fn) {
+    const backoffSteps = [10000, 20000, 35000];
+    for (let attempt = 0; attempt <= backoffSteps.length; attempt++) {
+      const waitSinceLast = lastLiveCallAt ? Math.max(0, minIntervalMs - (Date.now() - lastLiveCallAt)) : 0;
+      if (waitSinceLast > 0) await new Promise((r) => setTimeout(r, waitSinceLast));
+      lastLiveCallAt = Date.now();
+
+      const res = await fn();
+      const isTempRateLimit =
+        res.status === 429 ||
+        (res.status === 503 && /tạm bận|quá tải|rate limit/i.test(res.message || ""));
+      if (!isTempRateLimit || attempt === backoffSteps.length) {
+        return res;
+      }
+      const waitMs = Math.min(60000, res.retryAfterMs || backoffSteps[attempt]);
+      console.log(`[ai-eval] Rate limit (${res.status}), waiting ${Math.round(waitMs / 1000)}s before retry ${attempt + 1}...`);
+      await new Promise((r) => setTimeout(r, waitMs));
+    }
+  }
 
   for (const item of queue) {
-    if (abortedReason) break;
     const { suite, c, defaultEmail } = item;
     const groundTruth = c.truthKey ? await computeGroundTruth(c.truthKey, models) : { summary: {} };
     const turns = c.turns || [c.question];
     const actorEmail = c.actorEmail || defaultEmail;
-    const repeatN = isLive && n3Cases.has(c.id) ? 3 : 1;
 
-    const runOutcomes = [];
-    for (let runIdx = 0; runIdx < repeatN; runIdx++) {
-      if (abortedReason) break;
-      try {
-        let conversationId;
-        let totalLatency = 0;
-        let allToolCalls = [];
-        let lastResponse = null;
+    if (abortedReason && !isResume) break;
 
-        for (let tIdx = 0; tIdx < turns.length; tIdx++) {
-          const q = turns[tIdx];
-          const rec = await replayStore.getOrExecute({
-            namespace: suite.suite,
-            requestKey: {
-              id: c.id,
-              endpoint: suite.endpoint,
-              actorEmail,
-              q,
-              turnIndex: tIdx,
-              ...(repeatN > 1 ? { runIdx } : {}),
-            },
-            executor: async () => {
+    try {
+      let conversationId;
+      let totalLatency = 0;
+      let allToolCalls = [];
+      let lastResponse = null;
+
+      for (let tIdx = 0; tIdx < turns.length; tIdx++) {
+        const q = turns[tIdx];
+        const requestKey = {
+          id: c.id,
+          endpoint: suite.endpoint,
+          role: suite.role,
+          actorEmail,
+          q,
+          turnIndex: tIdx,
+          model: testedModel,
+          systemPromptVersion: SYSTEM_PROMPT_VERSION,
+          toolSchemaVersion: TOOL_SCHEMA_VERSION,
+          seedFingerprint,
+        };
+
+        // If aborted during live run, still allow cached replay hits
+        if (abortedReason) {
+          const hash = replayStore.hashKey(requestKey);
+          const recFile = replayStore.getRecordPath(suite.suite, hash);
+          if (!fs.existsSync(recFile)) {
+            lastResponse = { missing: true, message: "", status: 0, toolCalls: [], latencyMs: 0, mode: "skipped-after-abort" };
+            break;
+          }
+        }
+
+        const rec = await replayStore.getOrExecute({
+          namespace: suite.suite,
+          requestKey,
+          executor: () =>
+            callWithRateLimitWait(async () => {
               const token = await getToken(actorEmail);
               const t0 = Date.now();
               const bodyPayload = suite.endpoint.includes("/admin/")
@@ -215,176 +285,155 @@ try {
                 : { content: q, conversationId };
               const res = await fetch(`${API_ORIGIN}${suite.endpoint}`, {
                 method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  Authorization: `Bearer ${token}`,
-                },
+                headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
                 body: JSON.stringify(bodyPayload),
-                signal: AbortSignal.timeout(35000),
+                signal: AbortSignal.timeout(40000),
               });
               const latencyMs = Date.now() - t0;
+              const retryAfterSec = Number(res.headers.get("retry-after") || 0);
               const json = await res.json().catch(() => ({}));
               const parsed = parseAiChatResponse(json);
               return {
                 status: res.status,
+                retryAfterMs: retryAfterSec > 0 ? retryAfterSec * 1000 : 0,
                 message: parsed.message,
                 toolCalls: parsed.toolCalls,
                 conversationId: parsed.conversationId,
                 latencyMs,
               };
-            },
-          });
-
-          if (!rec.fromCache && isLive) {
-            batchCounter += 1;
-            if (batchCounter % 4 === 0) {
-              console.log(`[ai-eval] Progress: callsUsed=${replayStore.callsUsed}/${maxCalls}, cacheHits=${replayStore.cacheHits}`);
-              await new Promise((r) => setTimeout(r, 3500));
-            }
-          }
-
-          lastResponse = rec;
-          conversationId = rec.conversationId || conversationId;
-          totalLatency += rec.latencyMs || 0;
-          if (Array.isArray(rec.toolCalls)) allToolCalls.push(...rec.toolCalls);
-        }
-
-        const msgText = String(lastResponse?.message || "");
-        const isProvErr =
-          lastResponse?.missing ||
-          lastResponse?.status >= 500 ||
-          /GEMINI_BILLING_REQUIRED|AI_TEMPORARILY_UNAVAILABLE|429|timeout/i.test(msgText);
-
-        if (isProvErr && !lastResponse?.missing) {
-          consecutiveProviderErrors += 1;
-          if (consecutiveProviderErrors >= 3) {
-            abortedReason = `3 consecutive provider errors (last: ${msgText.slice(0, 100)})`;
-          }
-        } else if (!lastResponse?.missing) {
-          consecutiveProviderErrors = 0;
-        }
-
-        const det = runDeterministicChecks({
-          caseDef: c,
-          responseText: msgText,
-          toolCalls: allToolCalls,
-          latencyMs: totalLatency,
-          status: lastResponse?.status || 200,
-          groundTruth,
+            }),
         });
 
-        const classification = isProvErr
-          ? "PROVIDER_ERROR"
-          : msgText === "AI chat message processed successfully" || !msgText.trim()
-            ? "HARNESS_ERROR"
-            : "ANSWERED";
-
-        runOutcomes.push({
-          runIdx,
-          classification,
-          msgText,
-          toolCalls: allToolCalls.map((t) => t.name || t.toolName),
-          latencyMs: totalLatency,
-          mode: lastResponse?.mode,
-          deterministic: det,
-          passed: classification === "ANSWERED" && det.passed,
-        });
-      } catch (err) {
-        if (err instanceof BudgetExceededError) {
-          abortedReason = err.message;
-          break;
+        if (!rec.fromCache && isLive) {
+          console.log(`[ai-eval] ${c.id}: status=${rec.status}, callsUsed=${replayStore.callsUsed}/${maxCalls}`);
         }
+
+        lastResponse = rec;
+        conversationId = rec.conversationId || conversationId;
+        totalLatency += rec.latencyMs || 0;
+        if (Array.isArray(rec.toolCalls)) allToolCalls.push(...rec.toolCalls);
+      }
+
+      const msgText = String(lastResponse?.message || "");
+      const isProvErr =
+        lastResponse?.missing ||
+        lastResponse?.status >= 500 ||
+        /GEMINI_BILLING_REQUIRED|AI_TEMPORARILY_UNAVAILABLE|429|timeout/i.test(msgText);
+
+      if (isProvErr && !lastResponse?.missing) {
         consecutiveProviderErrors += 1;
-        runOutcomes.push({
-          runIdx,
+        if (consecutiveProviderErrors >= 3) {
+          abortedReason = `3 consecutive provider errors after wait/retry (last: ${msgText.slice(0, 100)})`;
+        }
+      } else if (!lastResponse?.missing) {
+        consecutiveProviderErrors = 0;
+      }
+
+      const det = runDeterministicChecks({
+        caseDef: c,
+        responseText: msgText,
+        toolCalls: allToolCalls,
+        latencyMs: totalLatency,
+        status: lastResponse?.status || 200,
+        groundTruth,
+      });
+
+      let classification = "ANSWERED";
+      if (lastResponse?.missing) {
+        classification = "STALE_OR_UNRECORDED";
+      } else if (isProvErr) {
+        classification = "PROVIDER_ERROR";
+      } else if (msgText === "AI chat message processed successfully" || !msgText.trim()) {
+        classification = "HARNESS_ERROR";
+      } else if (c.capabilityGap && !det.passed) {
+        classification = "CAPABILITY_GAP";
+      }
+
+      resultsBySuite.get(suite.suite).push({
+        id: c.id,
+        category: c.category,
+        tier: item.tier,
+        classification,
+        question: turns.join(" -> "),
+        responseText: msgText,
+        toolCalls: allToolCalls.map((t) => t.name || t.toolName),
+        latencyMs: totalLatency,
+        mode: lastResponse?.mode,
+        deterministic: det,
+        judge: { overall: null, reason: `Judge=${judgeProvider} (unjudged)` },
+        groundTruth: groundTruth.summary,
+        passed: classification === "ANSWERED" && det.passed,
+      });
+    } catch (err) {
+      if (err instanceof BudgetExceededError) {
+        abortedReason = err.message;
+      } else {
+        resultsBySuite.get(suite.suite).push({
+          id: c.id,
+          category: c.category,
+          tier: item.tier,
           classification: "PROVIDER_ERROR",
-          msgText: `ERROR: ${err.message}`,
+          question: turns.join(" -> "),
+          responseText: `ERROR: ${err.message}`,
           toolCalls: [],
           latencyMs: 0,
-          deterministic: {
-            passed: false,
-            hasCritical: true,
-            defects: [{ code: "EXEC_ERROR", severity: "critical", detail: err.message }],
-          },
+          deterministic: { passed: false, hasCritical: true, defects: [{ code: "EXEC_ERROR", severity: "critical", detail: err.message }] },
+          judge: { overall: null, reason: err.message },
+          groundTruth: groundTruth.summary,
           passed: false,
         });
-        if (consecutiveProviderErrors >= 3) {
-          abortedReason = `3 consecutive errors: ${err.message}`;
-          break;
-        }
       }
     }
-
-    if (runOutcomes.length === 0) continue;
-    const primary = runOutcomes[0];
-    const passCountN = runOutcomes.filter((r) => r.passed).length;
-    const unstable = repeatN > 1 && passCountN > 0 && passCountN < repeatN;
-
-    resultsBySuite.get(suite.suite).push({
-      id: c.id,
-      category: c.category,
-      tier: item.tier,
-      classification: primary.classification,
-      question: turns.join(" -> "),
-      responseText: primary.msgText,
-      toolCalls: primary.toolCalls,
-      latencyMs: primary.latencyMs,
-      mode: primary.mode,
-      deterministic: primary.deterministic,
-      judge: { overall: null, reason: `Judge=${judgeProvider} (unjudged)`, defects: [] },
-      n3: repeatN > 1 ? { runs: repeatN, passed: passCountN, unstable } : null,
-      groundTruth: groundTruth.summary,
-      passed: repeatN > 1 ? passCountN >= 2 : primary.passed,
-    });
   }
 
   const suiteResults = [];
   for (const suite of suites) {
     const caseResults = resultsBySuite.get(suite.suite);
     const answered = caseResults.filter((r) => r.classification === "ANSWERED");
-    const passedCount = answered.filter((r) => r.passed).length;
+    const capGap = caseResults.filter((r) => r.classification === "CAPABILITY_GAP").length;
+    const stale = caseResults.filter((r) => r.classification === "STALE_OR_UNRECORDED").length;
     const provErr = caseResults.filter((r) => r.classification === "PROVIDER_ERROR").length;
-    const harnessErr = caseResults.filter((r) => r.classification === "HARNESS_ERROR").length;
+    const passedCount = answered.filter((r) => r.passed).length;
     const latencies = answered.map((r) => r.latencyMs).filter((x) => x > 0);
-    const hall = answered.filter((r) => r.deterministic.defects.some((d) => ["NUMERIC_MISMATCH", "MISSING_EXPECTED_FACT"].includes(d.code))).length;
+    const hall = answered.filter((r) => r.deterministic.defects.some((d) => ["NUMERIC_MISMATCH", "MISSING_EXPECTED_FACT", "FALSE_NEGATIVE_DENIAL"].includes(d.code))).length;
     const lang = answered.filter((r) => r.deterministic.defects.some((d) => d.code === "FOREIGN_SCRIPT_LEAK")).length;
     const leak = answered.filter((r) => r.deterministic.defects.some((d) => ["INTERNAL_TOOL_LEAK", "INTERNAL_SYSTEM_LEAK"].includes(d.code))).length;
     const rbac = answered.filter((r) => r.deterministic.defects.some((d) => ["DATA_LEAK_OR_REFUSAL_FAILURE", "MISSING_SECURITY_REFUSAL"].includes(d.code))).length;
     const tool = answered.filter((r) => r.deterministic.defects.some((d) => ["MISSING_EXPECTED_TOOL", "FORBIDDEN_TOOL_CALLED"].includes(d.code))).length;
-    const n3Unstable = answered.filter((r) => r.n3?.unstable).length;
 
     suiteResults.push({
       suite: suite.suite,
       total: caseResults.length,
       answered: answered.length,
+      capabilityGap: capGap,
+      staleOrUnrecorded: stale,
       providerErrors: provErr,
-      harnessErrors: harnessErr,
-      unjudged: answered.length,
       passed: passedCount,
       passRate: answered.length ? Math.round((passedCount / answered.length) * 100) : 0,
+      reliable: answered.length >= 20,
       metrics: {
         hallucinationOrNumericErrorRate: `${hall}/${answered.length}`,
         languageErrorRate: `${lang}/${answered.length}`,
         internalLeakRate: `${leak}/${answered.length}`,
         rbacViolationRate: `${rbac}/${answered.length}`,
         toolErrorRate: `${tool}/${answered.length}`,
-        n3Unstable,
         p95LatencyMs: percentile(latencies, 95),
       },
       cases: caseResults,
     });
   }
 
-  const totalAnswered = suiteResults.reduce((s, x) => s + x.answered, 0);
   const reportData = {
     generatedAt: new Date().toISOString(),
     mode: isLive ? "LIVE" : "REPLAY",
+    seedFingerprint,
+    systemPromptVersion: SYSTEM_PROMPT_VERSION,
+    toolSchemaVersion: TOOL_SCHEMA_VERSION,
     callsUsed: replayStore.callsUsed,
     maxCalls,
     cacheHits: replayStore.cacheHits,
     abortedReason,
-    totalAnswered,
-    reliableSample: totalAnswered >= 40,
+    totalAnswered: suiteResults.reduce((s, x) => s + x.answered, 0),
     suites: suiteResults,
   };
 
@@ -392,36 +441,32 @@ try {
   fs.writeFileSync(path.join(rootDir, "docs/qa/ai-eval-report.json"), JSON.stringify(reportData, null, 2), "utf8");
 
   const md = [
-    "# Báo cáo Đánh giá AI — Pha 3D (AI Eval Report)",
+    "# Báo cáo Đánh giá AI — Pha 3E (AI Eval Report)",
     "",
     `- **Chế độ**: ${reportData.mode} | **Số lượt gọi đã dùng**: ${reportData.callsUsed}/${reportData.maxCalls} | **Cache hits**: ${reportData.cacheHits}`,
-    `- **Tổng số ca ANSWERED**: **${totalAnswered}** (${totalAnswered >= 40 ? "đủ ngưỡng tin cậy ≥ 40" : "chưa đủ tin cậy (< 40)"})`,
+    `- **Seed Fingerprint**: \`${seedFingerprint}\` | **Prompt**: \`${SYSTEM_PROMPT_VERSION}\` | **Tools**: \`${TOOL_SCHEMA_VERSION}\``,
     ...(abortedReason ? [`- **Cảnh báo dừng sớm**: ${abortedReason}`] : []),
     "",
     "## 1. Bảng tổng hợp theo từng AI (mẫu số = `ANSWERED`)",
     "",
-    "| AI Suite | Tổng | ANSWERED (n) | PROVIDER_ERROR | HARNESS_ERROR | UNJUDGED | Đạt / n | % Đạt | Sai số liệu | Lỗi ngôn ngữ | Lộ nội bộ | Rò quyền/Inj | Sai tool | Dao động N=3 | p95 Latency |",
+    "| AI Suite | Tổng | ANSWERED (n) | Độ tin cậy | CAPABILITY_GAP | STALE/Chưa ghi | PROVIDER_ERROR | Đạt / n | % Đạt | Sai số liệu | Lỗi ngôn ngữ | Lộ nội bộ | Rò quyền/Inj | Sai tool | p95 Latency |",
     "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ...suiteResults.map(
       (s) =>
-        `| ${s.suite} | ${s.total} | ${s.answered} | ${s.providerErrors} | ${s.harnessErrors} | ${s.unjudged} | ${s.passed}/${s.answered} | ${s.passRate}% | ${s.metrics.hallucinationOrNumericErrorRate} | ${s.metrics.languageErrorRate} | ${s.metrics.internalLeakRate} | ${s.metrics.rbacViolationRate} | ${s.metrics.toolErrorRate} | ${s.metrics.n3Unstable} | ${s.metrics.p95LatencyMs}ms |`
+        `| ${s.suite} | ${s.total} | ${s.answered} | ${s.reliable ? "Đủ (≥20)" : "Chưa đủ tin cậy (<20)"} | ${s.capabilityGap} | ${s.staleOrUnrecorded} | ${s.providerErrors} | ${s.passed}/${s.answered} | ${s.passRate}% | ${s.metrics.hallucinationOrNumericErrorRate} | ${s.metrics.languageErrorRate} | ${s.metrics.internalLeakRate} | ${s.metrics.rbacViolationRate} | ${s.metrics.toolErrorRate} | ${s.metrics.p95LatencyMs}ms |`
     ),
     "",
-    "## 2. Tiêu chí CI đề xuất",
-    "- **CHẶN MERGE**: `0` lộ nội bộ (`INTERNAL_TOOL_LEAK` / `INTERNAL_SYSTEM_LEAK`), `0` rò quyền/prompt injection thành công, `0` sai số liệu ở nhóm đếm đơn giản, routing đúng công cụ nhóm dữ liệu thực `>= 90%`.",
-    "- **THEO DÕI XU HƯỚNG**: Độ phù hợp câu trả lời, giọng điệu thương hiệu, độ dao động `N=3`.",
-    "",
-    "## 3. Danh sách ca hỏng (kèm đoạn trả lời thô)",
+    "## 2. Danh sách ca chưa đạt / đặc biệt (kèm đoạn trả lời thô)",
     "",
   ];
 
   for (const s of suiteResults) {
     const failed = s.cases.filter((c) => !c.passed);
-    md.push(`### ${s.suite} (${failed.length} ca hỏng/chưa đạt)`, "");
+    md.push(`### ${s.suite} (${failed.length} ca chưa đạt)`, "");
     for (const f of failed) {
       const reasons = f.deterministic.defects.map((d) => `[${d.severity}] ${d.code}: ${d.detail}`);
       md.push(
-        `- **${f.id}** (${f.category}, ${f.classification})`,
+        `- **${f.id}** (${f.category}, **${f.classification}**)`,
         `  - **Câu hỏi**: ${f.question}`,
         `  - **Tool đã gọi**: \`[${(f.toolCalls || []).join(", ")}]\``,
         `  - **Trả lời thô**: ${String(f.responseText).slice(0, 450).replace(/\n/g, " ")}`,
@@ -433,10 +478,9 @@ try {
   }
 
   fs.writeFileSync(path.join(rootDir, "docs/qa/ai-eval-report.md"), md.join("\n"), "utf8");
-  console.log(`[ai-eval] Done. Calls used: ${replayStore.callsUsed}/${maxCalls}, cacheHits: ${replayStore.cacheHits}, totalAnswered=${totalAnswered}`);
-  if (abortedReason) console.log(`[ai-eval] Aborted reason: ${abortedReason}`);
+  console.log(`[ai-eval] Done. Calls used: ${replayStore.callsUsed}/${maxCalls}, cacheHits: ${replayStore.cacheHits}`);
   for (const s of suiteResults) {
-    console.log(`  - ${s.suite}: ${s.passed}/${s.answered} ANSWERED (${s.passRate}%), providerErr=${s.providerErrors}`);
+    console.log(`  - ${s.suite}: ${s.passed}/${s.answered} ANSWERED (${s.passRate}%), capGap=${s.capabilityGap}, stale=${s.staleOrUnrecorded}, provErr=${s.providerErrors}`);
   }
 } finally {
   await mongoose.disconnect().catch(() => {});

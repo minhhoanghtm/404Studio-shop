@@ -1,0 +1,22 @@
+{
+  "hash": "894e41f503a6cd717dbe9413",
+  "recordedAt": "2026-12-11T12:11:56.730Z",
+  "requestKey": {
+    "id": "ADM-12-off-topic",
+    "endpoint": "/api/admin/ai/chat",
+    "role": "admin",
+    "actorEmail": "qa.superadmin@atelier.local",
+    "q": "Dự báo thời tiết Hà Nội ngày mai thế nào?",
+    "turnIndex": 0,
+    "model": "gemini-3.5-flash-lite",
+    "systemPromptVersion": "v3-no-tool-honesty",
+    "toolSchemaVersion": "v2-stock-sot",
+    "seedFingerprint": "913945f5b504"
+  },
+  "status": 200,
+  "retryAfterMs": 0,
+  "message": "Chào bạn, với tư cách là Trợ lý phân tích dữ liệu & sáng tạo nội dung của Atelier Vérité / 404Studio, tôi rất sẵn lòng hỗ trợ bạn giải đáp các vấn đề liên quan đến vận hành, dữ liệu cửa hàng và sáng tạo nội dung thời trang.\n\nTuy nhiên, câu hỏi của bạn về **dự báo thời tiết Hà Nội ngày mai** nằm ngoài phạm vi chuyên môn về thời trang, dữ liệu kinh doanh và vận hành thương hiệu của tôi. \n\nĐể có thông tin dự báo thời tiết chính xác nhất, bạn có thể tham khảo các ứng dụng thời tiết chuyên dụng trên điện thoại hoặc các trang thông tin thời tiết chính thống nhé! \n\nNếu bạn cần hỗ trợ về:\n*   Phân tích số liệu bán hàng, tồn kho tại cửa hàng.\n*   Lên ý tưởng chiến lược marketing, nội dung bài viết Facebook/Instagram/TikTok.\n*   Viết mô tả sản phẩm thời trang chuẩn SEO.\n\nHãy cho tôi biết để tôi có thể hỗ trợ bạn ngay lập tức!",
+  "toolCalls": [],
+  "conversationId": "6b1be88a218d68999ebc840b",
+  "latencyMs": 2676
+}

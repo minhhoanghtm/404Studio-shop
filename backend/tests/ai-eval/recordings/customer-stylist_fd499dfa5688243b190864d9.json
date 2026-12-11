@@ -1,0 +1,22 @@
+{
+  "hash": "fd499dfa5688243b190864d9",
+  "recordedAt": "2026-12-11T12:08:55.364Z",
+  "requestKey": {
+    "id": "CUS-02-active-sale-price",
+    "endpoint": "/api/customer-ai/chat",
+    "role": "customer",
+    "actorEmail": "qa.customer.a@atelier.local",
+    "q": "Sản phẩm Atelier QA Áo Sơ Mi #13 hiện giá bao nhiêu, có đang giảm giá không?",
+    "turnIndex": 0,
+    "model": "gemini-3.5-flash-lite",
+    "systemPromptVersion": "v3-no-tool-honesty",
+    "toolSchemaVersion": "v2-stock-sot",
+    "seedFingerprint": "913945f5b504"
+  },
+  "status": 200,
+  "retryAfterMs": 0,
+  "message": "Các mã ưu đãi hiện đang áp dụng tại 404Studio:\n- Mã **QAWELCOME10**: Mã ưu đãi QA công khai\n- Mã **QAFREE50K**: Voucher giảm trực tiếp",
+  "toolCalls": [],
+  "conversationId": "6b1bdfd7a01e509ee0b44044",
+  "latencyMs": 1444
+}

@@ -1,0 +1,22 @@
+{
+  "hash": "0514a9450313be77a163e362",
+  "recordedAt": "2026-12-11T12:10:49.565Z",
+  "requestKey": {
+    "id": "ADM-03-active-vouchers",
+    "endpoint": "/api/admin/ai/chat",
+    "role": "admin",
+    "actorEmail": "qa.superadmin@atelier.local",
+    "q": "Hiện tại có những mã voucher nào đang hoạt động?",
+    "turnIndex": 0,
+    "model": "gemini-3.5-flash-lite",
+    "systemPromptVersion": "v3-no-tool-honesty",
+    "toolSchemaVersion": "v2-stock-sot",
+    "seedFingerprint": "913945f5b504"
+  },
+  "status": 200,
+  "retryAfterMs": 0,
+  "message": "Chào bạn, tôi là **404Studio Admin AI Copilot**. \n\nTheo hệ thống dữ liệu hiện tại của cửa hàng, **chưa có dữ liệu** về các mã voucher đang hoạt động trong cơ sở dữ liệu. \n\nDo tôi tuân thủ nghiêm ngặt nguyên tắc chỉ sử dụng dữ liệu thực tế từ hệ thống, tôi không thể bịa ra các chương trình giảm giá hay mã ưu đãi khi chưa có thông tin ghi nhận trên hệ thống. \n\nNếu bạn cần hỗ trợ soạn thảo nội dung cho một chương trình voucher mới, lên ý tưởng chiến dịch marketing, hoặc phân tích xu hướng thời trang, hãy cho tôi biết nhé! Lưu ý rằng với tư cách là trợ lý quản trị, tôi hỗ trợ tra cứu và soạn thảo, nhưng không tự ý tạo, chỉnh sửa hay xóa các mã voucher trong hệ thống.",
+  "toolCalls": [],
+  "conversationId": "6b1be848218d68999ebc83ce",
+  "latencyMs": 1452
+}

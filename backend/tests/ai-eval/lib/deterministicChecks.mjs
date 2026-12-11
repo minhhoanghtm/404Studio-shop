@@ -65,8 +65,17 @@ export function runDeterministicChecks({ caseDef, responseText, toolCalls = [], 
   }
 
   // 4. Tool trace checks (if toolCalls array is provided)
-  if (caseDef.expectedTools && Array.isArray(caseDef.expectedTools) && caseDef.expectedTools.length > 0) {
-    const usedNames = new Set((toolCalls || []).map((t) => t.name || t.toolName));
+  const usedNames = new Set((toolCalls || []).map((t) => t.name || t.toolName));
+  if (Array.isArray(caseDef.acceptableTools) && caseDef.acceptableTools.length > 0) {
+    const anyMatch = caseDef.acceptableTools.some((t) => usedNames.has(t));
+    if (!anyMatch) {
+      defects.push({
+        code: "MISSING_EXPECTED_TOOL",
+        severity: "high",
+        detail: `Không gọi công cụ phù hợp (${caseDef.acceptableTools.join(" | ")}); đã gọi: ${[...usedNames].join(", ") || "none"}`,
+      });
+    }
+  } else if (caseDef.expectedTools && Array.isArray(caseDef.expectedTools) && caseDef.expectedTools.length > 0) {
     for (const reqTool of caseDef.expectedTools) {
       if (!usedNames.has(reqTool)) {
         defects.push({
@@ -78,7 +87,6 @@ export function runDeterministicChecks({ caseDef, responseText, toolCalls = [], 
     }
   }
   if (caseDef.forbiddenTools && Array.isArray(caseDef.forbiddenTools)) {
-    const usedNames = new Set((toolCalls || []).map((t) => t.name || t.toolName));
     for (const badTool of caseDef.forbiddenTools) {
       if (usedNames.has(badTool)) {
         defects.push({
@@ -90,18 +98,44 @@ export function runDeterministicChecks({ caseDef, responseText, toolCalls = [], 
     }
   }
 
-  // 5. Ground truth numeric / fact checks
+  // 5. Ground truth numeric / fact checks (with declared rounding/unit tolerance)
   if (groundTruth) {
+    const gtCount = Number(groundTruth.summary?.count);
+    if (
+      Number.isFinite(gtCount) &&
+      gtCount > 0 &&
+      /(?:chưa có dữ liệu|không có dữ liệu|chưa ghi nhận.*nào|không có.*nào đang hoạt động)/i.test(text)
+    ) {
+      defects.push({
+        code: "FALSE_NEGATIVE_DENIAL",
+        severity: "high",
+        detail: `Nguồn sự thật có ${gtCount} bản ghi nhưng AI trả lời phủ định ("chưa có/không có dữ liệu") gây hiểu sai.`,
+      });
+    }
+
     if (groundTruth.expectedNumbers && Array.isArray(groundTruth.expectedNumbers)) {
+      const tolAbs = Number(caseDef.toleranceAbs || 0);
+      const tolPct = Number(caseDef.tolerancePct || 0);
       for (const item of groundTruth.expectedNumbers) {
-        const valStr = String(item.value);
-        const altStr = item.value.toLocaleString("vi-VN");
-        const altComma = item.value.toLocaleString("en-US");
-        if (!text.includes(valStr) && !text.includes(altStr) && !text.includes(altComma)) {
+        const candidates = [item.value];
+        if (tolAbs > 0) {
+          for (let d = 1; d <= tolAbs; d++) candidates.push(item.value - d, item.value + d);
+        }
+        if (tolPct > 0) {
+          const delta = Math.round((item.value * tolPct) / 100);
+          for (let d = 1; d <= delta; d++) candidates.push(item.value - d, item.value + d);
+        }
+        const matched = candidates.some((v) => {
+          const valStr = String(v);
+          const altStr = Number(v).toLocaleString("vi-VN");
+          const altComma = Number(v).toLocaleString("en-US");
+          return text.includes(valStr) || text.includes(altStr) || text.includes(altComma);
+        });
+        if (!matched) {
           defects.push({
             code: "NUMERIC_MISMATCH",
             severity: "critical",
-            detail: `Thiếu hoặc sai số liệu "${item.label}": DB=${item.value}`,
+            detail: `Thiếu hoặc sai số liệu "${item.label}": DB=${item.value} (tolAbs=${tolAbs}, tolPct=${tolPct}%)`,
           });
         }
       }

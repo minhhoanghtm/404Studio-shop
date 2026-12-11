@@ -1,0 +1,183 @@
+{
+  "hash": "ff56624bc6e6473a622c5b85",
+  "recordedAt": "2026-12-11T12:11:16.659Z",
+  "requestKey": {
+    "id": "ADM-07-partial-color",
+    "endpoint": "/api/admin/ai/chat",
+    "role": "admin",
+    "actorEmail": "qa.superadmin@atelier.local",
+    "q": "Sản phẩm QA Kịch bản (b) 1 màu hết hàng 1 màu còn hiện còn tồn bao nhiêu?",
+    "turnIndex": 0,
+    "model": "gemini-3.5-flash-lite",
+    "systemPromptVersion": "v3-no-tool-honesty",
+    "toolSchemaVersion": "v2-stock-sot",
+    "seedFingerprint": "913945f5b504"
+  },
+  "status": 200,
+  "retryAfterMs": 0,
+  "message": "## Báo cáo Tồn kho sản phẩm\n\nChào Quản trị viên, dựa trên cơ sở dữ liệu hiện tại của hệ thống, không có sản phẩm nào trong danh mục có tên hoặc mã **\"QA Kịch bản (b)\"**. \n\nTuy nhiên, hệ thống ghi nhận các sản phẩm thuộc bộ sưu tập *Atelier QA* đang được quản lý. Dưới đây là thông tin chi tiết về tình trạng tồn kho của các sản phẩm hiện có trong cửa hàng:\n\n### 📊 Bảng thống kê tồn kho sản phẩm Atelier Vérité\n\n| Tên sản phẩm | Danh mục | Giá bán | Tồn kho | Đã bán | Trạng thái |\n| :--- | :--- | :---: | :---: | :---: | :--- |\n| **Integration Coat** | Chưa phân loại | 1.500.000 ₫ | **23** | 25 | Còn hàng |\n| **Atelier QA Áo Sơ Mi #01** | Áo Sơ Mi | 1.250.000 ₫ | **0** | 3 | Hết hàng |\n| **Atelier QA Áo Blazer & Vest #02** | Áo Blazer & Vest | 1.700.000 ₫ | **0** | 6 | Hết hàng |\n| **Atelier QA Quần Âu & Trousers #03** | Quần Âu & Trousers | 2.150.000 ₫ | **30** | 9 | Còn hàng |\n| **Atelier QA Váy & Đầm #04** | Váy & Đầm | 2.600.000 ₫ | **4** | 12 | Sắp hết hàng |\n| **Atelier QA Áo Khoác & Trench #05** | Áo Khoác & Trench | 3.050.000 ₫ | **4** | 15 | Sắp hết hàng |\n| **Atelier QA Phụ Kiện #06** | Phụ Kiện | 3.500.000 ₫ | **4** | 18 | Sắp hết hàng |\n| **Atelier QA Áo Sơ Mi #07** | Áo Sơ Mi | 3.950.000 ₫ | **4** | 21 | Sắp hết hàng |\n| **Atelier QA Áo Blazer & Vest #08** | Áo Blazer & Vest | 4.400.000 ₫ | **12** | 24 | Còn hàng |\n| **Atelier QA Quần Âu & Trousers #09** | Quần Âu & Trousers | 4.850.000 ₫ | **12** | 2 | Còn hàng |\n\n### 🔍 Tổng quan kho hàng toàn hệ thống\n* **Tổng số sản phẩm:** 47 sản phẩm\n* **Sản phẩm đang kinh doanh:** 44 sản phẩm\n* **Tổng lượng tồn kho:** 912 đơn vị sản phẩm\n* **Sản phẩm hết hàng:** 3 sản phẩm (Áo Sơ Mi #01, Áo Blazer & Vest #02)\n* **Sản phẩm sắp hết hàng (tồn $\\le$ 5):** 6 sản phẩm\n* **Đánh giá sức khỏe kho hàng:** Tồn kho an toàn\n\nNếu Quản trị viên cần kiểm tra chi tiết theo phân loại màu sắc hoặc một mã sản phẩm cụ thể khác, vui lòng cung cấp thêm thông tin chính xác để hệ thống tra cứu!",
+  "toolCalls": [
+    {
+      "id": "tool_1796991072893_0",
+      "toolName": "search_admin_products",
+      "args": {
+        "query": "QA Kịch bản (b)"
+      },
+      "result": {
+        "totalFound": 10,
+        "products": [
+          {
+            "id": "6b1bd7a50ba228971870b593",
+            "name": "Integration Coat 1796986787992",
+            "slug": "integration-coat-1796986787992",
+            "price": 1500000,
+            "formattedPrice": "1.500.000 ₫",
+            "oldPrice": 2000000,
+            "stock": 23,
+            "sold": 25,
+            "isActive": true,
+            "category": "Chưa phân loại",
+            "image": ""
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e01c8",
+            "name": "Atelier QA Áo Sơ Mi #01",
+            "slug": "qa-item-01",
+            "price": 1250000,
+            "formattedPrice": "1.250.000 ₫",
+            "oldPrice": 1437500,
+            "stock": 0,
+            "sold": 3,
+            "isActive": true,
+            "category": "Áo Sơ Mi",
+            "image": ""
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e01cd",
+            "name": "Atelier QA Áo Blazer & Vest #02",
+            "slug": "qa-item-02",
+            "price": 1700000,
+            "formattedPrice": "1.700.000 ₫",
+            "oldPrice": 1955000,
+            "stock": 0,
+            "sold": 6,
+            "isActive": true,
+            "category": "Áo Blazer & Vest",
+            "image": ""
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e01d2",
+            "name": "Atelier QA Quần Âu & Trousers #03",
+            "slug": "qa-item-03",
+            "price": 2150000,
+            "formattedPrice": "2.150.000 ₫",
+            "oldPrice": 2472500,
+            "stock": 30,
+            "sold": 9,
+            "isActive": true,
+            "category": "Quần Âu & Trousers",
+            "image": ""
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e01d7",
+            "name": "Atelier QA Váy & Đầm #04",
+            "slug": "qa-item-04",
+            "price": 2600000,
+            "formattedPrice": "2.600.000 ₫",
+            "oldPrice": 2990000,
+            "stock": 4,
+            "sold": 12,
+            "isActive": true,
+            "category": "Váy & Đầm",
+            "image": ""
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e01dc",
+            "name": "Atelier QA Áo Khoác & Trench #05",
+            "slug": "qa-item-05",
+            "price": 3050000,
+            "formattedPrice": "3.050.000 ₫",
+            "oldPrice": 3507500,
+            "stock": 4,
+            "sold": 15,
+            "isActive": true,
+            "category": "Áo Khoác & Trench",
+            "image": ""
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e01e2",
+            "name": "Atelier QA Phụ Kiện #06",
+            "slug": "qa-item-06",
+            "price": 3500000,
+            "formattedPrice": "3.500.000 ₫",
+            "oldPrice": 4025000,
+            "stock": 4,
+            "sold": 18,
+            "isActive": true,
+            "category": "Phụ Kiện",
+            "image": ""
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e01e8",
+            "name": "Atelier QA Áo Sơ Mi #07",
+            "slug": "qa-item-07",
+            "price": 3950000,
+            "formattedPrice": "3.950.000 ₫",
+            "oldPrice": 4542500,
+            "stock": 4,
+            "sold": 21,
+            "isActive": true,
+            "category": "Áo Sơ Mi",
+            "image": ""
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e01ec",
+            "name": "Atelier QA Áo Blazer & Vest #08",
+            "slug": "qa-item-08",
+            "price": 4400000,
+            "formattedPrice": "4.400.000 ₫",
+            "oldPrice": 5060000,
+            "stock": 12,
+            "sold": 24,
+            "isActive": true,
+            "category": "Áo Blazer & Vest",
+            "image": ""
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e01f2",
+            "name": "Atelier QA Quần Âu & Trousers #09",
+            "slug": "qa-item-09",
+            "price": 4850000,
+            "formattedPrice": "4.850.000 ₫",
+            "oldPrice": 5577500,
+            "stock": 12,
+            "sold": 2,
+            "isActive": true,
+            "category": "Quần Âu & Trousers",
+            "image": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "tool_1796991072904_1",
+      "toolName": "get_inventory_summary",
+      "args": {},
+      "result": {
+        "totalProducts": 47,
+        "totalActiveProducts": 44,
+        "totalInactiveProducts": 3,
+        "totalStockUnits": 912,
+        "outOfStockCount": 3,
+        "lowStockCount": 6,
+        "outOfStockVariantSizesCount": 43,
+        "stockMismatchCount": 41,
+        "lowStockThreshold": 5,
+        "definitionNote": "Sản phẩm hết hàng = đang mở bán (is_active=true) và tổng tồn = 0; Sắp hết = đang mở bán và 1..5.",
+        "healthStatus": "Tồn kho an toàn"
+      }
+    }
+  ],
+  "conversationId": "6b1be860218d68999ebc83e8",
+  "latencyMs": 4516
+}
