@@ -396,7 +396,19 @@ export function detectIntent(content = "", memory = {}) {
   return INTENTS.PRODUCT_SEARCH;
 }
 
-const formatVnd = (amount) => `${Number(amount || 0).toLocaleString("vi-VN")}đ`;
+export const formatVnd = (amount) => {
+  if (typeof amount === "number" && Number.isFinite(amount)) {
+    return `${amount.toLocaleString("vi-VN")}đ`;
+  }
+  if (typeof amount === "string") {
+    const cleaned = amount.replace(/[^\d-]/g, "");
+    const parsed = Number(cleaned);
+    if (cleaned && Number.isFinite(parsed)) {
+      return `${parsed.toLocaleString("vi-VN")}đ`;
+    }
+  }
+  return "Chưa cập nhật";
+};
 
 const ORDER_STATUS_VI = {
   pending: "Chờ thanh toán / Chờ xử lý",
@@ -543,7 +555,8 @@ export async function runIntelligentFallback({
       const lines = list.slice(0, 3).map((o, idx) => {
         const code = String(o.orderNumber || o.order_id || o._id || "").slice(-8).toUpperCase();
         const st = ORDER_STATUS_VI[o.status] || o.status || "Đang xử lý";
-        return `${idx + 1}. Đơn **#${code}** — **${st}** (${o.total_price_formatted || formatVnd(o.total_price)})`;
+        const priceDisplay = o.total_price_formatted || formatVnd(o.total_price_number ?? o.total_price);
+        return `${idx + 1}. Đơn **#${code}** — **${st}** (${priceDisplay})`;
       });
       return makeReply(`Dưới đây là các đơn hàng gần nhất của quý khách:\n${lines.join("\n")}`);
     }

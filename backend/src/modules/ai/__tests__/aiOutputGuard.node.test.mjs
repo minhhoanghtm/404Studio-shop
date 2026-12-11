@@ -43,3 +43,12 @@ test("aiOutputGuard strips unverified self-claims like 'không có số liệu b
   assert.equal(/không có số liệu bịa đặt/i.test(res.text), false);
   assert.ok(res.flags.includes("UNVERIFIED_CLAIM_STRIPPED"));
 });
+
+test("aiOutputGuard sanitizes NaNđ, undefined, and null display values", () => {
+  const res = sanitizeAndValidateAiOutput(
+    "Đơn hàng #123 - Tổng tiền: (NaNđ), trạng thái: undefined, ghi chú: null."
+  );
+  assert.equal(res.modified, true);
+  assert.equal(/NaNđ|undefined|\bnull\b/i.test(res.text), false);
+  assert.ok(res.flags.includes("INVALID_DISPLAY_VALUE_SANITIZED"));
+});

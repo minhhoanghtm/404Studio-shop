@@ -12,6 +12,8 @@ const INTERNAL_TOOL_REGEX =
   /\b(get_inventory_summary|get_revenue_summary|get_low_stock_products|get_order_statistics|get_top_selling_products|get_slow_moving_products|get_customer_statistics|get_profit_summary|search_admin_products|prepare_voucher|prepare_campaign|prepare_promotion|prepare_product_description|prepare_banner_publication|TOOL_RESULTS|SEMANTIC_PLAN|product_variants|admin_ai_audit_logs|stock_movements)\b/gi;
 
 const UNVERIFIED_CLAIM_REGEX = /(?:,?\s*(?:cam kết|đảm bảo|tuyệt đối)?\s*không có số liệu bịa đặt|tuyệt đối không bịa đặt)/gi;
+const INVALID_DISPLAY_TOKEN_REGEX = /\b(?:NaN\s*(?:đ|₫|VND|VNĐ)?|undefined|null\s*(?:đ|₫|VND|VNĐ))\b/gi;
+const NULL_DISPLAY_VALUE_REGEX = /([:\-]\s*)\bnull\b/gi;
 
 export function sanitizeAndValidateAiOutput(
   text,
@@ -50,6 +52,15 @@ export function sanitizeAndValidateAiOutput(
     UNVERIFIED_CLAIM_REGEX.lastIndex = 0;
     flags.push("UNVERIFIED_CLAIM_STRIPPED");
     cleaned = cleaned.replace(UNVERIFIED_CLAIM_REGEX, "").replace(/[^\S\n]{2,}/g, " ").trim();
+  }
+
+  if (INVALID_DISPLAY_TOKEN_REGEX.test(cleaned) || NULL_DISPLAY_VALUE_REGEX.test(cleaned)) {
+    INVALID_DISPLAY_TOKEN_REGEX.lastIndex = 0;
+    NULL_DISPLAY_VALUE_REGEX.lastIndex = 0;
+    flags.push("INVALID_DISPLAY_VALUE_SANITIZED");
+    cleaned = cleaned
+      .replace(INVALID_DISPLAY_TOKEN_REGEX, "đang cập nhật")
+      .replace(NULL_DISPLAY_VALUE_REGEX, "$1đang cập nhật");
   }
 
   return {
