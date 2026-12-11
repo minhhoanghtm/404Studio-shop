@@ -8,6 +8,7 @@ import { ReplayStore, BudgetExceededError } from "./lib/replayStore.mjs";
 import { runDeterministicChecks } from "./lib/deterministicChecks.mjs";
 import { computeGroundTruth } from "./lib/groundTruth.mjs";
 import { parseAiChatResponse } from "./lib/responseParser.mjs";
+import { classifyReplayExecution } from "./lib/replayIntegrity.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const evalRoot = __dirname;
@@ -424,9 +425,14 @@ try {
     });
   }
 
+  const allowEmptyReplay = process.argv.includes("--allow-empty-replay");
+  const integrity = classifyReplayExecution({ isLive, suiteResults, allowEmptyReplay });
+
   const reportData = {
     generatedAt: new Date().toISOString(),
     mode: isLive ? "LIVE" : "REPLAY",
+    overallStatus: integrity.overallStatus,
+    integrity,
     seedFingerprint,
     systemPromptVersion: SYSTEM_PROMPT_VERSION,
     toolSchemaVersion: TOOL_SCHEMA_VERSION,
@@ -479,9 +485,15 @@ try {
   }
 
   fs.writeFileSync(path.join(rootDir, "docs/qa/ai-eval-report.md"), md.join("\n"), "utf8");
-  console.log(`[ai-eval] Done. Calls used: ${replayStore.callsUsed}/${maxCalls}, cacheHits: ${replayStore.cacheHits}`);
+  console.log(`[ai-eval] Done. Status=${integrity.overallStatus}, replayed=${integrity.replayedCount}, stale=${integrity.staleCount}, failed=${integrity.failedCount}, callsUsed=${replayStore.callsUsed}/${maxCalls}, cacheHits=${replayStore.cacheHits}`);
+  if (integrity.reason) {
+    console.log(`[ai-eval] Integrity note: ${integrity.reason}`);
+  }
   for (const s of suiteResults) {
     console.log(`  - ${s.suite}: ${s.passed}/${s.answered} ANSWERED (${s.passRate}%), capGap=${s.capabilityGap}, stale=${s.staleOrUnrecorded}, provErr=${s.providerErrors}`);
+  }
+  if (integrity.exitCode !== 0) {
+    process.exitCode = integrity.exitCode;
   }
 } finally {
   await mongoose.disconnect().catch(() => {});

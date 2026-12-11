@@ -172,6 +172,7 @@ jobs:
             tests/ai-eval/deterministicChecks.node.test.mjs \
             tests/ai-eval/evalClassifier.node.test.mjs \
             tests/ai-eval/providerBudgetHook.node.test.mjs \
+            tests/ai-eval/replayIntegrity.node.test.mjs \
             tests/ai-eval/responseParser.node.test.mjs \
             tests/qa/auth-dev-routes-prod.node.test.mjs \
             tests/qa/route-auth-allowlist.node.test.mjs

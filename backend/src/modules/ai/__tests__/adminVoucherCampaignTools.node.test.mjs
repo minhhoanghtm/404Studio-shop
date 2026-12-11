@@ -13,7 +13,10 @@ import * as tools from "../services/adminAiTools.service.js";
 import voucherService from "../../vouchers/voucher.service.js";
 import campaignService from "../../campaigns/campaign.service.js";
 
-const MONGO_URI = process.env.MONGO_CONNECTIONSTRING || "mongodb://127.0.0.1:27018/atelier_verite_qa";
+const MONGO_URI = process.env.MONGO_CONNECTIONSTRING || process.env.MONGO_URI || "";
+if (!MONGO_URI) {
+  throw new Error("QA_ENV_REQUIRED: MONGO_CONNECTIONSTRING must be set in environment (e.g. via --env-file=.env.qa).");
+}
 if (MONGO_URI.includes("mongodb.net")) {
   throw new Error("SAFETY GUARD: Refusing to run QA test against mongodb.net");
 }

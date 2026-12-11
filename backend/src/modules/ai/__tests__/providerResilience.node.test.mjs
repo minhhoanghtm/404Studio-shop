@@ -19,7 +19,7 @@ test("adminAiChatController returns friendly Vietnamese AI_TEMPORARILY_UNAVAILAB
     body: { message: "Doanh thu hôm nay?" },
     user: { userId: "u1", role: "admin", email: "qa@atelier.local" },
     protocol: "http",
-    get: () => "127.0.0.1:5002",
+    get: () => process.env.QA_API_HOST || "127.0.0.1",
     headers: {},
     ip: "127.0.0.1",
   };

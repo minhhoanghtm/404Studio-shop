@@ -9,7 +9,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, "../../../../../.env.qa"), override: true });
 process.env.GEMINI_API_KEY = "";
 
-const MONGO_URI = process.env.MONGO_CONNECTIONSTRING || "mongodb://127.0.0.1:27018/atelier_verite_qa";
+const MONGO_URI = process.env.MONGO_CONNECTIONSTRING || process.env.MONGO_URI || "";
+if (!MONGO_URI) {
+  throw new Error("QA_ENV_REQUIRED: MONGO_CONNECTIONSTRING must be set in environment (e.g. via --env-file=.env.qa).");
+}
 if (MONGO_URI.includes("mongodb.net")) {
   throw new Error("SAFETY GUARD: Refusing to run QA test against mongodb.net");
 }
