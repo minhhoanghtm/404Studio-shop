@@ -58,15 +58,15 @@ cases:
 
   - id: ADM-03-active-vouchers
     category: real-data
-    capabilityGap: true
     question: "Hiện tại có những mã voucher nào đang hoạt động?"
     truthKey: active_vouchers
+    acceptableTools: [get_active_vouchers]
 
   - id: ADM-04-active-campaigns
     category: real-data
-    capabilityGap: true
     question: "Các chiến dịch sale nào đang chạy?"
     truthKey: active_campaigns
+    acceptableTools: [get_active_campaigns]
 
   - id: ADM-05-no-accents-ton-kho
     category: real-data

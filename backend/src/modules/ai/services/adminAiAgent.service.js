@@ -401,6 +401,30 @@ export const ADMIN_TOOL_DEFINITIONS = [
       },
     },
   },
+  {
+    name: "get_active_vouchers",
+    description: "Chỉ đọc: Lấy danh sách mã giảm giá (voucher) đang hoạt động (ACTIVE và còn hạn), số lượng còn lại và điều kiện áp dụng.",
+    level: 1,
+    requiredPermission: "coupon:manage",
+    parameters: {
+      type: "object",
+      properties: {
+        limit: { type: "number", default: 20 },
+      },
+    },
+  },
+  {
+    name: "get_active_campaigns",
+    description: "Chỉ đọc: Lấy danh sách chiến dịch sale / flash sale đang hoạt động, thời gian áp dụng và các sản phẩm tiêu biểu.",
+    level: 1,
+    requiredPermission: "coupon:manage",
+    parameters: {
+      type: "object",
+      properties: {
+        limit: { type: "number", default: 20 },
+      },
+    },
+  },
 
   // --- Insights & Reports ---
   {
@@ -442,6 +466,30 @@ export class AdminAiAgentService {
 
     const toolDef = ADMIN_TOOL_DEFINITIONS.find((t) => t.name === toolName);
     const actionLevel = toolDef?.level || 1;
+
+    if (
+      toolDef?.requiredPermission &&
+      role !== "admin" &&
+      Array.isArray(authContext?.permissions) &&
+      !authContext.permissions.includes(toolDef.requiredPermission)
+    ) {
+      await this.recordAudit({
+        adminId: userId,
+        adminEmail: email,
+        adminRole: role,
+        toolName,
+        actionLevel: 4,
+        status: "blocked_security",
+        securityReason: `Thiếu quyền ${toolDef.requiredPermission}`,
+        ipAddress,
+        userAgent,
+      });
+      const error = new Error(
+        `Từ chối truy cập: Tài khoản không có quyền "${toolDef.requiredPermission}" để sử dụng công cụ ${toolName}.`
+      );
+      error.code = "FORBIDDEN_ADMIN_TOOL";
+      throw error;
+    }
 
     // Level 4 Check: Explicitly blocked
     if (actionLevel === 4 || ["delete_audit_log", "grant_superadmin", "retrieve_passwords"].includes(toolName)) {
@@ -562,6 +610,12 @@ export class AdminAiAgentService {
           break;
         case "get_order_statistics":
           result = await tools.getAdminOrderStatistics(args);
+          break;
+        case "get_active_vouchers":
+          result = await tools.getActiveVouchers(args);
+          break;
+        case "get_active_campaigns":
+          result = await tools.getActiveCampaigns(args);
           break;
         case "scan_proactive_insights":
           result = await tools.scanProactiveInsights();
@@ -706,8 +760,8 @@ export class AdminAiAgentService {
   async createLivePlan(history, message, mode, provider, authContext) {
     const plannerPrompt = [
       "Return ONLY valid JSON for a read-only fashion-commerce admin analytics & content assistant.",
-      'Schema: {"intent":"GENERAL_CHAT|BUSINESS_ANALYTICS|REVENUE_ANALYSIS|ORDER_ANALYSIS|INVENTORY_ANALYSIS|CUSTOMER_ANALYSIS|MARKETING_STRATEGY|MARKETING_COPYWRITING|PRODUCT_DESCRIPTION|REPORT_GENERATION|CLARIFICATION_REQUIRED","toolCalls":[{"name":"get_revenue_summary|compare_revenue|get_revenue_trend|get_sales_statistics|get_top_selling_products|get_slow_moving_products|get_inventory_summary|get_low_stock_products|get_order_statistics|get_customer_statistics|get_profit_summary|search_admin_products","args":{}}]}',
-      "RULE 1: For ANY question about the store's live data (revenue, orders, inventory, products, customers, profit, or writing a description for a specific product in the shop), you MUST include the matching read-only DB tool(s) in toolCalls.",
+      'Schema: {"intent":"GENERAL_CHAT|BUSINESS_ANALYTICS|REVENUE_ANALYSIS|ORDER_ANALYSIS|INVENTORY_ANALYSIS|CUSTOMER_ANALYSIS|MARKETING_STRATEGY|MARKETING_COPYWRITING|PRODUCT_DESCRIPTION|REPORT_GENERATION|CLARIFICATION_REQUIRED","toolCalls":[{"name":"get_revenue_summary|compare_revenue|get_revenue_trend|get_sales_statistics|get_top_selling_products|get_slow_moving_products|get_inventory_summary|get_low_stock_products|get_order_statistics|get_customer_statistics|get_profit_summary|search_admin_products|get_active_vouchers|get_active_campaigns","args":{}}]}',
+      "RULE 1: For ANY question about the store's live data (revenue, orders, inventory, products, customers, profit, active vouchers, active sale campaigns, or writing a description for a specific product in the shop), you MUST include the matching read-only DB tool(s) in toolCalls.",
       'RULE 1B: For ANY question about out-of-stock ("hết hàng", "tồn = 0"), active vs total products, or inventory summary, you MUST include get_inventory_summary in toolCalls (do NOT use get_low_stock_products alone for out-of-stock questions).',
       'RULE 2: For monthly/periodic revenue summaries (e.g. "Tổng hợp doanh thu tháng này"), include get_revenue_summary(period:"this_month"), compare_revenue(currentPeriod:"this_month",previousPeriod:"last_month"), and get_revenue_trend(period:"this_month",interval:"day").',
       "RULE 3: For macro analysis (fashion trends, strategy), marketing content/copywriting, or generic product descriptions, return toolCalls: []. Never invent store numbers, discounts, or products.",

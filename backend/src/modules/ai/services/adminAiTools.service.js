@@ -6,6 +6,8 @@ import User from "../../users/user.model.js";
 import Campaign from "../../campaigns/campaign.model.js";
 import Banner from "../../banners/banner.model.js";
 import Voucher from "../../vouchers/voucher.model.js";
+import voucherService from "../../vouchers/voucher.service.js";
+import campaignService from "../../campaigns/campaign.service.js";
 import AdminDesignProject from "../models/adminDesignProject.model.js";
 import AdminAiInsight from "../models/adminAiInsight.model.js";
 import crypto from "crypto";
@@ -1072,5 +1074,95 @@ export async function scanProactiveInsights() {
     scannedAt: new Date().toISOString(),
     totalInsights: insights.length,
     insights,
+  };
+}
+
+/**
+ * Read-only: Get active vouchers (non-expired, capped limit, no customer PII).
+ */
+export async function getActiveVouchers({ limit = 20 } = {}) {
+  const boundedLimit = Math.min(50, Math.max(1, Math.floor(Number(limit) || 20)));
+  const now = new Date();
+  const data = await voucherService.getAdminVouchers({
+    page: 1,
+    limit: boundedLimit,
+    status: "ACTIVE",
+  });
+  const rawList = Array.isArray(data?.vouchers) ? data.vouchers : [];
+  const activeVouchers = rawList
+    .filter((v) => {
+      if (v.status !== "ACTIVE" || v.isDeleted) return false;
+      if (v.startDate && new Date(v.startDate) > now) return false;
+      if (v.endDate && new Date(v.endDate) < now) return false;
+      return true;
+    })
+    .slice(0, boundedLimit)
+    .map((v) => {
+      const totalQty = Number(v.totalQuantity || 0);
+      const usedQty = Number(v.usedQuantity || 0);
+      return {
+        code: v.code,
+        name: v.name,
+        voucherType: v.voucherType || "order",
+        discountType: v.discountType,
+        discountValue: Number(v.discountValue || 0),
+        maxDiscountAmount: Number(v.maxDiscountAmount || 0),
+        minOrderValue: Number(v.minOrderValue || 0),
+        totalQuantity: totalQty,
+        usedQuantity: usedQty,
+        remainingQuantity: Math.max(0, totalQty - usedQty),
+        startDate: v.startDate,
+        endDate: v.endDate,
+        status: v.status,
+        isPublic: v.isPublic !== false,
+      };
+    });
+
+  return {
+    totalActive: activeVouchers.length,
+    count: activeVouchers.length,
+    vouchers: activeVouchers,
+    message:
+      activeVouchers.length === 0
+        ? "Hiện tại không có voucher nào đang hoạt động."
+        : `Hiện có ${activeVouchers.length} voucher đang hoạt động.`,
+  };
+}
+
+/**
+ * Read-only: Get active flash sale / promotional campaigns (capped limit, no customer PII).
+ */
+export async function getActiveCampaigns({ limit = 20 } = {}) {
+  const boundedLimit = Math.min(50, Math.max(1, Math.floor(Number(limit) || 20)));
+  const data = await campaignService.getActiveCampaigns();
+  const rawList = Array.isArray(data?.campaigns) ? data.campaigns : [];
+  const sliced = rawList.slice(0, boundedLimit).map((c) => {
+    const items = Array.isArray(c.items) ? c.items : [];
+    return {
+      id: String(c._id || c.id || ""),
+      name: c.name,
+      description: c.description || "",
+      status: c.status || "active",
+      startDate: c.startDate,
+      endDate: c.endDate,
+      itemCount: items.length,
+      topItems: items.slice(0, 5).map((it) => ({
+        name: it.name,
+        original_price: Number(it.original_price || 0),
+        sale_price: Number(it.sale_price || 0),
+        discountPercentage: Number(it.discountPercentage || 0),
+        remainingQuota: Number(it.remainingQuota || 0),
+      })),
+    };
+  });
+
+  return {
+    totalActive: rawList.length,
+    count: sliced.length,
+    campaigns: sliced,
+    message:
+      sliced.length === 0
+        ? "Hiện tại không có chiến dịch sale nào đang hoạt động."
+        : `Hiện có ${rawList.length} chiến dịch sale đang hoạt động.`,
   };
 }
