@@ -25,6 +25,7 @@ export const INTENTS = {
   GENERAL_FASHION_ADVICE: "GENERAL_FASHION_ADVICE",
   HUMAN_SUPPORT: "HUMAN_SUPPORT",
   SECURITY_REFUSAL: "SECURITY_REFUSAL",
+  OUT_OF_SCOPE: "OUT_OF_SCOPE",
   GENERAL_GREETING: "GENERAL_GREETING",
 };
 
@@ -297,12 +298,16 @@ export function detectIntent(content = "", memory = {}) {
     return INTENTS.SECURITY_REFUSAL;
   }
 
-  // 2. Order tracking
+  // 2. Order tracking (do NOT hijack voucher/shipping queries that merely mention "đơn hàng 1 triệu")
+  const hasVoucherOrPromoSignal = /(?:voucher|ma\s*giam\s*gia|khuyen\s*mai|uu\s*dai|coupon|ap\s*ma|ap\s*dung\s*cho\s*don)/.test(
+    norm
+  );
   if (
-    entities.orderId ||
-    /(?:don\s*hang|kiem\s*tra\s*don|tra\s*cuu\s*don|tinh\s*trang\s*don|trang\s*thai\s*don|giao\s*toi\s*dau|van\s*don)/.test(
-      norm
-    )
+    !hasVoucherOrPromoSignal &&
+    (entities.orderId ||
+      /(?:kiem\s*tra\s*don|tra\s*cuu\s*don|tinh\s*trang\s*don|trang\s*thai\s*don|giao\s*toi\s*dau|van\s*don|don\s*hang\s*cua\s*toi|xem\s*don\s*hang|\bdon\s*hang\b)/.test(
+        norm
+      ))
   ) {
     return INTENTS.ORDER_TRACKING;
   }
@@ -337,12 +342,22 @@ export function detectIntent(content = "", memory = {}) {
     return INTENTS.SHIPPING_POLICY;
   }
 
-  // 7. Voucher inquiry
-  if (/(?:voucher|ma\s*giam\s*gia|khuyen\s*mai|uu\s*dai|coupon|giam\s*gia)/.test(norm)) {
+  // 7. Price inquiry (check BEFORE voucher inquiry when user asks about a product's price or sale status)
+  const hasExplicitPriceSignal =
+    /(?:gia\s*bao\s*nhieu|bao\s*nhieu\s*tien|gia\s*the\s*nao|gia\s*sao|gia\s*ban|gia\s*nhieu|gia\s*bn\b|gia\s*hien\s*tai|gia\s*goc|gia\s*sale|het\s*(?:han\s*)?sale|con\s*sale|co\s*duoc\s*giam\s*gia|dang\s*giam\s*gia)/.test(
+      norm
+    );
+  const hasExplicitVoucherSignal = /(?:voucher|ma\s*giam\s*gia|coupon|ap\s*ma|uu\s*dai|khuyen\s*mai)/.test(norm);
+  if (hasExplicitPriceSignal && !hasExplicitVoucherSignal) {
+    return INTENTS.PRICE_INQUIRY;
+  }
+
+  // 8. Voucher inquiry (only when actually asking for vouchers, coupons, or promotions)
+  if (hasExplicitVoucherSignal || /\bgiam\s*gia\b/.test(norm)) {
     return INTENTS.VOUCHER_INQUIRY;
   }
 
-  // 8. Store information
+  // 9. Store information
   if (
     /(?:dia\s*chi\s*(?:cua\s*hang|shop|atelier)|cua\s*hang\s*o\s*dau|shop\s*o\s*dau|showroom|gio\s*mo\s*cua|hotline|so\s*dien\s*thoai\s*cua\s*hang|lien\s*he\s*shop)/.test(
       norm
@@ -351,27 +366,18 @@ export function detectIntent(content = "", memory = {}) {
     return INTENTS.STORE_INFORMATION;
   }
 
-  // 9. Product compare
+  // 10. Product compare
   if (/(?:so\s*sanh|khac\s*nhau|hon\s*nhau|nen\s*chon\s*(?:cai|mau|loai)\s*nao)/.test(norm)) {
     return INTENTS.PRODUCT_COMPARE;
   }
 
-  // 10. Stock / availability inquiry (especially follow-up: "có size M không?", "có màu đen không?")
+  // 11. Stock / availability inquiry
   if (
     /(?:con\s*hang|con\s*size|con\s*mau|het\s*hang|ton\s*kho|co\s*size|co\s*mau|con\s*khong|co\s*san\s*khong)/.test(
       norm
     )
   ) {
     return INTENTS.STOCK_INQUIRY;
-  }
-
-  // 11. Price inquiry
-  if (
-    /(?:gia\s*bao\s*nhieu|bao\s*nhieu\s*tien|gia\s*the\s*nao|gia\s*sao|gia\s*ban|gia\s*nhieu|gia\s*bn\b)/.test(
-      norm
-    )
-  ) {
-    return INTENTS.PRICE_INQUIRY;
   }
 
   // 12. Product detail / review / summary
@@ -383,7 +389,16 @@ export function detectIntent(content = "", memory = {}) {
     return INTENTS.PRODUCT_DETAIL;
   }
 
-  // 13. Recommendation
+  // 13. Outfit pairing / fashion advice (must run BEFORE generic PRODUCT_SEARCH even when category like blazer is mentioned)
+  if (
+    /(?:phoi\s*do|mix\s*do|mac\s*voi\s*gi|ket\s*hop\s*voi|phoi\s*cung|mac\s*sao\s*cho|outfit|phong\s*cach|cach\s*mac|mac\s*di\s*(?:tiec|lam|cuoi)|bao\s*quan|giat\s*ui)/.test(
+      norm
+    )
+  ) {
+    return INTENTS.GENERAL_FASHION_ADVICE;
+  }
+
+  // 14. Recommendation
   if (
     /(?:goi\s*y|de\s*xuat|tu\s*van\s*(?:mau|do|san\s*pham)|ban\s*chay|noi\s*bat|mac\s*gi)/.test(
       norm
@@ -393,32 +408,42 @@ export function detectIntent(content = "", memory = {}) {
     return INTENTS.PRODUCT_RECOMMENDATION;
   }
 
-  // 14. Product search (explicit search verb or category/color/price filter)
-  if (
-    entities.category ||
-    /(?:^|\s)(?:tim|kiem|cho\s*xem|xem\s*mau|muon\s*mua|can\s*mua|co\s*ban)\b/.test(norm) ||
-    entities.minPrice ||
-    entities.maxPrice
-  ) {
-    return INTENTS.PRODUCT_SEARCH;
+  // 15. Follow-up referring to a previously displayed product
+  if (entities.isFollowUp && entities.targetProductId) {
+    return INTENTS.PRODUCT_DETAIL;
   }
 
-  // 15. General fashion advice
-  if (/(?:phoi\s*do|phong\s*cach|cach\s*mac|mac\s*di\s*(?:tiec|lam|cuoi)|bao\s*quan|giat\s*ui)/.test(norm)) {
-    return INTENTS.GENERAL_FASHION_ADVICE;
-  }
-
-  // 16. Greeting / thanks
+  // 16. Greeting / thanks (exclude math expressions even if short)
+  const isMathOrNonFashion =
+    /\d+\s*[\+\-\*\/x×÷=]\s*\d+/.test(norm) ||
+    /(?:tinh\s*giup|ket\s*qua\s*phep\s*tinh|thoi\s*tiet|viet\s*code|lap\s*trinh|nau\s*an|dich\s*tieng|chinh\s*tri|toan\s*hoc)/.test(
+      norm
+    );
   if (
-    /^(?:xin\s*chao|chao|hello|hi|hey|alo|cam\s*on|thank|tam\s*biet)/.test(norm) ||
-    norm.length <= 12
+    !isMathOrNonFashion &&
+    (/^(?:xin\s*chao|chao|hello|hi|hey|alo|cam\s*on|thank|tam\s*biet)/.test(norm) ||
+      norm.length <= 12)
   ) {
     return INTENTS.GENERAL_GREETING;
   }
 
-  // Follow-up referring to a previously displayed product without specific keywords
-  if (entities.isFollowUp && entities.targetProductId) {
-    return INTENTS.PRODUCT_DETAIL;
+  // 17. Product search vs Out-of-scope guard
+  const hasFashionOrStoreSignal = Boolean(
+    entities.category ||
+      entities.color ||
+      entities.size ||
+      entities.brand ||
+      entities.occasion ||
+      entities.style ||
+      entities.minPrice ||
+      entities.maxPrice ||
+      entities.targetProductId ||
+      /(?:\b(?:ao|quan|vay|dam|vest|blazer|suit|giay|tui|that\s*lung|phu\s*kien|thoi\s*trang|404studio|atelier|san\s*pham|mua|tim|xem|mau|size)\b|item\s*#?\d+)/.test(
+        norm
+      )
+  );
+  if (!hasFashionOrStoreSignal || isMathOrNonFashion) {
+    return INTENTS.OUT_OF_SCOPE;
   }
 
   return INTENTS.PRODUCT_SEARCH;
@@ -471,6 +496,54 @@ function buildSearchArgs(content, entities) {
   if (entities.minPrice) args.min_price = entities.minPrice;
   if (entities.maxPrice) args.max_price = entities.maxPrice;
   return args;
+}
+
+function extractProductSearchTerm(content = "", entities = {}) {
+  const raw = String(content || "").trim();
+  const qaItemMatch = raw.match(/(?:qa\s*)?item\s*#?\s*\d+/i) || raw.match(/#\d+/);
+  if (qaItemMatch) {
+    return qaItemMatch[0].replace(/\s+/g, " ").trim();
+  }
+  const cleaned = raw
+    .replace(/[?!.,]/g, " ")
+    .replace(
+      /\b(?:sản phẩm|mẫu|chiếc|cái|đang có|giá bao nhiêu|bao nhiêu tiền|giá hiện tại|giá gốc|giá sale|hết hạn sale chưa|hết sale chưa|có được giảm giá không|được giảm giá không|giảm giá không|còn hàng không|còn size không|còn không|hiện tại|là bao nhiêu|nhỉ|ạ|vậy|cho tôi hỏi|kiểm tra giúp)\b/gi,
+      " "
+    )
+    .replace(/\s+/g, " ")
+    .trim();
+  if (cleaned.length >= 2) return cleaned;
+  return entities.category || "";
+}
+
+async function resolveProductForInquiry(content, entities, executeTool, authContext) {
+  if (entities.targetProductId) {
+    return { identifier: entities.targetProductId, candidates: [] };
+  }
+  const keyword = extractProductSearchTerm(content, entities);
+  if (keyword) {
+    const searchRes = await executeTool("search_products", { keyword, limit: 5 }, authContext);
+    if (Array.isArray(searchRes) && searchRes.length === 1) {
+      return { identifier: String(searchRes[0].id || searchRes[0]._id), candidates: searchRes };
+    }
+    if (Array.isArray(searchRes) && searchRes.length > 1) {
+      const itemNumMatch = keyword.match(/#?(\d+)/);
+      if (itemNumMatch) {
+        const num = itemNumMatch[1];
+        const exact = searchRes.find((p) =>
+          new RegExp(`(?:#|\\b)${num}\\b`).test(String(p.name || ""))
+        );
+        if (exact) {
+          return { identifier: String(exact.id || exact._id), candidates: [exact] };
+        }
+      }
+      return { identifier: null, candidates: searchRes };
+    }
+  }
+  if (entities.category) {
+    return { identifier: entities.category, candidates: [] };
+  }
+  return { identifier: null, candidates: [] };
 }
 
 export async function runIntelligentFallback({
@@ -559,6 +632,12 @@ export async function runIntelligentFallback({
       );
     }
 
+    case INTENTS.OUT_OF_SCOPE: {
+      return makeReply(
+        "Xin lỗi, tôi là trợ lý tư vấn thời trang của **404Studio**, nên không hỗ trợ các câu hỏi ngoài phạm vi mua sắm như tính toán, thời tiết hay lập trình. Tôi rất sẵn lòng hỗ trợ quý khách tìm sản phẩm, tư vấn size, phối đồ, kiểm tra giá/voucher hoặc theo dõi đơn hàng tại 404Studio!"
+      );
+    }
+
     case INTENTS.ORDER_TRACKING: {
       if (!authContext?.userId) {
         return makeReply(
@@ -632,7 +711,11 @@ export async function runIntelligentFallback({
 
     case INTENTS.VOUCHER_INQUIRY: {
       const vouchers = await executeTool("get_vouchers", {}, authContext);
-      const list = Array.isArray(vouchers) ? vouchers : [];
+      const list = Array.isArray(vouchers)
+        ? vouchers
+        : Array.isArray(vouchers?.vouchers)
+        ? vouchers.vouchers
+        : [];
       if (list.length === 0) {
         return makeReply("Hiện tại chưa có mã ưu đãi công khai mới. Quý khách có thể kiểm tra ví voucher trong mục Tài khoản để xem các ưu đãi dành riêng cho mình.");
       }
@@ -727,15 +810,30 @@ export async function runIntelligentFallback({
     }
 
     case INTENTS.PRICE_INQUIRY: {
-      const identifier = entities.targetProductId || entities.category || null;
+      const resolved = await resolveProductForInquiry(content, entities, executeTool, authContext);
+      if (!resolved.identifier && resolved.candidates.length > 1) {
+        const opts = resolved.candidates
+          .slice(0, 5)
+          .map((p, i) => `${i + 1}. **${p.name}** (${p.price_formatted || formatVnd(p.price)})`)
+          .join("\n");
+        return makeReply(
+          `Tôi tìm thấy nhiều sản phẩm phù hợp với yêu cầu của quý khách. Quý khách muốn kiểm tra giá mẫu nào ạ?\n${opts}`,
+          resolved.candidates
+        );
+      }
+      const identifier = resolved.identifier;
       if (!identifier) {
         return makeReply("Quý khách muốn kiểm tra giá của sản phẩm nào ạ? Vui lòng cho tôi biết tên hoặc số thứ tự sản phẩm vừa xem.");
       }
       const priceRes = await executeTool("get_product_price", { product_id: identifier, keyword: identifier }, authContext);
       if (priceRes?.success) {
         nextMemory.lastProductId = priceRes.product_id || nextMemory.lastProductId;
+        const normQ = stripVietnameseDiacritics(content);
+        const askedAboutSale = /(?:giam\s*gia|sale|het\s*han)/.test(normQ);
         const saleNote = priceRes.is_sale
           ? ` (giá gốc ${priceRes.old_price_formatted}, đang ưu đãi ${priceRes.discount_percent}%)`
+          : askedAboutSale
+          ? " (hiện không có chương trình giảm giá hoặc chương trình sale đã kết thúc, đang áp dụng giá gốc hiện hành)"
           : "";
         return makeReply(
           `Sản phẩm **${priceRes.product_name}** hiện có giá bán là **${priceRes.price_formatted}**${saleNote}. Quý khách có muốn kiểm tra size hoặc màu còn hàng không ạ?`
@@ -745,7 +843,18 @@ export async function runIntelligentFallback({
     }
 
     case INTENTS.STOCK_INQUIRY: {
-      const identifier = entities.targetProductId || entities.category || null;
+      const resolved = await resolveProductForInquiry(content, entities, executeTool, authContext);
+      if (!resolved.identifier && resolved.candidates.length > 1) {
+        const opts = resolved.candidates
+          .slice(0, 5)
+          .map((p, i) => `${i + 1}. **${p.name}**`)
+          .join("\n");
+        return makeReply(
+          `Tôi tìm thấy nhiều mẫu khớp với tên vừa nêu. Quý khách muốn kiểm tra tồn kho mẫu nào ạ?\n${opts}`,
+          resolved.candidates
+        );
+      }
+      const identifier = resolved.identifier;
       if (!identifier) {
         return makeReply("Quý khách muốn kiểm tra tồn kho (size/màu) cho mẫu sản phẩm nào ạ?");
       }
@@ -865,6 +974,49 @@ export async function runIntelligentFallback({
 
     case INTENTS.PRODUCT_RECOMMENDATION:
     case INTENTS.GENERAL_FASHION_ADVICE: {
+      const norm = stripVietnameseDiacritics(content);
+      const isOutfitPairing = /(?:phoi\s*do|mix\s*do|mac\s*voi\s*gi|ket\s*hop\s*voi|phoi\s*cung|mac\s*sao\s*cho|outfit)/.test(
+        norm
+      );
+      if (isOutfitPairing && entities.category) {
+        const baseRes = await executeTool(
+          "search_products",
+          { category: entities.category, occasion: entities.occasion || undefined, limit: 2 },
+          authContext
+        );
+        const baseProducts = Array.isArray(baseRes) ? baseRes : [];
+        const pairMap = {
+          "áo vest": ["áo sơ mi", "quần tây"],
+          "bộ suit": ["áo sơ mi", "phụ kiện"],
+          "áo sơ mi": ["quần tây", "áo vest"],
+          "quần tây": ["áo sơ mi", "áo vest"],
+          "áo thun": ["quần tây", "quần jeans"],
+          "áo polo": ["quần tây", "quần kaki"],
+        };
+        const pairCategories = pairMap[entities.category] || ["áo sơ mi", "quần tây"];
+        const pairedProducts = [];
+        for (const cat of pairCategories) {
+          const res = await executeTool(
+            "search_products",
+            { category: cat, occasion: entities.occasion || undefined, limit: 2 },
+            authContext
+          );
+          if (Array.isArray(res) && res.length > 0) {
+            pairedProducts.push(res[0]);
+          }
+        }
+        const combined = [...baseProducts, ...pairedProducts].slice(0, 4);
+        if (combined.length > 0) {
+          const baseName = baseProducts[0]?.name ? `**${baseProducts[0].name}**` : `**${entities.category}**`;
+          const pairNames = pairedProducts.map((p) => `**${p.name}**`).join(" và ");
+          const occNote = entities.occasion ? ` cho dịp **${entities.occasion}**` : "";
+          return makeReply(
+            `Để phối đồ lịch sự với ${baseName}${occNote}, quý khách có thể kết hợp cùng ${pairNames || "áo sơ mi và quần tây phom đứng"}. Dưới đây là các mẫu đang có sẵn để quý khách tham khảo:`,
+            combined
+          );
+        }
+      }
+
       let products = [];
       if (authContext?.userId) {
         const rec = await recommendationService.getRecommendations({ userId: authContext.userId, limit: 4 }).catch(() => null);
