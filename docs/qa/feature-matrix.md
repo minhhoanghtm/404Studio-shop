@@ -1,7 +1,18 @@
 # Ma Trận Tính Năng & Kế Hoạch Kiểm Thử — Atelier Vérité (404Studio)
 
 > Tài liệu kiểm kê toàn bộ routes backend, trang frontend (Storefront + Account + Admin), background jobs, và các tính năng AI.  
-> Quy ước mức ưu tiên: **P0** (Nghiệp vụ cốt lõi / An toàn / AI trọng tâm), **P1** (Quan trọng), **P2** (Bổ trợ / Nội dung).
+> Quy ước mức ưu tiên: **P0** (Nghiệp vụ cốt lõi / An toàn / AI trọng tâm), **P1** (Quan trọng), **P2** (Bổ trợ / Nội dung).  
+> Trạng thái kiểm thử hiện tại: `[x] Đã test` | `[~] Test một phần / đang bổ sung` | `[ ] Chưa test (Pha 2 mở rộng sau Pha 3)`.
+
+## 0. Danh sách việc bổ sung Pha 2 (chạy sau Pha 3)
+- [ ] Luồng giỏ hàng → checkout → đơn hàng (mock thanh toán/giao hàng)
+- [ ] Nhất quán giá/tồn kho/giá sale giữa danh sách, chi tiết, giỏ, checkout, đơn
+- [ ] Hết hạn sale (giá tự về gốc ở mọi nơi)
+- [ ] Đặt hàng đồng thời không bán quá số lượng (trên `atelier_qa_mongo_rs`)
+- [ ] Cá nhân hóa trang chủ (khách mới vs khách quen vs từ chối theo dõi vs Xóa dữ liệu gợi ý)
+- [ ] Đánh giá (gửi → admin duyệt → ghim → hiện vòng elip trang chủ)
+- [ ] Import Excel (dry-run kiểm tra → xác nhận → nhập lại không cộng đôi)
+- [ ] Thao tác Admin thêm/sửa sản phẩm và biến thể (SKU tự sinh, ảnh)
 
 ---
 
