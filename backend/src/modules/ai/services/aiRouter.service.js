@@ -306,9 +306,29 @@ export class AIRouter {
 
     const settings = await AdminAiSettings.getSettings();
     const startTime = Date.now();
+    const isTransient = (e) => {
+      const msg = String(e?.message || "");
+      return /429|502|503|504|timeout|timed out|ECONNRESET|ETIMEDOUT|RATE_LIMIT/i.test(msg);
+    };
+    const callWithRetry = async (prov, maxRetries = 1) => {
+      let lastErr;
+      for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+        try {
+          return await prov.chat({ messages, tools });
+        } catch (e) {
+          lastErr = e;
+          if (attempt < maxRetries && isTransient(e)) {
+            await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+            continue;
+          }
+          throw e;
+        }
+      }
+      throw lastErr;
+    };
 
     try {
-      const result = await primary.chat({ messages, tools });
+      const result = await callWithRetry(primary, 1);
       if (!result || typeof result !== "object" || (!String(result.message || "").trim() && !(result.toolCalls?.length > 0))) {
         const invalidErr = new Error(`INVALID_PROVIDER_RESPONSE: ${primary.id} trả về dữ liệu rỗng.`);
         invalidErr.code = "INVALID_PROVIDER_RESPONSE";
