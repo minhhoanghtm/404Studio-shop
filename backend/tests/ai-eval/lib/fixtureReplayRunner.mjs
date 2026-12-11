@@ -13,7 +13,7 @@ const REQUIRED_FIELDS = [
 ];
 
 const EXTERNAL_AI_URL_REGEX =
-  /generativelanguage\.googleapis\.com|openrouter\.ai|api\.openai\.com|api\.anthropic\.com|api\.groq\.com/i;
+  /generativelanguage\.googleapis\.com|openrouter\.ai|api\.openai\.com|api\.anthropic\.com|api\.groq\.com|api\.deepseek\.com|api\.cloudflare\.com|huggingface\.co|pollinations\.ai/i;
 
 export function validateFixtureSchema(fixture, expectedVersion = "v1-ci-deterministic") {
   const errors = [];

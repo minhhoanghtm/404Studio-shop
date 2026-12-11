@@ -172,6 +172,7 @@ jobs:
             tests/ai-eval/deterministicChecks.node.test.mjs \
             tests/ai-eval/evalClassifier.node.test.mjs \
             tests/ai-eval/fixtureReplayIntegrity.node.test.mjs \
+            tests/ai-eval/ledgerConcurrencyAudit.node.test.mjs \
             tests/ai-eval/liveGovernance.node.test.mjs \
             tests/ai-eval/providerBudgetHook.node.test.mjs \
             tests/ai-eval/replayIntegrity.node.test.mjs \

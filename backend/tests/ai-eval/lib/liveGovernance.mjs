@@ -27,7 +27,10 @@ export function redactSensitiveText(input) {
 export function parseGeminiRequestMeta(rawUrl, init = {}) {
   const s = String(rawUrl || "");
   const isGemini = /generativelanguage\.googleapis\.com/i.test(s);
-  const isPaidOther = /openrouter\.ai|api\.openai\.com|api\.anthropic\.com|api\.groq\.com/i.test(s);
+  const isPaidOther =
+    /openrouter\.ai|api\.openai\.com|api\.anthropic\.com|api\.groq\.com|api\.deepseek\.com|api\.cloudflare\.com|huggingface\.co|pollinations\.ai/i.test(
+      s
+    );
   const m = s.match(/\/(v\d+(?:beta)?)\/models\/([^:?/]+):([a-zA-Z]+)/i);
   const model = m ? m[2] : null;
   const method = m ? m[3] : null;

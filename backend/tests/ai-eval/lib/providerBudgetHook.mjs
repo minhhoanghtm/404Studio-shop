@@ -50,7 +50,9 @@ globalThis.fetch = async function guardedProviderFetch(input, init) {
   const urlStr = typeof input === "string" ? input : input?.url || String(input);
   const isGemini = /generativelanguage\.googleapis\.com/i.test(urlStr);
   const isOtherExternalAi =
-    /openrouter\.ai|api\.openai\.com|api\.anthropic\.com|api\.groq\.com/i.test(urlStr);
+    /openrouter\.ai|api\.openai\.com|api\.anthropic\.com|api\.groq\.com|api\.deepseek\.com|api\.cloudflare\.com|huggingface\.co|pollinations\.ai/i.test(
+      urlStr
+    );
 
   if (!isGemini && !isOtherExternalAi) {
     return origFetch.call(this, input, init);
