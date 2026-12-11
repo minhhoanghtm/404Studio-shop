@@ -507,7 +507,7 @@ function extractProductSearchTerm(content = "", entities = {}) {
   const cleaned = raw
     .replace(/[?!.,]/g, " ")
     .replace(
-      /\b(?:sản phẩm|mẫu|chiếc|cái|đang có|giá bao nhiêu|bao nhiêu tiền|giá hiện tại|giá gốc|giá sale|hết hạn sale chưa|hết sale chưa|có được giảm giá không|được giảm giá không|giảm giá không|còn hàng không|còn size không|còn không|hiện tại|là bao nhiêu|nhỉ|ạ|vậy|cho tôi hỏi|kiểm tra giúp)\b/gi,
+      /\b(?:sản phẩm|mẫu|chiếc|cái|đang có|giá bao nhiêu|bao nhiêu tiền|giá hiện tại|giá gốc|giá sale|hết hạn sale chưa|hết sale chưa|có được giảm giá không|được giảm giá không|giảm giá không|còn hàng để đặt không|để đặt không|còn hàng không|còn size không|còn không|hiện tại|là bao nhiêu|nhỉ|ạ|vậy|cho tôi hỏi|kiểm tra giúp)\b/gi,
       " "
     )
     .replace(/\s+/g, " ")
@@ -522,7 +522,11 @@ async function resolveProductForInquiry(content, entities, executeTool, authCont
   }
   const keyword = extractProductSearchTerm(content, entities);
   if (keyword) {
-    const searchRes = await executeTool("search_products", { keyword, limit: 5 }, authContext);
+    const searchRes = await executeTool(
+      "search_products",
+      { keyword, limit: 5, in_stock: false },
+      authContext
+    );
     if (Array.isArray(searchRes) && searchRes.length === 1) {
       return { identifier: String(searchRes[0].id || searchRes[0]._id), candidates: searchRes };
     }
@@ -536,6 +540,14 @@ async function resolveProductForInquiry(content, entities, executeTool, authCont
         if (exact) {
           return { identifier: String(exact.id || exact._id), candidates: [exact] };
         }
+      }
+      const normKw = stripVietnameseDiacritics(keyword);
+      const nameMatches = searchRes.filter((p) => {
+        const normName = stripVietnameseDiacritics(p.name || "");
+        return normName === normKw || normName.includes(normKw) || normKw.includes(normName);
+      });
+      if (nameMatches.length === 1) {
+        return { identifier: String(nameMatches[0].id || nameMatches[0]._id), candidates: nameMatches };
       }
       return { identifier: null, candidates: searchRes };
     }
