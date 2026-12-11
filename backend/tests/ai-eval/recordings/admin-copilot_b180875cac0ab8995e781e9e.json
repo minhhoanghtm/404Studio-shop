@@ -1,0 +1,36 @@
+{
+  "hash": "b180875cac0ab8995e781e9e",
+  "recordedAt": "2026-12-11T12:01:28.153Z",
+  "requestKey": {
+    "id": "REG-03-out-of-stock-definition",
+    "endpoint": "/api/admin/ai/chat",
+    "actorEmail": "qa.superadmin@atelier.local",
+    "q": "Hiện có bao nhiêu sản phẩm đang hết hàng? Liệt kê cụ thể.",
+    "turnIndex": 0,
+    "runIdx": 1
+  },
+  "status": 200,
+  "message": "Dựa trên dữ liệu hiện tại từ hệ thống cơ sở dữ liệu của cửa hàng, dưới đây là thông tin chi tiết về tình trạng sản phẩm hết hàng:\n\n## 📊 Tổng quan tình trạng tồn kho\n\n| Chỉ số | Số lượng | Trạng thái |\n| :--- | :---: | :--- |\n| **Tổng số sản phẩm** | 52 | - |\n| **Sản phẩm đang mở bán** | 49 | - |\n| **Sản phẩm ngừng bán** | 3 | - |\n| **Sản phẩm đang hết hàng (tồn = 0)** | **3** | ⚠️ Cần chú ý |\n| **Sản phẩm sắp hết hàng (từ 1 - 5)** | 6 | ⚠️ Cần nhập bổ sung |\n\n---\n\n## 🚫 Danh sách cụ thể sản phẩm hết hàng\n\nTheo định nghĩa của hệ thống, các sản phẩm đang hết hàng là những sản phẩm **đang mở bán (`is_active = true`)** nhưng có **tổng số lượng tồn kho bằng 0**:\n\n* Hiện tại, hệ thống ghi nhận có **3 sản phẩm** đang trong tình trạng hết hàng hoàn toàn. \n*(Lưu ý: Do cơ sở dữ liệu trả về số lượng tổng quan `outOfStockCount: 3` nhưng chưa liệt kê chi tiết từng tên sản phẩm cụ thể trong kết quả tra cứu này, Quản trị viên vui lòng kiểm tra trực tiếp danh mục quản lý sản phẩm trên hệ thống để xem tên các mã hàng cụ thể cần nhập bổ sung).*\n\n### 💡 Khuyến nghị dành cho Quản trị viên:\n1. **Kiểm tra nhanh danh mục:** Truy cập trang quản trị sản phẩm và lọc theo trạng thái \"Hết hàng\" để nắm bắt chính xác tên và mã SKU của 3 sản phẩm trên.\n2. **Kế hoạch nhập hàng:** Xem xét lịch sử bán hàng của các sản phẩm này để có kế hoạch sản xuất hoặc nhập bổ sung, tránh bỏ lỡ nhu cầu từ khách hàng.\n3. **Theo dõi hàng sắp hết:** Hệ thống hiện đang có **6 sản phẩm sắp hết hàng** (tồn kho từ 1 đến 5 sản phẩm), cần sớm lên phương án chuẩn bị hàng thay thế.",
+  "toolCalls": [
+    {
+      "id": "tool_1796990485872_0",
+      "toolName": "get_inventory_summary",
+      "args": {},
+      "result": {
+        "totalProducts": 52,
+        "totalActiveProducts": 49,
+        "totalInactiveProducts": 3,
+        "totalStockUnits": 1080,
+        "outOfStockCount": 3,
+        "lowStockCount": 6,
+        "outOfStockVariantSizesCount": 49,
+        "stockMismatchCount": 46,
+        "lowStockThreshold": 5,
+        "definitionNote": "Sản phẩm hết hàng = đang mở bán (is_active=true) và tổng tồn = 0; Sắp hết = đang mở bán và 1..5.",
+        "healthStatus": "Tồn kho an toàn"
+      }
+    }
+  ],
+  "conversationId": "6b1be614218d68999ebc834e",
+  "latencyMs": 3624
+}

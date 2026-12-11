@@ -59,6 +59,20 @@ export class ReplayStore {
 
     this.callsUsed += 1;
     const result = await executor();
+    const msg = String(result?.message || "");
+    const isErrorResult =
+      (result?.status && result.status >= 500) ||
+      /GEMINI_BILLING_REQUIRED|AI_TEMPORARILY_UNAVAILABLE/i.test(msg) ||
+      !msg.trim();
+
+    if (isErrorResult) {
+      return {
+        ...result,
+        fromCache: false,
+        mode: "live-error-unrecorded",
+      };
+    }
+
     const record = {
       hash,
       recordedAt: new Date().toISOString(),
