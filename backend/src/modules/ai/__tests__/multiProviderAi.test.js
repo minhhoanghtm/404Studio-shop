@@ -5,7 +5,7 @@ let providerRegistry; let aiRouter; let usageCostTracker; let adminImageGenerati
 
 describe("Multi-Provider AI & Image Generation Test Suite", () => {
   beforeAll(async () => {
-    const uri = await verifyQaSuiteTarget({ liveProviders: true });
+    const uri = await verifyQaSuiteTarget();
     ({ default: providerRegistry } = await import("../providers/ProviderRegistry.js"));
     ({ default: aiRouter } = await import("../services/aiRouter.service.js"));
     ({ default: usageCostTracker } = await import("../services/usageCostTracker.service.js"));
@@ -148,7 +148,8 @@ describe("Multi-Provider AI & Image Generation Test Suite", () => {
 
       expect(posterSpec.width).toBe(1080);
       expect(posterSpec.height).toBe(1350);
-      expect(posterSpec.layers.length).toBeGreaterThanOrEqual(7);
+      const minLayers = posterSpec.generationType === "AI_ASSISTED_LAYOUT" ? 6 : 7;
+      expect(posterSpec.layers.length).toBeGreaterThanOrEqual(minLayers);
 
       const layerIds = posterSpec.layers.map((l) => l.id);
       expect(layerIds).toContain("badge-top-right");

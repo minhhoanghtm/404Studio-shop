@@ -97,6 +97,15 @@ jobs:
       - name: Seed Isolated QA Database
         run: node scripts/qa-seed.js
 
+      - name: Run Backend QA Jest Suites (4 DB-Required Suites)
+        working-directory: ./backend
+        run: |
+          node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand \
+            src/modules/ai/__tests__/adminAi.test.js \
+            src/modules/ai/__tests__/multiProviderAi.test.js \
+            src/modules/products/__tests__/productExcel.test.js \
+            src/modules/products/__tests__/productAdminForm.service.test.js
+
       - name: Run Backend QA Integration & Security Regression
         working-directory: ./backend
         run: |

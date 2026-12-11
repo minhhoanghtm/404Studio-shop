@@ -11,11 +11,28 @@ test('QA fallback poster is an editable layout and never invents a product', asy
   await mongoose.connect(uri);
   assertConnectedQaDatabase(mongoose);
   const ids = [];
+  let tempProductId = null;
   let emptyProviderResponse = false;
   const provider = mock.method(router, 'executeImageGenerationWithFallback', async () => { if (emptyProviderResponse) return { images: [] }; throw new Error('QA provider unavailable'); });
   try {
     const admin = await User.findOne({ email: 'qa.superadmin@atelier.local' }).lean();
-    const product = await Product.findOne({ slug: /^qa-product-image-/, 'displayProduct.0': { $exists: true } }).lean();
+    let product = await Product.findOne({ is_active: true, 'displayProduct.0': { $exists: true, $ne: '' } }).lean();
+    if (!product) {
+      const baseProd = await Product.findOne({ is_active: true }).lean();
+      assert.ok(baseProd);
+      const created = await Product.create({
+        name: `QA Poster Layout Temp ${Date.now()}`,
+        slug: `qa-poster-layout-temp-${Date.now()}`,
+        category_id: baseProd.category_id,
+        displayProduct: ['https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=800&q=80'],
+        old_price: 1000000,
+        new_price: 900000,
+        stock: 5,
+        is_active: true,
+      });
+      product = created.toObject();
+      tempProductId = created._id;
+    }
     assert.ok(admin && product);
     const layout = await service.generatePosterPipeline({ title: 'Bộ sưu tập QA', authContext: { userId: admin._id } });
     ids.push(layout.designId);
@@ -39,6 +56,7 @@ test('QA fallback poster is an editable layout and never invents a product', asy
     assert.equal(emptyImage.generationType, 'AI_ASSISTED_LAYOUT'); assert.equal(emptyImage.product, null);
   } finally {
     provider.mock.restore();
+    if (tempProductId) await Product.deleteOne({ _id: tempProductId });
     if (ids.length) await Design.deleteMany({ _id: { $in: ids }, name: /^Poster — / });
     await mongoose.disconnect(); await closeRedisConnection();
   }

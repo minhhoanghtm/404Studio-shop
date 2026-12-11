@@ -68,6 +68,10 @@
     "QA_DATABASE_REQUIRED": {
       "description": "Requires isolated local/ephemeral MongoDB (and QA seed via scripts/qa-seed.js). Never runs against Atlas or Production.",
       "backendIntegration": [
+        "backend/src/modules/ai/__tests__/adminAi.test.js",
+        "backend/src/modules/ai/__tests__/multiProviderAi.test.js",
+        "backend/src/modules/products/__tests__/productExcel.test.js",
+        "backend/src/modules/products/__tests__/productAdminForm.service.test.js",
         "backend/src/modules/ai/__tests__/adminOrchestration.node.test.mjs",
         "backend/src/modules/ai/__tests__/adminVoucherCampaignTools.node.test.mjs",
         "backend/src/modules/ai/__tests__/adminNoToolHonesty.node.test.mjs",

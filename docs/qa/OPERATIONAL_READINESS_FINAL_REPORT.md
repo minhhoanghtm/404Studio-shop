@@ -1,26 +1,14 @@
-# Operational Readiness — Final Report (Finalization)
+# Operational Readiness — Final Report (Post-Remediation)
 
 - **Project:** 404Studio E-commerce (`atelier-verite-workspace`)
 - **Repository:** `minhhoanghtm/404Studio-shop`
 - **Branch:** `qa/automated-test-suite`
-- **Baseline Before Finalization:** `ad85c76`
-- **Date:** 2026-12-11
+- **Date:** 2026-12-12
 - **Historical LIVE Baseline:** `152` HTTP requests preserved (`0` new LIVE requests)
-- **Final Verdict:** **`CONDITIONAL ACCEPTANCE`**
+- **Final Verdict:** **`CONDITIONAL ACCEPTANCE`** *(Condition B — External Blocker Only: tất cả lỗi code/test/tích hợp có thể khắc phục đều đã sửa và PASS 100%; chỉ còn `QA_SHARED_MONGO_URI` secret cho GitHub Actions runners và reviewer độc lập thứ 2)*
 
 ---
 
-## 1. Executive Summary
-
-Sau đợt hoàn thiện cuối cùng:
-- **OR-GAP-01 (`qa-live-approval` GitHub Environment):** **ĐÃ ĐÓNG (CONFIGURED)** — Tạo thực tế trên GitHub với `prevent_self_review: true`, reviewer `minhhoanghtm` (`id: 193147484`), branch policy (`main`, `qa/*`), và đã nạp secret `AI_EVAL_GEMINI_API_KEY` qua stdin (không lộ giá trị). *Lưu ý vận hành: `minhhoanghtm` hiện là collaborator duy nhất trên repo, nên để tự kích hoạt & có người thứ hai duyệt khi `prevent_self_review: true`, cần mời thêm 1 reviewer độc lập.*
-- **OR-GAP-02 (`main` Branch Protection & `Quality Gate`):** **ĐÃ ĐÓNG (CONFIGURED)** — Bật thực tế trên nhánh `main` với `required_status_checks` (`strict: true`, `contexts: ["Quality Gate"]`), `enforce_admins: true`, `dismiss_stale_reviews: true`, `required_conversation_resolution: true`, `allow_force_pushes: false`, `allow_deletions: false`. *(Đặt `required_approving_review_count: 0` để tránh tự khóa chủ sở hữu duy nhất; nâng lên `1` khi có thêm reviewer).*
-- **OR-GAP-03 (Shared Hosted QA MongoDB & Cross-Runner):** **CODE & WORKFLOW READY / HOSTED SECRET `NOT_CONFIGURED`** — Đã nâng cấp `assertQaSafeMongoUri()` hỗ trợ TLS Atlas QA theo allowlist tên DB (`*_qa`, chặn `production`), đã tạo `.github/workflows/qa-shared-ledger-concurrency.yml` (3 GitHub runners `runner-a/b/c`), và đã chứng minh chạy thật **3 OS processes đồng thời** trên MongoDB QA cục bộ (`totalAllowed: 4, totalBlocked: 5, providerRequests: 0`). Tuy nhiên secret `QA_SHARED_MONGO_URI` cho GitHub Actions runners chưa được cấp, nên `OR-06 / OR-10 / OR-17` trên GitHub runners vẫn **`BLOCKED`** (`CONDITIONAL ACCEPTANCE`).
-
----
-
-## 2. Full System Regression Summary
-
-- **Backend:** ESLint `0` errors; `backend-ci-safe-23` `87/87 PASS`; `backend-qa-offline-9` `27/27 PASS`; `3-process MongoDB concurrency probe` `PASS` (`4 allowed, 5 blocked, providerRequests=0`); `run-fixture-replay.mjs` `8/8 FIXTURE_REPLAYED`; `run-eval.mjs` Historical `BLOCKED` (`stale=46`).
-- **Frontend & AI Service:** `oxlint` `0` errors; Vitest `64/64` (`366/366 PASS`); `tsc -b && vite build` `PASS`; AI Service `4/4` (`47/47 PASS`); Playwright CI `8/8 PASS` (verified in 4B.6).
-- **Security & Gates:** `check-hardcoded-ports.mjs` `1108` files / `0` violations; `yaml-validate` `4/4` workflows `PASS`; `qualityGate` + `qaReport` `20/20 PASS`; `quality-gate.mjs` & `qa-report.mjs` `PASS`.
+## Tóm Tắt Chu Trình Test-Fix-Retest
+- **Tổng số lỗi phát hiện mới & khắc phục trong đợt này:** `6` (`REM-01` Critical `stockReceipt.integration` drop `atelier_verite_qa`, `REM-02..04` stale fixtures trong `posterLayout`/`revenueSummary`/`cartOwnership`, `REM-05` 4 QA Jest suites + `multiProviderAi.test.js`, `REM-06` Vitest timeout `productStoryDeckSection.test.tsx`).
+- **Kết quả kiểm thử sau sửa:** **0 lỗi còn mở có thể sửa bằng code/cấu hình local**. Toàn bộ Backend (`67/67` `test:qa:node`, `23/23` `tests/qa`, `34/34` 4 QA Jest suites, `498/498` unit với Redis), Frontend (`366/366` Vitest, `tsc -b && vite build`, `8/8` Playwright CI), AI Service (`47/47`), k6 smoke (`859` reqs, `p95: 31.75ms`), và Security/Gates (`20/20`) đều **PASS**.

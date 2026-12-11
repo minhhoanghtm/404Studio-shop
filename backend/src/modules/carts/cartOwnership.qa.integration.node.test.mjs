@@ -25,7 +25,7 @@ test('QA customer carts and AI cart tools enforce ownership', async () => {
     cart = await Cart.findOne({ user_id: userB });
     if (!cart) { cart = await Cart.create({ user_id: userB }); createdCart = true; }
     originalTotals = { total_items: cart.total_items, total_price: cart.total_price };
-    const source = await Product.findOne({ slug: /^qa-product-image-/ }).lean();
+    const source = await Product.findOne({ slug: 'qa-item-03' }).lean();
     if (!source) throw new Error('An existing QA catalog product is required.');
     const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     product = await Product.create({ name: `QA Cart Ownership ${unique}`, slug: `qa-cart-ownership-${unique}`, category_id: source.category_id, displayProduct: source.displayProduct, old_price: 120000, new_price: 100000, stock: 10, is_active: true });
@@ -132,7 +132,8 @@ test('QA customer carts and AI cart tools enforce ownership', async () => {
     assert.equal(conflicting.status, 409); assert.equal((await conflicting.json()).code, 'IDEMPOTENCY_CONFLICT');
     assert.equal((await call(`/checkout/reservations/${firstId}/cancel`, tokenB, 'POST', {})).status, 200);
     secondProduct = await Product.create({ name: `QA Cart Variant ${unique}`, slug: `qa-cart-variant-${unique}`, category_id: source.category_id, displayProduct: source.displayProduct, old_price: 150000, new_price: 120000, stock: 5, is_active: true });
-    variant = await ProductVariant.create({ product_id: secondProduct._id, color: 'QA', size: 'M', stock: 5, image_url: source.displayProduct[0], sku: `QA-${unique}` });
+    const fallbackImg = typeof source.displayProduct?.[0] === 'string' ? source.displayProduct[0] : source.displayProduct?.[0]?.url || '/qa-placeholder.jpg';
+    variant = await ProductVariant.create({ product_id: secondProduct._id, color: 'QA', size: 'M', stock: 5, image_url: fallbackImg, sku: `QA-${unique}` });
     const beforeStockFailure = (await Product.findById(product._id).lean()).stock;
     const insufficient = await call('/order', tokenB, 'POST', { items: [{ product_id: String(product._id), quantity: 1 }, { product_id: String(secondProduct._id), variant_id: String(variant._id), quantity: 6 }], shipping_address: { full_name: 'QA', phone: '0901234567', city: 'QA', district: 'QA', ward: 'QA', address_detail: 'QA' }, payment_method: 'cod' });
     assert.equal(insufficient.status, 400);
