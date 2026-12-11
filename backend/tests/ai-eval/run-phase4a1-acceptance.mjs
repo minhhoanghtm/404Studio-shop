@@ -68,9 +68,12 @@ const { runDeterministicChecks } = await import("./lib/deterministicChecks.mjs")
 const { computeGroundTruth } = await import("./lib/groundTruth.mjs");
 const { parseAiChatResponse } = await import("./lib/responseParser.mjs");
 const { ReplayStore } = await import("./lib/replayStore.mjs");
+const { classifyEvalOutcome, summarizeEvalBuckets } = await import("./lib/evalClassifier.mjs");
+
+const { getGeminiGenerationModel } = await import("../../src/modules/ai/config/geminiModelConfig.js");
 
 const models = { Product, Order, Voucher, Campaign, Review, User, Outfit };
-const testedModel = process.env.GEMINI_DIRECT_MODEL || "gemini-3.5-flash-lite";
+const testedModel = getGeminiGenerationModel();
 const SEED_PASSWORD = process.env.QA_SEED_PASSWORD || "QaPass@2026";
 
 // 3. Wrap tool execution in memory to capture exact tool traces, args, and results
@@ -433,15 +436,23 @@ try {
 
       const pStateAfter = readProviderState();
       const deltaProviderReqs = pStateAfter.requestsUsed - pStateBefore.requestsUsed;
+      const turnProviderCalls = pStateAfter.calls.slice(pStateBefore.calls.length);
+      const intentMetadata = json?.data?.metadata || json?.data?.aiMessage?.metadata || null;
+      const outcome = classifyEvalOutcome({
+        httpStatus: status,
+        replyText,
+        turnProviderCalls,
+        intentMetadata,
+      });
 
       // Save valid ANSWERED responses to replay store with phase4a1 version tag (does not overwrite Phase 3E history)
-      if (!isProvError) {
+      if (outcome.classification === "LLM_ANSWERED") {
         const key = {
           id: c.id,
           runIdx,
           phase: "4a1",
           question: c.question,
-          model: testedModel,
+          model: outcome.effectiveModel || testedModel,
         };
         const hash = replayStore.hashKey(key);
         fs.writeFileSync(
@@ -455,6 +466,7 @@ try {
               message: replyText,
               toolCalls: trace,
               latencyMs,
+              outcome,
               recordedAt: new Date().toISOString(),
             },
             null,
@@ -468,16 +480,24 @@ try {
         runIdx,
         suite: c.suite,
         question: c.question,
-        classification: isProvError ? "PROVIDER_ERROR" : "ANSWERED",
+        classification: outcome.classification,
+        usedFallback: outcome.usedFallback,
+        usedEmbedding: outcome.usedEmbedding,
+        providerErrorRecorded: outcome.providerErrorRecorded,
+        effectiveProvider: outcome.effectiveProvider,
+        effectiveModel: outcome.effectiveModel,
+        apiVersion: outcome.apiVersion,
+        generationMethod: outcome.generationMethod,
         status,
         latencyMs,
         providerRequestsUsedThisTurn: deltaProviderReqs,
         providerRequestsTotal: pStateAfter.requestsUsed,
-        intentMetadata: json?.data?.metadata || json?.data?.aiMessage?.metadata || null,
+        intentMetadata,
         toolTrace: trace.map((t) => ({
           layer: t.layer || "api",
           name: t.name,
           args: t.args,
+          durationMs: t.durationMs,
           resultSummary: typeof t.result === "string" ? t.result.slice(0, 240) : JSON.stringify(t.result || t.error || null).slice(0, 320),
         })),
         dbTruth,
@@ -486,7 +506,7 @@ try {
       });
 
       console.log(
-        `[4a1] ${c.id}#${runIdx}: ${isProvError ? "PROVIDER_ERROR" : det.passed ? "PASS" : "FAIL"} | providerReqs=${pStateAfter.requestsUsed}/${MAX_PROVIDER_REQUESTS} (+${deltaProviderReqs}) | tools=${trace.map((t) => t.name).join(",") || "none"}`
+        `[4a1] ${c.id}#${runIdx}: ${outcome.classification} | ${det.passed ? "PASS" : "FAIL"} | model=${outcome.effectiveModel || "none"} | providerReqs=${pStateAfter.requestsUsed}/${MAX_PROVIDER_REQUESTS} (+${deltaProviderReqs}) | tools=${trace.map((t) => t.name).join(",") || "none"}`
       );
 
       if (consecutiveProviderErrors >= 3) {
@@ -502,6 +522,7 @@ try {
 }
 
 const finalProviderState = readProviderState();
+const bucketSummary = summarizeEvalBuckets(results);
 const summary = {
   generatedAt: new Date().toISOString(),
   modelConfigured: testedModel,
@@ -511,8 +532,10 @@ const summary = {
   providerRequestsBlocked: finalProviderState.blockedCount,
   cumulativeWithHistory: 60 + finalProviderState.requestsUsed,
   abortedReason,
-  answeredCount: results.filter((r) => r.classification === "ANSWERED").length,
-  providerErrorCount: results.filter((r) => r.classification === "PROVIDER_ERROR").length,
+  buckets: bucketSummary,
+  answeredCount: bucketSummary.llmAnswered,
+  fallbackCount: bucketSummary.fallbackAnswered,
+  providerErrorCount: bucketSummary.providerErrors,
   providerCalls: finalProviderState.calls,
   results,
 };

@@ -50,9 +50,10 @@ if (isLive && !isPlanOnly && !isVerifyFresh && !qaGeminiKey) {
   process.exit(1);
 }
 
+const { getGeminiGenerationModel } = await import("../../src/modules/ai/config/geminiModelConfig.js");
 const API_ORIGIN = new URL(process.env.QA_API_URL || "http://127.0.0.1:5002/api").origin;
 const SEED_PASSWORD = process.env.QA_SEED_PASSWORD;
-const testedModel = process.env.GEMINI_DIRECT_MODEL || "gemini-3.5-flash-lite";
+const testedModel = getGeminiGenerationModel();
 
 const caseFiles = ["customer-stylist.yaml", "admin-copilot.yaml"];
 const suites = caseFiles.map((f) => yaml.load(fs.readFileSync(path.join(evalRoot, "cases", f), "utf8")));

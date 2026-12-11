@@ -41,6 +41,19 @@ function sanitizeUrl(rawUrl) {
   }
 }
 
+function parseProviderCallMeta(rawUrl) {
+  const s = String(rawUrl || "");
+  const isGemini = /generativelanguage\.googleapis\.com/i.test(s);
+  const m = s.match(/\/(v\d+(?:beta)?)\/models\/([^:?/]+):([a-zA-Z]+)/i);
+  return {
+    provider: isGemini ? "gemini" : "external",
+    apiVersion: m ? m[1] : null,
+    effectiveModel: m ? m[2] : null,
+    generationMethod: m ? m[3] : null,
+    isEmbedding: Boolean(m && /embed/i.test(m[3])),
+  };
+}
+
 const origFetch = globalThis.fetch;
 
 globalThis.fetch = async function guardedProviderFetch(input, init) {
@@ -101,12 +114,14 @@ globalThis.fetch = async function guardedProviderFetch(input, init) {
   lastProviderRequestAt = startedAt;
 
   let status = 0;
+  const meta = parseProviderCallMeta(urlStr);
   try {
     const res = await origFetch.call(this, input, init);
     status = res.status;
     state.calls.push({
       seq,
       timestamp: new Date(startedAt).toISOString(),
+      ...meta,
       url: sanitizeUrl(urlStr),
       method: init?.method || "GET",
       status,
@@ -119,6 +134,7 @@ globalThis.fetch = async function guardedProviderFetch(input, init) {
     state.calls.push({
       seq,
       timestamp: new Date(startedAt).toISOString(),
+      ...meta,
       url: sanitizeUrl(urlStr),
       method: init?.method || "GET",
       status: 0,
