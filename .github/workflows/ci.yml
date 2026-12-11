@@ -171,6 +171,7 @@ jobs:
             src/modules/inventory/__tests__/stockDefinitions.node.test.mjs \
             tests/ai-eval/deterministicChecks.node.test.mjs \
             tests/ai-eval/evalClassifier.node.test.mjs \
+            tests/ai-eval/fixtureReplayIntegrity.node.test.mjs \
             tests/ai-eval/providerBudgetHook.node.test.mjs \
             tests/ai-eval/replayIntegrity.node.test.mjs \
             tests/ai-eval/responseParser.node.test.mjs \
@@ -257,8 +258,8 @@ jobs:
             tests/qa/product-search-cus04-cus05.node.test.mjs \
             tests/ai-eval/indirectInjectionAndHallucination.node.test.mjs
 
-      - name: Run AI Evaluation Harness (Offline Replay Only)
-        run: node backend/tests/ai-eval/run-eval.mjs
+      - name: Run Deterministic AI Fixture Replay (Zero LIVE Provider Calls)
+        run: node backend/tests/ai-eval/run-fixture-replay.mjs
 
       - name: Generate Minimal QA Summary Report
         if: always()
@@ -270,8 +271,8 @@ jobs:
         with:
           name: pr-qa-offline-reports-${{ github.run_id }}
           path: |
-            docs/qa/ai-eval-report.json
-            docs/qa/ai-eval-report.md
+            docs/qa/ai-fixture-replay-report.json
+            docs/qa/ai-fixture-replay-report.md
             docs/qa/latest-qa-summary.json
             docs/qa/latest-qa-summary.md
           retention-days: 7

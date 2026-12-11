@@ -52,6 +52,7 @@
       "aiEvalUnit": [
         "backend/tests/ai-eval/deterministicChecks.node.test.mjs",
         "backend/tests/ai-eval/evalClassifier.node.test.mjs",
+        "backend/tests/ai-eval/fixtureReplayIntegrity.node.test.mjs",
         "backend/tests/ai-eval/providerBudgetHook.node.test.mjs",
         "backend/tests/ai-eval/replayIntegrity.node.test.mjs",
         "backend/tests/ai-eval/responseParser.node.test.mjs"

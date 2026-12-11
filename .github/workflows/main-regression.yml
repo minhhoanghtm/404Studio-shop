@@ -120,8 +120,8 @@ jobs:
         working-directory: ./backend
         run: node --test --test-force-exit src/modules/orders/checkoutAtomicity.qa.integration.node.test.mjs
 
-      - name: Run AI Evaluation Harness (Offline Replay Only)
-        run: node backend/tests/ai-eval/run-eval.mjs
+      - name: Run Deterministic AI Fixture Replay (Zero LIVE Provider Calls)
+        run: node backend/tests/ai-eval/run-fixture-replay.mjs
 
       - name: Install Playwright Chromium & Run Core E2E Regression
         working-directory: ./frontend
@@ -139,8 +139,8 @@ jobs:
         with:
           name: main-regression-reports-${{ github.run_id }}
           path: |
-            docs/qa/ai-eval-report.json
-            docs/qa/ai-eval-report.md
+            docs/qa/ai-fixture-replay-report.json
+            docs/qa/ai-fixture-replay-report.md
             docs/qa/latest-qa-summary.json
             docs/qa/latest-qa-summary.md
             frontend/test-results/
