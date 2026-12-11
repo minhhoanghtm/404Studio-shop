@@ -401,12 +401,22 @@ export const PinnedCategoryHorizontalSection: React.FC = () => {
                   }`}
                 >
                   <img
-                    src={cat.desktopImage}
+                    src={cat.desktopImage || '/images/fallback-category.svg'}
                     alt={cat.alt}
                     width={840}
                     height={1120}
                     loading={isNear ? 'eager' : 'lazy'}
                     decoding={isActive ? 'sync' : 'async'}
+                    onError={(e) => {
+                      const img = e.currentTarget;
+                      if (img.dataset.fallbackApplied) return;
+                      img.dataset.fallbackApplied = '1';
+                      img.src =
+                        'data:image/svg+xml;utf8,' +
+                        encodeURIComponent(
+                          '<svg xmlns="http://www.w3.org/2000/svg" width="840" height="1120" viewBox="0 0 840 1120"><rect width="840" height="1120" fill="#1F1E1B"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#D4AF37" font-family="serif" font-size="28">ATELIER VÉRITÉ</text></svg>'
+                        );
+                    }}
                     className="av-cat-card-media"
                   />
 

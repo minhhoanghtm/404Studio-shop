@@ -55,6 +55,16 @@ export const CategoryBespokeSection: React.FC = () => {
             <img
               src={cat.image}
               alt={cat.title}
+              onError={(e) => {
+                const img = e.currentTarget;
+                if (img.dataset.fallbackApplied) return;
+                img.dataset.fallbackApplied = '1';
+                img.src =
+                  'data:image/svg+xml;utf8,' +
+                  encodeURIComponent(
+                    '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600"><rect width="800" height="600" fill="#1F1E1B"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#D4AF37" font-family="serif" font-size="24">ATELIER VÉRITÉ</text></svg>'
+                  );
+              }}
               className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent flex flex-col justify-end p-8">

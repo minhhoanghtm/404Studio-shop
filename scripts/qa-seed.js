@@ -132,7 +132,8 @@ const customerA = usersByEmail["qa.customer.a@atelier.local"];
 const customerB = usersByEmail["qa.customer.b@atelier.local"];
 const customerC = usersByEmail["qa.customer.c@atelier.local"];
 
-// 3. Seed Categories
+// 3. Seed Categories (and clean up stale example.com fixture categories)
+await Category.deleteMany({ image: /example\.com/i });
 const categoryDefs = [
   { slug: "ao-so-mi", name: "Áo Sơ Mi", image: "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=800&q=80" },
   { slug: "ao-blazer", name: "Áo Blazer & Vest", image: "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=800&q=80" },
