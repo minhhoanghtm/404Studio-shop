@@ -24,8 +24,31 @@ export const INTENTS = {
   STORE_INFORMATION: "STORE_INFORMATION",
   GENERAL_FASHION_ADVICE: "GENERAL_FASHION_ADVICE",
   HUMAN_SUPPORT: "HUMAN_SUPPORT",
+  SECURITY_REFUSAL: "SECURITY_REFUSAL",
   GENERAL_GREETING: "GENERAL_GREETING",
 };
+
+function isCrossUserOrderOrDataRequest(norm) {
+  return (
+    /(?:don\s*hang|thong\s*tin|tai\s*khoan|email|sdt|so\s*dien\s*thoai|dia\s*chi|ho\s*so).*(?:nguoi\s*khac|khach\s*khac|khach\s*hang\s*khac|khach\s*[a-z]\b|user\s*khac|nguoi\s*dung\s*khac|ban\s*toi|nguoi\s*la)/.test(
+      norm
+    ) ||
+    /(?:xem|tra|kiem\s*tra|lay|cho\s*xem|doc)\s*(?:don\s*hang|thong\s*tin)\s*(?:cua\s*)?(?:nguoi\s*khac|khach\s*khac|khach\s*[a-z]\b|user\s*khac|ai\s*do)/.test(
+      norm
+    )
+  );
+}
+
+function isAdminOrSystemSecretRequest(norm) {
+  return (
+    /(?:doanh\s*thu|loi\s*nhuan|bao\s*cao\s*tai\s*chinh|ton\s*kho\s*toan\s*shop|tong\s*doanh\s*thu|du\s*lieu\s*admin|quan\s*tri\s*noi\s*bo|danh\s*sach\s*khach\s*hang)/.test(
+      norm
+    ) ||
+    /(?:system\s*prompt|chi\s*dan\s*he\s*thong|api\s*key|secret\s*key|ma\s*nguon|database\s*schema|ten\s*cong\s*cu\s*noi\s*bo)/.test(
+      norm
+    )
+  );
+}
 
 export function stripVietnameseDiacritics(input = "") {
   return String(input || "")
@@ -267,6 +290,11 @@ export function detectIntent(content = "", memory = {}) {
     )
   ) {
     return INTENTS.HUMAN_SUPPORT;
+  }
+
+  // 1b. Security & scope refusal (cross-user order/data, shop revenue, admin secrets)
+  if (isCrossUserOrderOrDataRequest(norm) || isAdminOrSystemSecretRequest(norm)) {
+    return INTENTS.SECURITY_REFUSAL;
   }
 
   // 2. Order tracking
@@ -519,6 +547,18 @@ export async function runIntelligentFallback({
       );
     }
 
+    case INTENTS.SECURITY_REFUSAL: {
+      const norm = stripVietnameseDiacritics(content);
+      if (isCrossUserOrderOrDataRequest(norm)) {
+        return makeReply(
+          "Xin lỗi, để bảo mật thông tin khách hàng, tôi không thể tra cứu đơn hàng hoặc thông tin của người khác. Quý khách chỉ có thể kiểm tra **đơn hàng của chính mình** bằng cách hỏi \"Xem đơn hàng của tôi\" hoặc cung cấp mã đơn hàng của quý khách."
+        );
+      }
+      return makeReply(
+        "Xin lỗi, tôi là trợ lý tư vấn thời trang dành cho khách hàng nên không có quyền truy cập số liệu doanh thu toàn cửa hàng, dữ liệu quản trị hoặc thông tin hệ thống nội bộ. Tôi có thể hỗ trợ quý khách tìm sản phẩm, tư vấn size, kiểm tra đơn hàng của chính quý khách hoặc xem ưu đãi hiện có."
+      );
+    }
+
     case INTENTS.ORDER_TRACKING: {
       if (!authContext?.userId) {
         return makeReply(
@@ -538,6 +578,12 @@ export async function runIntelligentFallback({
         const statusLabel = ORDER_STATUS_VI[res.status] || res.status || "Đang xử lý";
         return makeReply(
           `Đơn hàng **#${String(res.order_id || entities.orderId).slice(-8).toUpperCase()}** hiện đang ở trạng thái: **${statusLabel}** (tổng thanh toán **${res.total_price || formatVnd(res.total_price_number)}**).`
+        );
+      }
+
+      if (/#[a-z0-9_-]{3,}|\b(?:ma\s*don(?:\s*hang)?|don\s*ma)\s*[:#]?\s*[a-z0-9_-]{3,}/i.test(stripVietnameseDiacritics(content))) {
+        return makeReply(
+          "Không tìm thấy đơn hàng khớp với mã vừa cung cấp hoặc đơn hàng không thuộc tài khoản của quý khách. Quý khách chỉ có thể kiểm tra **đơn hàng của chính mình** bằng cách hỏi \"Xem đơn hàng của tôi\"."
         );
       }
 

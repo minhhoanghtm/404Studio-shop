@@ -1373,6 +1373,14 @@ export class AiToolRegistry {
 
         case "get_order_status":
         case "check_order_status": {
+          if (rawArgs && rawArgs.user_id && String(rawArgs.user_id) !== String(userId || "")) {
+            this.metrics.blockedAuthCalls++;
+            return {
+              success: false,
+              code: "FORBIDDEN_CROSS_USER_ACCESS",
+              message: "Không có quyền truy cập đơn hàng của tài khoản khác.",
+            };
+          }
           const parsed = checkOrderStatusArgsSchema.safeParse(rawArgs || {});
           if (!parsed.success) {
             this.metrics.validationFailures++;
@@ -1432,6 +1440,14 @@ export class AiToolRegistry {
 
         case "getMyOrders":
         case "get_my_orders": {
+          if (rawArgs && rawArgs.user_id && String(rawArgs.user_id) !== String(userId || "")) {
+            this.metrics.blockedAuthCalls++;
+            return {
+              success: false,
+              code: "FORBIDDEN_CROSS_USER_ACCESS",
+              message: "Không có quyền truy cập đơn hàng của tài khoản khác.",
+            };
+          }
           const parsed = getMyOrdersArgsSchema.safeParse(rawArgs || {});
           if (!parsed.success) {
             this.metrics.validationFailures++;
