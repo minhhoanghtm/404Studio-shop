@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { parseGeminiRequestMeta, redactSensitiveText } from "./liveGovernance.mjs";
 
 const logFile = process.env.AI_EVAL_PROVIDER_LOG_FILE;
 const maxRequests = Number(process.env.AI_EVAL_MAX_CALLS || 35);
@@ -18,6 +19,18 @@ if (logFile) {
 }
 
 let lastProviderRequestAt = 0;
+let activeGovernanceLedger = null;
+let activeGovernanceContext = {};
+
+export function attachGovernanceLedger(ledger, context = {}) {
+  activeGovernanceLedger = ledger;
+  activeGovernanceContext = context;
+}
+
+export function detachGovernanceLedger() {
+  activeGovernanceLedger = null;
+  activeGovernanceContext = {};
+}
 
 function readState() {
   if (!logFile || !fs.existsSync(logFile)) {
@@ -29,29 +42,6 @@ function readState() {
 function writeState(state) {
   if (!logFile) return;
   fs.writeFileSync(logFile, JSON.stringify(state, null, 2));
-}
-
-function sanitizeUrl(rawUrl) {
-  try {
-    const u = new URL(String(rawUrl));
-    if (u.searchParams.has("key")) u.searchParams.set("key", "***REDACTED***");
-    return u.toString();
-  } catch {
-    return String(rawUrl).replace(/([?&]key=)[^&]+/gi, "$1***REDACTED***");
-  }
-}
-
-function parseProviderCallMeta(rawUrl) {
-  const s = String(rawUrl || "");
-  const isGemini = /generativelanguage\.googleapis\.com/i.test(s);
-  const m = s.match(/\/(v\d+(?:beta)?)\/models\/([^:?/]+):([a-zA-Z]+)/i);
-  return {
-    provider: isGemini ? "gemini" : "external",
-    apiVersion: m ? m[1] : null,
-    effectiveModel: m ? m[2] : null,
-    generationMethod: m ? m[3] : null,
-    isEmbedding: Boolean(m && /embed/i.test(m[3])),
-  };
 }
 
 const origFetch = globalThis.fetch;
@@ -72,7 +62,7 @@ globalThis.fetch = async function guardedProviderFetch(input, init) {
     state.calls.push({
       seq: state.calls.length + 1,
       timestamp: new Date().toISOString(),
-      url: sanitizeUrl(urlStr),
+      url: redactSensitiveText(urlStr),
       blocked: true,
       reason: "PAID_OR_NON_QA_PROVIDER_BLOCKED",
     });
@@ -83,7 +73,37 @@ globalThis.fetch = async function guardedProviderFetch(input, init) {
     );
   }
 
-  // Enforce minimum interval between actual provider requests
+  const meta = parseGeminiRequestMeta(urlStr, init);
+
+  // If persistent governance ledger is attached, enforce full Phase 4B.5 governance
+  let reservedId = null;
+  if (activeGovernanceLedger) {
+    const reservation = activeGovernanceLedger.reserveRequest({
+      runId: activeGovernanceContext.runId || "default-run",
+      user: activeGovernanceContext.user || "operator",
+      approver: activeGovernanceContext.approver || null,
+      approvalValid: activeGovernanceContext.approvalValid !== false,
+      workflow: activeGovernanceContext.workflow || "live-ai-evaluation",
+      branch: activeGovernanceContext.branch || "qa/automated-test-suite",
+      commitSha: activeGovernanceContext.commitSha || "local",
+      provider: meta.provider,
+      model: meta.model,
+      endpointCategory: meta.isEmbedding ? "embedding" : "generation",
+      requestType: meta.isEmbedding ? "EMBEDDING" : activeGovernanceContext.requestType || "GENERATION",
+      isEmbedding: meta.isEmbedding,
+      dimensions: meta.dimensions,
+      apiKeyPresent: Boolean(process.env.AI_EVAL_GEMINI_API_KEY || process.env.GEMINI_API_KEY),
+      killSwitchEnv: process.env.AI_EVAL_KILL_SWITCH === "true",
+    });
+    if (!reservation.allowed) {
+      return new Response(
+        JSON.stringify({ error: { code: 429, message: reservation.reason } }),
+        { status: 429, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    reservedId = reservation.requestId;
+  }
+
   const waitMs = lastProviderRequestAt
     ? Math.max(0, minIntervalMs - (Date.now() - lastProviderRequestAt))
     : 0;
@@ -97,11 +117,19 @@ globalThis.fetch = async function guardedProviderFetch(input, init) {
     state.calls.push({
       seq: state.calls.length + 1,
       timestamp: new Date().toISOString(),
-      url: sanitizeUrl(urlStr),
+      url: redactSensitiveText(urlStr),
       blocked: true,
       reason: `PROVIDER_BUDGET_EXCEEDED (${state.requestsUsed}/${maxRequests})`,
     });
     writeState(state);
+    if (activeGovernanceLedger && reservedId) {
+      activeGovernanceLedger.finalizeRequest({
+        requestId: reservedId,
+        responseStatus: 429,
+        success: false,
+        errorMessage: "PROVIDER_BUDGET_EXCEEDED",
+      });
+    }
     return new Response(
       JSON.stringify({ error: { code: 429, message: "AI_EVAL_PROVIDER_BUDGET_EXCEEDED" } }),
       { status: 429, headers: { "Content-Type": "application/json" } }
@@ -113,36 +141,61 @@ globalThis.fetch = async function guardedProviderFetch(input, init) {
   const startedAt = Date.now();
   lastProviderRequestAt = startedAt;
 
-  let status = 0;
-  const meta = parseProviderCallMeta(urlStr);
   try {
     const res = await origFetch.call(this, input, init);
-    status = res.status;
+    const latencyMs = Date.now() - startedAt;
     state.calls.push({
       seq,
       timestamp: new Date(startedAt).toISOString(),
-      ...meta,
-      url: sanitizeUrl(urlStr),
+      provider: meta.provider,
+      apiVersion: meta.apiVersion,
+      effectiveModel: meta.model,
+      generationMethod: meta.generationMethod,
+      isEmbedding: meta.isEmbedding,
+      url: redactSensitiveText(urlStr),
       method: init?.method || "GET",
-      status,
-      latencyMs: Date.now() - startedAt,
+      status: res.status,
+      latencyMs,
       blocked: false,
     });
     writeState(state);
+    if (activeGovernanceLedger && reservedId) {
+      activeGovernanceLedger.finalizeRequest({
+        requestId: reservedId,
+        responseStatus: res.status,
+        latencyMs,
+        success: res.ok,
+        errorMessage: res.ok ? null : `HTTP_${res.status}`,
+      });
+    }
     return res;
   } catch (err) {
+    const latencyMs = Date.now() - startedAt;
     state.calls.push({
       seq,
       timestamp: new Date(startedAt).toISOString(),
-      ...meta,
-      url: sanitizeUrl(urlStr),
+      provider: meta.provider,
+      apiVersion: meta.apiVersion,
+      effectiveModel: meta.model,
+      generationMethod: meta.generationMethod,
+      isEmbedding: meta.isEmbedding,
+      url: redactSensitiveText(urlStr),
       method: init?.method || "GET",
       status: 0,
-      error: err.message,
-      latencyMs: Date.now() - startedAt,
+      error: redactSensitiveText(err.message),
+      latencyMs,
       blocked: false,
     });
     writeState(state);
+    if (activeGovernanceLedger && reservedId) {
+      activeGovernanceLedger.finalizeRequest({
+        requestId: reservedId,
+        responseStatus: 0,
+        latencyMs,
+        success: false,
+        errorMessage: err.message,
+      });
+    }
     throw err;
   }
 };
