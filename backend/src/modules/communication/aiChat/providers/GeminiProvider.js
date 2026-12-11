@@ -1,10 +1,11 @@
 import { AIProvider } from "./AIProvider.js";
+import { getGeminiGenerationModel } from "../../../ai/config/geminiModelConfig.js";
 
 export class GeminiProvider extends AIProvider {
-  constructor({ apiKey = process.env.GEMINI_API_KEY, model = process.env.GEMINI_MODEL || "gemini-1.5-flash", maxTokens = Number(process.env.AI_CHAT_MAX_TOKENS) || 800 } = {}) {
+  constructor({ apiKey = process.env.GEMINI_API_KEY, model = null, maxTokens = Number(process.env.AI_CHAT_MAX_TOKENS) || 800 } = {}) {
     super();
     this.apiKey = apiKey;
-    this.model = model;
+    this.model = getGeminiGenerationModel(model);
     this.maxTokens = maxTokens;
   }
 
