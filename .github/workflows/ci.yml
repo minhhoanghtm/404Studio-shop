@@ -584,7 +584,10 @@ jobs:
           node-version: 22
 
       - name: Run Quality Gate Self-Tests
-        run: node --test scripts/__tests__/qualityGate.node.test.mjs
+        run: |
+          node --test \
+            scripts/__tests__/qualityGate.node.test.mjs \
+            scripts/__tests__/qaReport.node.test.mjs
 
       - name: Evaluate Central Quality Gate
         env:
@@ -624,6 +627,8 @@ jobs:
           node-version: 22
 
       - name: Generate QA Summary Artifact
+        env:
+          QA_RUN_ID: ${{ github.run_id }}
         run: node scripts/qa-report.mjs
 
       - name: Upload QA Summary Artifact
@@ -632,6 +637,9 @@ jobs:
         with:
           name: qa-summary-${{ github.run_id }}
           path: |
+            docs/qa/reports/qa-report-${{ github.run_id }}.json
+            docs/qa/reports/qa-report-${{ github.run_id }}.md
+            docs/qa/QUALITY_DASHBOARD.md
             docs/qa/latest-qa-summary.json
             docs/qa/latest-qa-summary.md
           retention-days: 14

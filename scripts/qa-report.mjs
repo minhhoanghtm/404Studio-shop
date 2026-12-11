@@ -1,95 +1,155 @@
 #!/usr/bin/env node
-/**
- * Minimal Phase 4B.2 QA Report generator (referenced by `npm run test:qa:report`).
- * Full multi-suite reporting & artifact aggregation is scheduled for Phase 4B.4.
- * Never fabricates PASS status when suite outputs are absent.
- */
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildQaReport, renderQaReportMarkdown, resolveUniqueReportPaths } from "./lib/qaReportBuilder.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
 const qaDocsDir = path.join(rootDir, "docs", "qa");
+const reportsDir = path.join(qaDocsDir, "reports");
 
-const SECRET_PATTERNS = [
-  /AIza[0-9A-Za-z_-]{10,}/g,
-  /sk-or-v1-[0-9A-Za-z_-]{10,}/g,
-  /ghp_[0-9A-Za-z]{20,}/g,
-  /mongodb(?:\+srv)?:\/\/[^/\s]+:[^@\s]+@/gi,
-];
-
-function redactSecrets(text) {
-  let out = String(text ?? "");
-  for (const pat of SECRET_PATTERNS) {
-    out = out.replace(pat, "***REDACTED***");
-  }
-  return out;
-}
-
-function readJsonIfExists(filePath) {
+function readJson(filePath) {
   if (!fs.existsSync(filePath)) return null;
   try {
     return JSON.parse(fs.readFileSync(filePath, "utf8"));
   } catch {
-    return { parseError: true, filePath };
+    return null;
   }
 }
 
-const aiEvalReport = readJsonIfExists(path.join(qaDocsDir, "ai-eval-report.json"));
-const manifest = readJsonIfExists(path.join(qaDocsDir, "test-inventory-manifest.json"));
+function getGitSha() {
+  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA;
+  try {
+    return execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: rootDir, encoding: "utf8" }).trim();
+  } catch {
+    return "";
+  }
+}
 
-const sha = process.env.GITHUB_SHA || "local-working-tree";
-const branch = process.env.GITHUB_REF_NAME || "qa/automated-test-suite";
-const timestamp = new Date().toISOString();
+const qualityGate = readJson(path.join(qaDocsDir, "latest-quality-gate.json"));
+const fixtureReplay = readJson(path.join(qaDocsDir, "ai-fixture-replay-report.json"));
+const historicalReplay = readJson(path.join(qaDocsDir, "ai-eval-report.json"));
+const suitesOverride = process.env.QA_SUITES_JSON ? JSON.parse(process.env.QA_SUITES_JSON) : null;
 
-const suites = [
-  {
-    name: "test-inventory-manifest",
-    status: manifest && !manifest.parseError ? "PASS" : "FAIL",
-    details: manifest ? `Manifest v${manifest.version} loaded` : "Missing docs/qa/test-inventory-manifest.json",
-  },
-  {
-    name: "ai-eval-offline-replay",
-    status: aiEvalReport && !aiEvalReport.parseError ? "PASS" : "NOT_APPLICABLE",
-    details: aiEvalReport
-      ? `Recorded suites present (generatedAt=${aiEvalReport.generatedAt || "unknown"})`
-      : "No ai-eval-report.json found in workspace",
-  },
-  {
-    name: "full-qa-aggregation-phase-4b4",
-    status: "NOT_APPLICABLE",
-    details: "Full multi-suite QA reporting (Phase 4B.4) pending approval.",
-  },
+const expectedArtifacts = ["latest-quality-gate.json", "ai-fixture-replay-report.json"];
+const presentArtifacts = expectedArtifacts.filter((name) => fs.existsSync(path.join(qaDocsDir, name)));
+
+const suites = suitesOverride || [
+  ...(qualityGate
+    ? Object.entries(qualityGate.jobSummary || {}).map(([job, info]) => ({
+        suiteId: job,
+        suiteName: job,
+        testCategory: job.includes("frontend")
+          ? "frontend"
+          : job.includes("ai-service")
+            ? "ai-service"
+            : job.includes("security")
+              ? "security"
+              : job === "e2e"
+                ? "e2e"
+                : job.includes("atomicity") || job.includes("qa-offline")
+                  ? "integration"
+                  : "backend",
+        total: 1,
+        passed: info.status === "PASS" ? 1 : 0,
+        failed: info.status === "FAIL" ? 1 : 0,
+        blocked: info.status === "BLOCKED" ? 1 : 0,
+        skipped: info.status === "SKIPPED" ? 1 : 0,
+        notApplicable: info.status === "NOT_APPLICABLE" ? 1 : 0,
+        status: info.status,
+      }))
+    : []),
+  ...(fixtureReplay
+    ? [
+        {
+          suiteId: "ai-deterministic-fixture-replay",
+          suiteName: "AI Deterministic Fixture Replay",
+          testCategory: "integration",
+          total: fixtureReplay.totalFixtures || 0,
+          passed: fixtureReplay.passedFixtures || 0,
+          failed: fixtureReplay.failedFixtures || 0,
+          blocked: fixtureReplay.overallStatus === "BLOCKED" ? 1 : 0,
+          skipped: fixtureReplay.staleFixtures || 0,
+          notApplicable: 0,
+          status: fixtureReplay.overallStatus || "BLOCKED",
+        },
+      ]
+    : []),
 ];
 
-const summary = {
-  schemaVersion: "0.1.0-phase4b2",
-  commitSha: sha,
-  branch,
-  timestamp,
-  note: "Minimal Phase 4B.2 summary; full QA reporting is implemented in Phase 4B.4.",
+const historyPath = path.join(reportsDir, "history.json");
+const history = readJson(historyPath) || { runs: [] };
+const previousRun = history.runs.length > 0 ? history.runs[history.runs.length - 1] : null;
+
+const rawRunId = process.env.QA_RUN_ID || process.env.GITHUB_RUN_ID || `local-${Date.now()}`;
+const { resolvedRunId, jsonPath, mdPath } = resolveUniqueReportPaths(reportsDir, rawRunId);
+
+const report = buildQaReport({
+  metadata: {
+    runId: resolvedRunId,
+    workflowName: process.env.GITHUB_WORKFLOW || "CI Quality Gates & Security",
+    workflowRunId: process.env.GITHUB_RUN_ID || resolvedRunId,
+    branch: process.env.GITHUB_REF_NAME || "qa/automated-test-suite",
+    commitSha: getGitSha(),
+    timestamp: new Date().toISOString(),
+    triggerType: process.env.GITHUB_EVENT_NAME || "local",
+    environment: process.env.CI ? "github-actions-isolated" : "local-qa",
+  },
   suites,
-};
+  qualityGate,
+  fixtureReplay,
+  historicalReplay,
+  expectedArtifacts,
+  presentArtifacts,
+  previousReport: previousRun,
+});
 
-fs.mkdirSync(qaDocsDir, { recursive: true });
-const outJson = path.join(qaDocsDir, "latest-qa-summary.json");
-const outMd = path.join(qaDocsDir, "latest-qa-summary.md");
+fs.writeFileSync(jsonPath, JSON.stringify(report, null, 2) + "\n", "utf8");
+fs.writeFileSync(mdPath, renderQaReportMarkdown(report), "utf8");
 
-fs.writeFileSync(outJson, redactSecrets(JSON.stringify(summary, null, 2)) + "\n", "utf8");
+const allHistoricalFailIds = new Set(previousRun?.allHistoricalFailIds || []);
+for (const f of report.failures) allHistoricalFailIds.add(f.testId);
 
-const mdLines = [
-  "# Latest QA Summary (Phase 4B.2 Minimal Stub)",
+history.runs.push({
+  metadata: report.metadata,
+  overallStatus: report.overallStatus,
+  testSummary: report.testSummary,
+  aiEvaluation: report.aiEvaluation,
+  suites: report.suites,
+  failures: report.failures,
+  allHistoricalFailIds: [...allHistoricalFailIds],
+});
+fs.writeFileSync(historyPath, JSON.stringify(history, null, 2) + "\n", "utf8");
+
+// Update concise Markdown Dashboard & latest-qa-summary
+const dashboardMd = [
+  "# 404Studio QA Quality Dashboard",
   "",
-  `- **Commit SHA:** \`${sha}\``,
-  `- **Branch:** \`${branch}\``,
-  `- **Timestamp:** \`${timestamp}\``,
-  `- **Note:** Full multi-suite aggregation is scheduled for Phase 4B.4.`,
+  `- **Latest Quality Gate:** \`${report.qualityGate.overallStatus}\``,
+  `- **Latest Commit:** \`${report.metadata.commitSha || "MISSING"}\` (${report.metadata.branch})`,
+  `- **Total Tracked Runs:** ${history.runs.length}`,
+  `- **Latest Pass Rate:** ${report.testSummary.passRate}% (${report.testSummary.passed}/${report.testSummary.actualExecutedTests})`,
+  `- **Failed Tests / Security Findings (CRIT/HIGH):** ${report.testSummary.failed} / ${report.qualityGate.criticalFindings}/${report.qualityGate.highFindings}`,
+  `- **AI Fixture Results:** ${report.aiEvaluation.FIXTURE_REPLAYED} \`FIXTURE_REPLAYED\` (\`LLM_ANSWERED\`: ${report.aiEvaluation.LLM_ANSWERED})`,
+  `- **Regression Count (New + Reintroduced):** ${(report.comparison.newFailures || []).length + (report.comparison.reintroducedFailures || []).length}`,
   "",
-  "| Suite | Status | Details |",
-  "| :--- | :--- | :--- |",
-  ...suites.map((s) => `| ${s.name} | \`${s.status}\` | ${redactSecrets(s.details)} |`),
+  "## Recent Runs",
+  "| Run ID | Commit | Status | Pass Rate | Fixtures | Gate |",
+  "| :--- | :--- | :---: | :---: | :---: | :---: |",
+  ...history.runs
+    .slice(-10)
+    .reverse()
+    .map(
+      (r) =>
+        `| ${r.metadata.runId} | \`${String(r.metadata.commitSha || "").slice(0, 7)}\` | \`${r.overallStatus}\` | ${r.testSummary.passRate}% | ${r.aiEvaluation.FIXTURE_REPLAYED} | \`${r.overallStatus}\` |`
+    ),
   "",
 ];
-fs.writeFileSync(outMd, mdLines.join("\n"), "utf8");
-console.log(`[qa-report] Wrote ${path.relative(rootDir, outJson)} and ${path.relative(rootDir, outMd)}`);
+fs.writeFileSync(path.join(qaDocsDir, "QUALITY_DASHBOARD.md"), dashboardMd.join("\n"), "utf8");
+fs.writeFileSync(path.join(qaDocsDir, "latest-qa-summary.json"), JSON.stringify(report, null, 2) + "\n", "utf8");
+fs.writeFileSync(path.join(qaDocsDir, "latest-qa-summary.md"), renderQaReportMarkdown(report), "utf8");
+
+console.log(`[qa-report] Status=${report.overallStatus}, runId=${resolvedRunId}, executed=${report.testSummary.actualExecutedTests}, exitCode=${report.exitCode}`);
+process.exitCode = report.exitCode;

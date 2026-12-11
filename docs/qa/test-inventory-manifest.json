@@ -16,6 +16,7 @@
       "staticAndSecurity": [
         "node scripts/check-hardcoded-ports.mjs",
         "node --test scripts/__tests__/qualityGate.node.test.mjs",
+        "node --test scripts/__tests__/qaReport.node.test.mjs",
         "npm --prefix frontend run lint",
         "npm --prefix frontend exec tsc -- -b",
         "npm --prefix backend run lint",

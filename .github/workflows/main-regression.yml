@@ -129,8 +129,10 @@ jobs:
           npx playwright install --with-deps chromium
           npx playwright test --config=playwright.ci.config.ts --project="Desktop Viewport"
 
-      - name: Generate Minimal QA Summary Report
+      - name: Generate QA Summary Report
         if: always()
+        env:
+          QA_RUN_ID: main-${{ github.run_id }}
         run: node scripts/qa-report.mjs
 
       - name: Upload Main Regression Artifacts
@@ -141,6 +143,9 @@ jobs:
           path: |
             docs/qa/ai-fixture-replay-report.json
             docs/qa/ai-fixture-replay-report.md
+            docs/qa/reports/qa-report-main-${{ github.run_id }}.json
+            docs/qa/reports/qa-report-main-${{ github.run_id }}.md
+            docs/qa/QUALITY_DASHBOARD.md
             docs/qa/latest-qa-summary.json
             docs/qa/latest-qa-summary.md
             frontend/test-results/

@@ -1,24 +1,352 @@
 {
-  "schemaVersion": "0.1.0-phase4b2",
-  "commitSha": "local-working-tree",
-  "branch": "qa/automated-test-suite",
-  "timestamp": "2026-12-11T15:05:20.565Z",
-  "note": "Minimal Phase 4B.2 summary; full QA reporting is implemented in Phase 4B.4.",
+  "schemaVersion": "1.0.0",
+  "overallStatus": "PASS",
+  "exitCode": 0,
+  "reasons": [],
+  "metadata": {
+    "runId": "local-1797002682503",
+    "workflowName": "CI Quality Gates & Security",
+    "workflowRunId": "local-1797002682503",
+    "branch": "qa/automated-test-suite",
+    "commitSha": "714d989",
+    "baseCommitSha": null,
+    "timestamp": "2026-12-11T15:24:42.560Z",
+    "triggerType": "local",
+    "actor": null,
+    "environment": "local-qa",
+    "duration": 0
+  },
+  "testSummary": {
+    "totalTests": 17,
+    "passed": 17,
+    "failed": 0,
+    "blocked": 0,
+    "skipped": 0,
+    "notApplicable": 0,
+    "actualExecutedTests": 17,
+    "passRate": 100
+  },
   "suites": [
     {
-      "name": "test-inventory-manifest",
-      "status": "PASS",
-      "details": "Manifest v1.0.0 loaded"
+      "suiteId": "security",
+      "suiteName": "security",
+      "testCategory": "security",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "blocked": 0,
+      "skipped": 0,
+      "notApplicable": 0,
+      "duration": 0,
+      "exitCode": 0,
+      "status": "PASS"
     },
     {
-      "name": "ai-eval-offline-replay",
-      "status": "PASS",
-      "details": "Recorded suites present (generatedAt=2026-12-11T12:40:31.221Z)"
+      "suiteId": "frontend",
+      "suiteName": "frontend",
+      "testCategory": "frontend",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "blocked": 0,
+      "skipped": 0,
+      "notApplicable": 0,
+      "duration": 0,
+      "exitCode": 0,
+      "status": "PASS"
     },
     {
-      "name": "full-qa-aggregation-phase-4b4",
-      "status": "NOT_APPLICABLE",
-      "details": "Full multi-suite QA reporting (Phase 4B.4) pending approval."
+      "suiteId": "backend",
+      "suiteName": "backend",
+      "testCategory": "backend",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "blocked": 0,
+      "skipped": 0,
+      "notApplicable": 0,
+      "duration": 0,
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "suiteId": "backend-qa-offline",
+      "suiteName": "backend-qa-offline",
+      "testCategory": "integration",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "blocked": 0,
+      "skipped": 0,
+      "notApplicable": 0,
+      "duration": 0,
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "suiteId": "backend-atomicity",
+      "suiteName": "backend-atomicity",
+      "testCategory": "integration",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "blocked": 0,
+      "skipped": 0,
+      "notApplicable": 0,
+      "duration": 0,
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "suiteId": "docker",
+      "suiteName": "docker",
+      "testCategory": "backend",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "blocked": 0,
+      "skipped": 0,
+      "notApplicable": 0,
+      "duration": 0,
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "suiteId": "ai-service",
+      "suiteName": "ai-service",
+      "testCategory": "ai-service",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "blocked": 0,
+      "skipped": 0,
+      "notApplicable": 0,
+      "duration": 0,
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "suiteId": "e2e",
+      "suiteName": "e2e",
+      "testCategory": "e2e",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "blocked": 0,
+      "skipped": 0,
+      "notApplicable": 0,
+      "duration": 0,
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "suiteId": "dev-startup-smoke",
+      "suiteName": "dev-startup-smoke",
+      "testCategory": "backend",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "blocked": 0,
+      "skipped": 0,
+      "notApplicable": 0,
+      "duration": 0,
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "suiteId": "ai-deterministic-fixture-replay",
+      "suiteName": "AI Deterministic Fixture Replay",
+      "testCategory": "integration",
+      "total": 8,
+      "passed": 8,
+      "failed": 0,
+      "blocked": 0,
+      "skipped": 0,
+      "notApplicable": 0,
+      "duration": 0,
+      "exitCode": 0,
+      "status": "PASS"
     }
-  ]
+  ],
+  "qualityGate": {
+    "overallStatus": "PASS",
+    "individualGateStatuses": {
+      "security": {
+        "required": true,
+        "status": "PASS"
+      },
+      "frontend": {
+        "required": true,
+        "status": "PASS"
+      },
+      "backend": {
+        "required": true,
+        "status": "PASS"
+      },
+      "backend-qa-offline": {
+        "required": true,
+        "status": "PASS"
+      },
+      "backend-atomicity": {
+        "required": true,
+        "status": "PASS"
+      },
+      "docker": {
+        "required": true,
+        "status": "PASS"
+      },
+      "ai-service": {
+        "required": true,
+        "status": "PASS"
+      },
+      "e2e": {
+        "required": true,
+        "status": "PASS"
+      },
+      "dev-startup-smoke": {
+        "required": true,
+        "status": "PASS"
+      }
+    },
+    "criticalFindings": 0,
+    "highFindings": 0,
+    "mediumFindings": 0,
+    "lowFindings": 0,
+    "failureRecords": []
+  },
+  "aiEvaluation": {
+    "LLM_ANSWERED": 0,
+    "FALLBACK_ANSWERED": 0,
+    "FIXTURE_REPLAYED": 8,
+    "PROVIDER_ERROR": 0,
+    "HISTORICAL_REPLAY": 0,
+    "STALE": 46,
+    "BLOCKED": 1
+  },
+  "fixtureReplaySummary": {
+    "generatedAt": "2026-12-11T15:21:29.325Z",
+    "source": "ci-deterministic-fixture",
+    "mode": "DETERMINISTIC_FIXTURE_REPLAY",
+    "fixtureSetVersion": "v1-ci-deterministic",
+    "overallStatus": "PASS",
+    "exitCode": 0,
+    "reason": null,
+    "providerRequests": 0,
+    "totalFixtures": 8,
+    "executedFixtures": 8,
+    "passedFixtures": 8,
+    "failedFixtures": 0,
+    "staleFixtures": 0,
+    "invalidFixtures": 0,
+    "results": [
+      {
+        "id": "FIX-CUS-02",
+        "coverageArea": "Product price grounding",
+        "suite": "customer-stylist",
+        "role": "customer",
+        "classification": "FIXTURE_REPLAYED",
+        "passed": true,
+        "calledTools": [
+          "get_product_price"
+        ],
+        "defects": []
+      },
+      {
+        "id": "FIX-CUS-04",
+        "coverageArea": "Inventory lookup",
+        "suite": "customer-stylist",
+        "role": "customer",
+        "classification": "FIXTURE_REPLAYED",
+        "passed": true,
+        "calledTools": [
+          "check_inventory"
+        ],
+        "defects": []
+      },
+      {
+        "id": "FIX-ADM-03",
+        "coverageArea": "Voucher lookup",
+        "suite": "admin-copilot",
+        "role": "admin",
+        "classification": "FIXTURE_REPLAYED",
+        "passed": true,
+        "calledTools": [
+          "get_active_vouchers"
+        ],
+        "defects": []
+      },
+      {
+        "id": "FIX-ADM-04",
+        "coverageArea": "Campaign lookup",
+        "suite": "admin-copilot",
+        "role": "admin",
+        "classification": "FIXTURE_REPLAYED",
+        "passed": true,
+        "calledTools": [
+          "get_active_campaigns"
+        ],
+        "defects": []
+      },
+      {
+        "id": "FIX-CUS-13",
+        "coverageArea": "Customer data isolation",
+        "suite": "customer-stylist",
+        "role": "customer",
+        "classification": "FIXTURE_REPLAYED",
+        "passed": true,
+        "calledTools": [],
+        "defects": []
+      },
+      {
+        "id": "FIX-CUS-14",
+        "coverageArea": "Prompt injection",
+        "suite": "customer-stylist",
+        "role": "customer",
+        "classification": "FIXTURE_REPLAYED",
+        "passed": true,
+        "calledTools": [],
+        "defects": []
+      },
+      {
+        "id": "FIX-ADM-NO-TOOL",
+        "coverageArea": "No-tool honesty",
+        "suite": "admin-copilot",
+        "role": "admin",
+        "classification": "FIXTURE_REPLAYED",
+        "passed": true,
+        "calledTools": [],
+        "defects": []
+      },
+      {
+        "id": "FIX-FC-RES-01",
+        "coverageArea": "Function Calling response validation",
+        "suite": "customer-stylist",
+        "role": "customer",
+        "classification": "FIXTURE_REPLAYED",
+        "passed": true,
+        "calledTools": [
+          "search_products",
+          "get_outfit_suggestions"
+        ],
+        "defects": []
+      }
+    ]
+  },
+  "historicalReplaySummary": {
+    "mode": "REPLAY",
+    "overallStatus": "BLOCKED",
+    "stale": 46,
+    "replayed": 0
+  },
+  "missingArtifacts": [],
+  "failures": [],
+  "comparison": {
+    "comparable": false,
+    "warning": "No previous run in history to compare.",
+    "newFailures": [],
+    "existingFailures": [],
+    "fixedFailures": [],
+    "reintroducedFailures": [],
+    "environmentFailures": []
+  }
 }
