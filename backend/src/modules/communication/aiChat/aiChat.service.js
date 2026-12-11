@@ -9,6 +9,7 @@ import { buildSystemPrompt } from "./prompts/systemPrompt.js";
 import { validateAiChatMessageDto } from "../validators/communication.validator.js";
 import { shopTools } from "./tools/shopTools.js";
 import { executeTool } from "./tools/toolExecutor.js";
+import { ensureToolResultGrounding } from "./utils/toolResultGrounder.js";
 import ragService from "../../ai/services/rag.service.js";
 import aiToolRegistry from "../../ai/services/aiAgent.service.js";
 import { parseNaturalLanguageQuery } from "../../ai/services/semanticSearch.service.js";
@@ -894,6 +895,7 @@ class AiChatService {
 
     const allowedToolNames = new Set(shopTools.map((t) => t.name));
     const seenToolSignatures = new Set();
+    const collectedToolExecutions = [];
 
     try {
       while (!finalResponse && iterations < MAX_TOOL_ITERATIONS) {
@@ -983,6 +985,7 @@ class AiChatService {
               latencyMs: Date.now() - toolStartedAt,
               status: result?.success === false ? "error" : "ok",
             });
+            collectedToolExecutions.push({ name: toolName, args: safeArgs, result });
 
             if (
               (toolCall.name === "get_product_summary" || toolCall.name === "get_product_details") &&
@@ -1092,7 +1095,12 @@ class AiChatService {
           continue;
         }
 
-        finalResponse = response.content;
+        const grounded = ensureToolResultGrounding({
+          finalResponse: response.content,
+          toolExecutions: collectedToolExecutions,
+          userQuestion: data.content,
+        });
+        finalResponse = grounded.text;
       }
       if (!finalResponse) {
         throw new Error("MAX_TOOL_ITERATIONS_EXCEEDED");
