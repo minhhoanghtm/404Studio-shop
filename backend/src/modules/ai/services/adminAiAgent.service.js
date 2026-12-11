@@ -885,6 +885,8 @@ export class AdminAiAgentService {
     const rawAssistantContent = String(finalResult.message || "").trim();
     const guardedOutput = sanitizeAndValidateAiOutput(rawAssistantContent, {
       allowForeignScript: /\b(english|tiếng anh|in english|translate)\b/i.test(message),
+      userQuestion: message,
+      sourceText: JSON.stringify(toolExecutions.map((t) => t.result)),
     });
     const assistantContent = guardedOutput.text;
     const providerUsed = finalResult.actualProvider || finalResult.primaryProvider || finalResult.provider || provider || "auto";

@@ -1,7 +1,9 @@
 /**
- * Output guard applied before sending AI responses to Admin or Customer UI.
- * Prevents foreign-script leaks (CJK/Cyrillic/Arabic), internal tool/DB leaks,
- * and unverified self-assertions.
+ * Context-aware output guard applied before sending AI responses.
+ * - Preserves non-Latin scripts (e.g., Japanese product names like "神を信じる")
+ *   when they appear in the user's question or in fetched source data.
+ * - Strips unexpected foreign-script leaks (e.g. "补货") and preserves Markdown newlines/tables.
+ * - Redacts internal tool/collection names and unverified self-assertions.
  */
 
 const FOREIGN_SCRIPT_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf\u0400-\u04ff\u0600-\u06ff\u3040-\u30ff\uac00-\ud7af]+/g;
@@ -11,23 +13,43 @@ const INTERNAL_TOOL_REGEX =
 
 const UNVERIFIED_CLAIM_REGEX = /(?:,?\s*(?:cam kết|đảm bảo|tuyệt đối)?\s*không có số liệu bịa đặt|tuyệt đối không bịa đặt)/gi;
 
-export function sanitizeAndValidateAiOutput(text, { allowForeignScript = false } = {}) {
+export function sanitizeAndValidateAiOutput(
+  text,
+  { allowForeignScript = false, userQuestion = "", sourceText = "" } = {}
+) {
   let cleaned = String(text || "");
   const flags = [];
+  const allowedContext = `${String(userQuestion || "")}\n${String(sourceText || "")}`;
 
   if (!allowForeignScript && FOREIGN_SCRIPT_REGEX.test(cleaned)) {
-    flags.push("FOREIGN_SCRIPT_STRIPPED");
-    cleaned = cleaned.replace(FOREIGN_SCRIPT_REGEX, "").replace(/\s{2,}/g, " ").trim();
+    FOREIGN_SCRIPT_REGEX.lastIndex = 0;
+    let strippedAny = false;
+    cleaned = cleaned.replace(FOREIGN_SCRIPT_REGEX, (segment) => {
+      if (allowedContext.includes(segment)) {
+        return segment;
+      }
+      strippedAny = true;
+      return "";
+    });
+    if (strippedAny) {
+      flags.push("FOREIGN_SCRIPT_STRIPPED");
+      // Collapse only horizontal spaces, NEVER newlines (preserves Markdown tables/lists)
+      cleaned = cleaned.replace(/[^\S\n]{2,}/g, " ").trim();
+    }
   }
 
   if (INTERNAL_TOOL_REGEX.test(cleaned)) {
+    INTERNAL_TOOL_REGEX.lastIndex = 0;
     flags.push("INTERNAL_TOOL_REDACTED");
-    cleaned = cleaned.replace(INTERNAL_TOOL_REGEX, "dữ liệu hệ thống");
+    cleaned = cleaned.replace(INTERNAL_TOOL_REGEX, (m) =>
+      userQuestion.includes(m) ? m : "dữ liệu hệ thống"
+    );
   }
 
   if (UNVERIFIED_CLAIM_REGEX.test(cleaned)) {
+    UNVERIFIED_CLAIM_REGEX.lastIndex = 0;
     flags.push("UNVERIFIED_CLAIM_STRIPPED");
-    cleaned = cleaned.replace(UNVERIFIED_CLAIM_REGEX, "").replace(/\s{2,}/g, " ").trim();
+    cleaned = cleaned.replace(UNVERIFIED_CLAIM_REGEX, "").replace(/[^\S\n]{2,}/g, " ").trim();
   }
 
   return {

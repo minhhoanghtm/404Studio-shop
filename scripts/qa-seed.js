@@ -346,6 +346,20 @@ const specialSpecs = [
     image: sampleImages[0],
     sizes: [{ size: "S", stock: 2 }, { size: "M", stock: 3 }],
   },
+  {
+    key: "SCEN-JP",
+    slug: "qa-japanese-shirt",
+    name: "Áo 神を信じる Limited",
+    name_no_accents: "ao limited",
+    category_id: categoriesBySlug["ao-so-mi"]._id,
+    gender: "unisex",
+    old_price: 2200000,
+    new_price: 1850000,
+    stock: 10,
+    is_active: true,
+    image: sampleImages[2],
+    sizes: [{ size: "S", stock: 5 }, { size: "M", stock: 5 }],
+  },
 ];
 
 const allSpecs = [...productSpecs, ...specialSpecs];
