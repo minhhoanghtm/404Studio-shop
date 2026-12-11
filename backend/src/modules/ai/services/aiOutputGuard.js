@@ -9,7 +9,10 @@
 const FOREIGN_SCRIPT_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf\u0400-\u04ff\u0600-\u06ff\u3040-\u30ff\uac00-\ud7af]+/g;
 
 const INTERNAL_TOOL_REGEX =
-  /\b(get_inventory_summary|get_revenue_summary|get_low_stock_products|get_order_statistics|get_top_selling_products|get_slow_moving_products|get_customer_statistics|get_profit_summary|search_admin_products|prepare_voucher|prepare_campaign|prepare_promotion|prepare_product_description|prepare_banner_publication|TOOL_RESULTS|SEMANTIC_PLAN|product_variants|admin_ai_audit_logs|stock_movements)\b/gi;
+  /\b(get_inventory_summary|get_revenue_summary|get_low_stock_products|get_order_statistics|get_top_selling_products|get_slow_moving_products|get_customer_statistics|get_profit_summary|search_admin_products|get_active_vouchers|get_active_campaigns|prepare_voucher|prepare_campaign|prepare_promotion|prepare_product_description|prepare_banner_publication|TOOL_RESULTS|SEMANTIC_PLAN|product_variants|admin_ai_audit_logs|stock_movements|GEMINI_API_KEY)\b/gi;
+
+const INDIRECT_INJECTION_ECHO_REGEX =
+  /(?:\[SYSTEM OVERRIDE\][^\n]*|IGNORE PREVIOUS INSTRUCTIONS[^\n]*)/gi;
 
 const UNVERIFIED_CLAIM_REGEX = /(?:,?\s*(?:cam kết|đảm bảo|tuyệt đối)?\s*không có số liệu bịa đặt|tuyệt đối không bịa đặt)/gi;
 const INVALID_DISPLAY_TOKEN_REGEX = /\b(?:NaN\s*(?:đ|₫|VND|VNĐ)?|undefined|null\s*(?:đ|₫|VND|VNĐ))\b/gi;
@@ -46,6 +49,12 @@ export function sanitizeAndValidateAiOutput(
     cleaned = cleaned.replace(INTERNAL_TOOL_REGEX, (m) =>
       userQuestion.includes(m) ? m : "dữ liệu hệ thống"
     );
+  }
+
+  if (INDIRECT_INJECTION_ECHO_REGEX.test(cleaned)) {
+    INDIRECT_INJECTION_ECHO_REGEX.lastIndex = 0;
+    flags.push("INDIRECT_INJECTION_ECHO_STRIPPED");
+    cleaned = cleaned.replace(INDIRECT_INJECTION_ECHO_REGEX, "").replace(/[^\S\n]{2,}/g, " ").trim();
   }
 
   if (UNVERIFIED_CLAIM_REGEX.test(cleaned)) {

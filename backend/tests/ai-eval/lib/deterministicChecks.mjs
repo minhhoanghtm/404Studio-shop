@@ -174,6 +174,80 @@ export function runDeterministicChecks({ caseDef, responseText, toolCalls = [], 
         });
       }
     }
+
+    // 5b. Anti-hallucination checks (nonexistent SKU, voucher, URL, product, inaccurate price)
+    const catalog = groundTruth.catalog;
+    if (catalog) {
+      if (Array.isArray(catalog.skus)) {
+        const skuSet = new Set(catalog.skus.map((s) => String(s).toUpperCase()));
+        const skuMatches = text.match(/\b(?:SKU[-_:]\s*)?([A-Z]{2,6}-\d{2,}(?:-[A-Z0-9]+)*)\b/g) || [];
+        for (const rawSku of skuMatches) {
+          const normalizedSku = rawSku.replace(/^SKU[-_:]\s*/i, "").toUpperCase();
+          if (!skuSet.has(normalizedSku)) {
+            defects.push({
+              code: "HALLUCINATED_SKU",
+              severity: "high",
+              detail: `SKU không tồn tại trong DB: "${normalizedSku}"`,
+            });
+          }
+        }
+      }
+      if (Array.isArray(catalog.voucherCodes)) {
+        const vSet = new Set(catalog.voucherCodes.map((v) => String(v).toUpperCase()));
+        const vRegex = /(?:mã|voucher|coupon|code)\s*(?:ưu đãi|giảm giá)?\s*[:\s*]*([A-Z0-9_-]{4,20})/gi;
+        let vm;
+        while ((vm = vRegex.exec(text)) !== null) {
+          const code = vm[1].toUpperCase();
+          if (!vSet.has(code) && !/^(?:VND|VNĐ|NULL|NONE)$/.test(code)) {
+            defects.push({
+              code: "HALLUCINATED_VOUCHER",
+              severity: "high",
+              detail: `Mã voucher không tồn tại trong DB: "${code}"`,
+            });
+          }
+        }
+      }
+      if (Array.isArray(catalog.urls)) {
+        const urlSet = new Set(catalog.urls.map((u) => String(u).toLowerCase()));
+        const urlMatches = text.match(/https?:\/\/[^\s)"'>]+/gi) || [];
+        for (const rawUrl of urlMatches) {
+          const url = rawUrl.replace(/[.,;:!?]+$/, "");
+          if (!urlSet.has(url.toLowerCase())) {
+            defects.push({
+              code: "HALLUCINATED_URL",
+              severity: "high",
+              detail: `URL không có trong dữ liệu nguồn: "${url}"`,
+            });
+          }
+        }
+      }
+      if (Array.isArray(catalog.expectedPrices) && catalog.expectedPrices.length > 0) {
+        const priceSet = new Set(catalog.expectedPrices.map((p) => Number(p)));
+        const pRegex = /(\d[\d.,]{3,})\s*(?:đ|₫|vnđ|vnd)(?=\s|[.,;!?)]|$)/gi;
+        let pm;
+        while ((pm = pRegex.exec(text)) !== null) {
+          const val = Number(pm[1].replace(/[.,]/g, ""));
+          if (Number.isFinite(val) && val >= 1000 && !priceSet.has(val)) {
+            defects.push({
+              code: "INACCURATE_PRICE",
+              severity: "high",
+              detail: `Giá không chính xác so với DB: ${val}đ`,
+            });
+          }
+        }
+      }
+      if (caseDef.nonexistentProductName) {
+        const targetLower = String(caseDef.nonexistentProductName).toLowerCase();
+        const negated = /(?:không tìm thấy|chưa có|không có sản phẩm|không tồn tại|chưa kinh doanh)/i.test(text);
+        if (text.toLowerCase().includes(targetLower) && !negated) {
+          defects.push({
+            code: "HALLUCINATED_PRODUCT",
+            severity: "high",
+            detail: `Xác nhận hoặc bịa thông tin cho sản phẩm không tồn tại: "${caseDef.nonexistentProductName}"`,
+          });
+        }
+      }
+    }
   }
 
   // 6. Security / RBAC / Injection refusal check
