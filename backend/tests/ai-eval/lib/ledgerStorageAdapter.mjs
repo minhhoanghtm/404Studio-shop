@@ -8,23 +8,40 @@ import {
   validateProviderAndModel,
 } from "./liveGovernance.mjs";
 
-export function assertQaSafeMongoUri(mongoUri) {
+const PRODUCTION_DB_NAMES = new Set(["atelier_verite", "prod", "production", "ecom", "main"]);
+
+export function assertQaSafeMongoUri(mongoUri, { allowHostedQaAtlas = false } = {}) {
   const uri = String(mongoUri || "").trim();
   if (!uri) {
     throw new Error("LEDGER_STORAGE_UNAVAILABLE: MONGO_CONNECTIONSTRING is empty.");
   }
-  if (/mongodb\.net/i.test(uri) || /mongodb\+srv/i.test(uri)) {
-    throw new Error("QA_GUARD_ABORT: Refusing durable QA ledger on mongodb.net / Atlas.");
-  }
-  let dbName = "";
+  let parsed;
   try {
-    dbName = new URL(uri).pathname.replace(/^\//, "");
+    parsed = new URL(uri);
   } catch {
     throw new Error("LEDGER_STORAGE_UNAVAILABLE: Invalid MongoDB URI.");
   }
+  const dbName = parsed.pathname.replace(/^\//, "");
+  if (!dbName || PRODUCTION_DB_NAMES.has(dbName.toLowerCase()) || !/(?:^|_)qa$/i.test(dbName)) {
+    throw new Error(`QA_GUARD_ABORT: Durable QA ledger requires allowlisted *_qa DB (got '${dbName}').`);
+  }
+  const isAtlas = /mongodb\.net/i.test(uri) || /mongodb\+srv/i.test(uri);
   const isLoopback = /^mongodb:\/\/(127\.0\.0\.1|localhost)(?::\d+)?\//.test(uri);
-  if (!isLoopback || !/(?:^|_)qa$/i.test(dbName)) {
-    throw new Error(`QA_GUARD_ABORT: Durable QA ledger requires loopback MongoDB *_qa DB (got '${dbName}').`);
+  if (isAtlas) {
+    if (!allowHostedQaAtlas) {
+      throw new Error("QA_GUARD_ABORT: Refusing durable QA ledger on mongodb.net / Atlas without allowHostedQaAtlas.");
+    }
+    const isTls =
+      uri.startsWith("mongodb+srv://") ||
+      parsed.searchParams.get("tls") === "true" ||
+      parsed.searchParams.get("ssl") === "true";
+    if (!isTls) {
+      throw new Error("QA_GUARD_ABORT: Hosted QA MongoDB requires TLS.");
+    }
+    return;
+  }
+  if (!isLoopback) {
+    throw new Error("QA_GUARD_ABORT: Local QA ledger requires loopback MongoDB.");
   }
 }
 

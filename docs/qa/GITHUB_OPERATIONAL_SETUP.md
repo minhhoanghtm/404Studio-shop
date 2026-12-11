@@ -1,28 +1,17 @@
-# GitHub Operational Setup Guide (Manual Admin Checklist)
+# GitHub Operational Setup Status & Remaining Manual Steps
 
-Tài liệu hướng dẫn Repo Admin cấu hình các lớp bảo vệ thực tế trên GitHub (`minhhoanghtm/404Studio-shop`) để chuyển hệ thống từ `TECHNICALLY VERIFIED` sang `LIVE READY`:
+## 1. Đã Hoàn Thành & Xác Minh Trên GitHub (`minhhoanghtm/404Studio-shop`)
+- **`qa-live-approval` Environment (`CONFIGURED`):**
+  - `prevent_self_review: true`, reviewer `minhhoanghtm` (`id: 193147484`), branch policy: `main`, `qa/*`.
+  - Environment secret `AI_EVAL_GEMINI_API_KEY`: **đã nạp** (không nằm ở repository-level secret).
+- **`main` Branch Protection (`CONFIGURED`):**
+  - Required status check: **`Quality Gate`** (`strict: true`).
+  - `enforce_admins: true`, `dismiss_stale_reviews: true`, `required_conversation_resolution: true`, `allow_force_pushes: false`, `allow_deletions: false`.
 
-## 1. Tạo GitHub Environment `qa-live-approval`
-1. Mở **Repository Settings -> Environments -> New environment**, đặt tên chính xác: **`qa-live-approval`**.
-2. Trong **Deployment protection rules**:
-   - Bật **Required reviewers** và thêm ít nhất 1 reviewer có quyền phê duyệt ngân sách LIVE.
-   - Bật **Prevent self-review** (nếu tổ chức hỗ trợ) hoặc đảm bảo người chạy không tự duyệt.
-3. Trong **Deployment branches and tags**: giới hạn chỉ chạy từ nhánh được phép (ví dụ `main` hoặc `qa/*`).
-4. Trong **Environment secrets**:
-   - Thêm secret **`AI_EVAL_GEMINI_API_KEY`** (chỉ dùng khóa QA riêng, tuyệt đối không dùng khóa Production).
-   - Không đặt `AI_EVAL_GEMINI_API_KEY` ở cấp Repository Secret để PR workflow không thể truy cập.
-
-## 2. Cấu Hình Branch Protection Cho `main`
-1. Mở **Repository Settings -> Branches -> Add branch protection rule** (hoặc Rulesets).
-2. **Branch name pattern:** `main`.
-3. Bật **Require a pull request before merging** + **Require approvals** (tối thiểu 1) + **Dismiss stale pull request approvals when new commits are pushed**.
-4. Bật **Require status checks to pass before merging** + **Require branches to be up to date before merging**.
-5. Tìm và chọn status check bắt buộc: **`Quality Gate`** (job `quality-gate` trong `.github/workflows/ci.yml`).
-6. Bật **Do not allow bypassing the above settings**, tắt **Allow force pushes** và tắt **Allow deletions**.
-
-## 3. Kiểm Chứng Sau Khi Cấu Hình
-Chạy lệnh chỉ đọc bằng GitHub CLI để xác nhận không còn HTTP `404`:
-```bash
-gh api repos/minhhoanghtm/404Studio-shop/environments/qa-live-approval
-gh api repos/minhhoanghtm/404Studio-shop/branches/main/protection
-```
+## 2. Hai Thao Tác Duy Nhất Còn Cần Người Dùng / Admin Thực Hiện
+1. **Cấu hình Shared Hosted QA MongoDB (`QA_SHARED_MONGO_URI`):**
+   - Tạo/chọn 1 database QA riêng (ví dụ Atlas M0 free tier tách biệt hoàn toàn khỏi Production, tên DB kết thúc bằng `_qa` như `atelier_verite_qa`, user chỉ có quyền readWrite trên DB `_qa`, bật TLS, giới hạn Network Access phù hợp).
+   - Vào **GitHub Settings -> Environments -> `qa-live-approval` -> Environment secrets** (và **Repository secrets** nếu chạy `qa-shared-ledger-concurrency.yml`) → thêm secret **`QA_SHARED_MONGO_URI`**.
+   - Xác minh: chạy tay workflow **`QA Shared Ledger Cross-Runner Concurrency`** (`.github/workflows/qa-shared-ledger-concurrency.yml`) với `providerRequests = 0`.
+2. **Thêm Reviewer Độc Lập Thứ 2 (Khuyến nghị):**
+   - Vì `minhhoanghtm` hiện là collaborator duy nhất và `prevent_self_review: true` đang bật, hãy mời thêm 1 reviewer thứ 2 vào repo, thêm vào `qa-live-approval` reviewers, và nâng `required_approving_review_count` trên `main` từ `0` lên `1`.

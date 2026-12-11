@@ -4,13 +4,13 @@
   "exitCode": 0,
   "reasons": [],
   "metadata": {
-    "runId": "local-1797003903227",
+    "runId": "local-1797004436983",
     "workflowName": "CI Quality Gates & Security",
-    "workflowRunId": "local-1797003903227",
+    "workflowRunId": "local-1797004436983",
     "branch": "qa/automated-test-suite",
-    "commitSha": "5e64836",
+    "commitSha": "ad85c76",
     "baseCommitSha": null,
-    "timestamp": "2026-12-11T15:45:03.565Z",
+    "timestamp": "2026-12-11T15:53:57.114Z",
     "triggerType": "local",
     "actor": null,
     "environment": "local-qa",
@@ -224,7 +224,7 @@
     "BLOCKED": 1
   },
   "fixtureReplaySummary": {
-    "generatedAt": "2026-12-11T15:45:00.909Z",
+    "generatedAt": "2026-12-11T15:53:55.483Z",
     "source": "ci-deterministic-fixture",
     "mode": "DETERMINISTIC_FIXTURE_REPLAY",
     "fixtureSetVersion": "v1-ci-deterministic",
@@ -343,8 +343,8 @@
   "comparison": {
     "comparable": true,
     "warning": null,
-    "previousRunId": "local-1797003484912",
-    "previousCommitSha": "0d999f9",
+    "previousRunId": "local-1797003903227",
+    "previousCommitSha": "5e64836",
     "newFailures": [],
     "existingFailures": [],
     "fixedFailures": [],

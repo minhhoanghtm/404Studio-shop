@@ -1,15 +1,9 @@
-# Operational Readiness — System State
+# Operational Readiness — Final System State
 
 - **Current Branch:** `qa/automated-test-suite`
-- **Baseline Before Commit:** `5e64836`
-- **Ledger Backend (Local Verified):** `MongoQaLedgerAdapter` (`mongodb://127.0.0.1:27018/atelier_verite_qa`) + `FileLedgerAdapter` (`backend/tests/ai-eval/budget-ledger.json`)
-- **Ledger Persistence Status:** `VERIFIED_LOCAL_QA_DB` / `NOT_CONFIGURED_CROSS_GITHUB_RUNNER`
-- **Historical Baseline:** `152` HTTP requests preserved (`budget-ledger.archive-152.json`, SHA-256: `67afad14e56224916adce2f823cfc70d8cb617d3828be270aafd0baeaf838a19`)
-- **Actual Request Usage After Baseline:** `0`
-- **Default Per-Run Budget / Daily Budget:** `15` / `30` (configurable, fail-closed)
-- **GitHub Environment (`qa-live-approval`):** `NOT_CONFIGURED`
-- **Required Reviewers:** `NOT_CONFIGURED`
-- **Branch Protection (`main` / `Quality Gate`):** `NOT_CONFIGURED`
-- **QA Reporting Persistence:** `MongoQaReportStorageAdapter` (`qa_report_runs`) + `FileQaReportStorageAdapter` (`docs/qa/reports/` + 14-day GitHub Artifacts)
-- **CI Readiness (PR / Main Offline):** `READY`
-- **LIVE Readiness:** `BLOCKED` (pending `OR-GAP-01`, `OR-GAP-02`, `OR-GAP-03`)
+- **Baseline Before Finalization:** `ad85c76`
+- **Historical Baseline:** `152` HTTP requests preserved (`0` new LIVE requests)
+- **GitHub Environment (`qa-live-approval`):** `CONFIGURED` (`prevent_self_review: true`, reviewer `minhhoanghtm`, `AI_EVAL_GEMINI_API_KEY` set)
+- **Branch Protection (`main` / `Quality Gate`):** `CONFIGURED` (`strict: true`, `enforce_admins: true`, `allow_force_pushes: false`, `allow_deletions: false`, `required_approving_review_count: 0` pending 2nd collaborator)
+- **Shared Hosted QA MongoDB (`QA_SHARED_MONGO_URI`):** `NOT_CONFIGURED` (code adapter + 3-runner workflow ready; 3-process local QA MongoDB verified)
+- **Overall Classification:** **`CONDITIONAL ACCEPTANCE`** (`IMPLEMENTATION COMPLETE: YES`, `TECHNICALLY VERIFIED: YES`, `OPERATIONALLY CONFIGURED: PARTIAL`, `LIVE READY: BLOCKED` pending `QA_SHARED_MONGO_URI` + 2nd independent reviewer)

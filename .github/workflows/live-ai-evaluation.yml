@@ -81,9 +81,14 @@ jobs:
       - name: Verify QA API Key & Ledger Pre-Flight
         env:
           AI_EVAL_GEMINI_API_KEY: ${{ secrets.AI_EVAL_GEMINI_API_KEY }}
+          QA_SHARED_MONGO_URI: ${{ secrets.QA_SHARED_MONGO_URI }}
         run: |
           if [ -z "$AI_EVAL_GEMINI_API_KEY" ]; then
             echo "GOVERNANCE_BLOCKED: AI_EVAL_GEMINI_API_KEY secret missing in qa-live-approval environment."
+            exit 1
+          fi
+          if [ -z "$QA_SHARED_MONGO_URI" ]; then
+            echo "GOVERNANCE_BLOCKED: QA_SHARED_MONGO_URI secret missing for durable cross-runner ledger."
             exit 1
           fi
 
