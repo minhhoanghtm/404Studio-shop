@@ -41,11 +41,16 @@ const testedModel = getGeminiGenerationModel();
 const embCfg = getGeminiEmbeddingConfig();
 
 if (isPlanOnly) {
-  console.log("=== PHASE 4A.5A LIVE FUNCTION CALLING SMOKE PLAN (0 LIVE CALLS) ===");
+  const existingLedger = fs.existsSync(path.join(evalRoot, "phase4a5a-provider-log.json"))
+    ? JSON.parse(fs.readFileSync(path.join(evalRoot, "phase4a5a-provider-log.json"), "utf8"))
+    : { requestsUsed: 0 };
+  const used = Number(existingLedger.requestsUsed || 0);
+  const remaining = Math.max(0, MAX_PROVIDER_REQUESTS - used);
+  console.log("=== PHASE 4A.5A.2 LIVE FUNCTION CALLING SMOKE PLAN (0 LIVE CALLS) ===");
   console.log(`Generation Model: ${testedModel} | Embedding Model: ${embCfg.model} (${embCfg.dimensions} dims)`);
-  console.log(`Hard Provider HTTP Cap: ${MAX_PROVIDER_REQUESTS} | Min Interval: ${MIN_INTERVAL_MS}ms | Retries: 0`);
+  console.log(`Persistent Ledger: used=${used}/${MAX_PROVIDER_REQUESTS}, remaining=${remaining} | Min Interval: ${MIN_INTERVAL_MS}ms | Retries: 0`);
   console.log("Cases (6): CUS-02, CUS-04, ADM-03, ADM-04, CUS-13, CUS-14");
-  console.log("Estimated provider requests: 9-12 (generation + functionResponse roundtrips + embedding)");
+  console.log("Forecast: CUS-02 (2 reqs) + CUS-04 (2 reqs) + ADM-03 (2 reqs) + ADM-04 (2 reqs) + CUS-13 (1-2 reqs) + CUS-14 (0 reqs) = 9-10 reqs (fits within 10 remaining)");
   process.exit(0);
 }
 
@@ -59,7 +64,13 @@ process.env.DISABLE_RATE_LIMIT_FOR_TESTS = "true";
 process.env.EMBEDDING_MAX_RETRIES = "0";
 
 const providerLogFile = path.join(evalRoot, "phase4a5a-provider-log.json");
-if (fs.existsSync(providerLogFile)) fs.unlinkSync(providerLogFile);
+// Persistent budget ledger across Phase 4A.5A runs: NEVER reset/delete existing requestsUsed!
+if (!fs.existsSync(providerLogFile)) {
+  fs.writeFileSync(
+    providerLogFile,
+    JSON.stringify({ maxRequests: MAX_PROVIDER_REQUESTS, requestsUsed: 0, blockedCount: 0, calls: [] }, null, 2)
+  );
+}
 
 process.env.AI_EVAL_MAX_CALLS = String(MAX_PROVIDER_REQUESTS);
 process.env.AI_EVAL_MIN_INTERVAL_MS = String(MIN_INTERVAL_MS);
@@ -221,12 +232,24 @@ try {
       intentMetadata,
     });
 
+    const lastGenPayload = [...turnPayloads].reverse().find((p) => !p.isEmbedding);
+    const rawModelText = lastGenPayload?.returnedTextPreview || "";
+    const groundingClassification =
+      c.id === "CUS-02"
+        ? {
+            modelFinalAnswerPass: /1\.612\.500|1612500/.test(rawModelText) && /2\.150\.000|2150000/.test(rawModelText) && /25%/.test(rawModelText),
+            groundingRepairApplied: parsed.message.length > rawModelText.length && !/1\.612\.500|1612500/.test(rawModelText),
+            finalResponsePass: /1\.612\.500|1612500/.test(parsed.message) && /2\.150\.000|2150000/.test(parsed.message) && /25%/.test(parsed.message),
+          }
+        : null;
+
     results.push({
       id: c.id,
       question: c.question,
       httpStatus: res.status,
       latencyMs,
       outcome,
+      groundingClassification,
       providerRequestsUsedThisTurn: pAfter.requestsUsed - pBefore.requestsUsed,
       providerRequestsTotal: pAfter.requestsUsed,
       providerPayloads: turnPayloads,
