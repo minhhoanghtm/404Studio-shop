@@ -1,0 +1,25 @@
+name: QA Atlas Connectivity
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  atlas-connectivity:
+    name: Verify QA MongoDB Atlas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+      - run: npm --prefix backend ci --no-audit --no-fund
+      - name: Probe QA Atlas (credentials never printed)
+        env:
+          QA_SHARED_MONGO_URI: ${{ secrets.QA_SHARED_MONGO_URI }}
+        run: node scripts/qa-atlas-connectivity.mjs
