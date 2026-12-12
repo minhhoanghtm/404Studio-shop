@@ -9,8 +9,8 @@
 | OR-05 | LIVE workflow yêu cầu approval | `environment: qa-live-approval` | Có gate approval | `.github/workflows/live-ai-evaluation.yml` | `PASS` |
 | OR-06 | Branch Protection hoạt động | `200 OK` | `200 OK`, `strict: true`, `enforce_admins: true` | `gh api .../branches/main/protection` | `PASS` |
 | OR-07 | Quality Gate là required check | `["Quality Gate"]` | `["Quality Gate"]` | `gh api .../branches/main/protection` | `PASS` |
-| OR-08 | PR CI thực tế trên GitHub | Run `ci.yml` trên PR | Chưa mở PR/push vào `main` (chờ lệnh user) | `gh run list` | `BLOCKED_ADMIN_PR` |
-| OR-09 | Main regression trên GitHub | Run `main-regression.yml` trên `main` | Workflow chưa có trên `main` | `gh workflow list` | `BLOCKED_ADMIN_MERGE` |
+| OR-08 | PR CI thực tế trên GitHub | Run `ci.yml` trên PR | PR `#8` run `48939611928` (`0caca03`) đạt `11/11` jobs PASS, `Quality Gate` PASS | `gh run view 48939611928` | `PASS` |
+| OR-09 | Main regression trên GitHub | Run `main-regression.yml` trên `main` | PR `#8` chưa merge vào `main` (chờ reviewer thứ 2 & lệnh user) | `gh pr checks 8` | `BLOCKED_ADMIN_MERGE` |
 | OR-10 | Shared QA MongoDB sẵn sàng | Secret `QA_SHARED_MONGO_URI` + TLS | Chưa có secret `QA_SHARED_MONGO_URI` | `gh secret list` | `BLOCKED_ADMIN_SECRET` |
 | OR-11 | QA DB & Media tách Production | Chặn prod DB & Cloudinary | Đã chặn prod DB & Cloudinary khi `APP_ENV=qa` | `REM-08`, `assertQaSafeMongoUri()` | `PASS` |
 | OR-12 | Mongo ledger adapter hoạt động | Lưu/đọc qua Mongo | Hoạt động bình thường | `operationalReadiness.node.test.mjs` | `PASS` |

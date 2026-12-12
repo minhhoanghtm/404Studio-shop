@@ -3,8 +3,8 @@
 - **Date:** 2026-12-12
 - **Branch:** `qa/automated-test-suite`
 - **Historical LIVE Baseline:** `152` preserved (`0` new LIVE requests)
-- **Remediated Failures:** `9/9` fixed and re-verified (`REM-01..REM-09`)
-- **Final Regression Status:** **`PASS` (toàn bộ suite kỹ thuật local & multi-worker QA cluster đều PASS 100%)**
+- **Remediated Failures:** `12/12` fixed and re-verified (`REM-01..REM-12`)
+- **Final Regression Status:** **`PASS` (toàn bộ suite kỹ thuật local, multi-worker QA cluster, và GitHub PR CI `11/11` jobs đều PASS 100%)**
 
 | Suite | Expected Result | Actual Result | Evidence | Status |
 | :--- | :--- | :--- | :--- | :---: |
@@ -17,4 +17,5 @@
 | Playwright Business + Checkout + Privacy E2E | 16/16 pass | `16/16` pass | `businessFlows.qa.spec.ts` + `realDataOrderCheckout` + `privacyCompliance` | `PASS` |
 | AI Service (`build` + `Vitest`) | Build + 47/47 pass | Build OK + `47/47` pass | `npm --prefix ai-service run build && test` | `PASS` |
 | k6 Multi-Worker QA Cluster (5 scenarios) | Load `p95<=500ms`, Stress `p95<=2000ms`, `0%` err | `145,579` reqs, `0%` err; Load `213.37ms`, Stress `414.02ms`, Soak `23.33ms` | `tests/performance/reports/*-summary.json` | `PASS` |
-| `check-hardcoded-ports` + CI Scripts | 0 violations, 20/20 pass | `1113` files / `0` violations, `20/20` pass | `check-hardcoded-ports.mjs` & `scripts/__tests__/*.test.mjs` | `PASS` |
+| `check-hardcoded-ports` + CI Scripts | 0 violations, 20/20 pass | `1114` files / `0` violations, `20/20` pass | `check-hardcoded-ports.mjs` & `scripts/__tests__/*.test.mjs` | `PASS` |
+| GitHub PR CI (`ci.yml` — Run `48939611928`) | 11/11 jobs & Quality Gate pass | `11/11` jobs pass (`Quality Gate` PASS) | `https://github.com/minhhoanghtm/404Studio-shop/actions/runs/48939611928` | `PASS` |
