@@ -229,6 +229,7 @@ jobs:
           {
             echo "APP_ENV=qa"
             echo "NODE_ENV=test"
+            echo "QA_E2E_ENABLED=true"
             echo "MONGO_CONNECTIONSTRING=mongodb://${MONGO_HOST}:${MONGO_PORT}/atelier_verite_ci_${{ github.run_id }}_qa"
             echo "REDIS_HOST=${QA_REDIS_HOST}"
             echo "REDIS_PORT=${QA_REDIS_PORT}"
