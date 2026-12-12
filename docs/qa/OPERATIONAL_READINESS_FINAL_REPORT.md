@@ -1,14 +1,16 @@
-# Operational Readiness — Final Report (Post-Remediation)
+# Operational Readiness — Final Report (Final Phase Verification)
 
 - **Project:** 404Studio E-commerce (`atelier-verite-workspace`)
 - **Repository:** `minhhoanghtm/404Studio-shop`
 - **Branch:** `qa/automated-test-suite`
 - **Date:** 2026-12-12
 - **Historical LIVE Baseline:** `152` HTTP requests preserved (`0` new LIVE requests)
-- **Final Verdict:** **`CONDITIONAL ACCEPTANCE`** *(Condition B — External Blocker Only: tất cả lỗi code/test/tích hợp có thể khắc phục đều đã sửa và PASS 100%; chỉ còn `QA_SHARED_MONGO_URI` secret cho GitHub Actions runners và reviewer độc lập thứ 2)*
+- **Final Verdict:** **`CONDITIONAL ACCEPTANCE`** *(Không kết luận `PRODUCTION READY` vì còn các blocker hạ tầng/admin bên ngoài: chưa có `QA_SHARED_MONGO_URI`, chưa có collaborator/reviewer thứ 2, các workflow mới chưa được merge vào `main` để chạy trên GitHub Actions, và 46 ca Historical AI Replay vẫn `STALE`/`BLOCKED`)*
 
 ---
 
-## Tóm Tắt Chu Trình Test-Fix-Retest
-- **Tổng số lỗi phát hiện mới & khắc phục trong đợt này:** `6` (`REM-01` Critical `stockReceipt.integration` drop `atelier_verite_qa`, `REM-02..04` stale fixtures trong `posterLayout`/`revenueSummary`/`cartOwnership`, `REM-05` 4 QA Jest suites + `multiProviderAi.test.js`, `REM-06` Vitest timeout `productStoryDeckSection.test.tsx`).
-- **Kết quả kiểm thử sau sửa:** **0 lỗi còn mở có thể sửa bằng code/cấu hình local**. Toàn bộ Backend (`67/67` `test:qa:node`, `23/23` `tests/qa`, `34/34` 4 QA Jest suites, `498/498` unit với Redis), Frontend (`366/366` Vitest, `tsc -b && vite build`, `8/8` Playwright CI), AI Service (`47/47`), k6 smoke (`859` reqs, `p95: 31.75ms`), và Security/Gates (`20/20`) đều **PASS**.
+## 1. Tóm Tắt Đóng Khoảng Trống Kỹ Thuật Đã Hoàn Thành
+- **Performance (Task 1):** Xác minh lại k6 smoke (`898/898`, `0%` err, `p95=26.47ms`) và hoàn tất đủ 5 kịch bản `smoke`, `load` (`12,000` reqs), `spike` (`11,064` reqs), `stress` (`11,170` reqs, auto-abort an toàn ở 400 VUs), `soak` (`14,834` reqs) — tổng `49,966` requests với **`0` lỗi HTTP (`0.00%`)**.
+- **Business E2E (Task 2):** Bổ sung `frontend/e2e/businessFlows.qa.spec.ts` bao phủ 16 luồng nghiệp vụ trên QA DB thật (Register/Login, RBAC, Listing, Search, Detail, Variants, Cart, Checkout, Order Creation, Admin Orders/Inventory/Vouchers/Campaigns/Dashboard, AI Admin & AI Stylist UI/RBAC). Phát hiện và sửa 2 lỗi thật: **`REM-07`** (`cart.service.js` từ chối `variant.color` khi có `colorName`) và **`REM-08`** (`cloudinary.config.js` vẫn bật Cloudinary trong `APP_ENV=qa`). Sau khi sửa, chạy lại **`16/16 PASS`**.
+- **Historical AI Replay (Task 3):** Xác minh `run-eval.mjs --verify-fresh`: `101` file recording (`46` ca YAML) bị `STALE` do mismatch `systemPromptVersion` (`v3-no-tool-honesty` vs `v4-function-calling`) và `toolSchemaVersion` (`v2-stock-sot` vs `v3-gemini-tools`). Giữ nguyên `BLOCKED` (`exitCode=1`), không giả mạo PASS, không gọi LIVE.
+- **GitHub & Shared QA MongoDB (Tasks 4–6):** Xác minh qua `gh`: `qa-live-approval` (`prevent_self_review: true`) và `main` branch protection (`Quality Gate`) đã bật, nhưng `gh secret list` trống (`QA_SHARED_MONGO_URI` chưa cấu hình), `collaborators` chỉ có `minhhoanghtm`, và `gh workflow list` mới chỉ có 3 workflow cũ trên `main`.

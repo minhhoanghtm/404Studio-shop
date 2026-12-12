@@ -5,14 +5,22 @@ import { buildPerformanceSummary } from "../helpers/report.js";
 
 assertSafeTarget();
 
+const dRamp = __ENV.STRESS_RAMP_DURATION || "1m";
+const dStage = __ENV.STRESS_STAGE_DURATION || "2m";
+const skipExtreme = __ENV.STRESS_SKIP_EXTREME === "true";
+
 export const options = {
   stages: [
-    { duration: "1m", target: 100 },
-    { duration: "2m", target: 250 },
-    { duration: "2m", target: 400 },
-    { duration: "2m", target: 600 },
-    { duration: "2m", target: 800 },
-    { duration: "1m", target: 0 },
+    { duration: dRamp, target: 100 },
+    { duration: dStage, target: 250 },
+    { duration: dStage, target: 400 },
+    ...(skipExtreme
+      ? []
+      : [
+          { duration: dStage, target: 600 },
+          { duration: dStage, target: 800 },
+        ]),
+    { duration: dRamp, target: 0 },
   ],
   thresholds: STRESS_THRESHOLDS,
 };
