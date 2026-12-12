@@ -9,6 +9,14 @@ const L1_CACHE_MAX_ENTRIES = 200;
 const _inFlightSearches = new Map();
 const _l1Cache = new Map();
 
+if (typeof process?.on === "function") {
+  process.on("message", (msg) => {
+    if (msg?.type === "cache:invalidate" && msg?.scope === "catalog") {
+      _l1Cache.clear();
+    }
+  });
+}
+
 const setL1Cache = (key, value) => {
   if (_l1Cache.size >= L1_CACHE_MAX_ENTRIES) {
     const oldestKey = _l1Cache.keys().next().value;
@@ -77,17 +85,18 @@ export const buildSearchCacheKey = (version, filterQuery) => {
 
 export const getSearchCatalogVersion = async () => {
   const redis = getRedisConnection();
-  if (!redis || redis.status !== "ready") return "0";
+  if (!redis || redis.status !== "ready") return null;
   try {
     const version = await redis.get(CATALOG_VERSION_KEY);
     return version || "0";
   } catch {
-    return "0";
+    return null;
   }
 };
 
 export const invalidateProductSearchCache = async () => {
   _l1Cache.clear();
+  process.send?.({ type: "cache:invalidate", scope: "catalog" });
   await invalidateCategoriesCache().catch(() => null);
   const redis = getRedisConnection();
   if (!redis || redis.status !== "ready") return null;
@@ -104,15 +113,16 @@ export const withProductSearchCache = async (filterQuery, computeFn) => {
     return await computeFn();
   }
 
-  const l1Key = buildSearchCacheKey("l1", filterQuery);
+  const redis = getRedisConnection();
+  const version = await getSearchCatalogVersion();
+  // A failed version read cannot prove that a local entry is current.
+  if (version === null) return await computeFn();
+  const cacheKey = buildSearchCacheKey(version, filterQuery);
+  const l1Key = cacheKey;
   const l1Hit = getL1Cache(l1Key);
   if (l1Hit !== null) {
     return l1Hit;
   }
-
-  const redis = getRedisConnection();
-  const version = await getSearchCatalogVersion();
-  const cacheKey = buildSearchCacheKey(version, filterQuery);
 
   try {
     const cachedRaw = await redis.get(cacheKey);

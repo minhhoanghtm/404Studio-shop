@@ -4,16 +4,24 @@
 - **Branch:** `qa/automated-test-suite`
 - **Date:** 2026-12-12
 - **Historical LIVE Baseline:** `152` HTTP requests preserved (`0` new LIVE requests)
-- **Final Verdict:** **`CONDITIONAL ACCEPTANCE`** *(Không đủ điều kiện `PRODUCTION READY` vì còn blocker hạ tầng/admin GitHub bên ngoài và giới hạn 1-process Node local ở 200 VUs Load)*
+- **Final Verdict:** **`CONDITIONAL ACCEPTANCE`** *(Toàn bộ lỗi kỹ thuật, E2E, bảo mật và hiệu năng multi-worker đã đạt 100% PASS; chưa kết luận `PRODUCTION READY` vì còn 3 blocker hạ tầng/quyền Repository Admin bên ngoài)*
 
-## 1. Bằng Chứng Kỹ Thuật Đã Hoàn Thành & Xác Minh
-- **Code, Security & QA Isolation (`REM-01..REM-08`):** `test:qa:node` **`68/68 PASS`**, `productSearchCache.helper.test.js` **`2/2 PASS`**, `cloudinaryUpload.test.js` **`6/6 PASS`**, `check-hardcoded-ports` **`1110` files / `0` violations**, `backend lint` (`0` errors), `frontend oxlint` (`0` errors), `frontend Vitest` **`366/366 PASS`**, `frontend build` (`11.73s`), `ai-service Vitest` **`47/47 PASS`**, `ci-script-tests` **`20/20 PASS`**.
-- **Full Business E2E (`playwright.config.ts`):** **`16/16 PASS`** trên QA DB thật.
-- **Performance Optimization (`k6`):** Bổ sung L1 TTL cache (`productSearchCache`, `categoryCache`), cache `getProductBySlug` & `suggestProducts`, và `compression(level: 1)`. Tổng `59,198` requests qua 5 kịch bản với **`0` failed (`0.00%`)**; Load tăng `+20.6%` RPS (`286.38 req/s`) và giảm `-24.7%` `p95` (`911.49ms`), Soak `p95 = 129.60ms`, Spike `p95 = 834.14ms`. Đã chứng minh `p95 > 500ms` ở 200 VUs đến từ trần CPU 1 thread Node.js local (kể cả `/api/categories` RAM-only cũng chịu queue).
-- **Historical Replay:** Giữ nguyên **`BLOCKED`** (`46` STALE cases từ `v3-no-tool-honesty` không tương thích ngữ nghĩa với `v4-function-calling`); Fixture Replay **`8/8 PASS`**.
+## 1. Bằng Chứng Kỹ Thuật Đã Hoàn Thành & Xác Minh Thực Tế
+- **Multi-Worker Performance (`REM-09`):** Bật `cluster.SCHED_RR` (`qa-cluster.mjs`, 4 workers) + đồng bộ L1 cache liên worker qua IPC `cache:invalidate`. Kết quả k6 5/5 kịch bản PASS toàn bộ ngưỡng nghiêm ngặt (`145,579` tổng requests, **`0` failed / `0.00%`**):
+  - **Smoke** (`3` VUs): `976/976`, `63.94 req/s`, `p95 = 12.21ms`.
+  - **Load** (`50→200` VUs): `35,998/35,998`, `711.93 req/s`, **`p95 = 213.37ms <= 500ms`**.
+  - **Spike** (`10→150` VUs): `30,031/30,031`, `593.32 req/s`, **`p95 = 171.35ms <= 1500ms`**.
+  - **Stress** (`100→400` VUs): `48,348/48,348`, `960.73 req/s`, **`p95 = 414.02ms <= 2000ms`**.
+  - **Soak** (`30` VUs): `30,226/30,226`, `501.47 req/s`, **`p95 = 23.33ms <= 500ms`**.
+  - Phân bố tải đều ~25%/worker (`17,342 / 16,991 / 16,576 / 16,096` reqs), không memory leak, không lỗi MongoDB/Redis. *(Lưu ý: đo trên QA cluster mô phỏng cục bộ, không đánh đồng với staging từ xa).*
+- **Historical AI Replay (Phase 2):** Đã kiểm toán đủ `101` recording files (`48` file `v3-no-tool-honesty`/`v2-stock-sot`, `53` file legacy). Không thể phục hồi trung thực cho `v4-function-calling` nên giữ **`EXPECTED_BLOCKED`** (`46` STALE cases); Fixture Replay đạt **`8/8 PASS`** (`providerRequests = 0`).
+- **Full Regression (Phase 6):**
+  - Backend: ESLint (`0` errors), `test:qa:node` (**`68/68 PASS`**), Unit cluster/cache/cart/cloudinary (**`13/13 PASS`**), Fixture Replay (**`8/8 PASS`**).
+  - Frontend: `oxlint` (`0` errors), Vitest (**`64/64` files, `366/366` tests PASS**), `tsc -b && vite build` (`7.46s`), Playwright Business + Checkout + Privacy E2E (**`16/16 PASS`**).
+  - AI Service: `build` + Vitest (**`4/4` files, `47/47` tests PASS**).
+  - Infra/Security: `check-hardcoded-ports` (`1113` files, `0` violations), CI scripts (`20/20 PASS`), `152` baseline preserved (`0` new LIVE).
 
 ## 2. Thao Tác Cần Repository Admin Thực Hiện Để Đạt `PRODUCTION READY`
-1. **Secret `QA_SHARED_MONGO_URI`:** Tạo MongoDB QA dùng chung (TLS, quyền giới hạn DB `*_qa`, tách Production) và lưu vào GitHub Repository Secrets.
-2. **Reviewer Độc Lập Thứ 2:** Mời thêm 1 collaborator vào repo, thêm vào environment `qa-live-approval` (`prevent_self_review: true`), và nâng `required_approving_review_count` trên `main` lên `1`.
-3. **Chạy GitHub Actions Thực Tế:** Push nhánh, mở PR vào `main` để chạy `ci.yml` (`Quality Gate`), merge vào `main` để chạy `main-regression.yml` và `qa-shared-ledger-concurrency.yml`.
-4. **Multi-worker Production/Staging Load Verification:** Chạy lại k6 Load (`200` VUs) trên môi trường nhiều worker/cluster để xác nhận `Load p95 <= 500ms`.
+1. **Cấp Shared QA MongoDB (`OR-GAP-03`):** Tạo MongoDB Atlas cluster/DB riêng kết thúc bằng `_qa` (bật TLS, user least-privilege chỉ có quyền trên DB `*_qa`) và lưu URI vào GitHub Secret `QA_SHARED_MONGO_URI`.
+2. **Bổ Sung Reviewer Độc Lập Thứ 2 (`OR-GAP-01`):** Mời thêm 1 collaborator vào `minhhoanghtm/404Studio-shop`, thêm vào environment `qa-live-approval`, và nâng `required_approving_review_count` trên `main` từ `0` lên `1`.
+3. **Chạy GitHub Actions End-to-End (`OR-GAP-02`):** Cho phép push nhánh `qa/automated-test-suite`, mở Pull Request vào `main` để xác minh `ci.yml` (`Quality Gate`), merge sau khi được duyệt để kích hoạt và xác minh `main-regression.yml` + `qa-shared-ledger-concurrency.yml` (với 3 GitHub runners độc lập).
