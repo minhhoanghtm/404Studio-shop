@@ -23,9 +23,10 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL,
-    trace: 'off',
+    headless: true,
+    trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    video: 'on',
+    video: 'retain-on-failure',
   },
   projects: [
     {

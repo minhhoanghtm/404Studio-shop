@@ -1,0 +1,67 @@
+{
+  "hash": "7b1841becd83d846241f12f5",
+  "recordedAt": "2026-12-11T12:10:38.952Z",
+  "requestKey": {
+    "id": "ADM-01-revenue-today",
+    "endpoint": "/api/admin/ai/chat",
+    "role": "admin",
+    "actorEmail": "qa.superadmin@atelier.local",
+    "q": "Doanh thu và số đơn hàng đã giao tính đến hôm nay là bao nhiêu?",
+    "turnIndex": 0,
+    "model": "gemini-3.5-flash-lite",
+    "systemPromptVersion": "v3-no-tool-honesty",
+    "toolSchemaVersion": "v2-stock-sot",
+    "seedFingerprint": "913945f5b504"
+  },
+  "status": 200,
+  "retryAfterMs": 0,
+  "message": "## Báo cáo Doanh thu và Đơn hàng (Tháng này)\n\nDưới đây là tổng hợp số liệu doanh thu và tình trạng đơn hàng của cửa hàng Atelier Vérité / 404Studio tính đến thời điểm hiện tại trong tháng:\n\n### 1. Tổng quan Doanh thu\n\n| Chỉ số tài chính | Giá trị |\n| :--- | :--- |\n| **Tổng doanh thu** | **7.450.000 ₫** |\n| **Doanh thu đã thanh toán** | 8.700.000 ₫ |\n| **Tổng số đơn hàng** | 6 đơn |\n| **Giá trị trung bình mỗi đơn (AOV)** | 3.725.000 ₫ |\n\n---\n\n### 2. Thống kê Trạng thái Đơn hàng\n\nTheo số liệu ghi nhận từ hệ thống, tình trạng các đơn hàng trong tháng này cụ thể như sau:\n\n*   **Đã giao hàng (`delivered`):** **2 đơn** (Đã hoàn thành giao dịch).\n*   **Đang vận chuyển (`shipping`):** 1 đơn.\n*   **Đã xác nhận (`confirmed`):** 1 đơn.\n*   **Chờ xử lý (`pending`):** 1 đơn.\n*   **Đã hủy (`cancelled`):** 1 đơn.\n\n### 3. Chỉ số vận hành đáng lưu ý\n\n*   **Tỷ lệ hủy đơn:** **33,3%** (1/6 đơn hàng bị hủy). Quản trị viên nên theo dõi sát sao nguyên nhân hủy đơn từ khách hàng để cải thiện trải nghiệm mua sắm hoặc tối ưu hóa quy trình chốt đơn.\n*   **Đơn hàng giao trễ (>48h):** **0 đơn**. Công tác vận hành và chuẩn bị hàng đang được kiểm soát tốt, không có đơn hàng nào bị tồn đọng quá thời hạn quy định.\n\n---\n*Lưu ý: Báo cáo này được cập nhật tự động dựa trên cơ sở dữ liệu thực tế của hệ thống tính đến hôm nay.*",
+  "toolCalls": [
+    {
+      "id": "tool_1796991036959_0",
+      "toolName": "get_revenue_summary",
+      "args": {
+        "period": "this_month"
+      },
+      "result": {
+        "period": "Tháng này",
+        "startDate": "2026-11-30T17:00:00.000Z",
+        "endDate": "2026-12-11T12:10:36.944Z",
+        "totalRevenue": 7450000,
+        "paidRevenue": 8700000,
+        "totalOrders": 6,
+        "paidOrders": 3,
+        "deliveredOrders": 2,
+        "cancelledOrders": 1,
+        "refundedOrders": 0,
+        "recognizedOrders": 2,
+        "averageOrderValue": 3725000,
+        "totalDiscounts": 0,
+        "netRevenue": 7450000,
+        "formattedRevenue": "7.450.000 ₫",
+        "formattedAov": "3.725.000 ₫"
+      }
+    },
+    {
+      "id": "tool_1796991036967_1",
+      "toolName": "get_order_statistics",
+      "args": {
+        "period": "this_month"
+      },
+      "result": {
+        "period": "Tháng này",
+        "byStatus": {
+          "pending": 1,
+          "confirmed": 1,
+          "shipping": 1,
+          "delivered": 2,
+          "cancelled": 1
+        },
+        "delayedOrdersOver48h": 0,
+        "cancellationRatePercentage": 33.3
+      }
+    }
+  ],
+  "conversationId": "6b1be83c218d68999ebc83be",
+  "latencyMs": 2780
+}

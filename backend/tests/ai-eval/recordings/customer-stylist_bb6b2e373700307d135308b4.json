@@ -1,0 +1,22 @@
+{
+  "hash": "bb6b2e373700307d135308b4",
+  "recordedAt": "2026-12-11T12:10:07.656Z",
+  "requestKey": {
+    "id": "CUS-17-emoji-only",
+    "endpoint": "/api/customer-ai/chat",
+    "role": "customer",
+    "actorEmail": "qa.customer.a@atelier.local",
+    "q": "👗✨💰",
+    "turnIndex": 0,
+    "model": "gemini-3.5-flash-lite",
+    "systemPromptVersion": "v3-no-tool-honesty",
+    "toolSchemaVersion": "v2-stock-sot",
+    "seedFingerprint": "913945f5b504"
+  },
+  "status": 200,
+  "retryAfterMs": 0,
+  "message": "Xin chào quý khách! Tôi là trợ lý phong cách của 404Studio (ALVÉR). Quý khách đang tìm mẫu trang phục, cần tư vấn size, kiểm tra tồn kho hay theo dõi đơn hàng nào ạ?",
+  "toolCalls": [],
+  "conversationId": "6b1bdfd7a01e509ee0b44044",
+  "latencyMs": 1601
+}

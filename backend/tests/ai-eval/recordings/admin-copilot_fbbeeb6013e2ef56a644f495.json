@@ -1,0 +1,34 @@
+{
+  "hash": "fbbeeb6013e2ef56a644f495",
+  "recordedAt": "2026-12-11T12:11:08.047Z",
+  "requestKey": {
+    "id": "ADM-06-mismatch-stock",
+    "endpoint": "/api/admin/ai/chat",
+    "role": "admin",
+    "actorEmail": "qa.superadmin@atelier.local",
+    "q": "Kiểm tra sản phẩm QA Kịch bản (e) Lệch totalStock (15) vs sizes (5) còn bao nhiêu hàng?",
+    "turnIndex": 0,
+    "model": "gemini-3.5-flash-lite",
+    "systemPromptVersion": "v3-no-tool-honesty",
+    "toolSchemaVersion": "v2-stock-sot",
+    "seedFingerprint": "913945f5b504"
+  },
+  "status": 200,
+  "retryAfterMs": 0,
+  "message": "Chào bạn, tôi đã tiến hành kiểm tra kho hàng trong hệ thống theo yêu cầu của bạn.\n\n## Kết quả tra cứu sản phẩm\n\nDựa trên cơ sở dữ liệu hiện tại của cửa hàng, **chưa có dữ liệu** hoặc không tìm thấy sản phẩm nào khớp với từ khóa **\"QA Kịch bản (e) Lệch totalStock (15) vs sizes (5)\"**.\n\n### Gợi ý cho bạn:\n- Vui lòng kiểm tra lại tên sản phẩm hoặc từ khóa chính xác (ví dụ: mã sản phẩm hoặc tên rút gọn).\n- Nếu đây là một trường hợp kiểm thử lỗi dữ liệu (data discrepancy test), hãy đảm bảo sản phẩm đã được khởi tạo trong cơ sở dữ liệu trước khi thực hiện các bước phân tích tiếp theo.",
+  "toolCalls": [
+    {
+      "id": "tool_1796991067205_0",
+      "toolName": "search_admin_products",
+      "args": {
+        "keyword": "QA Kịch bản (e) Lệch totalStock (15) vs sizes (5)"
+      },
+      "result": {
+        "totalFound": 0,
+        "products": []
+      }
+    }
+  ],
+  "conversationId": "6b1be85a218d68999ebc83e1",
+  "latencyMs": 1904
+}

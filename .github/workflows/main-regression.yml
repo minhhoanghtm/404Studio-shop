@@ -1,0 +1,166 @@
+name: Main Branch & Nightly QA Regression
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-regression-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  qa-integration-regression:
+    name: QA DB, Security, AI & E2E Regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Load CI ENV Configuration
+        run: grep -E '^[A-Z0-9_]+=' .env.ci >> "$GITHUB_ENV"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Start Ephemeral Isolated MongoDB, Replica Set & Redis
+        run: |
+          docker run -d --name "main_reg_redis_${{ github.run_id }}" \
+            -p "${QA_REDIS_HOST}:${QA_REDIS_PORT}:${REDIS_INTERNAL_PORT}" \
+            redis:7-alpine redis-server --port "${REDIS_INTERNAL_PORT}"
+          docker run -d --name "main_reg_mongo_${{ github.run_id }}" \
+            -p "${MONGO_HOST}:${MONGO_PORT}:${MONGO_INTERNAL_PORT}" \
+            mongo:7.0 mongod --port "${MONGO_INTERNAL_PORT}" --bind_ip_all
+          docker run -d --name "main_reg_mongo_rs_${{ github.run_id }}" \
+            -p "${MONGO_RS_HOST}:${MONGO_RS_PORT}:${MONGO_RS_INTERNAL_PORT}" \
+            mongo:7.0 mongod --replSet "${MONGO_RS_NAME}" --port "${MONGO_RS_INTERNAL_PORT}" --bind_ip_all
+          for i in $(seq 1 30); do
+            if docker exec "main_reg_redis_${{ github.run_id }}" redis-cli -p "${REDIS_INTERNAL_PORT}" ping >/dev/null 2>&1 \
+              && docker exec "main_reg_mongo_${{ github.run_id }}" mongosh --port "${MONGO_INTERNAL_PORT}" --quiet --eval "db.adminCommand('ping')" >/dev/null 2>&1 \
+              && docker exec "main_reg_mongo_rs_${{ github.run_id }}" mongosh --port "${MONGO_RS_INTERNAL_PORT}" --quiet --eval "db.adminCommand('ping')" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec "main_reg_mongo_rs_${{ github.run_id }}" mongosh --port "${MONGO_RS_INTERNAL_PORT}" --quiet --eval "rs.initiate({_id:'${MONGO_RS_NAME}',members:[{_id:0,host:'${MONGO_RS_HOST}:${MONGO_RS_PORT}'}]})"
+          for i in $(seq 1 30); do
+            if docker exec "main_reg_mongo_rs_${{ github.run_id }}" mongosh --port "${MONGO_RS_INTERNAL_PORT}" --quiet --eval "quit(rs.status().myState === 1 ? 0 : 1)" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Install Monorepo Dependencies
+        run: |
+          npm --prefix backend ci --no-audit --no-fund
+          npm --prefix frontend ci --no-audit --no-fund
+
+      - name: Generate Ephemeral Isolated QA Environment
+        run: |
+          {
+            echo "APP_ENV=qa"
+            echo "NODE_ENV=test"
+            echo "QA_E2E_ENABLED=true"
+            echo "MONGO_DATABASE=atelier_verite_main_${{ github.run_id }}_qa"
+            echo "MONGO_CONNECTIONSTRING=mongodb://${MONGO_HOST}:${MONGO_PORT}/atelier_verite_main_${{ github.run_id }}_qa"
+            echo "LOCAL_DEV_MONGO_URI=mongodb://${MONGO_HOST}:${MONGO_PORT}/atelier_verite_main_${{ github.run_id }}_qa"
+            echo "REDIS_HOST=${QA_REDIS_HOST}"
+            echo "REDIS_PORT=${QA_REDIS_PORT}"
+            echo "REDIS_URL=${QA_REDIS_URL}"
+            echo "REDIS_KEY_PREFIX=ci_main_${{ github.run_id }}:"
+            echo "AI_EVAL_LIVE=false"
+            echo "AI_EVAL_BLOCK_PAID_PROVIDERS=true"
+            echo "GEMINI_API_KEY="
+            echo "AI_EVAL_GEMINI_API_KEY="
+            echo "DISABLE_RATE_LIMIT_FOR_TESTS=true"
+            echo "QA_SEED_PASSWORD=$(openssl rand -hex 16)"
+            echo "ACCESS_TOKEN_SECRET=$(openssl rand -hex 32)"
+            echo "REFRESH_TOKEN_SECRET=$(openssl rand -hex 32)"
+            echo "ACTION_SECRET=$(openssl rand -hex 32)"
+            echo "OTP_SECRET=$(openssl rand -hex 32)"
+          } >> "$GITHUB_ENV"
+
+      - name: Seed Isolated QA Database
+        run: node scripts/qa-seed.js
+
+      - name: Run Backend QA Jest Suites (4 DB-Required Suites)
+        working-directory: ./backend
+        run: |
+          node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand \
+            src/modules/ai/__tests__/adminAi.test.js \
+            src/modules/ai/__tests__/multiProviderAi.test.js \
+            src/modules/products/__tests__/productExcel.test.js \
+            src/modules/products/__tests__/productAdminForm.service.test.js
+
+      - name: Run Backend QA Integration & Security Regression
+        working-directory: ./backend
+        run: |
+          node --test --test-concurrency=1 --test-force-exit \
+            src/modules/inventory/__tests__/stockReceipt.integration.node.test.mjs \
+            src/modules/inventory/__tests__/stockDefinitions.qa.integration.node.test.mjs \
+            src/modules/ai/__tests__/adminConfirmation.qa.integration.node.test.mjs \
+            src/modules/ai/__tests__/designOperations.qa.integration.node.test.mjs \
+            src/modules/ai/__tests__/posterLayout.qa.integration.node.test.mjs \
+            src/modules/ai/__tests__/revenueSummary.qa.integration.node.test.mjs \
+            src/modules/ai/__tests__/securityExtended.qa.integration.node.test.mjs \
+            src/modules/ai/__tests__/uploadSecurity.qa.integration.node.test.mjs \
+            src/modules/carts/cartOwnership.qa.integration.node.test.mjs \
+            src/modules/orders/orderOwnership.qa.integration.node.test.mjs \
+            tests/qa/customer-order-ownership-ai.node.test.mjs \
+            tests/qa/product-search-cus04-cus05.node.test.mjs \
+            tests/qa/order-user-stats-auth.regression.node.test.mjs \
+            tests/qa/phase2-api-security-consistency.node.test.mjs \
+            tests/ai-eval/indirectInjectionAndHallucination.node.test.mjs
+
+      - name: Run Checkout Atomicity Integration (Replica Set)
+        working-directory: ./backend
+        run: node --test --test-force-exit src/modules/orders/checkoutAtomicity.qa.integration.node.test.mjs
+
+      - name: Run Deterministic AI Fixture Replay (Zero LIVE Provider Calls)
+        run: node backend/tests/ai-eval/run-fixture-replay.mjs
+
+      - name: Install Playwright Chromium & Run Core E2E Regression
+        working-directory: ./frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test --config=playwright.ci.config.ts --project="Desktop Viewport"
+
+      - name: Generate QA Summary Report
+        if: always()
+        env:
+          QA_RUN_ID: main-${{ github.run_id }}
+        run: node scripts/qa-report.mjs
+
+      - name: Upload Main Regression Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: main-regression-reports-${{ github.run_id }}
+          path: |
+            docs/qa/ai-fixture-replay-report.json
+            docs/qa/ai-fixture-replay-report.md
+            docs/qa/reports/qa-report-main-${{ github.run_id }}.json
+            docs/qa/reports/qa-report-main-${{ github.run_id }}.md
+            docs/qa/QUALITY_DASHBOARD.md
+            docs/qa/latest-qa-summary.json
+            docs/qa/latest-qa-summary.md
+            frontend/test-results/
+          retention-days: 14
+
+      - name: Cleanup Ephemeral Containers
+        if: always()
+        run: docker rm -f "main_reg_redis_${{ github.run_id }}" "main_reg_mongo_${{ github.run_id }}" "main_reg_mongo_rs_${{ github.run_id }}" || true

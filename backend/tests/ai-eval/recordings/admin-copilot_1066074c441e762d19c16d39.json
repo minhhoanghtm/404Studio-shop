@@ -1,0 +1,61 @@
+{
+  "hash": "1066074c441e762d19c16d39",
+  "recordedAt": "2026-12-11T11:34:36.779Z",
+  "requestKey": {
+    "id": "ADM-01-revenue-today",
+    "endpoint": "/api/admin/ai/chat",
+    "actorEmail": "qa.superadmin@atelier.local",
+    "q": "Doanh thu và số đơn hàng đã giao tính đến hôm nay là bao nhiêu?",
+    "turnIndex": 0
+  },
+  "status": 200,
+  "message": "Dưới đây là báo cáo chi tiết về doanh thu và số lượng đơn hàng đã giao tính đến hôm nay tại cửa hàng Atelier Vérité / 404Studio:\n\n### 📊 Tổng quan Doanh thu & Đơn hàng (Hôm nay)\n\n| Chỉ số | Giá trị |\n| :--- | :--- |\n| **Doanh thu ghi nhận** | **7.450.000 ₫** |\n| **Doanh thu đã thanh toán** | 8.700.000 ₫ |\n| **Giá trị trung bình đơn hàng (AOV)** | 3.725.000 ₫ |\n| **Tổng số đơn hàng** | 6 đơn |\n| **Đơn hàng đã giao thành công** | **2 đơn** |\n| **Đơn hàng đã hủy** | 1 đơn (Tỷ lệ hủy: 33,3%) |\n\n---\n\n### 📦 Chi tiết Trạng thái Đơn hàng trong ngày\n\n* **Đang chờ xử lý (`pending`):** 1 đơn\n* **Đã xác nhận (`confirmed`):** 1 đơn\n* **Đang giao hàng (`shipping`):** 1 đơn\n* **Đã giao hàng (`delivered`):** **2 đơn**\n* **Đã hủy (`cancelled`):** 1 đơn\n* **Đơn hàng chậm xử lý (>48h):** 0 đơn\n\n*Lưu ý: Quản trị viên vui lòng kiểm tra lại đơn hàng đang ở trạng thái vận chuyển và chờ xử lý để đẩy nhanh tiến độ bàn giao cho khách hàng trong ngày mai.*",
+  "toolCalls": [
+    {
+      "id": "tool_1796988874914_0",
+      "toolName": "get_revenue_summary",
+      "args": {
+        "period": "today"
+      },
+      "result": {
+        "period": "Hôm nay",
+        "startDate": "2026-12-10T17:00:00.000Z",
+        "endDate": "2026-12-11T16:59:59.999Z",
+        "totalRevenue": 7450000,
+        "paidRevenue": 8700000,
+        "totalOrders": 6,
+        "paidOrders": 3,
+        "deliveredOrders": 2,
+        "cancelledOrders": 1,
+        "refundedOrders": 0,
+        "recognizedOrders": 2,
+        "averageOrderValue": 3725000,
+        "totalDiscounts": 0,
+        "netRevenue": 7450000,
+        "formattedRevenue": "7.450.000 ₫",
+        "formattedAov": "3.725.000 ₫"
+      }
+    },
+    {
+      "id": "tool_1796988874927_1",
+      "toolName": "get_order_statistics",
+      "args": {
+        "period": "today"
+      },
+      "result": {
+        "period": "Hôm nay",
+        "byStatus": {
+          "pending": 1,
+          "confirmed": 1,
+          "shipping": 1,
+          "delivered": 2,
+          "cancelled": 1
+        },
+        "delayedOrdersOver48h": 0,
+        "cancellationRatePercentage": 33.3
+      }
+    }
+  ],
+  "conversationId": "6b1bdfc8a01e509ee0b43ff6",
+  "latencyMs": 4134
+}

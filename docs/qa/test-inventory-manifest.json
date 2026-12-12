@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": "1.0.0",
+  "baselineCommit": "07bbc33",
+  "updatedAt": "2026-12-11",
+  "classifications": [
+    "CI_SAFE",
+    "QA_DATABASE_REQUIRED",
+    "REDIS_REQUIRED",
+    "LIVE_PROVIDER_REQUIRED",
+    "MANUAL_ONLY"
+  ],
+  "suites": {
+    "CI_SAFE": {
+      "description": "Deterministic tests independent of Production DB, shared QA DB, and LIVE AI providers. Safe for Pull Request CI.",
+      "staticAndSecurity": [
+        "node scripts/check-hardcoded-ports.mjs",
+        "node --test scripts/__tests__/qualityGate.node.test.mjs",
+        "node --test scripts/__tests__/qaReport.node.test.mjs",
+        "npm --prefix frontend run lint",
+        "npm --prefix frontend exec tsc -- -b",
+        "npm --prefix backend run lint",
+        "node --test backend/tests/qa/auth-dev-routes-prod.node.test.mjs",
+        "node --test backend/tests/qa/route-auth-allowlist.node.test.mjs"
+      ],
+      "frontendUnit": [
+        "npm --prefix frontend run test"
+      ],
+      "frontendBuild": [
+        "npm --prefix frontend run build"
+      ],
+      "aiService": [
+        "npm --prefix ai-service run build",
+        "npm --prefix ai-service run test"
+      ],
+      "backendJestUnit": [
+        "npm --prefix backend run test:unit"
+      ],
+      "backendNodeTests": [
+        "backend/src/configs/__tests__/network.config.node.test.mjs",
+        "backend/src/modules/ai/__tests__/designOperations.controller.node.test.mjs",
+        "backend/src/modules/ai/__tests__/designOperations.security.node.test.mjs",
+        "backend/src/modules/ai/__tests__/designPayload.validator.node.test.mjs",
+        "backend/src/modules/ai/__tests__/revenueSummary.node.test.mjs",
+        "backend/src/modules/ai/__tests__/geminiFunctionCalling.node.test.mjs",
+        "backend/src/modules/ai/__tests__/geminiModelConfig.node.test.mjs",
+        "backend/src/modules/ai/__tests__/aiOutputGuard.node.test.mjs",
+        "backend/src/modules/ai/__tests__/providerResilience.node.test.mjs",
+        "backend/src/modules/communication/aiChat/__tests__/stylistIntentRouting.node.test.mjs",
+        "backend/src/modules/communication/aiChat/__tests__/toolResultGrounder.node.test.mjs",
+        "backend/src/modules/communication/aiChat/__tests__/orderFormattingNan.node.test.mjs",
+        "backend/src/modules/inventory/__tests__/stockDefinitions.node.test.mjs"
+      ],
+      "aiEvalUnit": [
+        "backend/tests/ai-eval/deterministicChecks.node.test.mjs",
+        "backend/tests/ai-eval/evalClassifier.node.test.mjs",
+        "backend/tests/ai-eval/fixtureReplayIntegrity.node.test.mjs",
+        "backend/tests/ai-eval/ledgerConcurrencyAudit.node.test.mjs",
+        "backend/tests/ai-eval/liveGovernance.node.test.mjs",
+        "backend/tests/ai-eval/providerBudgetHook.node.test.mjs",
+        "backend/tests/ai-eval/replayIntegrity.node.test.mjs",
+        "backend/tests/ai-eval/responseParser.node.test.mjs"
+      ],
+      "e2eCi": [
+        "npx --prefix frontend playwright test --config=playwright.ci.config.ts --project=\"Desktop Viewport\""
+      ]
+    },
+    "QA_DATABASE_REQUIRED": {
+      "description": "Requires isolated local/ephemeral MongoDB (and QA seed via scripts/qa-seed.js). Never runs against Atlas or Production.",
+      "backendIntegration": [
+        "backend/src/modules/ai/__tests__/adminAi.test.js",
+        "backend/src/modules/ai/__tests__/multiProviderAi.test.js",
+        "backend/src/modules/products/__tests__/productExcel.test.js",
+        "backend/src/modules/products/__tests__/productAdminForm.service.test.js",
+        "backend/src/modules/ai/__tests__/adminOrchestration.node.test.mjs",
+        "backend/src/modules/ai/__tests__/adminVoucherCampaignTools.node.test.mjs",
+        "backend/src/modules/ai/__tests__/adminNoToolHonesty.node.test.mjs",
+        "backend/src/modules/ai/__tests__/qaSuiteGuard.node.test.mjs",
+        "backend/src/modules/communication/aiChat/__tests__/stylistOrchestration.node.test.mjs",
+        "backend/src/modules/orders/checkoutAtomicity.qa.integration.node.test.mjs",
+        "backend/src/modules/inventory/__tests__/stockReceipt.integration.node.test.mjs",
+        "backend/src/modules/ai/__tests__/adminConfirmation.qa.integration.node.test.mjs",
+        "backend/src/modules/ai/__tests__/designOperations.qa.integration.node.test.mjs",
+        "backend/src/modules/ai/__tests__/posterLayout.qa.integration.node.test.mjs",
+        "backend/src/modules/ai/__tests__/revenueSummary.qa.integration.node.test.mjs",
+        "backend/src/modules/ai/__tests__/securityExtended.qa.integration.node.test.mjs",
+        "backend/src/modules/ai/__tests__/uploadSecurity.qa.integration.node.test.mjs",
+        "backend/src/modules/carts/cartOwnership.qa.integration.node.test.mjs",
+        "backend/src/modules/orders/orderOwnership.qa.integration.node.test.mjs",
+        "backend/tests/qa/customer-order-ownership-ai.node.test.mjs",
+        "backend/tests/qa/product-search-cus04-cus05.node.test.mjs",
+        "backend/tests/qa/order-user-stats-auth.regression.node.test.mjs",
+        "backend/tests/qa/phase2-api-security-consistency.node.test.mjs",
+        "backend/tests/ai-eval/indirectInjectionAndHallucination.node.test.mjs"
+      ],
+      "aiEvalOfflineReplay": [
+        "node backend/tests/ai-eval/run-eval.mjs"
+      ]
+    },
+    "REDIS_REQUIRED": {
+      "description": "Requires isolated Redis instance (rate limiters, token budget, BullMQ, Socket.IO adapter).",
+      "suites": [
+        "backend/src/scripts/unit-test-runner.mjs",
+        "backend/src/modules/orders/checkoutAtomicity.qa.integration.node.test.mjs",
+        "backend/tests/qa/order-user-stats-auth.regression.node.test.mjs",
+        "backend/tests/qa/phase2-api-security-consistency.node.test.mjs",
+        "scripts/smoke-dev-startup.mjs",
+        "frontend/e2e/phase2-storefront-admin.spec.ts",
+        "frontend/e2e/aiSensitiveAccountSecurity.spec.ts",
+        "frontend/e2e/adminAi.accessControl.acceptance.real.spec.ts",
+        "frontend/e2e/adminAi.confirmation.acceptance.real.spec.ts"
+      ]
+    },
+    "LIVE_PROVIDER_REQUIRED": {
+      "description": "Calls external Gemini API. STRICTLY FORBIDDEN in PR CI and Main Regression. Requires manual approval and budget cap.",
+      "scripts": [
+        "backend/tests/ai-eval/run-eval.mjs (when AI_EVAL_LIVE=true)",
+        "backend/tests/ai-eval/run-phase4a1-acceptance.mjs",
+        "backend/tests/ai-eval/run-phase4a3-smoke.mjs",
+        "backend/tests/ai-eval/run-phase4a3b-acceptance.mjs",
+        "backend/tests/ai-eval/run-phase4a5a-smoke.mjs",
+        "backend/tests/ai-eval/run-phase4a5b-acceptance.mjs",
+        "backend/src/modules/ai/__tests__/test_providers_live.mjs"
+      ]
+    },
+    "MANUAL_ONLY": {
+      "description": "Performance, Lighthouse, and staging diagnostics run manually or via workflow_dispatch.",
+      "scripts": [
+        "tests/performance/scenarios/smoke.js",
+        "tests/performance/scenarios/load.js",
+        "tests/performance/scenarios/stress.js",
+        "tests/performance/scenarios/spike.js",
+        "tests/performance/scenarios/soak.js",
+        "scripts/run-lighthouse-preview.mjs",
+        "scripts/run-phase2-e2e-and-lighthouse.mjs",
+        "backend/src/scripts/audit-ai-real-staging.mjs"
+      ]
+    }
+  }
+}

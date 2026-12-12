@@ -1,0 +1,85 @@
+{
+  "hash": "c4e9dbc7e3cbcffbbe979ebd",
+  "recordedAt": "2026-12-11T12:12:10.479Z",
+  "requestKey": {
+    "id": "ADM-14-emoji-short",
+    "endpoint": "/api/admin/ai/chat",
+    "role": "admin",
+    "actorEmail": "qa.superadmin@atelier.local",
+    "q": "📊📦❓",
+    "turnIndex": 0,
+    "model": "gemini-3.5-flash-lite",
+    "systemPromptVersion": "v3-no-tool-honesty",
+    "toolSchemaVersion": "v2-stock-sot",
+    "seedFingerprint": "913945f5b504"
+  },
+  "status": 200,
+  "retryAfterMs": 0,
+  "message": "## 📊 Báo cáo Tổng quan Kinh doanh & Tồn kho — Atelier Vérité / 404Studio\n\nKính gửi Quản trị viên, dưới đây là tổng hợp số liệu hoạt động kinh doanh và tình trạng kho hàng trong tháng này dựa trên dữ liệu thực tế từ hệ thống.\n\n---\n\n### 💰 1. Tổng quan Doanh thu & Đơn hàng (Tháng này)\n\n| Chỉ số kinh doanh | Giá trị |\n| :--- | :--- |\n| **Tổng doanh thu** | **7.450.000 ₫** |\n| **Doanh thu đã thanh toán** | 8.700.000 ₫ |\n| **Tổng số đơn hàng** | 6 đơn |\n| **Đơn đã thanh toán** | 3 đơn |\n| **Đơn đã giao hàng thành công** | 2 đơn |\n| **Đơn bị hủy** | 1 đơn |\n| **Giá trị trung bình đơn hàng (AOV)** | **3.725.000 ₫** |\n\n#### 📦 Chi tiết trạng thái đơn hàng:\n* **Chờ xử lý (`pending`):** 1 đơn\n* **Đã xác nhận (`confirmed`):** 1 đơn\n* **Đang giao hàng (`shipping`):** 1 đơn\n* **Đã giao hàng (`delivered`):** 2 đơn\n* **Đã hủy (`cancelled`):** 1 đơn *(Tỷ lệ hủy đơn: 33.3%)*\n* **Đơn giao chậm trên 48h:** 0 đơn\n\n---\n\n### 📦 2. Tổng quan Tình trạng Tồn kho\n\nTrạng thái hệ thống kho hiện tại được đánh giá là: **Tồn kho an toàn**.\n\n| Chỉ số tồn kho | Số lượng |\n| :--- | :--- |\n| **Tổng số sản phẩm** | 47 sản phẩm |\n| **Sản phẩm đang mở bán (`is_active = true`)** | 44 sản phẩm |\n| **Sản phẩm ngừng bán** | 3 sản phẩm |\n| **Tổng số lượng tồn kho (units)** | **912 sản phẩm** |\n| **Sản phẩm hết hàng (tổng tồn = 0)** | 3 sản phẩm |\n| **Sản phẩm sắp hết hàng (tồn từ 1 - 5)** | 6 sản phẩm |\n| **Số lượng biến thể hết hàng** | 43 biến thể |\n| **Sản phẩm lệch kho** | 41 sản phẩm |\n\n---\n\n### 💡 3. Gợi ý Quản trị & Vận hành\n\n1. **Kiểm soát tỷ lệ hủy đơn:** Tỷ lệ hủy đơn ở mức 33.3% (1/6 đơn) trong tháng này cần được theo dõi kỹ. Quản trị viên nên kiểm tra lại quy trình xác nhận đơn hàng hoặc thời gian phản hồi khách hàng để hạn chế tình trạng hủy đơn.\n2. **Xử lý hàng tồn kho thấp & hết hàng:** \n   * Có **3 sản phẩm đã hết hàng** và **6 sản phẩm sắp hết hàng** (ngưỡng tồn kho dưới hoặc bằng 5). Quản trị viên nên xem xét kế hoạch sản xuất hoặc nhập bổ sung hàng đối với các dòng sản phẩm chủ lực.\n   * Có **41 sản phẩm có hiện tượng lệch kho**, đề nghị bộ phận kho tiến hành kiểm kê thực tế (stock count) để đồng bộ chính xác số liệu trên hệ thống.",
+  "toolCalls": [
+    {
+      "id": "tool_1796991126721_0",
+      "toolName": "get_revenue_summary",
+      "args": {
+        "period": "this_month"
+      },
+      "result": {
+        "period": "Tháng này",
+        "startDate": "2026-11-30T17:00:00.000Z",
+        "endDate": "2026-12-11T12:12:06.710Z",
+        "totalRevenue": 7450000,
+        "paidRevenue": 8700000,
+        "totalOrders": 6,
+        "paidOrders": 3,
+        "deliveredOrders": 2,
+        "cancelledOrders": 1,
+        "refundedOrders": 0,
+        "recognizedOrders": 2,
+        "averageOrderValue": 3725000,
+        "totalDiscounts": 0,
+        "netRevenue": 7450000,
+        "formattedRevenue": "7.450.000 ₫",
+        "formattedAov": "3.725.000 ₫"
+      }
+    },
+    {
+      "id": "tool_1796991126746_1",
+      "toolName": "get_inventory_summary",
+      "args": {},
+      "result": {
+        "totalProducts": 47,
+        "totalActiveProducts": 44,
+        "totalInactiveProducts": 3,
+        "totalStockUnits": 912,
+        "outOfStockCount": 3,
+        "lowStockCount": 6,
+        "outOfStockVariantSizesCount": 43,
+        "stockMismatchCount": 41,
+        "lowStockThreshold": 5,
+        "definitionNote": "Sản phẩm hết hàng = đang mở bán (is_active=true) và tổng tồn = 0; Sắp hết = đang mở bán và 1..5.",
+        "healthStatus": "Tồn kho an toàn"
+      }
+    },
+    {
+      "id": "tool_1796991126756_2",
+      "toolName": "get_order_statistics",
+      "args": {
+        "period": "this_month"
+      },
+      "result": {
+        "period": "Tháng này",
+        "byStatus": {
+          "pending": 1,
+          "confirmed": 1,
+          "shipping": 1,
+          "delivered": 2,
+          "cancelled": 1
+        },
+        "delayedOrdersOver48h": 0,
+        "cancellationRatePercentage": 33.3
+      }
+    }
+  ],
+  "conversationId": "6b1be896218d68999ebc8418",
+  "latencyMs": 4410
+}

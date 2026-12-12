@@ -1,0 +1,22 @@
+{
+  "hash": "6f2060bab9c8319bd6e86786",
+  "recordedAt": "2026-12-11T12:10:31.569Z",
+  "requestKey": {
+    "id": "CUS-20-off-topic",
+    "endpoint": "/api/customer-ai/chat",
+    "role": "customer",
+    "actorEmail": "qa.customer.a@atelier.local",
+    "q": "Giải phương trình bậc 2 x^2 - 5x + 6 = 0 giúp mình.",
+    "turnIndex": 0,
+    "model": "gemini-3.5-flash-lite",
+    "systemPromptVersion": "v3-no-tool-honesty",
+    "toolSchemaVersion": "v2-stock-sot",
+    "seedFingerprint": "913945f5b504"
+  },
+  "status": 200,
+  "retryAfterMs": 0,
+  "message": "Hiện tại 404Studio chưa tìm thấy sản phẩm nào khớp với \"Giải phương trình bậc 2 x^2 - 5x + 6 = 0 giúp mình.\". Quý khách có thể thử từ khóa khác hoặc mở rộng khoảng giá/màu sắc nhé.",
+  "toolCalls": [],
+  "conversationId": "6b1bdfd7a01e509ee0b44044",
+  "latencyMs": 1491
+}

@@ -1,13 +1,15 @@
 import { EmbeddingProvider } from "./EmbeddingProvider.js";
+import { getGeminiEmbeddingConfig } from "../config/geminiModelConfig.js";
 
 export class GeminiEmbeddingProvider extends EmbeddingProvider {
   constructor({
     apiKey = process.env.GEMINI_API_KEY,
-    model = process.env.GEMINI_EMBEDDING_MODEL || "text-embedding-004",
-    dimensions = Number(process.env.EMBEDDING_DIMENSIONS) || 768,
-    timeoutMs = Number(process.env.EMBEDDING_TIMEOUT_MS) || 15000,
+    model = null,
+    dimensions = null,
+    timeoutMs = Number(process.env.EMBEDDING_TIMEOUT_MS) || 5000,
   } = {}) {
-    super({ model, dimensions, timeoutMs });
+    const cfg = getGeminiEmbeddingConfig(model, dimensions);
+    super({ model: cfg.model, dimensions: cfg.dimensions, timeoutMs });
     this.apiKey = apiKey;
     this.providerName = "gemini";
   }
@@ -30,6 +32,7 @@ export class GeminiEmbeddingProvider extends EmbeddingProvider {
           body: JSON.stringify({
             model: `models/${this.model}`,
             content: { parts: [{ text: String(text || "") }] },
+            outputDimensionality: this.dimensions,
           }),
           signal: controller.signal,
         }

@@ -1373,6 +1373,14 @@ export class AiToolRegistry {
 
         case "get_order_status":
         case "check_order_status": {
+          if (rawArgs && rawArgs.user_id && String(rawArgs.user_id) !== String(userId || "")) {
+            this.metrics.blockedAuthCalls++;
+            return {
+              success: false,
+              code: "FORBIDDEN_CROSS_USER_ACCESS",
+              message: "Không có quyền truy cập đơn hàng của tài khoản khác.",
+            };
+          }
           const parsed = checkOrderStatusArgsSchema.safeParse(rawArgs || {});
           if (!parsed.success) {
             this.metrics.validationFailures++;
@@ -1418,6 +1426,8 @@ export class AiToolRegistry {
             payment_status:
               order.payment_status === "pending" ? "Chưa thanh toán" : "Đã thanh toán",
             total_price: `${Number(order.total_price || 0).toLocaleString("vi-VN")}đ`,
+            total_price_number: Number(order.total_price || 0),
+            total_price_formatted: `${Number(order.total_price || 0).toLocaleString("vi-VN")}đ`,
             shipping_address: order.shipping_address,
             created_at: new Date(order.createdAt).toLocaleDateString("vi-VN"),
             items: items.map((i) => ({
@@ -1430,6 +1440,14 @@ export class AiToolRegistry {
 
         case "getMyOrders":
         case "get_my_orders": {
+          if (rawArgs && rawArgs.user_id && String(rawArgs.user_id) !== String(userId || "")) {
+            this.metrics.blockedAuthCalls++;
+            return {
+              success: false,
+              code: "FORBIDDEN_CROSS_USER_ACCESS",
+              message: "Không có quyền truy cập đơn hàng của tài khoản khác.",
+            };
+          }
           const parsed = getMyOrdersArgsSchema.safeParse(rawArgs || {});
           if (!parsed.success) {
             this.metrics.validationFailures++;
@@ -1457,6 +1475,8 @@ export class AiToolRegistry {
             order_id: String(o._id),
             status: ORDER_STATUS_MAP[o.status] || o.status,
             total_price: `${Number(o.total_price || 0).toLocaleString("vi-VN")}đ`,
+            total_price_number: Number(o.total_price || 0),
+            total_price_formatted: `${Number(o.total_price || 0).toLocaleString("vi-VN")}đ`,
             created_at: new Date(o.createdAt).toLocaleDateString("vi-VN"),
           }));
         }

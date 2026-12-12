@@ -1,0 +1,154 @@
+{
+  "hash": "6ee1da37b3d2a2f845369448",
+  "recordedAt": "2026-12-11T12:14:05.076Z",
+  "requestKey": {
+    "id": "REG-06-quick-btn-slow-moving",
+    "endpoint": "/api/admin/ai/chat",
+    "role": "admin",
+    "actorEmail": "qa.superadmin@atelier.local",
+    "q": "Tìm sản phẩm bán chậm để xả tồn",
+    "turnIndex": 0,
+    "model": "gemini-3.5-flash-lite",
+    "systemPromptVersion": "v3-no-tool-honesty",
+    "toolSchemaVersion": "v2-stock-sot",
+    "seedFingerprint": "913945f5b504"
+  },
+  "status": 200,
+  "retryAfterMs": 0,
+  "message": "## Báo cáo Phân tích Sản phẩm Bán chậm & Đề xuất Xả tồn\n\nDựa trên dữ liệu hệ thống trong 30 ngày qua, chúng tôi đã xác định được **10 sản phẩm** có tốc độ tiêu thụ chậm (tồn kho cao nhưng lượng bán ra rất thấp hoặc bằng không). Dưới đây là danh sách chi tiết và chiến lược đề xuất nhằm tối ưu dòng tiền và giải phóng không gian kho.\n\n---\n\n### I. Danh sách Sản phẩm Bán chậm Cần Xả Tồn\n\n| Tên sản phẩm | Danh mục | Giá bán | Tồn kho | Đã bán (30 ngày) | Mức ưu tiên xả tồn |\n| :--- | :--- | :---: | :---: | :---: | :---: |\n| **Atelier QA Quần Âu & Trousers #03** | Quần Âu & Trousers | 2.150.000 ₫ | 30 | 0 | **Cao** |\n| **Atelier QA Áo Sơ Mi #13** | Áo Sơ Mi | 2.150.000 ₫ | 30 | 0 | **Cao** |\n| **Atelier QA Áo Blazer & Vest #14** | Áo Blazer & Vest | 2.600.000 ₫ | 30 | 0 | **Cao** |\n| **Atelier QA Quần Âu & Trousers #15** | Quần Âu & Trousers | 3.050.000 ₫ | 30 | 0 | **Cao** |\n| **Atelier QA Váy & Đầm #16** | Váy & Đầm | 3.500.000 ₫ | 30 | 1 | **Trung bình** |\n| **Atelier QA Áo Khoác & Trench #17** | Áo Khoác & Trench | 3.950.000 ₫ | 30 | 1 | **Trung bình** |\n| **Atelier QA Phụ Kiện #18** | Phụ Kiện | 4.400.000 ₫ | 30 | 0 | **Cao** |\n| **Atelier QA Áo Sơ Mi #19** | Áo Sơ Mi | 4.850.000 ₫ | 30 | 0 | **Cao** |\n| **Atelier QA Áo Blazer & Vest #20** | Áo Blazer & Vest | 800.000 ₫ | 30 | 0 | **Cao** |\n| **Atelier QA Quần Âu & Trousers #21** | Quần Âu & Trousers | 1.250.000 ₫ | 30 | 0 | **Cao** |\n\n---\n\n### II. Đề xuất Chiến lược Xả Tồn cho Quản trị viên\n\nĐể đẩy nhanh tốc độ tiêu thụ các sản phẩm trên mà không ảnh hưởng tiêu cực đến giá trị thương hiệu cao cấp của Atelier Vérité / 404Studio, Quản trị viên có thể cân nhắc các giải pháp sau:\n\n1. **Chương trình \"Private Sale\" dành riêng cho khách hàng thân thiết (VIP):**\n   * Gửi ưu đãi riêng qua Email/SMS cho nhóm khách hàng trung thành, áp dụng mức giảm giá vừa phải (ví dụ: 15% - 20%) để tạo cảm giác đặc quyền thay vì giảm giá đại trà.\n\n2. **Kịch bản \"Bundle\" (Mua kèm sản phẩm chủ lực):**\n   * Đề xuất ghép đôi các sản phẩm bán chậm này (như áo sơ mi, quần âu) với các dòng sản phẩm đang bán chạy dưới hình thức combo ưu đãi (mua nguyên set tiết kiệm hơn).\n\n3. **Chạy Flash Sale khung giờ vàng trên các kênh Social:**\n   * Tập trung đẩy mạnh các sản phẩm có mức độ ưu tiên xả tồn cao (như nhóm áo khoác, blazer, phụ kiện giá trị cao) trong các chiến dịch ngắn hạn với số lượng giới hạn để kích thích tâm lý chốt đơn nhanh.\n\n4. **Tối ưu hóa hình ảnh và nội dung truyền thông:**\n   * Xem xét lại hình ảnh lookbook hoặc cách phối đồ (styling) trên website và Instagram đối với các sản phẩm này. Đôi khi, việc làm mới góc chụp hoặc tạo các video ngắn phối đồ thực tế sẽ giúp khách hàng dễ hình dung và ra quyết định mua hàng hơn.",
+  "toolCalls": [
+    {
+      "id": "tool_1796991242241_0",
+      "toolName": "get_slow_moving_products",
+      "args": {},
+      "result": {
+        "daysThreshold": 30,
+        "totalIdentified": 10,
+        "products": [
+          {
+            "id": "6b1bd7d7fc6fad1dda3e01d2",
+            "name": "Atelier QA Quần Âu & Trousers #03",
+            "slug": "qa-item-03",
+            "price": 2150000,
+            "formattedPrice": "2.150.000 ₫",
+            "stock": 30,
+            "soldRecent": 0,
+            "category": "Quần Âu & Trousers",
+            "image": "",
+            "clearancePriority": "high"
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e0206",
+            "name": "Atelier QA Áo Sơ Mi #13",
+            "slug": "qa-item-13",
+            "price": 2150000,
+            "formattedPrice": "2.150.000 ₫",
+            "stock": 30,
+            "soldRecent": 0,
+            "category": "Áo Sơ Mi",
+            "image": "",
+            "clearancePriority": "high"
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e020b",
+            "name": "Atelier QA Áo Blazer & Vest #14",
+            "slug": "qa-item-14",
+            "price": 2600000,
+            "formattedPrice": "2.600.000 ₫",
+            "stock": 30,
+            "soldRecent": 0,
+            "category": "Áo Blazer & Vest",
+            "image": "",
+            "clearancePriority": "high"
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e020f",
+            "name": "Atelier QA Quần Âu & Trousers #15",
+            "slug": "qa-item-15",
+            "price": 3050000,
+            "formattedPrice": "3.050.000 ₫",
+            "stock": 30,
+            "soldRecent": 0,
+            "category": "Quần Âu & Trousers",
+            "image": "",
+            "clearancePriority": "high"
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e0214",
+            "name": "Atelier QA Váy & Đầm #16",
+            "slug": "qa-item-16",
+            "price": 3500000,
+            "formattedPrice": "3.500.000 ₫",
+            "stock": 30,
+            "soldRecent": 1,
+            "category": "Váy & Đầm",
+            "image": "",
+            "clearancePriority": "medium"
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e0219",
+            "name": "Atelier QA Áo Khoác & Trench #17",
+            "slug": "qa-item-17",
+            "price": 3950000,
+            "formattedPrice": "3.950.000 ₫",
+            "stock": 30,
+            "soldRecent": 1,
+            "category": "Áo Khoác & Trench",
+            "image": "",
+            "clearancePriority": "medium"
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e021d",
+            "name": "Atelier QA Phụ Kiện #18",
+            "slug": "qa-item-18",
+            "price": 4400000,
+            "formattedPrice": "4.400.000 ₫",
+            "stock": 30,
+            "soldRecent": 0,
+            "category": "Phụ Kiện",
+            "image": "",
+            "clearancePriority": "high"
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e0222",
+            "name": "Atelier QA Áo Sơ Mi #19",
+            "slug": "qa-item-19",
+            "price": 4850000,
+            "formattedPrice": "4.850.000 ₫",
+            "stock": 30,
+            "soldRecent": 0,
+            "category": "Áo Sơ Mi",
+            "image": "",
+            "clearancePriority": "high"
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e0227",
+            "name": "Atelier QA Áo Blazer & Vest #20",
+            "slug": "qa-item-20",
+            "price": 800000,
+            "formattedPrice": "800.000 ₫",
+            "stock": 30,
+            "soldRecent": 0,
+            "category": "Áo Blazer & Vest",
+            "image": "",
+            "clearancePriority": "high"
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e022c",
+            "name": "Atelier QA Quần Âu & Trousers #21",
+            "slug": "qa-item-21",
+            "price": 1250000,
+            "formattedPrice": "1.250.000 ₫",
+            "stock": 30,
+            "soldRecent": 0,
+            "category": "Quần Âu & Trousers",
+            "image": "",
+            "clearancePriority": "high"
+          }
+        ]
+      }
+    }
+  ],
+  "conversationId": "6b1be909218d68999ebc8491",
+  "latencyMs": 3455
+}

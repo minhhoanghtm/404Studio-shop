@@ -72,6 +72,7 @@ const CATEGORY_PATTERNS = [
   { key: "ao_so_mi", match: /(?<!\p{L})(?:áo\s+sơ\s+mi|ao\s+so\s+mi|sơ\s+mi|so\s+mi|oxford)(?!\p{L})/iu },
   { key: "ao_thun", match: /(?<!\p{L})(?:áo\s+thun|ao\s+thun|áo\s+phông|ao\s+phong|t[- ]?shirt|crop\s*top)(?!\p{L})/iu },
   { key: "do_the_thao", match: /(?<!\p{L})(?:đồ\s+thể\s+thao|do\s+the\s+thao|áo\s+thể\s+thao|ao\s+the\s+thao|đồ\s+đá\s+banh|do\s+da\s+banh)(?!\p{L})/iu },
+  { key: "ao_vest", match: /(?<!\p{L})(?:áo\s+vest|ao\s+vest|blazer|vest|bộ\s+suit|bo\s+suit|suit|com\s+lê|com\s+le)(?!\p{L})/iu },
   { key: "ao_len", match: /(?<!\p{L})(?:áo\s+len|ao\s+len)(?!\p{L})/iu },
   { key: "ao_hoodie", match: /(?<!\p{L})(?:hoodie|áo\s+nỉ|ao\s+ni)(?!\p{L})/iu },
   { key: "ao_polo", match: /(?<!\p{L})(?:áo\s+polo|ao\s+polo|polo)(?!\p{L})/iu },
@@ -155,6 +156,8 @@ export function matchesCategoryConstraint(categoryKey, productName = "", categor
         !prodNorm.startsWith("dam ") &&
         !catNorm.includes("phu kien")
       );
+    case "ao_vest":
+      return combined.includes("vest") || combined.includes("blazer") || combined.includes("suit");
     case "ao_khoac":
       return combined.includes("ao khoac") || combined.includes("bomber") || combined.includes("windbreaker") || combined.includes("blazer");
     case "ao_so_mi":
@@ -174,7 +177,7 @@ export function matchesCategoryConstraint(categoryKey, productName = "", categor
     case "quan_jean":
       return combined.includes("jean") || combined.includes("denim");
     case "quan_tay":
-      return combined.includes("quan tay") || combined.includes("kaki");
+      return combined.includes("quan tay") || combined.includes("quan au") || combined.includes("trouser") || combined.includes("kaki");
     case "quan_short":
       return combined.includes("short");
     case "dam_vay":

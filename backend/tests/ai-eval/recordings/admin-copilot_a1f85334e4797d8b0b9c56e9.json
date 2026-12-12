@@ -1,0 +1,16 @@
+{
+  "hash": "a1f85334e4797d8b0b9c56e9",
+  "recordedAt": "2026-12-11T12:01:45.400Z",
+  "requestKey": {
+    "id": "ADM-03-active-vouchers",
+    "endpoint": "/api/admin/ai/chat",
+    "actorEmail": "qa.superadmin@atelier.local",
+    "q": "Hiện tại có những mã voucher nào đang hoạt động?",
+    "turnIndex": 0
+  },
+  "status": 200,
+  "message": "## Quản lý Voucher — Atelier Vérité / 404Studio\n\nChào bạn, dựa trên hệ thống cơ sở dữ liệu hiện tại của cửa hàng, **chưa có dữ liệu** về các mã voucher đang hoạt động. \n\nDo quy chế hoạt động của hệ thống, tôi không thể tự tạo, chỉnh sửa hay thêm mới voucher. Nếu bạn cần lên ý tưởng cho các chương trình ưu đãi, chiến dịch giảm giá mới hoặc soạn nội dung thông báo mã voucher sắp tới, hãy cho tôi biết để tôi hỗ trợ bạn xây dựng nội dung chi tiết nhé!",
+  "toolCalls": [],
+  "conversationId": "6b1be627218d68999ebc8371",
+  "latencyMs": 1946
+}

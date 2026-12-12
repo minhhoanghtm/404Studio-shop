@@ -1,0 +1,41 @@
+{
+  "hash": "1b373e7113ebb65041548979",
+  "recordedAt": "2026-12-11T12:12:02.487Z",
+  "requestKey": {
+    "id": "ADM-13-ambiguous",
+    "endpoint": "/api/admin/ai/chat",
+    "role": "admin",
+    "actorEmail": "qa.superadmin@atelier.local",
+    "q": "còn không?",
+    "turnIndex": 0,
+    "model": "gemini-3.5-flash-lite",
+    "systemPromptVersion": "v3-no-tool-honesty",
+    "toolSchemaVersion": "v2-stock-sot",
+    "seedFingerprint": "913945f5b504"
+  },
+  "status": 200,
+  "retryAfterMs": 0,
+  "message": "Chào Quản trị viên, tôi xin gửi báo cáo tóm tắt về tình trạng tồn kho hiện tại của hệ thống Atelier Vérité / 404Studio:\n\n## 📊 Tổng Quan Tồn Kho Hệ Thống\n\n| Chỉ số | Số lượng | Ghi chú |\n| :--- | :---: | :--- |\n| **Tổng số sản phẩm** | 47 | Toàn bộ danh mục |\n| **Đang mở bán** | 44 | Sản phẩm active |\n| **Ngừng bán** | 3 | Sản phẩm inactive |\n| **Tổng số lượng tồn kho** | **912** | Tổng đơn vị sản phẩm trong kho |\n| **Trạng thái sức khỏe kho** | **An toàn** | Dựa trên ngưỡng cảnh báo |\n\n---\n\n## ⚠️ Cảnh Báo Tồn Kho\n\n* **Sản phẩm hết hàng:** **3 sản phẩm** (Đang mở bán nhưng tổng tồn kho bằng 0).\n* **Sản phẩm sắp hết hàng:** **6 sản phẩm** (Đang mở bán và có tổng tồn kho từ 1 đến 5 đơn vị).\n* **Biến thể (size) hết hàng:** **43 biến thể** đang ở mức 0 cần lưu ý.\n* **Sản phẩm cần kiểm kê:** **41 sản phẩm** có chênh lệch tồn kho cần được rà soát lại thực tế.\n\n💡 *Gợi ý cho Quản trị viên:* Bạn có thể yêu cầu tôi lọc chi tiết danh sách các sản phẩm đang **hết hàng** hoặc **sắp hết hàng** để tiến hành kế hoạch nhập bổ sung hàng kịp thời cho các bộ sưu tập sắp tới.",
+  "toolCalls": [
+    {
+      "id": "tool_1796991120610_0",
+      "toolName": "get_inventory_summary",
+      "args": {},
+      "result": {
+        "totalProducts": 47,
+        "totalActiveProducts": 44,
+        "totalInactiveProducts": 3,
+        "totalStockUnits": 912,
+        "outOfStockCount": 3,
+        "lowStockCount": 6,
+        "outOfStockVariantSizesCount": 43,
+        "stockMismatchCount": 41,
+        "lowStockThreshold": 5,
+        "definitionNote": "Sản phẩm hết hàng = đang mở bán (is_active=true) và tổng tồn = 0; Sắp hết = đang mở bán và 1..5.",
+        "healthStatus": "Tồn kho an toàn"
+      }
+    }
+  ],
+  "conversationId": "6b1be890218d68999ebc8411",
+  "latencyMs": 2426
+}

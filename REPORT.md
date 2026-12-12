@@ -52,3 +52,31 @@
   shutdown.exe /s /t 60 /c "AI Agent da hoan thanh cong viec. May se tu dong tat sau 60 giay."
   ```
 - **Trạng thái**: Chuẩn bị thực thi sau khi commit và push `REPORT.md`.
+
+---
+
+## 4. Cập Nhật Phase 4B, Operational Readiness & Khắc Phục Lỗi (`qa/automated-test-suite`)
+- **Nhánh Git**: `qa/automated-test-suite` (baseline commit trước `REPORT.md`: `95ba8ce`)
+- **Trạng thái nghiệm thu**: `CONDITIONAL ACCEPTANCE` (đã xử lý toàn bộ lỗi có thể khắc phục `REM-01`..`REM-06`; các blocker ngoài quyền GitHub Admin / external secret vẫn được ghi nhận riêng)
+- **Ngân sách AI LIVE**: Giữ nguyên `historicalBaselineRequests = 152`; số lượt gọi LIVE mới trong pha này = `0`
+- **Kiểm thử xác minh (commit `95ba8ce`)**:
+  - `test:qa:node`: `67/67 PASS`
+  - `tests/qa/*.node.test.mjs`: `23/23 PASS`
+  - 4 QA Jest suites: `34/34 PASS`
+  - Frontend Vitest: `64/64` files (`366/366 PASS`)
+  - AI Service tests: `4/4` (`47/47 PASS`)
+  - Playwright CI: `8/8 PASS`
+  - Grafana k6 smoke: `66 iterations`, `859 reqs` (`p95: 31.75ms`, `0.23%` err)
+  - `check-hardcoded-ports`: `1108 files`, `0 violations`
+  - `yaml-validate`: `4/4 workflows PASS`
+
+## 5. Quyết Định Shutdown An Toàn (Phase 4B)
+- **Lệnh dự kiến**:
+  ```powershell
+  shutdown.exe /s /t 60 /c "AI Agent da hoan thanh cong viec. May se tu dong tat sau 60 giay."
+  ```
+- **Trạng thái thực thi**: `SKIPPED_UNVERIFIED_UNSAVED_APPS_AND_WIP` (Bỏ qua lệnh tắt máy để bảo toàn dữ liệu)
+- **Lý do**:
+  1. Đang có các ứng dụng/tiến trình desktop chạy nền (`Code` / VS Code, `codex`, `node` / `node_repl`) và không thể xác minh bộ đệm chưa lưu trong các ứng dụng này.
+  2. Còn các file WIP chưa commit của người dùng trong working tree (`ProductCarouselSection.tsx`, `ai-planning/*`, `frontend/package*.json`, `.impeccable/config.json`).
+  3. Theo quy tắc an toàn: *"Không shutdown nếu phát hiện nguy cơ mất dữ liệu chưa lưu"* và *"Nếu không thể xác minh điều kiện an toàn, ghi rõ vào báo cáo và bỏ qua shutdown"*.

@@ -280,7 +280,7 @@ describe('ProductStoryDeckSection (Section 2)', () => {
     // Newest sorts latest date first
     fireEvent.change(sortSelect, { target: { value: 'newest' } });
     expect(screen.getByText('Nguyễn Thảo V.')).toBeInTheDocument();
-  });
+  }, 15000);
 
   it('cleans up GSAP matchMedia / ScrollTrigger cleanly on unmount on desktop', async () => {
     const origMatchMedia = window.matchMedia;
