@@ -45,7 +45,7 @@ const classify = (e) => {
   if (/enotfound|querysrv|econnrefused.*dns|getaddrinfo/.test(m)) return "DNS";
   if (/ssl|tls|certificate|handshake/.test(m)) return "TLS";
   if (/authentication failed|bad auth|auth.*fail|code 18|scram/.test(m)) return "CREDENTIALS";
-  if (/not authorized|unauthorized|code 13|requires authentication/.test(m)) return "DATABASE_PERMISSIONS";
+  if (/not authorized|not allowed to do action|unauthorized|code 13|code 8000|atlaserror|requires authentication/.test(m)) return "DATABASE_PERMISSIONS";
   if (/server selection|timed out|timeout|etimedout|whitelist|ip.*access/.test(m)) return "IP_ACCESS_LIST_OR_NETWORK";
   return "UNKNOWN";
 };
@@ -90,7 +90,7 @@ try {
     } else if (e?.__isFail) {
       throw e;
     } else {
-      fail("QA_DATABASE_ISOLATION", `unexpected category=${classify(e)}`);
+      fail("QA_DATABASE_ISOLATION", `unexpected category=${classify(e)} name=${e?.name} code=${e?.code} codeName=${e?.codeName}`);
     }
   }
   report("QA_ATLAS_CONNECTIVITY", "PASS");
