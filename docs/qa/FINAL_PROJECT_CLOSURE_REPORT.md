@@ -4,23 +4,16 @@
 - **Branch:** `qa/automated-test-suite`
 - **Date:** 2026-12-12
 - **Historical LIVE Baseline:** `152` HTTP requests preserved (`0` new LIVE requests)
-- **Final Verdict:** **`CONDITIONAL ACCEPTANCE`** *(Chưa chuyển sang `PRODUCTION READY` do còn blocker hạ tầng & quyền Admin bên ngoài)*
+- **Final Verdict:** **`CONDITIONAL ACCEPTANCE`** *(Không đủ điều kiện `PRODUCTION READY` vì còn blocker hạ tầng/admin GitHub bên ngoài và giới hạn 1-process Node local ở 200 VUs Load)*
 
-## 1. Bằng Chứng Kỹ Thuật Đã Xác Minh Thực Tế
-- **Remediation (`REM-01..REM-08`):** Toàn bộ `8/8` lỗi code, test isolation và QA environment leakage đã sửa tại nguyên nhân gốc và kiểm chứng lại:
-  - `test:qa:node`: **`68/68 PASS`** (`0` failed, `0` skipped; bao gồm `cartColorVariant.node.test.mjs`, `designOperations`, `uploadSecurity`, `orderOwnership`, `cartOwnership`).
-  - `cloudinaryUpload.test.js`: **`6/6 PASS`**.
-  - `check-hardcoded-ports`: **`1110` files scanned, `0` violations**.
-  - `backend lint` (`0` errors), `frontend oxlint` (`0` errors), `frontend tsc -b && vite build` (`13.86s`).
-  - `frontend Vitest`: **`64/64` files (`366/366` tests PASS)**.
-  - `ai-service Vitest`: **`4/4` files (`47/47` tests PASS)**.
-  - `ci-script-tests`: **`20/20 PASS`**.
-  - **Playwright Business + Checkout + Privacy E2E (`playwright.config.ts`):** **`16/16 PASS`** (`businessFlows.qa.spec.ts`, `realDataOrderCheckout.spec.ts`, `privacyCompliance.spec.ts`) chạy trực tiếp với QA backend/DB.
-  - **AI Offline Replay:** Deterministic Fixture Replay **`8/8 PASS`** (`providerRequests=0`); Historical Replay giữ đúng trạng thái **`BLOCKED`** (`46` STALE cases / `101` recording files từ `v3-no-tool-honesty` & `v2-stock-sot`).
-  - **Grafana k6 Performance (QA local):** `5/5` kịch bản (`smoke`, `load`, `spike`, `stress`, `soak`) tổng **`49,966` requests, `0` failed (`0.00%` error rate)**; `smoke` (`p95=26.47ms`), `spike` (`p95=930.69ms`), `soak` (`p95=161.42ms`) đều PASS; `load`/`stress` dừng an toàn theo ngưỡng trên 1 Node process local.
+## 1. Bằng Chứng Kỹ Thuật Đã Hoàn Thành & Xác Minh
+- **Code, Security & QA Isolation (`REM-01..REM-08`):** `test:qa:node` **`68/68 PASS`**, `productSearchCache.helper.test.js` **`2/2 PASS`**, `cloudinaryUpload.test.js` **`6/6 PASS`**, `check-hardcoded-ports` **`1110` files / `0` violations**, `backend lint` (`0` errors), `frontend oxlint` (`0` errors), `frontend Vitest` **`366/366 PASS`**, `frontend build` (`11.73s`), `ai-service Vitest` **`47/47 PASS`**, `ci-script-tests` **`20/20 PASS`**.
+- **Full Business E2E (`playwright.config.ts`):** **`16/16 PASS`** trên QA DB thật.
+- **Performance Optimization (`k6`):** Bổ sung L1 TTL cache (`productSearchCache`, `categoryCache`), cache `getProductBySlug` & `suggestProducts`, và `compression(level: 1)`. Tổng `59,198` requests qua 5 kịch bản với **`0` failed (`0.00%`)**; Load tăng `+20.6%` RPS (`286.38 req/s`) và giảm `-24.7%` `p95` (`911.49ms`), Soak `p95 = 129.60ms`, Spike `p95 = 834.14ms`. Đã chứng minh `p95 > 500ms` ở 200 VUs đến từ trần CPU 1 thread Node.js local (kể cả `/api/categories` RAM-only cũng chịu queue).
+- **Historical Replay:** Giữ nguyên **`BLOCKED`** (`46` STALE cases từ `v3-no-tool-honesty` không tương thích ngữ nghĩa với `v4-function-calling`); Fixture Replay **`8/8 PASS`**.
 
-## 2. Các Blocker Bên Ngoài Cần Repository Admin Thực Hiện Để Đạt `PRODUCTION READY`
-1. **Cấp `QA_SHARED_MONGO_URI` (Task 4):** Tạo MongoDB QA dùng chung (TLS, user chỉ có quyền trên DB `*_qa`, tách biệt Production), lưu vào GitHub Repository Secret `QA_SHARED_MONGO_URI`.
-2. **Bổ Sung Reviewer Độc Lập Thứ 2 (Task 5):** Mời thêm 1 collaborator vào `minhhoanghtm/404Studio-shop`, thêm vào reviewers của environment `qa-live-approval` (đáp ứng `prevent_self_review: true`), và nâng `required_approving_review_count` trên `main` từ `0` lên `1`.
-3. **Mở PR & Chạy GitHub Actions Thực Tế (Task 6):** Push nhánh và mở Pull Request vào `main` để kích hoạt `.github/workflows/ci.yml` (`Quality Gate`) trên GitHub-hosted runners; sau khi merge vào `main`, chạy thực tế `main-regression.yml` và `qa-shared-ledger-concurrency.yml`.
-4. **Phê Duyệt Ngân Sách LIVE Riêng (Task 3 — tùy chọn):** Nếu muốn mở khóa 46 ca Historical AI Replay từ `STALE` sang `v4-function-calling` / `v3-gemini-tools`, cấp ngân sách LIVE riêng cho `live-ai-evaluation.yml`.
+## 2. Thao Tác Cần Repository Admin Thực Hiện Để Đạt `PRODUCTION READY`
+1. **Secret `QA_SHARED_MONGO_URI`:** Tạo MongoDB QA dùng chung (TLS, quyền giới hạn DB `*_qa`, tách Production) và lưu vào GitHub Repository Secrets.
+2. **Reviewer Độc Lập Thứ 2:** Mời thêm 1 collaborator vào repo, thêm vào environment `qa-live-approval` (`prevent_self_review: true`), và nâng `required_approving_review_count` trên `main` lên `1`.
+3. **Chạy GitHub Actions Thực Tế:** Push nhánh, mở PR vào `main` để chạy `ci.yml` (`Quality Gate`), merge vào `main` để chạy `main-regression.yml` và `qa-shared-ledger-concurrency.yml`.
+4. **Multi-worker Production/Staging Load Verification:** Chạy lại k6 Load (`200` VUs) trên môi trường nhiều worker/cluster để xác nhận `Load p95 <= 500ms`.

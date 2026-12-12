@@ -65,6 +65,7 @@ app.use(
 app.use(mongoSanitize()); // prevent NoSQL injection
 app.use(
   compression({
+    level: 1,
     threshold: 1024,
     filter: (req, res) => {
       if (req.headers["x-no-compression"]) return false;

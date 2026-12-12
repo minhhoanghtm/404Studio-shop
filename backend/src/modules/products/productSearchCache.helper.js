@@ -4,7 +4,28 @@ import { invalidateCategoriesCache } from "../categories/categoryCache.helper.js
 
 const CATALOG_VERSION_KEY = "search:catalog_version";
 const SEARCH_CACHE_TTL_SEC = 120;
+const L1_CACHE_TTL_MS = 5000;
+const L1_CACHE_MAX_ENTRIES = 200;
 const _inFlightSearches = new Map();
+const _l1Cache = new Map();
+
+const setL1Cache = (key, value) => {
+  if (_l1Cache.size >= L1_CACHE_MAX_ENTRIES) {
+    const oldestKey = _l1Cache.keys().next().value;
+    if (oldestKey !== undefined) _l1Cache.delete(oldestKey);
+  }
+  _l1Cache.set(key, { value, expiresAt: Date.now() + L1_CACHE_TTL_MS });
+};
+
+const getL1Cache = (key) => {
+  const entry = _l1Cache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    _l1Cache.delete(key);
+    return null;
+  }
+  return entry.value;
+};
 
 const isCacheEnabled = () => {
   if (process.env.NODE_ENV === "test" && process.env.SEARCH_CACHE_ENABLE_IN_TEST !== "1") {
@@ -30,6 +51,7 @@ export const normalizeSearchCacheParams = (filterQuery = {}) => {
   } = filterQuery;
 
   return {
+    kind: filterQuery.__kind ? String(filterQuery.__kind) : "search",
     q: String(search || keyword || "").trim().toLowerCase(),
     page: Number(page) || 1,
     limit: Number(limit) || 12,
@@ -65,6 +87,7 @@ export const getSearchCatalogVersion = async () => {
 };
 
 export const invalidateProductSearchCache = async () => {
+  _l1Cache.clear();
   await invalidateCategoriesCache().catch(() => null);
   const redis = getRedisConnection();
   if (!redis || redis.status !== "ready") return null;
@@ -81,6 +104,12 @@ export const withProductSearchCache = async (filterQuery, computeFn) => {
     return await computeFn();
   }
 
+  const l1Key = buildSearchCacheKey("l1", filterQuery);
+  const l1Hit = getL1Cache(l1Key);
+  if (l1Hit !== null) {
+    return l1Hit;
+  }
+
   const redis = getRedisConnection();
   const version = await getSearchCatalogVersion();
   const cacheKey = buildSearchCacheKey(version, filterQuery);
@@ -88,7 +117,9 @@ export const withProductSearchCache = async (filterQuery, computeFn) => {
   try {
     const cachedRaw = await redis.get(cacheKey);
     if (cachedRaw) {
-      return JSON.parse(cachedRaw);
+      const parsed = JSON.parse(cachedRaw);
+      setL1Cache(l1Key, parsed);
+      return parsed;
     }
   } catch {
     // Fall through to compute on Redis read/parse error
@@ -100,6 +131,7 @@ export const withProductSearchCache = async (filterQuery, computeFn) => {
 
   const computePromise = (async () => {
     const result = await computeFn();
+    setL1Cache(l1Key, result);
     try {
       await redis.set(cacheKey, JSON.stringify(result), "EX", SEARCH_CACHE_TTL_SEC);
     } catch {
