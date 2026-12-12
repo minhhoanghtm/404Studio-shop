@@ -252,6 +252,15 @@ jobs:
       - name: Run Offline AI Orchestration, Isolation, Search & Injection Tests
         working-directory: ./backend
         run: |
+          node src/server.js >/tmp/ci-qa-backend.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -sf "http://127.0.0.1:${BACKEND_PORT}/api/health" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
           node --test \
             src/modules/ai/__tests__/adminOrchestration.node.test.mjs \
             src/modules/ai/__tests__/adminVoucherCampaignTools.node.test.mjs \
