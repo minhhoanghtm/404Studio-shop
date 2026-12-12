@@ -1,7 +1,7 @@
 # ==============================================================================
 # ATELIER VÉRITÉ / 404STUDIO — REMOTE STAGING BLUEPRINT (NON-PRODUCTION)
-# Target: Render Web Service (Backend + Multi-Worker Cluster) & Static Frontend
-# Safety: APP_ENV=qa enforces *_qa DB naming & blocks Production DB/LIVE AI calls.
+# Target: Render Web Service (Backend) & Static Frontend
+# Safety: APP_ENV=staging + separate staging Mongo/Redis/Cloudinary/AI guard.
 # All sensitive values use sync: false and must be supplied in Render Dashboard.
 # ==============================================================================
 
@@ -11,20 +11,16 @@ services:
     runtime: node
     rootDir: backend
     buildCommand: npm ci --no-audit --no-fund
-    startCommand: npm run start:qa:cluster
+    startCommand: npm start
     healthCheckPath: /api/health/liveness
     envVars:
       - key: NODE_ENV
         value: production
       - key: APP_ENV
-        value: qa
-      - key: QA_CLUSTER_WORKERS
-        value: "4"
+        value: staging
       - key: AI_EVAL_LIVE
         value: "false"
       - key: AI_EVAL_BLOCK_PAID_PROVIDERS
-        value: "true"
-      - key: QA_ALLOW_CLOUDINARY
         value: "true"
       - key: CLOUDINARY_FOLDER
         value: atelier-verite-staging

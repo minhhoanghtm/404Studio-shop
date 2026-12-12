@@ -7,7 +7,7 @@
 - **Local Multi-Worker QA Cluster Verdict:** **`PASS`** *(Đã xác minh đầy đủ 5/5 kịch bản k6 trên 4-worker QA cluster cục bộ, không đánh đồng kết quả local với remote staging)*
 
 ## 1. Trạng Thái Remote Staging
-- Đã bổ sung blueprint staging độc lập [`render.staging.yaml`](../../render.staging.yaml) (`APP_ENV=qa`, `QA_CLUSTER_WORKERS=4`, `AI_EVAL_LIVE=false`, `AI_EVAL_BLOCK_PAID_PROVIDERS=true`, `CLOUDINARY_FOLDER=atelier-verite-staging`, `healthCheckPath: /api/health/liveness`, toàn bộ secrets dùng `sync: false`) bên cạnh [`render.yaml`](../../render.yaml), [`frontend/vercel.json`](../../frontend/vercel.json), [`wrangler.jsonc`](../../wrangler.jsonc), và đã kiểm tra cú pháp YAML (`YAML OK`).
+- Đã bổ sung blueprint staging độc lập [`render.staging.yaml`](../../render.staging.yaml) (`APP_ENV=staging`, `NODE_ENV=production`, `startCommand: npm start`, `AI_EVAL_LIVE=false`, `AI_EVAL_BLOCK_PAID_PROVIDERS=true`, `CLOUDINARY_FOLDER=atelier-verite-staging`, `healthCheckPath: /api/health/liveness`, toàn bộ secrets dùng `sync: false`) bên cạnh [`render.yaml`](../../render.yaml), [`frontend/vercel.json`](../../frontend/vercel.json), [`wrangler.jsonc`](../../wrangler.jsonc), và đã kiểm tra cú pháp YAML (`YAML OK`).
 - Tuy nhiên, chưa có URL remote staging hoặc deploy credentials (Render/Vercel/Cloudflare/Atlas) trong môi trường thực thi hoặc GitHub Secrets (`gh secret list` trống).
 - Do đó không thể chạy smoke/load/E2E trực tiếp trên remote staging URL; giữ nguyên trạng thái **`BLOCKED_EXTERNAL`** và **không** tự ý deploy Production.
 
