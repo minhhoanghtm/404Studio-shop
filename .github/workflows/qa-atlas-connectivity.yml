@@ -1,12 +1,6 @@
 name: QA Atlas Connectivity
 
 on:
-  push:
-    branches:
-      - qa/atlas-connectivity
-    paths:
-      - '.github/workflows/qa-atlas-connectivity.yml'
-      - 'scripts/qa-atlas-connectivity.mjs'
   workflow_dispatch:
 
 permissions:
