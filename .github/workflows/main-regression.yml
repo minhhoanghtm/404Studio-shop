@@ -111,6 +111,7 @@ jobs:
         run: |
           node --test --test-concurrency=1 --test-force-exit \
             src/modules/inventory/__tests__/stockReceipt.integration.node.test.mjs \
+            src/modules/inventory/__tests__/stockDefinitions.qa.integration.node.test.mjs \
             src/modules/ai/__tests__/adminConfirmation.qa.integration.node.test.mjs \
             src/modules/ai/__tests__/designOperations.qa.integration.node.test.mjs \
             src/modules/ai/__tests__/posterLayout.qa.integration.node.test.mjs \
