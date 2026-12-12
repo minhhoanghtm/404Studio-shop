@@ -34,5 +34,11 @@
 3. **`REM-12` (Run `48938806736` -> `48939149693`, commits `de665cd` & `0caca03`):**
    - `MONGO_DATABASE` từ `.env.ci` (`atelier_verite_qa`) lệch với `MONGO_CONNECTIONSTRING` (`atelier_verite_ci_${{ github.run_id }}_qa`), và `qaSuiteGuard.node.test.mjs` cần HTTP server đang chạy để xác thực `/api/auth/login` + `/api/admin/ai/qa-context` -> đồng bộ `MONGO_DATABASE` và khởi động isolated QA backend server trước `node --test`.
 
-## 3. Hạng Mục Còn Chờ Ngoài Phạm Vi Quyền Hiện Tại (`BLOCKED_EXTERNAL`)
+## 3. Kiểm Tra Cloudflare Workers Builds (`Workers Builds: 404studio-shop`)
+- **Trạng thái trên PR `#8` (`e98b9f1`):** `FAIL` (`check-run 150522415192`, `external_id: ec3fd790-d728-4040-b476-c809a6a67fe4`, `started_at == completed_at`, `output.text: null`).
+- **Đối chiếu với `main` (`ec45bd9`):** Trên `main`, `Workers Builds: 404studio-shop` đã `PASS` (`Version ID: f34ee27f-e2f4-4189-82a1-2dfd7c9fb9fa`), và `wrangler.jsonc` + `frontend/package.json` trên PR `#8` giống hệt `main`.
+- **Xác minh local:** `npm --prefix frontend run build` (`7.47s`) và `npx wrangler deploy --dry-run` (`173` files từ `./frontend/dist`, `0.31 KiB`) đều **PASS**; `npx wrangler whoami` chưa đăng nhập nên không thể truy cập log riêng tư trên Cloudflare Dashboard.
+- **Kết luận:** **`BLOCKED_EXTERNAL`** — cần Cloudflare Admin kiểm tra build log `ec3fd790-d728-4040-b476-c809a6a67fe4` và cấu hình non-production branch build cho `404studio-shop` trên Cloudflare Dashboard (không vô hiệu hóa tích hợp).
+
+## 4. Hạng Mục Còn Chờ Ngoài Phạm Vi Quyền Hiện Tại (`BLOCKED_EXTERNAL`)
 - **`main-regression.yml` & `qa-shared-ledger-concurrency.yml`:** Chỉ kích hoạt trên `main` và cần secret `QA_SHARED_MONGO_URI` + collaborator/reviewer thứ 2 trước khi merge PR #8.

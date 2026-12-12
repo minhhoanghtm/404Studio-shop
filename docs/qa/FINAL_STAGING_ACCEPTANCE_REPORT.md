@@ -7,7 +7,7 @@
 - **Local Multi-Worker QA Cluster Verdict:** **`PASS`** *(Đã xác minh đầy đủ 5/5 kịch bản k6 trên 4-worker QA cluster cục bộ, không đánh đồng kết quả local với remote staging)*
 
 ## 1. Trạng Thái Remote Staging
-- Không có biến môi trường/tài khoản triển khai remote staging (Render, Vercel, AWS, Docker registry, hoặc domain staging) trong workspace hoặc GitHub Secrets (`gh secret list` trống).
+- Trong repo đã có cấu hình triển khai ([`render.yaml`](../../render.yaml), [`frontend/vercel.json`](../../frontend/vercel.json), [`wrangler.jsonc`](../../wrangler.jsonc)), nhưng không có URL remote staging hoặc deploy credentials (Render/Vercel/Cloudflare/Atlas) trong môi trường thực thi hoặc GitHub Secrets (`gh secret list` trống).
 - Do đó không thể chạy smoke/load/E2E trực tiếp trên remote staging URL; giữ nguyên trạng thái **`BLOCKED_EXTERNAL`** và **không** tự ý deploy Production.
 
 ## 2. Bằng Chứng Kiến Trúc Multi-Worker Trên Local QA Cluster (`qa-cluster.mjs`, 4 Workers)
