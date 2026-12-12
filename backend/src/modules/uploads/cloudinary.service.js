@@ -26,9 +26,19 @@ export const CLOUDINARY_FOLDER_MAP = {
 
 export const RESPONSIVE_CLOUDINARY_WIDTHS = [400, 800, 1200, 1600];
 
-export function resolveCloudinaryFolder(type = "general") {
+export function resolveCloudinaryFolder(type = "general", env = process.env) {
   const key = String(type || "general").trim().toLowerCase();
-  return CLOUDINARY_FOLDER_MAP[key] || CLOUDINARY_FOLDER_MAP.general;
+  const productionFolder = CLOUDINARY_FOLDER_MAP[key] || CLOUDINARY_FOLDER_MAP.general;
+  if (String(env.APP_ENV || "").trim().toLowerCase() !== "staging") {
+    return productionFolder;
+  }
+
+  const stagingRoot = String(env.CLOUDINARY_FOLDER || "").trim();
+  if (!/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(stagingRoot) ||
+      stagingRoot === CLOUDINARY_ROOT_FOLDER || stagingRoot.startsWith(`${CLOUDINARY_ROOT_FOLDER}/`)) {
+    throw new Error("Staging requires a separate CLOUDINARY_FOLDER root.");
+  }
+  return `${stagingRoot}/${productionFolder.slice(CLOUDINARY_ROOT_FOLDER.length + 1)}`;
 }
 
 export function detectVideoMagicBytes(buffer) {
@@ -135,7 +145,15 @@ export async function uploadBufferToCloudinary(
     throw err;
   }
 
-  const targetFolder = folder || resolveCloudinaryFolder(type);
+  const resolvedFolder = resolveCloudinaryFolder(type);
+  const targetFolder = folder || resolvedFolder;
+  if (String(process.env.APP_ENV || "").trim().toLowerCase() === "staging") {
+    const stagingRoot = String(process.env.CLOUDINARY_FOLDER || "").trim();
+    if (!/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(targetFolder) ||
+        (targetFolder !== resolvedFolder && !targetFolder.startsWith(`${stagingRoot}/`))) {
+      throw new Error("Staging Cloudinary uploads must stay inside CLOUDINARY_FOLDER.");
+    }
+  }
   const hash = crypto.createHash("sha256").update(buffer).digest("hex").slice(0, 16);
   const resolvedPublicId = publicId || `${type}_${hash}_${Date.now()}`;
 
