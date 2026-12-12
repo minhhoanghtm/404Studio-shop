@@ -17,5 +17,5 @@
 | Playwright Business + Checkout + Privacy E2E | 16/16 pass | `16/16` pass | `businessFlows.qa.spec.ts` + `realDataOrderCheckout` + `privacyCompliance` | `PASS` |
 | AI Service (`build` + `Vitest`) | Build + 47/47 pass | Build OK + `47/47` pass | `npm --prefix ai-service run build && test` | `PASS` |
 | k6 Multi-Worker QA Cluster (5 scenarios) | Load `p95<=500ms`, Stress `p95<=2000ms`, `0%` err | `145,579` reqs, `0%` err; Load `213.37ms`, Stress `414.02ms`, Soak `23.33ms` | `tests/performance/reports/*-summary.json` | `PASS` |
-| `check-hardcoded-ports` + CI Scripts | 0 violations, 20/20 pass | `1114` files / `0` violations, `20/20` pass | `check-hardcoded-ports.mjs` & `scripts/__tests__/*.test.mjs` | `PASS` |
+| `check-hardcoded-ports` + CI Scripts + YAML | 0 violations, 20/20 pass, 6/6 YAML OK | `1114` files / `0` violations, `20/20` pass, `6/6` YAML OK | `check-hardcoded-ports.mjs`, `scripts/__tests__/*.test.mjs`, `js-yaml` | `PASS` |
 | GitHub PR CI (`ci.yml` — Run `48939611928`) | 11/11 jobs & Quality Gate pass | `11/11` jobs pass (`Quality Gate` PASS) | `https://github.com/minhhoanghtm/404Studio-shop/actions/runs/48939611928` | `PASS` |
