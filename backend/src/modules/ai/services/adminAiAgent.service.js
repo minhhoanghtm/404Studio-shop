@@ -943,7 +943,11 @@ export class AdminAiAgentService {
       "This assistant is strictly read-only: never claim to have created, updated, or deleted any voucher, campaign, banner, order, or product.",
       `USER_REQUEST: ${message}`,
       `SEMANTIC_PLAN: ${JSON.stringify(plan)}`,
-      `TOOL_RESULTS: ${JSON.stringify(toolExecutions.map(({ toolName, result }) => ({ toolName, result })))}`,
+      `TOOL_RESULTS: ${JSON.stringify(toolExecutions.map(({ toolName, result }) => {
+        if (!result || typeof result !== "object") return { toolName, result };
+        const { confirmationToken: _omit, ...safeResult } = result;
+        return { toolName, result: safeResult };
+      }))}`,
     ].join("\n\n");
     const finalResult = await aiRouter.executeChatWithFallback({
       messages: [{ role: "system", content: ADMIN_SYSTEM_PROMPT }, ...history.slice(-10), { role: "user", content: finalPrompt }],
