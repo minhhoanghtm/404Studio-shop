@@ -69,6 +69,8 @@ services:
     depends_on:
       mongo:
         condition: service_healthy
+      mongo-seed:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     networks:
@@ -99,11 +101,37 @@ services:
     depends_on:
       mongo:
         condition: service_healthy
+      mongo-seed:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     networks:
       - atelier-network
     restart: unless-stopped
+
+  mongo-seed:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        BACKEND_INTERNAL_PORT: ${BACKEND_INTERNAL_PORT:?BACKEND_INTERNAL_PORT is required}
+    container_name: atelier_mongo_seed
+    command: ["node", "/seed/import-seed.mjs"]
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      APP_ENV: ${APP_ENV:-local}
+      MONGO_HOST: ${COMPOSE_MONGO_HOST:-mongo}
+      MONGO_PORT: ${MONGO_INTERNAL_PORT:?MONGO_INTERNAL_PORT is required}
+      MONGO_DATABASE: ${MONGO_DATABASE:?MONGO_DATABASE is required}
+      MONGO_CONNECTIONSTRING: ${COMPOSE_MONGO_CONNECTIONSTRING:-mongodb://mongo:${MONGO_INTERNAL_PORT}/${MONGO_DATABASE}}
+    volumes:
+      - ./docker/mongo-seed:/seed:ro
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - atelier-network
+    restart: "no"
 
   ai-service:
     profiles: ["ai"]
