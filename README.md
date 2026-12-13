@@ -2,6 +2,11 @@
 
 Nền tảng thương mại điện tử thời trang **Atelier Vérité** (React 19 + TypeScript + Vite, Node.js/Express + MongoDB + Redis, và dịch vụ AI).
 
+## Website Production (Live)
+
+- **Storefront Production (Cloudflare Workers):** https://404studio-shop.minhhoanghtm-2004.workers.dev
+- **Backend Production API (Render):** https://four04studio-shop.onrender.com/api/health
+
 ---
 
 ## 1. Khởi chạy nhanh bằng Docker (Đã đóng gói sẵn toàn bộ dữ liệu)

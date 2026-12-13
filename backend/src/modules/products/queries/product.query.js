@@ -22,7 +22,7 @@ import { withProductSearchCache } from "../productSearchCache.helper.js";
 
 export const getAllProducts = async (limit = PRODUCTS_PAGE_SIZE) => {
   const safeLimit = Math.min(Math.max(Number(limit) || PRODUCTS_PAGE_SIZE, 1), PRODUCTS_MAX_PAGE_SIZE);
-  const products = await productRepository.findRandomProducts({}, safeLimit);
+  const products = await productRepository.findRandomProducts({ is_active: true }, safeLimit);
   if (!products || products.length === 0) {
     throw new AppError("Không tìm thấy sản phẩm nào", 404);
   }
