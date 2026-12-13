@@ -41,7 +41,7 @@ test('QA admin confirmation binds owner and payload and can be claimed once', as
     assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
     assert.equal(writes, 1);
     await assert.rejects(agent.executeConfirmedAction(request, auth));
-    const expired = await agent.executeTool('prepare_voucher', { code: 'QAEXPIRED', discountValue: 10 }, auth);
+    const expired = await agent.executeTool('prepare_voucher', { code: `QAEXP${Date.now().toString(36).toUpperCase()}`, discountValue: 10 }, auth);
     await Audit.updateOne({ actionId: expired.actionId, adminId: userId }, { $set: { expiresAt: new Date(0) } });
     await assert.rejects(agent.executeConfirmedAction({ actionId: expired.actionId, actionType: expired.actionType, confirmationToken: expired.confirmationToken, payload: expired.payload }, auth));
     assert.equal(writes, 1);
