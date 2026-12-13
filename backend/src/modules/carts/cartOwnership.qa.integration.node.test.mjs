@@ -213,6 +213,6 @@ test('QA customer carts and AI cart tools enforce ownership', async () => {
     if (cart && createdCart) await Cart.deleteOne({ _id: cart._id, user_id: userB });
     else if (cart && originalTotals) await Cart.updateOne({ _id: cart._id, user_id: userB }, { $set: originalTotals });
     if (createdCartA) await Cart.deleteOne({ _id: createdCartA, user_id: userA });
-    await mongoose.disconnect(); await closeRedisConnection();
+    await closeRedisConnection(); await mongoose.disconnect();
   }
 });

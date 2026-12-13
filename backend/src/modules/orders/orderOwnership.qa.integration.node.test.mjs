@@ -16,7 +16,9 @@ test('order item API prevents anonymous writes and cross-customer reads', async 
   let order; let item;
   try {
     assertConnectedQaDatabase(mongoose);
-    const product = await Product.findOne({ slug: /^qa-product-image-/ }).lean();
+    const product =
+      (await Product.findOne({ slug: /^qa-product-image-/ }).lean()) ||
+      (await Product.findOne({ slug: 'qa-item-03' }).lean());
     if (!product) throw new Error('QA catalog fixture is required.');
     order = await Order.create({ user_id: userB, total_price: 100000, status: 'pending', payment_status: 'pending', shipping_address: { full_name: 'QA fixture', phone: '0900000000', city: 'QA', district: 'QA', ward: 'QA', address_detail: 'QA' } });
     item = await OrderItem.create({ order_id: order._id, product_id: product._id, quantity: 1, price: 100000 });
