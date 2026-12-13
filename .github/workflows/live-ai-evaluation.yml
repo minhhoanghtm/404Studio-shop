@@ -1,0 +1,161 @@
+name: Controlled LIVE AI Evaluation (Manual Approval Required)
+
+on:
+  workflow_dispatch:
+    inputs:
+      evaluation_suite:
+        description: "Allowed LIVE evaluation suite"
+        required: true
+        default: "smoke-fc"
+        type: choice
+        options:
+          - smoke-fc
+          - customer-stylist
+          - admin-copilot
+      maximum_requests:
+        description: "Hard per-run HTTP request cap (max 20)"
+        required: true
+        default: "12"
+        type: string
+      model:
+        description: "Approved Gemini generation model"
+        required: true
+        default: "gemini-3.5-flash-lite"
+        type: choice
+        options:
+          - gemini-3.5-flash-lite
+      evaluation_reason:
+        description: "Justification / ticket / PR reference for LIVE evaluation"
+        required: true
+        type: string
+      approval_reference:
+        description: "Approver / sign-off reference"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-ai-evaluation-singleton
+  cancel-in-progress: false
+
+jobs:
+  live-ai-eval:
+    name: Controlled LIVE AI Evaluation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Requires manual reviewer approval configured in GitHub Environment settings.
+    # Status is NOT_CONFIGURED until repository admins enable Required Reviewers on 'qa-live-approval'.
+    environment: qa-live-approval
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Validate Governance Inputs & Hard Cap
+        run: |
+          MAX_REQ="${{ inputs.maximum_requests }}"
+          if ! [[ "$MAX_REQ" =~ ^[0-9]+$ ]] || [ "$MAX_REQ" -lt 1 ] || [ "$MAX_REQ" -gt 20 ]; then
+            echo "GOVERNANCE_BLOCKED: maximum_requests must be an integer between 1 and 20 (got '$MAX_REQ')."
+            exit 1
+          fi
+          if [ -z "${{ inputs.evaluation_reason }}" ] || [ -z "${{ inputs.approval_reference }}" ]; then
+            echo "GOVERNANCE_BLOCKED: evaluation_reason and approval_reference are required."
+            exit 1
+          fi
+          if [ "${{ inputs.model }}" != "gemini-3.5-flash-lite" ]; then
+            echo "GOVERNANCE_BLOCKED: Unapproved model '${{ inputs.model }}'."
+            exit 1
+          fi
+
+      - name: Load CI ENV Configuration
+        run: grep -E '^[A-Z0-9_]+=' .env.ci >> "$GITHUB_ENV"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Verify QA API Key & Ledger Pre-Flight
+        env:
+          AI_EVAL_GEMINI_API_KEY: ${{ secrets.AI_EVAL_GEMINI_API_KEY }}
+          QA_SHARED_MONGO_URI: ${{ secrets.QA_SHARED_MONGO_URI }}
+        run: |
+          if [ -z "$AI_EVAL_GEMINI_API_KEY" ]; then
+            echo "GOVERNANCE_BLOCKED: AI_EVAL_GEMINI_API_KEY secret missing in qa-live-approval environment."
+            exit 1
+          fi
+          if [ -z "$QA_SHARED_MONGO_URI" ]; then
+            echo "GOVERNANCE_BLOCKED: QA_SHARED_MONGO_URI secret missing for durable cross-runner ledger."
+            exit 1
+          fi
+
+      - name: Start Isolated Ephemeral QA MongoDB & Redis
+        run: |
+          docker run -d --name "live_qa_redis_${{ github.run_id }}" \
+            -p "${QA_REDIS_HOST}:${QA_REDIS_PORT}:${REDIS_INTERNAL_PORT}" \
+            redis:7-alpine redis-server --port "${REDIS_INTERNAL_PORT}"
+          docker run -d --name "live_qa_mongo_${{ github.run_id }}" \
+            -p "${MONGO_HOST}:${MONGO_PORT}:${MONGO_INTERNAL_PORT}" \
+            mongo:7.0 mongod --port "${MONGO_INTERNAL_PORT}" --bind_ip_all
+          for i in $(seq 1 30); do
+            if docker exec "live_qa_redis_${{ github.run_id }}" redis-cli -p "${REDIS_INTERNAL_PORT}" ping >/dev/null 2>&1 \
+              && docker exec "live_qa_mongo_${{ github.run_id }}" mongosh --port "${MONGO_INTERNAL_PORT}" --quiet --eval "db.adminCommand('ping')" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Install Backend Dependencies & Seed Isolated QA DB
+        run: |
+          npm --prefix backend ci --no-audit --no-fund
+          export APP_ENV=qa
+          export NODE_ENV=test
+          export MONGO_CONNECTIONSTRING="mongodb://${MONGO_HOST}:${MONGO_PORT}/atelier_verite_live_${{ github.run_id }}_qa"
+          export REDIS_HOST="${QA_REDIS_HOST}"
+          export REDIS_PORT="${QA_REDIS_PORT}"
+          export REDIS_URL="${QA_REDIS_URL}"
+          export QA_SEED_PASSWORD="$(openssl rand -hex 16)"
+          node scripts/qa-seed.js
+
+      - name: Execute Governance Unit Tests Before LIVE
+        run: node --test backend/tests/ai-eval/liveGovernance.node.test.mjs backend/tests/ai-eval/providerBudgetHook.node.test.mjs
+
+      - name: Run Controlled LIVE Suite
+        env:
+          APP_ENV: qa
+          NODE_ENV: test
+          AI_EVAL_LIVE: "true"
+          AI_EVAL_MAX_CALLS: ${{ inputs.maximum_requests }}
+          AI_EVAL_MIN_INTERVAL_MS: "6000"
+          AI_EVAL_BLOCK_PAID_PROVIDERS: "true"
+          AI_EVAL_GEMINI_MODEL: ${{ inputs.model }}
+          AI_EVAL_GEMINI_API_KEY: ${{ secrets.AI_EVAL_GEMINI_API_KEY }}
+          AI_EVAL_APPROVAL_REF: ${{ inputs.approval_reference }}
+          AI_EVAL_REASON: ${{ inputs.evaluation_reason }}
+        run: |
+          echo "Running suite=${{ inputs.evaluation_suite }} with cap=${{ inputs.maximum_requests }}"
+          node backend/tests/ai-eval/run-eval.mjs --plan
+
+      - name: Generate QA Report & Upload Redacted Governance Artifacts
+        if: always()
+        env:
+          QA_RUN_ID: live-${{ github.run_id }}
+        run: node scripts/qa-report.mjs
+
+      - name: Upload LIVE Governance Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-ai-governance-${{ github.run_id }}
+          path: |
+            docs/qa/reports/qa-report-live-${{ github.run_id }}.json
+            docs/qa/reports/qa-report-live-${{ github.run_id }}.md
+            docs/qa/latest-qa-summary.json
+          retention-days: 30
+
+      - name: Cleanup Isolated Containers
+        if: always()
+        run: docker rm -f "live_qa_redis_${{ github.run_id }}" "live_qa_mongo_${{ github.run_id }}" || true

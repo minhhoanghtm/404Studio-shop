@@ -51,9 +51,9 @@ orderRouter.get("/admin/stats", authenticate, authorize("dashboard:view", "repor
 orderRouter.get("/admin/orders", authenticate, authorize("order:view"), getAdminOrders);
 orderRouter.patch("/admin/orders/:id/status", authenticate, authorize("order:update"), validateUpdateOrderStatus, updateOrderStatus);
 
-// User metrics
-orderRouter.get("/user/revenue", dashboardUser);
-orderRouter.get("/user/purchasing_performance", getPurchasePerformance);
+// User metrics (shop-wide analytics — require dashboard:view or report:view)
+orderRouter.get("/user/revenue", authenticate, authorize("dashboard:view", "report:view"), dashboardUser);
+orderRouter.get("/user/purchasing_performance", authenticate, authorize("dashboard:view", "report:view"), getPurchasePerformance);
 
 const orderItemRouter = express.Router();
 

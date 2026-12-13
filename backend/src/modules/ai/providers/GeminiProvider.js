@@ -1,5 +1,6 @@
 import BaseAIProvider, { AI_CAPABILITIES, PROVIDER_STATUS, classifyProviderFailure } from "./BaseAIProvider.js";
 import { resolveVisionImages } from "./visionImageHelper.js";
+import { getGeminiGenerationModel } from "../config/geminiModelConfig.js";
 
 export class GeminiProvider extends BaseAIProvider {
   constructor(apiKey = null) {
@@ -18,7 +19,7 @@ export class GeminiProvider extends BaseAIProvider {
       ],
     });
     this.customApiKey = apiKey;
-    this.defaultDirectModel = process.env.GEMINI_DIRECT_MODEL || "gemini-3.5-flash-lite";
+    this.defaultDirectModel = getGeminiGenerationModel();
     this.defaultGatewayModel = process.env.OPENROUTER_GEMINI_MODEL || "google/gemini-3.8-flash";
     this.defaultImageModel = "imagen-3.0-generate-002";
   }

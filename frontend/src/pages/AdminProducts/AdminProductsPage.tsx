@@ -39,8 +39,10 @@ const extractProductsList = (res: any): any[] => {
   return [];
 };
 
-const LOW_STOCK_THRESHOLD = 20;
-const isLowStock = (stock: number) => stock > 0 && stock < LOW_STOCK_THRESHOLD;
+import { LOW_STOCK_THRESHOLD as SHARED_LOW_STOCK_THRESHOLD } from '@/shared/config/product.config';
+
+const LOW_STOCK_THRESHOLD = SHARED_LOW_STOCK_THRESHOLD;
+const isLowStock = (stock: number) => stock > 0 && stock <= LOW_STOCK_THRESHOLD;
 type StockFilter = 'all' | 'in_stock' | 'low_stock' | 'out_of_stock';
 
 const getProductStock = (p: any): number => {
@@ -286,7 +288,7 @@ export const AdminProductsPage: React.FC = () => {
                 >
                   <option value="all">Tất cả tồn kho</option>
                   <option value="in_stock">Còn hàng (&gt; 0)</option>
-                  <option value="low_stock">Sắp hết hàng (1–19)</option>
+                  <option value="low_stock">Sắp hết hàng (1–{LOW_STOCK_THRESHOLD})</option>
                   <option value="out_of_stock">Hết hàng (0)</option>
                 </select>
               </div>

@@ -11,6 +11,7 @@ const result = spawnSync(
     "--experimental-vm-modules",
     "./node_modules/jest/bin/jest.js",
     "--runInBand",
+    "--forceExit",
     "--testPathIgnorePatterns=(adminAi|multiProviderAi|productExcel|productAdminForm\\.service)\\.test\\.js",
   ],
   {

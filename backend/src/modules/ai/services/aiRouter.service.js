@@ -5,6 +5,33 @@ import usageCostTracker from "./usageCostTracker.service.js";
 import { logAiFailure } from "./aiFailureLog.js";
 
 export class AIRouter {
+  constructor() {
+    this.providerCooldowns = new Map();
+  }
+
+  isProviderCoolingDown(providerId) {
+    const entry = this.providerCooldowns.get(providerId);
+    if (!entry) return false;
+    if (Date.now() >= entry.until) {
+      this.providerCooldowns.delete(providerId);
+      return false;
+    }
+    return true;
+  }
+
+  tripProviderCircuitBreaker(providerId, error, cooldownMs = 5 * 60 * 1000) {
+    if (!providerId) return;
+    this.providerCooldowns.set(providerId, {
+      until: Date.now() + cooldownMs,
+      reason: String(error?.message || "Provider failure").slice(0, 120),
+    });
+  }
+
+  isNonRetryableBillingOrAuthError(err) {
+    const text = `${err?.code || ""} ${err?.message || ""}`;
+    return /BILLING_REQUIRED|402|insufficient credits|billing|INVALID_KEY|PERMISSION_DENIED|QUOTA_EXCEEDED/i.test(text);
+  }
+
   getImageRoutingPolicy() {
     const numberFromEnv = (name, fallback) => {
       const value = Number(process.env[name]);
@@ -276,6 +303,7 @@ export class AIRouter {
         : ["openrouter", "gemini", "openai", "claude", "deepseek"];
 
     for (const pid of priority) {
+      if (this.isProviderCoolingDown(pid)) continue;
       const p = providerRegistry.getProvider(pid);
       if (p && p.hasCapability(requiredCapability)) {
         const status = await p.getStatus();
@@ -306,9 +334,42 @@ export class AIRouter {
 
     const settings = await AdminAiSettings.getSettings();
     const startTime = Date.now();
+    if (this.isProviderCoolingDown(primary.id)) {
+      const cbErr = new Error(`AI_TEMPORARILY_UNAVAILABLE: Nhà cung cấp ${primary.id} đang tạm ngắt mạch do lỗi hạn mức.`);
+      cbErr.code = "AI_TEMPORARILY_UNAVAILABLE";
+      cbErr.provider = primary.id;
+      cbErr.statusCode = 503;
+      throw cbErr;
+    }
+
+    const isTransient = (e) => {
+      if (this.isNonRetryableBillingOrAuthError(e)) return false;
+      const msg = String(e?.message || "");
+      return /429|502|503|504|timeout|timed out|ECONNRESET|ETIMEDOUT|RATE_LIMIT/i.test(msg);
+    };
+    const callWithRetry = async (prov, maxRetries = 1) => {
+      let lastErr;
+      for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+        try {
+          return await prov.chat({ messages, tools });
+        } catch (e) {
+          lastErr = e;
+          if (this.isNonRetryableBillingOrAuthError(e)) {
+            this.tripProviderCircuitBreaker(prov.id, e, 5 * 60 * 1000);
+            throw e;
+          }
+          if (attempt < maxRetries && isTransient(e)) {
+            await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+            continue;
+          }
+          throw e;
+        }
+      }
+      throw lastErr;
+    };
 
     try {
-      const result = await primary.chat({ messages, tools });
+      const result = await callWithRetry(primary, 1);
       if (!result || typeof result !== "object" || (!String(result.message || "").trim() && !(result.toolCalls?.length > 0))) {
         const invalidErr = new Error(`INVALID_PROVIDER_RESPONSE: ${primary.id} trả về dữ liệu rỗng.`);
         invalidErr.code = "INVALID_PROVIDER_RESPONSE";
@@ -345,6 +406,7 @@ export class AIRouter {
         // Find alternative provider
         const fallbackCandidates = ["openrouter", "gemini", "openai", "claude", "deepseek"].filter((id) => id !== primary.id);
         for (const altId of fallbackCandidates) {
+          if (this.isProviderCoolingDown(altId)) continue;
           const altProvider = providerRegistry.getProvider(altId);
           const altStatus = altProvider ? await altProvider.getStatus() : PROVIDER_STATUS.NOT_CONFIGURED;
           if (altProvider && [PROVIDER_STATUS.CONNECTED, PROVIDER_STATUS.CONFIGURED_UNVERIFIED].includes(altStatus)) {

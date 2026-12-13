@@ -1,0 +1,36 @@
+{
+  "hash": "6167e0641a68a100cbbdbcc1",
+  "recordedAt": "2026-12-11T12:01:31.146Z",
+  "requestKey": {
+    "id": "REG-03-out-of-stock-definition",
+    "endpoint": "/api/admin/ai/chat",
+    "actorEmail": "qa.superadmin@atelier.local",
+    "q": "Hiện có bao nhiêu sản phẩm đang hết hàng? Liệt kê cụ thể.",
+    "turnIndex": 0,
+    "runIdx": 2
+  },
+  "status": 200,
+  "message": "Dưới đây là báo cáo chi tiết về tình hình sản phẩm đang hết hàng tại cửa hàng Atelier Vérité / 404Studio dựa trên dữ liệu hệ thống:\n\n## 📊 Tổng quan tình trạng hết hàng\n\n| Chỉ số tồn kho | Số lượng | Mô tả chi tiết |\n| :--- | :---: | :--- |\n| **Tổng số sản phẩm** | 52 | Toàn bộ danh mục sản phẩm trong hệ thống |\n| **Sản phẩm đang mở bán** | 49 | Các sản phẩm đang hoạt động (`is_active = true`) |\n| **Sản phẩm hết hàng** | **3** | Sản phẩm đang mở bán nhưng tổng tồn kho bằng 0 |\n| **Biến thể hết hàng (theo Size)** | 49 | Số lượng phân loại size cụ thể đã hết hàng |\n| **Sản phẩm sắp hết hàng** | 6 | Sản phẩm đang mở bán có tồn kho từ 1 đến 5 |\n\n---\n\n## ⚠️ Danh sách sản phẩm đang hết hàng\n\nHiện tại, hệ thống ghi nhận **3 sản phẩm đang mở bán nhưng đã hoàn toàn hết hàng** (tổng tồn kho = 0). \n\n*(Lưu ý: Do cơ sở dữ liệu hiện tại trả về số lượng tổng quan là 3 sản phẩm hết hàng nhưng chưa đính kèm danh sách tên cụ thể trong kết quả tra cứu, Quản trị viên vui lòng kiểm tra trực tiếp trên trang quản trị kho hoặc cung cấp thêm bộ lọc để trích xuất tên chi tiết từng sản phẩm).*\n\n---\n\n## 💡 Đề xuất hành động cho Quản trị viên\n\n1. **Kiểm tra và nhập bổ sung:** \n   - Ưu tiên kiểm tra 3 sản phẩm đang hết hàng hoàn toàn và 6 sản phẩm sắp hết hàng (tồn kho $\\le$ 5) để lên kế hoạch nhập hàng hoặc sản xuất bổ sung, tránh đứt gãy chuỗi cung ứng.\n2. **Cập nhật trạng thái:** \n   - Nếu các sản phẩm hết hàng không còn kế hoạch sản xuất lại, hãy cân nhắc chuyển trạng thái sang tạm ngưng bán (`is_active = false`) để tối ưu trải nghiệm mua sắm của khách hàng, tránh trường hợp khách đặt đơn nhưng không thể giao hàng.",
+  "toolCalls": [
+    {
+      "id": "tool_1796990488829_0",
+      "toolName": "get_inventory_summary",
+      "args": {},
+      "result": {
+        "totalProducts": 52,
+        "totalActiveProducts": 49,
+        "totalInactiveProducts": 3,
+        "totalStockUnits": 1080,
+        "outOfStockCount": 3,
+        "lowStockCount": 6,
+        "outOfStockVariantSizesCount": 49,
+        "stockMismatchCount": 46,
+        "lowStockThreshold": 5,
+        "definitionNote": "Sản phẩm hết hàng = đang mở bán (is_active=true) và tổng tồn = 0; Sắp hết = đang mở bán và 1..5.",
+        "healthStatus": "Tồn kho an toàn"
+      }
+    }
+  ],
+  "conversationId": "6b1be618218d68999ebc8355",
+  "latencyMs": 2989
+}

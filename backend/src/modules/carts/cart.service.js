@@ -61,8 +61,9 @@ class CartService {
     if (variant_id) {
       selectedVariant = variants.find((entry) => String(entry._id) === String(variant_id));
       if (!selectedVariant) throw new AppError("Phiên bản sản phẩm không hợp lệ", 400);
-      const vColor = selectedVariant.colorName || selectedVariant.color;
-      if (color && !equal(vColor, color)) throw new AppError("Phiên bản màu không hợp lệ", 400);
+      if (color && !equal(selectedVariant.colorName, color) && !equal(selectedVariant.color, color)) {
+        throw new AppError("Phiên bản màu không hợp lệ", 400);
+      }
       if (Array.isArray(selectedVariant.sizes) && selectedVariant.sizes.length > 0) {
         if (normalizedSize && !selectedVariant.sizes.some((s) => equal(s.size, normalizedSize))) {
           throw new AppError("Kích cỡ không hợp lệ cho mẫu đã chọn", 400);
@@ -72,8 +73,7 @@ class CartService {
       }
     } else if (variants.length) {
       const byColor = variants.filter((entry) => {
-        const vColor = entry.colorName || entry.color;
-        if (color && !equal(vColor, color)) return false;
+        if (color && !equal(entry.colorName, color) && !equal(entry.color, color)) return false;
         if (Array.isArray(entry.sizes) && entry.sizes.length > 0) {
           return !normalizedSize || entry.sizes.some((s) => equal(s.size, normalizedSize));
         }

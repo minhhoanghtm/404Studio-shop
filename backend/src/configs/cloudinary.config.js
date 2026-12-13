@@ -3,6 +3,14 @@ import { v2 as cloudinary } from "cloudinary";
 let configuredSignature = null;
 
 export function getCloudinaryConfig(env = process.env) {
+  if (String(env.APP_ENV || "").trim().toLowerCase() === "qa" && env.QA_ALLOW_CLOUDINARY !== "true") {
+    return {
+      cloudName: "",
+      apiKey: "",
+      apiSecret: "",
+      configured: false,
+    };
+  }
   const cloudName = String(env.CLOUDINARY_CLOUD_NAME || "").trim();
   const apiKey = String(env.CLOUDINARY_API_KEY || "").trim();
   const apiSecret = String(env.CLOUDINARY_API_SECRET || "").trim();

@@ -1,0 +1,34 @@
+{
+  "hash": "553f7790a2671578bc55f686",
+  "recordedAt": "2026-12-11T11:34:39.736Z",
+  "requestKey": {
+    "id": "ADM-02-orders-by-status",
+    "endpoint": "/api/admin/ai/chat",
+    "actorEmail": "qa.superadmin@atelier.local",
+    "q": "Thống kê số lượng đơn hàng theo từng trạng thái hiện có.",
+    "turnIndex": 0
+  },
+  "status": 200,
+  "message": "## Thống kê đơn hàng Atelier Vérité / 404Studio\n\nDưới đây là bảng thống kê tổng quan về số lượng đơn hàng theo từng trạng thái trong **Tháng này**:\n\n### 📊 Bảng thống kê theo trạng thái đơn hàng\n\n| Trạng thái đơn hàng | Mã trạng thái | Số lượng (đơn) | Tỷ lệ (%) |\n| :--- | :---: | :---: | :---: |\n| **Chờ xử lý** | `pending` | 1 | 16.7% |\n| **Đã xác nhận** | `confirmed` | 1 | 16.7% |\n| **Đang giao hàng** | `shipping` | 1 | 16.7% |\n| **Đã giao hàng** | `delivered` | 2 | 33.3% |\n| **Đã hủy** | `cancelled` | 1 | 16.7% |\n| **Tổng cộng** | — | **6** | **100%** |\n\n---\n\n### 🔍 Chỉ số vận hành quan trọng\n* **Tỷ lệ hủy đơn (`cancellationRatePercentage`):** **33.3%** (Cần theo dõi sát sao nguyên nhân hủy đơn từ khách hàng để tối ưu hóa tỷ lệ chốt đơn).\n* **Đơn hàng chậm trễ trên 48h (`delayedOrdersOver48h`):** **0** đơn (Quy trình đóng gói và vận chuyển đang hoạt động ổn định, không có đơn hàng bị ùn ứ quá thời gian quy định).\n\n---\n*Lưu ý: Hệ thống hoạt động ở chế độ chỉ đọc (Read-only), không có bất kỳ thay đổi nào được thực hiện đối với dữ liệu đơn hàng.*",
+  "toolCalls": [
+    {
+      "id": "tool_1796988877818_0",
+      "toolName": "get_order_statistics",
+      "args": {},
+      "result": {
+        "period": "Tháng này",
+        "byStatus": {
+          "pending": 1,
+          "confirmed": 1,
+          "shipping": 1,
+          "delivered": 2,
+          "cancelled": 1
+        },
+        "delayedOrdersOver48h": 0,
+        "cancellationRatePercentage": 33.3
+      }
+    }
+  ],
+  "conversationId": "6b1bdfcda01e509ee0b43fff",
+  "latencyMs": 2626
+}

@@ -1,0 +1,106 @@
+[
+  {
+    "route": "/",
+    "runs": {
+      "performance": [
+        53,
+        53,
+        45
+      ],
+      "accessibility": [
+        100,
+        100,
+        100
+      ],
+      "cls": [
+        0.0054,
+        0.0063,
+        0.0067
+      ]
+    },
+    "median": {
+      "performance": 53,
+      "accessibility": 100,
+      "cls": 0.0063
+    },
+    "clsElements": []
+  },
+  {
+    "route": "/products",
+    "runs": {
+      "performance": [
+        43,
+        48,
+        46
+      ],
+      "accessibility": [
+        99,
+        99,
+        99
+      ],
+      "cls": [
+        0.0656,
+        0.0655,
+        0.0641
+      ]
+    },
+    "median": {
+      "performance": 46,
+      "accessibility": 99,
+      "cls": 0.0655
+    },
+    "clsElements": []
+  },
+  {
+    "route": "/products/qa-item-13",
+    "runs": {
+      "performance": [
+        46,
+        44,
+        46
+      ],
+      "accessibility": [
+        100,
+        100,
+        100
+      ],
+      "cls": [
+        0.0075,
+        0.0062,
+        0.007
+      ]
+    },
+    "median": {
+      "performance": 46,
+      "accessibility": 100,
+      "cls": 0.007
+    },
+    "clsElements": []
+  },
+  {
+    "route": "/sale",
+    "runs": {
+      "performance": [
+        25,
+        48,
+        49
+      ],
+      "accessibility": [
+        100,
+        100,
+        100
+      ],
+      "cls": [
+        0.615,
+        0.0409,
+        0.0579
+      ]
+    },
+    "median": {
+      "performance": 48,
+      "accessibility": 100,
+      "cls": 0.0579
+    },
+    "clsElements": []
+  }
+]

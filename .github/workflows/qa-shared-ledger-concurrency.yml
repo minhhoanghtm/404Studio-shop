@@ -1,0 +1,100 @@
+name: QA Shared Ledger Cross-Runner Concurrency
+
+on:
+  workflow_dispatch:
+    inputs:
+      daily_cap:
+        description: "Shared daily cap for probe namespace"
+        required: true
+        default: "4"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: Check Shared QA MongoDB Secret
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify QA_SHARED_MONGO_URI Configured
+        env:
+          QA_SHARED_MONGO_URI: ${{ secrets.QA_SHARED_MONGO_URI }}
+        run: |
+          if [ -z "$QA_SHARED_MONGO_URI" ]; then
+            echo "BLOCKED: QA_SHARED_MONGO_URI secret is NOT_CONFIGURED on repository."
+            exit 1
+          fi
+
+  runner-a:
+    name: Concurrent Runner A
+    runs-on: ubuntu-latest
+    needs: [preflight]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+      - run: npm --prefix backend ci --no-audit --no-fund
+      - name: Run Probe A (0 LIVE Provider Requests)
+        env:
+          RUNNER_NAME: runner-a
+          CONCURRENCY_LEDGER_ID: ci_probe_${{ github.run_id }}
+          QA_SHARED_MONGO_URI: ${{ secrets.QA_SHARED_MONGO_URI }}
+          ALLOW_HOSTED_QA_ATLAS: "true"
+          PROBE_DAILY_CAP: ${{ inputs.daily_cap }}
+          PROBE_PER_RUN_CAP: "2"
+          PROBE_REQUESTS: "3"
+        run: node scripts/run-cross-runner-concurrency-probe.mjs
+
+  runner-b:
+    name: Concurrent Runner B
+    runs-on: ubuntu-latest
+    needs: [preflight]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+      - run: npm --prefix backend ci --no-audit --no-fund
+      - name: Run Probe B (0 LIVE Provider Requests)
+        env:
+          RUNNER_NAME: runner-b
+          CONCURRENCY_LEDGER_ID: ci_probe_${{ github.run_id }}
+          QA_SHARED_MONGO_URI: ${{ secrets.QA_SHARED_MONGO_URI }}
+          ALLOW_HOSTED_QA_ATLAS: "true"
+          PROBE_DAILY_CAP: ${{ inputs.daily_cap }}
+          PROBE_PER_RUN_CAP: "2"
+          PROBE_REQUESTS: "3"
+        run: node scripts/run-cross-runner-concurrency-probe.mjs
+
+  runner-c:
+    name: Concurrent Runner C
+    runs-on: ubuntu-latest
+    needs: [preflight]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+      - run: npm --prefix backend ci --no-audit --no-fund
+      - name: Run Probe C (0 LIVE Provider Requests)
+        env:
+          RUNNER_NAME: runner-c
+          CONCURRENCY_LEDGER_ID: ci_probe_${{ github.run_id }}
+          QA_SHARED_MONGO_URI: ${{ secrets.QA_SHARED_MONGO_URI }}
+          ALLOW_HOSTED_QA_ATLAS: "true"
+          PROBE_DAILY_CAP: ${{ inputs.daily_cap }}
+          PROBE_PER_RUN_CAP: "2"
+          PROBE_REQUESTS: "3"
+        run: node scripts/run-cross-runner-concurrency-probe.mjs

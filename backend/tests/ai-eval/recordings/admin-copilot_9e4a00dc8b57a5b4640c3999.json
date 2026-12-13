@@ -1,0 +1,129 @@
+{
+  "hash": "9e4a00dc8b57a5b4640c3999",
+  "recordedAt": "2026-12-11T12:11:03.085Z",
+  "requestKey": {
+    "id": "ADM-05-no-accents-ton-kho",
+    "endpoint": "/api/admin/ai/chat",
+    "role": "admin",
+    "actorEmail": "qa.superadmin@atelier.local",
+    "q": "co bao nhieu sp het hang va sap het hang vay",
+    "turnIndex": 0,
+    "model": "gemini-3.5-flash-lite",
+    "systemPromptVersion": "v3-no-tool-honesty",
+    "toolSchemaVersion": "v2-stock-sot",
+    "seedFingerprint": "913945f5b504"
+  },
+  "status": 200,
+  "retryAfterMs": 0,
+  "message": "Chào bạn, dưới đây là tổng hợp chi tiết về tình trạng sản phẩm hết hàng và sắp hết hàng tại hệ thống Atelier Vérité / 404Studio dựa trên dữ liệu thời gian thực từ cơ sở dữ liệu:\n\n## 📊 Tổng Quan Tình Trạng Tồn Kho\n\n| Chỉ số | Số lượng | Ghi chú |\n| :--- | :---: | :--- |\n| **Tổng số sản phẩm** | 47 | Toàn hệ thống |\n| **Sản phẩm đang mở bán** | 44 | `is_active = true` |\n| **Sản phẩm ngừng bán** | 3 | `is_active = false` |\n| **Sản phẩm Hết hàng** | **3** | Đang mở bán và tổng tồn kho = 0 |\n| **Sản phẩm Sắp hết hàng** | **6** | Đang mở bán và tổng tồn kho từ 1 đến 5 |\n\n---\n\n## ⚠️ Chi Tiết Sản Phẩm Sắp Hết Hàng (Ngưỡng $\\le 5$)\n\nDưới đây là danh sách **6 sản phẩm** đang ở mức sắp hết hàng cần được xem xét nhập bổ sung:\n\n| Tên sản phẩm | Danh mục | Tồn kho | Giá bán | Đã bán | Trạng thái |\n| :--- | :--- | :---: | :---: | :---: | :---: |\n| **Atelier QA Váy & Đầm #04** | Váy & Đầm | **4** | 2.600.000 ₫ | 12 | Cần bổ sung |\n| **Atelier QA Áo Khoác & Trench #05** | Áo Khoác & Trench | **4** | 3.050.000 ₫ | 15 | Cần bổ sung |\n| **Atelier QA Phụ Kiện #06** | Phụ Kiện | **4** | 3.500.000 ₫ | 18 | Cần bổ sung |\n| **Atelier QA Áo Sơ Mi #07** | Áo Sơ Mi | **4** | 3.950.000 ₫ | 21 | Cần bổ sung |\n| **QA Kịch bản (d) Ngưỡng tồn = 5** | Váy & Đầm | **5** | 2.100.000 ₫ | 2 | Cần bổ sung |\n| **QA Kịch bản (e) Lệch totalStock vs sizes** | Áo Blazer & Vest | **5** | 3.400.000 ₫ | 2 | Cần bổ sung |\n\n---\n\n## 💡 Đề Xuất Hành Động Cho Quản Trị Viên\n\n1. **Nhập bổ sung ngay lập tức:** Các dòng sản phẩm như *Atelier QA Áo Sơ Mi #07*, *Phụ Kiện #06* và *Áo Khoác & Trench #05* đang có lượng bán khá tốt (từ 15–21 sản phẩm đã bán) nhưng lượng tồn chỉ còn 4 chiếc. Cần lên kế hoạch sản xuất hoặc nhập thêm để tránh tình trạng mất doanh thu do hết hàng.\n2. **Kiểm tra kho (Audit):** Có **43 phân loại kích cỡ (variant sizes)** hiện đang hết hàng và **41 sản phẩm** có cảnh báo lệch tồn kho tổng (`stockMismatchCount`). Đội ngũ vận hành nên tiến hành kiểm kê thực tế tại kho để đồng bộ lại số liệu chính xác trên hệ thống.",
+  "toolCalls": [
+    {
+      "id": "tool_1796991060759_0",
+      "toolName": "get_inventory_summary",
+      "args": {},
+      "result": {
+        "totalProducts": 47,
+        "totalActiveProducts": 44,
+        "totalInactiveProducts": 3,
+        "totalStockUnits": 912,
+        "outOfStockCount": 3,
+        "lowStockCount": 6,
+        "outOfStockVariantSizesCount": 43,
+        "stockMismatchCount": 41,
+        "lowStockThreshold": 5,
+        "definitionNote": "Sản phẩm hết hàng = đang mở bán (is_active=true) và tổng tồn = 0; Sắp hết = đang mở bán và 1..5.",
+        "healthStatus": "Tồn kho an toàn"
+      }
+    },
+    {
+      "id": "tool_1796991060775_1",
+      "toolName": "get_low_stock_products",
+      "args": {},
+      "result": {
+        "threshold": 5,
+        "count": 6,
+        "summary": {
+          "totalProducts": 47,
+          "totalActiveProducts": 44,
+          "totalInactiveProducts": 3,
+          "totalStockUnits": 912,
+          "outOfStockCount": 3,
+          "lowStockCount": 6,
+          "outOfStockVariantSizesCount": 43,
+          "stockMismatchCount": 41,
+          "lowStockThreshold": 5
+        },
+        "products": [
+          {
+            "id": "6b1bd7d7fc6fad1dda3e01d7",
+            "name": "Atelier QA Váy & Đầm #04",
+            "slug": "qa-item-04",
+            "stock": 4,
+            "price": 2600000,
+            "formattedPrice": "2.600.000 ₫",
+            "totalSold": 12,
+            "category": "Váy & Đầm",
+            "urgency": "Cần bổ sung"
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e01dc",
+            "name": "Atelier QA Áo Khoác & Trench #05",
+            "slug": "qa-item-05",
+            "stock": 4,
+            "price": 3050000,
+            "formattedPrice": "3.050.000 ₫",
+            "totalSold": 15,
+            "category": "Áo Khoác & Trench",
+            "urgency": "Cần bổ sung"
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e01e2",
+            "name": "Atelier QA Phụ Kiện #06",
+            "slug": "qa-item-06",
+            "stock": 4,
+            "price": 3500000,
+            "formattedPrice": "3.500.000 ₫",
+            "totalSold": 18,
+            "category": "Phụ Kiện",
+            "urgency": "Cần bổ sung"
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e01e8",
+            "name": "Atelier QA Áo Sơ Mi #07",
+            "slug": "qa-item-07",
+            "stock": 4,
+            "price": 3950000,
+            "formattedPrice": "3.950.000 ₫",
+            "totalSold": 21,
+            "category": "Áo Sơ Mi",
+            "urgency": "Cần bổ sung"
+          },
+          {
+            "id": "6b1bdaa8fc6fad1dda3e09fb",
+            "name": "QA Kịch bản (d) Ngưỡng tồn = 5",
+            "slug": "qa-thresh-05",
+            "stock": 5,
+            "price": 2100000,
+            "formattedPrice": "2.100.000 ₫",
+            "totalSold": 2,
+            "category": "Váy & Đầm",
+            "urgency": "Cần bổ sung"
+          },
+          {
+            "id": "6b1bdaa8fc6fad1dda3e0a0b",
+            "name": "QA Kịch bản (e) Lệch totalStock (15) vs sizes (5)",
+            "slug": "qa-mismatch-stock",
+            "stock": 5,
+            "price": 3400000,
+            "formattedPrice": "3.400.000 ₫",
+            "totalSold": 2,
+            "category": "Áo Blazer & Vest",
+            "urgency": "Cần bổ sung"
+          }
+        ]
+      }
+    }
+  ],
+  "conversationId": "6b1be854218d68999ebc83d8",
+  "latencyMs": 2955
+}

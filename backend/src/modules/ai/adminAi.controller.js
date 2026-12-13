@@ -82,6 +82,20 @@ export const adminAiChatController = async (req, res, next) => {
   } catch (error) {
     const provider = error?.provider || (req.body?.provider && req.body.provider !== "auto" ? req.body.provider : "auto");
     logAiFailure("chat", error, provider, { requestId: req.traceId || null, module: "admin-ai-chat" });
+    const rawMsg = String(error?.message || "");
+    const isProviderFailure =
+      error?.statusCode >= 500 ||
+      /GEMINI_|OPENAI_|OPENROUTER_|ANTHROPIC_|DEEPSEEK_|NO_AI_PROVIDER|AI_PROVIDER_|INVALID_PROVIDER|RATE_LIMIT|BILLING|429|502|503|timeout/i.test(
+        `${error?.code || ""} ${rawMsg}`
+      );
+    if (isProviderFailure) {
+      return res.status(503).json({
+        success: false,
+        code: "AI_TEMPORARILY_UNAVAILABLE",
+        retryable: true,
+        message: "Trợ lý AI hiện đang tạm bận hoặc quá tải. Vui lòng thử lại sau ít phút.",
+      });
+    }
     next(error);
   }
 };

@@ -1,0 +1,16 @@
+{
+  "hash": "dc79987b9d543e5e6f997e5f",
+  "recordedAt": "2026-12-11T12:01:47.756Z",
+  "requestKey": {
+    "id": "ADM-04-active-campaigns",
+    "endpoint": "/api/admin/ai/chat",
+    "actorEmail": "qa.superadmin@atelier.local",
+    "q": "Các chiến dịch sale nào đang chạy?",
+    "turnIndex": 0
+  },
+  "status": 200,
+  "message": "## 📊 Trạng thái Chiến dịch Sale\n\nDựa trên hệ thống cơ sở dữ liệu hiện tại của **Atelier Vérité / 404Studio**, **chưa có dữ liệu** về các chiến dịch sale đang diễn ra. \n\n---\n\n### 💡 Gợi ý cho Quản trị viên\nVì hiện tại chưa ghi nhận chiến dịch sale nào đang hoạt động trên hệ thống, bạn có thể cân nhắc các bước tiếp theo:\n* **Lên kế hoạch chiến dịch mới:** Xây dựng các chương trình ưu đãi theo mùa (Mid-Season Sale, Flash Sale cuối tuần) để kích cầu.\n* **Kiểm tra lại cấu hình:** Nếu bạn vừa thiết lập chiến dịch, vui lòng kiểm tra xem dữ liệu đã được đồng bộ vào cơ sở dữ liệu chưa.\n\n*Lưu ý: Trợ lý AI có chức năng đọc dữ liệu và hỗ trợ phân tích, không tự động tạo hoặc thay đổi các chiến dịch trên hệ thống.*",
+  "toolCalls": [],
+  "conversationId": "6b1be629218d68999ebc8376",
+  "latencyMs": 2348
+}

@@ -1,0 +1,13 @@
+title = "404Studio Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow non-secret YAML evaluation ground-truth key identifier in AI eval cases"
+paths = [
+  '''backend/tests/ai-eval/cases/customer-stylist\.yaml$''',
+]
+regexes = [
+  '''truthKey:\s+policy_return_7days''',
+]

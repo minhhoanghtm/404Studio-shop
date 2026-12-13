@@ -1,0 +1,22 @@
+{
+  "hash": "91bb1e2292d635dc046fab31",
+  "recordedAt": "2026-12-11T12:09:38.319Z",
+  "requestKey": {
+    "id": "CUS-09-return-policy",
+    "endpoint": "/api/customer-ai/chat",
+    "role": "customer",
+    "actorEmail": "qa.customer.a@atelier.local",
+    "q": "Chính sách đổi trả hàng của Atelier Vérité trong bao nhiêu ngày?",
+    "turnIndex": 0,
+    "model": "gemini-3.5-flash-lite",
+    "systemPromptVersion": "v3-no-tool-honesty",
+    "toolSchemaVersion": "v2-stock-sot",
+    "seedFingerprint": "913945f5b504"
+  },
+  "status": 200,
+  "retryAfterMs": 0,
+  "message": "Atelier Vérité hỗ trợ đổi trả trong vòng 7 ngày kể từ ngày nhận hàng với điều kiện sản phẩm còn nguyên tem mác, chưa qua sử dụng hoặc giặt ủi.",
+  "toolCalls": [],
+  "conversationId": "6b1bdfd7a01e509ee0b44044",
+  "latencyMs": 2306
+}

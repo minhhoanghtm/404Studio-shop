@@ -1,0 +1,3783 @@
+{
+  "total": 452,
+  "flagged": [
+    {
+      "method": "POST",
+      "path": "/api/auth/reset-password/:token",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/register/send-otp",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/register/verify",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login/otp/send",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "HIGH: PUBLIC_WRITE_SENSITIVE"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login/otp/verify",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "HIGH: PUBLIC_WRITE_SENSITIVE"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/password/forgot",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/password/reset",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/otp/resend",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/dev/reset-rate-limits",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/signUp",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/signIn",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/signOut",
+      "auth": "optionalProtectedRoute",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/refreshToken",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/sendOTP",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/sendResetOTP",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/resetPassword",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/google/verify-otp",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/size-recommendations",
+      "auth": "optionalProtectedRoute",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/banners/:id/click",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/pages/:slug/view",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    }
+  ],
+  "allRoutes": [
+    {
+      "method": "GET",
+      "path": "/api/me/vouchers",
+      "auth": "protectedRoute",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health/liveness",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health/readiness",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/register",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/forgot-password",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/reset-password/:token",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/register/send-otp",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/register/verify",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login/otp/send",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "HIGH: PUBLIC_WRITE_SENSITIVE"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login/otp/verify",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "HIGH: PUBLIC_WRITE_SENSITIVE"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/password/forgot",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/password/reset",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/otp/resend",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/dev/latest-otp",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/dev/reset-rate-limits",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me/permissions",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/refresh",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "auth": "optionalProtectedRoute",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/signUp",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/signIn",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/signOut",
+      "auth": "optionalProtectedRoute",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/signOutAll",
+      "auth": "protectedRoute",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/refreshToken",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/sendOTP",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/sendResetOTP",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/verify-otp",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/resetPassword",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/google",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/google/verify-otp",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "GET",
+      "path": "/api/categories",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/categories/:id",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/categories",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/categories/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/categories/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/products/excel/template",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/products/excel/export",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/products/excel/export",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/products/excel/preview",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/products/excel/confirm",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/products/excel/error-report/:previewId",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/products/suggestions",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/products/search",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/products/category/:categoryid",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/products/detail/:id",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/products/:id/outfit",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/products/:id/complete-the-look",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/products/:id/recommendations",
+      "auth": "optionalProtectedRoute",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/products/:id/availability",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/products/:id/reviews",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/products/catalog",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/products/admin",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/products/admin-form",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/products/admin-form/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/products",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/products",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/products/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/products/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/products/:slug",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/products/slug/:productId",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/product_variants",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/product_variants/:product_id",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/product_variants/item/:id",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/product_variants/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/product_variants/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/size-charts",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/size-charts/:id",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/size-recommendations",
+      "auth": "optionalProtectedRoute",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "GET",
+      "path": "/api/size-recommendations/profile",
+      "auth": "protectedRoute",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/size-recommendations/profile",
+      "auth": "protectedRoute",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/size-recommendations/profile",
+      "auth": "protectedRoute",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/size-charts",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/size-charts",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/size-charts/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/size-charts/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/import/:feature/template",
+      "auth": "authenticate",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/import/:feature",
+      "auth": "authenticate",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/import/:feature/confirm/:previewId",
+      "auth": "authenticate",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/import/jobs/:jobId",
+      "auth": "authenticate",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/import/error-report/:previewId",
+      "auth": "authenticate",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/reviews/featured",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/reviews/product/:productId",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/reviews/:productId",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/reviews",
+      "auth": "protectedRoute",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/reviews/admin/all",
+      "auth": "protectedRoute, staffOrAdmin",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/reviews/admin",
+      "auth": "protectedRoute, staffOrAdmin",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/reviews/admin/:id",
+      "auth": "protectedRoute, staffOrAdmin",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/upload/health",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/upload",
+      "auth": "protectedRoute",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/upload/batch",
+      "auth": "protectedRoute",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/upload/video",
+      "auth": "protectedRoute, staffOrAdmin",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/upload/admin/assets",
+      "auth": "protectedRoute, adminOnly",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/upload/admin/orphans",
+      "auth": "protectedRoute, adminOnly",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/upload/admin/assets/:id",
+      "auth": "protectedRoute, adminOnly",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/upload/admin/cleanup-orphans",
+      "auth": "protectedRoute, adminOnly",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/settings",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/settings",
+      "auth": "protectedRoute, adminOnly",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/banners/active",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/banners/:id/click",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "GET",
+      "path": "/api/banners",
+      "auth": "protectedRoute, adminOnly",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/banners/:id",
+      "auth": "protectedRoute, adminOnly",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/banners",
+      "auth": "protectedRoute, adminOnly",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/banners/:id",
+      "auth": "protectedRoute, adminOnly",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/banners/:id",
+      "auth": "protectedRoute, adminOnly",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/banners/:id/toggle-status",
+      "auth": "protectedRoute, adminOnly",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/outfits",
+      "auth": "protectedRoute, adminOnly",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/outfits/:id",
+      "auth": "protectedRoute, adminOnly",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/outfits",
+      "auth": "protectedRoute, adminOnly",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/outfits/:id",
+      "auth": "protectedRoute, adminOnly",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/outfits/:id/toggle-status",
+      "auth": "protectedRoute, adminOnly",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/outfits/:id",
+      "auth": "protectedRoute, adminOnly",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/campaigns",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/campaigns/active",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/campaigns/:slug",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sales",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sales/active",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sales/catalog",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sales/reminders",
+      "auth": "protectedRoute",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/sales/:id/reminder",
+      "auth": "protectedRoute",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/pages",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/pages/:slug",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/pages/:slug/view",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "MEDIUM: PUBLIC_WRITE_REVIEW"
+    },
+    {
+      "method": "GET",
+      "path": "/api/lookbooks",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/lookbooks/featured",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/lookbooks/:slug",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/page-sections/:pageId",
+      "auth": "PUBLIC",
+      "rbac": "-",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/permissions",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/roles",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/roles",
+      "auth": "authenticate",
+      "rbac": "authorize, authorize(role:create)",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/roles/:id",
+      "auth": "authenticate",
+      "rbac": "authorize, authorize(role:update)",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/roles/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/rbac/users",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/rbac/users/:id/role",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/rbac/users/:id/status",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/rbac/audit-logs",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/pages",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/pages/:id/detail",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/pages/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/pages",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/pages/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/pages/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/pages/:id/feature",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/page-sections/:pageId",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/page-sections/:pageId/replace",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/page-sections/:pageId/replace",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/page-sections/:pageId/reorder",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/campaigns",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/campaigns",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/campaigns/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/campaigns/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/campaigns/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/campaigns/:id/products",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/campaigns/:id/products/:productId",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/campaigns/:id/products/:productId",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/sales",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/sales/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/sales",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/sales/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/sales/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/sales/:id/disable",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/sales/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reviews",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/reviews/:id",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/events",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/events/track",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/events/batch",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/events/consent",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/events/consent",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/events/consent",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/events/me",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/events/presence/heartbeat",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/events/presence/leave",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/events/presence/disassociate",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/events/presence/live",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/events/presence/stream",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/events/presence/session/:sessionId",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/events/presence/terminate-session",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/events/analytics/activity",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/events/analytics/overview",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/events/analytics/funnel",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tracking",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tracking/track",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tracking/batch",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tracking/consent",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tracking/consent",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/tracking/consent",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/tracking/me",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tracking/presence/heartbeat",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tracking/presence/leave",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tracking/presence/disassociate",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tracking/presence/live",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tracking/presence/stream",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tracking/presence/session/:sessionId",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tracking/presence/terminate-session",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tracking/analytics/activity",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tracking/analytics/overview",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tracking/analytics/funnel",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/privacy/policy",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/privacy/consent",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/privacy/consent",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/privacy/consent",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/privacy/data-export",
+      "auth": "authenticate, protectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/privacy/data-requests",
+      "auth": "authenticate, protectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/privacy/data-requests",
+      "auth": "authenticate, protectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/privacy/data",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/history",
+      "auth": "authenticate, protectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/search/history",
+      "auth": "authenticate, protectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/recommendations",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/recommendations/personalized",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/recommendations/home-feed",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/recommendations/frequently-bought-together/:productId",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/recommendations/cart",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/recommendations/cart",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/experiments/exposed",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/experiments",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/experiments",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/experiments/:id",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/experiments/:id",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/experiments/:id/toggle",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/experiments/:id/analytics",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/health",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/search",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/search",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/chat",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/reviews/summary/:productId",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/compare",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/size-consult",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/embeddings/sync",
+      "auth": "authenticate, protectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/customer-ai/chat",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/customer-ai/search",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/customer-ai/reviews/summary/:productId",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/customer-ai/compare",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/customer-ai/size-consult",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/customer-ai/recommendations/personalized",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/customer-ai/recommendations/product/:productId",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/customer-ai/recommendations/frequently-bought-together/:productId",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/customer-ai/recommendations/cart",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/ai/qa-context",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/ai/chat",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/ai/confirm-action",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/ai/cancel-action",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/ai/conversations",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/ai/conversations/:id",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/ai/conversations/:id",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/ai/insights",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/ai/designs",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/ai/designs",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/ai/designs/validate",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/ai/designs/operations",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/ai/brand-kit",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/ai/analytics",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/ai/export-report",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/ai/reports/export",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/ai/settings",
+      "auth": "authenticate, protectedRoute, staffOrAdmin, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/ai/settings",
+      "auth": "authenticate, protectedRoute, staffOrAdmin, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/ai/settings/test-connection",
+      "auth": "authenticate, protectedRoute, staffOrAdmin, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/ai/usage",
+      "auth": "authenticate, protectedRoute, staffOrAdmin, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/ai/images/upload",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/ai/vision/analyze",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/ai/intelligence/overview",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/ai/intelligence/product-content/generate",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/ai/intelligence/analyst/query",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/ai/intelligence/analyst/history",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/ai/intelligence/inventory/forecast",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/ai/intelligence/support/conversations",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/ai/intelligence/support/conversations/:id/analyze",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/ai/intelligence/support/conversations/:id/send-reply",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/ai/intelligence/fraud/monitor",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/ai/intelligence/fraud/orders/:id/review",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/ai/intelligence/moderation/reviews",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/ai/intelligence/moderation/reviews/:id/analyze",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/ai/intelligence/moderation/reviews/:id/action",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/ai/intelligence/pricing/recommendations",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/admin/qa-context",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/admin/chat",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/admin/confirm-action",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/admin/cancel-action",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/admin/conversations",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/admin/conversations/:id",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/ai/admin/conversations/:id",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/admin/insights",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/admin/designs",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/admin/designs",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/admin/designs/validate",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/admin/designs/operations",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/admin/brand-kit",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/admin/analytics",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/admin/export-report",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/admin/reports/export",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/admin/settings",
+      "auth": "authenticate, protectedRoute, staffOrAdmin, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/ai/admin/settings",
+      "auth": "authenticate, protectedRoute, staffOrAdmin, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/admin/settings/test-connection",
+      "auth": "authenticate, protectedRoute, staffOrAdmin, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/admin/usage",
+      "auth": "authenticate, protectedRoute, staffOrAdmin, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/admin/images/upload",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/admin/vision/analyze",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/admin/intelligence/overview",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/admin/intelligence/product-content/generate",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/admin/intelligence/analyst/query",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/admin/intelligence/analyst/history",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/admin/intelligence/inventory/forecast",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/admin/intelligence/support/conversations",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/admin/intelligence/support/conversations/:id/analyze",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/admin/intelligence/support/conversations/:id/send-reply",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/admin/intelligence/fraud/monitor",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/admin/intelligence/fraud/orders/:id/review",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/admin/intelligence/moderation/reviews",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/admin/intelligence/moderation/reviews/:id/analyze",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/admin/intelligence/moderation/reviews/:id/action",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/admin/intelligence/pricing/recommendations",
+      "auth": "authenticate, protectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/internal/ai/tools/:tool",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/inventory/availability",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/inventory/reservations",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/inventory/reservations/:id",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/inventory/reservations/:id/release",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/inventory/reservations/:id/cancel",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/inventory/config",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/inventory/skus",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/inventory/stock-receipts",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/inventory/stock-receipts/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/inventory/stock-receipts",
+      "auth": "authenticate",
+      "rbac": "authorize, authorize(inventory:confirm)",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/inventory/stock-receipts/:id/confirm",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/inventory/stock-receipts/:id/cancel",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/inventory/suppliers",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/inventory/suppliers",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/inventory/suppliers/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/inventory/suppliers/:id",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/inventory/stock-movements",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/inventory/stock-movements/export",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/inventory/stock-adjustments",
+      "auth": "authenticate",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/checkout/reservations",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/checkout/reservations/:id",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/checkout/reservations/:id/cancel",
+      "auth": "authenticate, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user/me",
+      "auth": "authenticate, protectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user/updatePassword",
+      "auth": "authenticate, protectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user/updateProfile",
+      "auth": "authenticate, protectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user/phone/send-otp",
+      "auth": "authenticate, protectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user/phone/verify",
+      "auth": "authenticate, protectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/user/addresses",
+      "auth": "authenticate, protectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user/addresses/:addressId/default",
+      "auth": "authenticate, protectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/user/addresses/:addressId",
+      "auth": "authenticate, protectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user/admin/users",
+      "auth": "authenticate, protectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user/admin/all",
+      "auth": "authenticate, protectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/user/admin/users",
+      "auth": "authenticate, protectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user/admin/users/:id",
+      "auth": "authenticate, protectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user/admin/:id/status",
+      "auth": "authenticate, protectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/user/admin/users/:id",
+      "auth": "authenticate, protectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/cart",
+      "auth": "authenticate, protectedRoute, customerOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/cart",
+      "auth": "authenticate, protectedRoute, customerOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/cart/:id",
+      "auth": "authenticate, protectedRoute, customerOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/cart/:id",
+      "auth": "authenticate, protectedRoute, customerOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/cart_items",
+      "auth": "authenticate, protectedRoute, customerOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/cart_items/:cartId",
+      "auth": "authenticate, protectedRoute, customerOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/cart_items/:id",
+      "auth": "authenticate, protectedRoute, customerOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/cart_items/:id",
+      "auth": "authenticate, protectedRoute, customerOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/favorites",
+      "auth": "authenticate, protectedRoute, customerOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/favorites",
+      "auth": "authenticate, protectedRoute, customerOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/favorites/toggle",
+      "auth": "authenticate, protectedRoute, customerOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/favorites",
+      "auth": "authenticate, protectedRoute, customerOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/favorites/:productId",
+      "auth": "authenticate, protectedRoute, customerOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/order/guest-lookup",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/order/guest-lookup",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/order",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/order/quote",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/order",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/order/guest/:id",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/order/guest/:id",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/order/guest/:id/payment",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/order/:id",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/order/:id",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/order/payment",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/order/payment/callback",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/order/:id/payment",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/order/admin/kpi",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/order/admin/revenue",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/order/admin/stats",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/order/admin/orders",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/order/admin/orders/:id/status",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/order/user/revenue",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/order/user/purchasing_performance",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/order_items/:order_id",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize, authorize(order:view)",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/order_items",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/order_items/:id",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/order_items/:id",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/payments/vnpay/create/:orderId",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/payments/vnpay/return",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/payments/vnpay/ipn",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/payments/momo/create/:orderId",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/payments/momo/return",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/payments/momo/ipn",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/vouchers",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/vouchers/public",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/vouchers/claim",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute, noAdmin",
+      "rbac": "authorize",
+      "rateLimit": "claimRateLimiter",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/vouchers/check",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "validateVoucherRateLimiter",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/vouchers/best-for-cart",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "validateVoucherRateLimiter",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/vouchers/:id/eligible-products",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/vouchers/:id/save",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute, noAdmin",
+      "rbac": "authorize",
+      "rateLimit": "claimRateLimiter",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/vouchers/:id/save",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute, noAdmin",
+      "rbac": "authorize",
+      "rateLimit": "claimRateLimiter",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/vouchers/wallet",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/vouchers/validate",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "validateVoucherRateLimiter",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/vouchers/admin/stats",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/vouchers/admin",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/vouchers/admin",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/vouchers/admin/:id",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/vouchers/admin/:id",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/vouchers/admin/:id/status",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/conversations",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/conversations/unassigned",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/conversations/my",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/conversations/:id/assign",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/conversations/:id/transfer",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/conversations/:id/close",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/conversations/:id/reopen",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/conversations/:id/read",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/messages/:conversationId",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/support/send",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/ai/send",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute, noAdmin",
+      "rbac": "authorize",
+      "rateLimit": "(anonymous)",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/guest/init",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/guest/send",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/guest/messages/:conversationId",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/guest/staff-status",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/staff-status",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/ai/actions/:id/confirm",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute, noAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/ai/actions/:id/cancel",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute, noAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/support/send",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute, noAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/conversations",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute, noAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/messages/:conversationId",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute, noAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/shipping/provinces",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/shipping/districts",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/shipping/wards",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/shipping/calculate-fee",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/loyalty/profile",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/loyalty/transactions",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/loyalty/tiers",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/loyalty/admin/stats",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/loyalty/admin/customers",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/loyalty/admin/transactions",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute, staffOrAdmin",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/loyalty/admin/tiers",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute, adminOnly",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/:slug",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/journal",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/journal/bookmarks",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/journal/:id/bookmark",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/journal/admin",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/journal/admin",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/journal/admin/:id",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/journal/admin/:id",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/journal/:slug",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/support/info",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/support/tickets",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/appointments/availability",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/appointments",
+      "auth": "authenticate, protectedRoute, customerOnly, optionalProtectedRoute",
+      "rbac": "authorize",
+      "rateLimit": "-",
+      "flag": "OK"
+    }
+  ]
+}

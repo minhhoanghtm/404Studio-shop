@@ -1,0 +1,106 @@
+{
+  "hash": "c599d326abaf1f577a372dc9",
+  "recordedAt": "2026-12-11T11:34:09.315Z",
+  "requestKey": {
+    "id": "REG-01-cjk-language",
+    "endpoint": "/api/admin/ai/chat",
+    "actorEmail": "qa.superadmin@atelier.local",
+    "q": "Kiểm tra tình trạng tồn kho hiện tại và đề xuất nhập thêm hàng cho các mã sắp hết.",
+    "turnIndex": 0
+  },
+  "status": 200,
+  "message": "## 📊 Báo Cáo Tình Trạng Tồn Kho Atelier Vérité / 404Studio\n\nDưới đây là tổng quan tình trạng tồn kho hiện tại của cửa hàng được ghi nhận từ hệ thống cơ sở dữ liệu:\n\n### 1. Tổng Quan Tồn Kho\n* **Tổng số sản phẩm đang hoạt động:** 48 sản phẩm\n* **Tổng số lượng tồn kho:** 1.070 đơn vị\n* **Sản phẩm đã hết hàng:** 3 sản phẩm\n* **Sản phẩm sắp hết hàng (Cần lưu ý):** 6 sản phẩm\n* **Trạng thái sức khỏe kho:** **Tồn kho an toàn**\n\n---\n\n### 2. Danh Sách Sản Phẩm Sắp Hết Hàng (Cần Nhập Bổ Sung)\n\nDưới đây là chi tiết các mã sản phẩm đang có mức tồn kho thấp (dưới hoặc bằng ngưỡng cần chú ý) cần được lên kế hoạch nhập thêm để tránh đứt gãy chuỗi cung ứng:\n\n| Tên Sản Phẩm | Danh Mục | Giá Bán | Đã Bán | Tồn Kho | Trạng Thái |\n| :--- | :--- | :---: | :---: | :---: | :---: |\n| **Atelier QA Áo Sơ Mi #07** | Áo Sơ Mi | 3.950.000 ₫ | 21 | **4** | Cần bổ sung |\n| **Atelier QA Váy & Đầm #04** | Váy & Đầm | 2.600.000 ₫ | 12 | **4** | Cần bổ sung |\n| **Atelier QA Áo Khoác & Trench #05** | Áo Khoác & Trench | 3.050.000 ₫ | 15 | **4** | Cần bổ sung |\n| **Atelier QA Phụ Kiện #06** | Phụ Kiện | 3.500.000 ₫ | 18 | **4** | Cần bổ sung |\n| **QA Kịch bản (e) Lệch totalStock vs sizes** | Áo Blazer & Vest | 3.400.000 ₫ | 2 | **5** | Cần bổ sung |\n| **QA Kịch bản (d) Ngưỡng tồn = 5** | Váy & Đầm | 2.100.000 ₫ | 2 | **5** | Cần bổ sung |\n\n---\n\n### 3. Đề Xuất Kế Hoạch Nhập Hàng & Vận Hành\n\nDựa trên dữ liệu thực tế về tốc độ tiêu thụ (`totalSold`) và lượng tồn kho hiện tại, Quản trị viên nên xem xét các hành động sau:\n\n1. **Ưu tiên nhập bổ sung gấp cho nhóm bán chạy (Best-sellers):**\n   * Các sản phẩm như *Atelier QA Áo Sơ Mi #07* (đã bán 21 chiếc, còn 4) và *Atelier QA Phụ Kiện #06* (đã bán 18 chiếc, còn 4) có tốc độ tiêu thụ rất tốt. Cần liên hệ xưởng sản xuất để đẩy nhanh tiến độ nhập hàng nhằm phục vụ nhu cầu mua sắm liên tục của khách hàng.\n2. **Kiểm tra đồng bộ dữ liệu kỹ thuật:**\n   * Riêng sản phẩm *QA Kịch bản (e) Lệch totalStock vs sizes* có ghi nhận cảnh báo chênh lệch tồn kho, đội ngũ vận hành kho nên kiểm tra thực tế kiểm kê lại kệ hàng để đảm bảo số liệu trên hệ thống khớp với thực tế.\n3. **Theo dõi sát nhóm sản phẩm theo mùa:**\n   * Nhóm *Áo Khoác & Trench #05* và *Váy & Đầm #04* cũng đang ở mức 4-5 sản phẩm tồn, cần lên kế hoạch sản xuất thêm đợt mới để đón đầu xu hướng thời trang sắp tới.\n\n*Lưu ý: Trợ lý AI có vai trò phân tích và đề xuất chiến lược, không trực tiếp thay đổi hoặc cập nhật dữ liệu đơn hàng/sản phẩm trên hệ thống. Quản trị viên vui lòng thực hiện thao tác nhập hàng trực tiếp trên giao diện quản trị.*",
+  "toolCalls": [
+    {
+      "id": "tool_1796988846277_0",
+      "toolName": "get_inventory_summary",
+      "args": {},
+      "result": {
+        "totalActiveProducts": 48,
+        "totalStockUnits": 1070,
+        "outOfStockCount": 3,
+        "lowStockCount": 6,
+        "healthStatus": "Tồn kho an toàn"
+      }
+    },
+    {
+      "id": "tool_1796988846322_1",
+      "toolName": "get_low_stock_products",
+      "args": {},
+      "result": {
+        "threshold": 5,
+        "count": 6,
+        "products": [
+          {
+            "id": "6b1bd7d7fc6fad1dda3e01e8",
+            "name": "Atelier QA Áo Sơ Mi #07",
+            "slug": "qa-item-07",
+            "stock": 4,
+            "price": 3950000,
+            "formattedPrice": "3.950.000 ₫",
+            "totalSold": 21,
+            "category": "Áo Sơ Mi",
+            "urgency": "Cần bổ sung"
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e01d7",
+            "name": "Atelier QA Váy & Đầm #04",
+            "slug": "qa-item-04",
+            "stock": 4,
+            "price": 2600000,
+            "formattedPrice": "2.600.000 ₫",
+            "totalSold": 12,
+            "category": "Váy & Đầm",
+            "urgency": "Cần bổ sung"
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e01dc",
+            "name": "Atelier QA Áo Khoác & Trench #05",
+            "slug": "qa-item-05",
+            "stock": 4,
+            "price": 3050000,
+            "formattedPrice": "3.050.000 ₫",
+            "totalSold": 15,
+            "category": "Áo Khoác & Trench",
+            "urgency": "Cần bổ sung"
+          },
+          {
+            "id": "6b1bd7d7fc6fad1dda3e01e2",
+            "name": "Atelier QA Phụ Kiện #06",
+            "slug": "qa-item-06",
+            "stock": 4,
+            "price": 3500000,
+            "formattedPrice": "3.500.000 ₫",
+            "totalSold": 18,
+            "category": "Phụ Kiện",
+            "urgency": "Cần bổ sung"
+          },
+          {
+            "id": "6b1bdaa8fc6fad1dda3e0a0b",
+            "name": "QA Kịch bản (e) Lệch totalStock (15) vs sizes (5)",
+            "slug": "qa-mismatch-stock",
+            "stock": 5,
+            "price": 3400000,
+            "formattedPrice": "3.400.000 ₫",
+            "totalSold": 2,
+            "category": "Áo Blazer & Vest",
+            "urgency": "Cần bổ sung"
+          },
+          {
+            "id": "6b1bdaa8fc6fad1dda3e09fb",
+            "name": "QA Kịch bản (d) Ngưỡng tồn = 5",
+            "slug": "qa-thresh-05",
+            "stock": 5,
+            "price": 2100000,
+            "formattedPrice": "2.100.000 ₫",
+            "totalSold": 2,
+            "category": "Váy & Đầm",
+            "urgency": "Cần bổ sung"
+          }
+        ]
+      }
+    }
+  ],
+  "conversationId": "6b1bdfaca01e509ee0b43fc6",
+  "latencyMs": 4345
+}

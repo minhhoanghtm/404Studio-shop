@@ -1,0 +1,20 @@
+[
+  {
+    "route": "/",
+    "performance": 52,
+    "accessibility": 100,
+    "cls": 0.015147548364838604
+  },
+  {
+    "route": "/products",
+    "performance": 34,
+    "accessibility": 99,
+    "cls": 0.061770758691259676
+  },
+  {
+    "route": "/products/qa-item-13",
+    "performance": 13,
+    "accessibility": 100,
+    "cls": 0.5246607370158859
+  }
+]

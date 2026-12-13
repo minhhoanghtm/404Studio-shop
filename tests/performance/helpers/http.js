@@ -12,6 +12,8 @@ export function buildHeaders(token = "") {
   return headers;
 }
 
+let loggedFailures = 0;
+
 export function getJson(url, { tag = "request", token = "", expectedStatuses = [200] } = {}) {
   const res = http.get(url, {
     headers: buildHeaders(token),
@@ -19,8 +21,14 @@ export function getJson(url, { tag = "request", token = "", expectedStatuses = [
     timeout: "15s",
   });
 
+  const statusOk = expectedStatuses.includes(res.status);
+  if (!statusOk && loggedFailures < 10) {
+    loggedFailures += 1;
+    console.error(`[k6-fail] tag=${tag} status=${res.status} url=${url} error=${res.error || ""}`);
+  }
+
   const ok = check(res, {
-    [`${tag}: status ok`]: (r) => expectedStatuses.includes(r.status),
+    [`${tag}: status ok`]: () => statusOk,
     [`${tag}: valid json`]: (r) => {
       if (r.status === 204) return true;
       try {

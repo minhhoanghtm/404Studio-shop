@@ -1,0 +1,35 @@
+[
+  {
+    "route": "/",
+    "critical": 0,
+    "serious": 1,
+    "details": [
+      "[serious] label-content-name-mismatch: Elements must have their visible text as part of their accessible name (1 nodes)"
+    ]
+  },
+  {
+    "route": "/products",
+    "critical": 0,
+    "serious": 1,
+    "details": [
+      "[serious] label-content-name-mismatch: Elements must have their visible text as part of their accessible name (1 nodes)"
+    ]
+  },
+  {
+    "route": "/products/qa-item-13",
+    "critical": 0,
+    "serious": 2,
+    "details": [
+      "[serious] color-contrast: Elements must meet minimum color contrast ratio thresholds (5 nodes)",
+      "[serious] label-content-name-mismatch: Elements must have their visible text as part of their accessible name (1 nodes)"
+    ]
+  },
+  {
+    "route": "/cart",
+    "critical": 0,
+    "serious": 1,
+    "details": [
+      "[serious] label-content-name-mismatch: Elements must have their visible text as part of their accessible name (1 nodes)"
+    ]
+  }
+]

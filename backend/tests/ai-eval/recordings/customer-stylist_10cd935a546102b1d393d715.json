@@ -1,0 +1,22 @@
+{
+  "hash": "10cd935a546102b1d393d715",
+  "recordedAt": "2026-12-11T12:09:07.323Z",
+  "requestKey": {
+    "id": "CUS-04-out-of-stock-check",
+    "endpoint": "/api/customer-ai/chat",
+    "role": "customer",
+    "actorEmail": "qa.customer.a@atelier.local",
+    "q": "Mẫu QA Kịch bản (a) Mở bán nhưng mọi size = 0 còn hàng để đặt không?",
+    "turnIndex": 0,
+    "model": "gemini-3.5-flash-lite",
+    "systemPromptVersion": "v3-no-tool-honesty",
+    "toolSchemaVersion": "v2-stock-sot",
+    "seedFingerprint": "913945f5b504"
+  },
+  "status": 200,
+  "retryAfterMs": 0,
+  "message": "Quý khách muốn kiểm tra tồn kho (size/màu) cho mẫu sản phẩm nào ạ?",
+  "toolCalls": [],
+  "conversationId": "6b1bdfd7a01e509ee0b44044",
+  "latencyMs": 1392
+}

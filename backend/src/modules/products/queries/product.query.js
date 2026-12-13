@@ -96,13 +96,14 @@ export const getProductDetail = async (id) => {
   return await enrichProductWithPricing(product);
 };
 
-export const getProductBySlug = async (slug) => {
-  const product = await productRepository.findOneWithVariants({ slug });
-  if (!product) {
-    throw new AppError("Sản phẩm không tồn tại", 404);
-  }
-  return await enrichProductWithPricing(product);
-};
+export const getProductBySlug = async (slug) =>
+  withProductSearchCache({ __kind: "detail", keyword: String(slug || "").trim() }, async () => {
+    const product = await productRepository.findOneWithVariants({ slug });
+    if (!product) {
+      throw new AppError("Sản phẩm không tồn tại", 404);
+    }
+    return await enrichProductWithPricing(product);
+  });
 
 const executeProductSearch = async (filterQuery) => {
   const {
@@ -352,51 +353,53 @@ export const suggestProducts = async (keyword) => {
     return [];
   }
 
-  const query = {
-    is_active: true,
-    $and: words.map((w) => {
-      const escaped = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      return {
-        $or: [
-          { name_no_accents: { $regex: escaped, $options: "i" } },
-          { name: { $regex: escaped, $options: "i" } },
-        ],
-      };
-    }),
-  };
+  return await withProductSearchCache({ __kind: "suggest", keyword: rawKey }, async () => {
+    const query = {
+      is_active: true,
+      $and: words.map((w) => {
+        const escaped = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return {
+          $or: [
+            { name_no_accents: { $regex: escaped, $options: "i" } },
+            { name: { $regex: escaped, $options: "i" } },
+          ],
+        };
+      }),
+    };
 
-  let foundProducts = await productRepository.find(query, { createdAt: -1 }, 0, 10);
+    let foundProducts = await productRepository.find(query, { createdAt: -1 }, 0, 10);
 
-  // Supplement with semantic suggestions when regex finds fewer than 5 results
-  if (foundProducts.length < 5 && rawKey.length >= 3) {
-    try {
-      const semRes = await semanticSearchService.search({
-        query: rawKey,
-        sourceType: "product",
-        topK: 7,
-      });
-      const existingIds = new Set(foundProducts.map((p) => String(p._id)));
-      const extraIds = (semRes.results || [])
-        .map((r) => r.sourceId)
-        .filter((id) => mongoose.Types.ObjectId.isValid(id) && !existingIds.has(String(id)));
+    // Supplement with semantic suggestions when regex finds fewer than 5 results
+    if (foundProducts.length < 5 && rawKey.length >= 3) {
+      try {
+        const semRes = await semanticSearchService.search({
+          query: rawKey,
+          sourceType: "product",
+          topK: 7,
+        });
+        const existingIds = new Set(foundProducts.map((p) => String(p._id)));
+        const extraIds = (semRes.results || [])
+          .map((r) => r.sourceId)
+          .filter((id) => mongoose.Types.ObjectId.isValid(id) && !existingIds.has(String(id)));
 
-      if (extraIds.length > 0) {
-        const extraProducts = await productRepository.find(
-          { _id: { $in: extraIds }, is_active: true },
-          { createdAt: -1 },
-          0,
-          7 - foundProducts.length
-        );
-        foundProducts = [...foundProducts, ...extraProducts];
+        if (extraIds.length > 0) {
+          const extraProducts = await productRepository.find(
+            { _id: { $in: extraIds }, is_active: true },
+            { createdAt: -1 },
+            0,
+            7 - foundProducts.length
+          );
+          foundProducts = [...foundProducts, ...extraProducts];
+        }
+      } catch {
+        // Ignore semantic suggestion error and return regex matches
       }
-    } catch {
-      // Ignore semantic suggestion error and return regex matches
     }
-  }
 
-  return await enrichProductsForResponse(
-    await pricingService.resolvePricesForProducts(foundProducts)
-  );
+    return await enrichProductsForResponse(
+      await pricingService.resolvePricesForProducts(foundProducts)
+    );
+  });
 };
 
 export const getProductByCategory = async (categoryId, limitOption = 6) => {

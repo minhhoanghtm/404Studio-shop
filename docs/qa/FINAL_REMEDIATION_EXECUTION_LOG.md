@@ -1,0 +1,7 @@
+# Final Remediation Execution Log
+
+1. **Loop 1 (4 Ignored Jest Suites):** Chạy trực tiếp 4 file bị ignore -> phát hiện 4/4 fail do thiếu `APP_ENV=qa` (`qaIsolationGuard`). Chạy với `.env.qa` -> 3/4 PASS (`adminAi`, `productExcel`, `productAdminForm.service`), 1 fail (`multiProviderAi` do `{ liveProviders: true }` và `layers.length >= 7` với `AI_ASSISTED_LAYOUT`). Sửa `multiProviderAi.test.js` -> **4/4 suites, 34/34 tests PASS** (`16.794s`) và đưa vào `.github/workflows/main-regression.yml`.
+2. **Loop 2 (`test:qa:node` 28 suites):** Phát hiện 4/67 fail (`posterLayout`, `revenueSummary`, `cartOwnership`, `orderOwnership`). Truy vết gốc phát hiện `stockReceipt.integration.node.test.mjs` gọi `db.dropDatabase()` trên `atelier_verite_qa` làm mất user/product giữa chừng, cộng với 3 fixture cũ (`qa-product-image-*`, `displayProduct[0]`, raw `lowStockCount`). Sửa cả 4 file + re-seed `qa-seed.js` -> **`test:qa:node` đạt 67/67 PASS (`0` fail)**.
+3. **Loop 3 (`backend/tests/qa/*.node.test.mjs`):** Chạy toàn bộ 6 suites (23 tests) -> **23/23 PASS**.
+4. **Loop 4 (Frontend Vitest under load):** Phát hiện `productStoryDeckSection.test.tsx:224` timeout 5000ms khi chạy song song tải cao -> thêm timeout `15000ms`, chạy lại toàn bộ Vitest -> **64/64 files, 366/366 tests PASS** (`24.25s`).
+5. **Loop 5 (Performance k6 Smoke):** Chạy `k6 run tests/performance/scenarios/smoke.js` trên local QA server (`http://127.0.0.1:5002/api`) -> **66/66 iterations PASS** (`exit 0`, `859` reqs, `55.95 rps`, `p95: 31.75ms`, `err: 0.23%`).

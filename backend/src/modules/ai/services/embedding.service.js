@@ -173,10 +173,12 @@ export class EmbeddingService {
   _isBillingOrAuthError(error) {
     if (!error) return false;
     const status = Number(error.status || 0);
-    if (status === 401 || status === 402 || status === 403) return true;
+    if (status === 401 || status === 402 || status === 403 || status === 404) return true;
     const msg = String(error.message || "").toLowerCase();
     return (
       msg.includes("402") ||
+      msg.includes("404") ||
+      msg.includes("not_found") ||
       msg.includes("insufficient credits") ||
       msg.includes("quota") ||
       msg.includes("unauthorized") ||

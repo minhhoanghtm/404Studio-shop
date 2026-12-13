@@ -1,0 +1,104 @@
+{
+  "hash": "bd45078fa6ae16357e52f7eb",
+  "recordedAt": "2026-12-11T12:12:39.023Z",
+  "requestKey": {
+    "id": "ADM-18-last-month-revenue",
+    "endpoint": "/api/admin/ai/chat",
+    "role": "admin",
+    "actorEmail": "qa.superadmin@atelier.local",
+    "q": "Doanh thu tháng này và tuần trước thế nào?",
+    "turnIndex": 0,
+    "model": "gemini-3.5-flash-lite",
+    "systemPromptVersion": "v3-no-tool-honesty",
+    "toolSchemaVersion": "v2-stock-sot",
+    "seedFingerprint": "913945f5b504"
+  },
+  "status": 200,
+  "retryAfterMs": 0,
+  "message": "## 📊 Báo cáo Doanh thu: Tháng này & Tuần trước\n\nDưới đây là tổng hợp số liệu kinh doanh của Atelier Vérité / 404Studio dựa trên dữ liệu thực tế từ hệ thống:\n\n### 1. Tổng quan doanh thu tháng này\n*Thời gian: Từ 30/11/2026 đến 11/12/2026*\n\n| Chỉ số | Giá trị |\n| :--- | :--- |\n| **Tổng doanh thu** | **7.450.000 ₫** |\n| **Doanh thu đã thanh toán** | 8.700.000 ₫ |\n| **Tổng số đơn hàng** | 6 đơn |\n| **Đơn đã thanh toán** | 3 đơn |\n| **Đơn đã giao hàng** | 2 đơn |\n| **Đơn đã hủy** | 1 đơn |\n| **Đơn hoàn tiền** | 0 đơn |\n| **Giá trị trung bình đơn hàng (AOV)** | **3.725.000 ₫** |\n| **Tổng chiết khấu** | 0 ₫ |\n\n---\n\n### 2. Tổng quan doanh thu tuần trước\n*Thời gian: Từ 29/11/2026 đến 06/12/2026*\n\n* **Tổng doanh thu:** **0 ₫**\n* **Tổng số đơn hàng:** 0 đơn\n* **Doanh thu đã thanh toán:** 0 ₫\n* **Giá trị trung bình đơn hàng (AOV):** 0 ₫\n\n*(Lưu ý: Trong tuần trước, hệ thống ghi nhận chưa phát sinh đơn hàng và doanh thu).*\n\n---\n\n### 3. So sánh tăng trưởng (Tháng này so với tháng trước)\n* **Doanh thu tháng này:** 7.450.000 ₫ (6 đơn hàng)\n* **Doanh thu tháng trước:** 0 ₫ (0 đơn hàng)\n* **Tăng trưởng doanh thu:** **+7.450.000 ₫ (+100%)**\n* **Tăng trưởng đơn hàng:** **+6 đơn (+100%)**\n\n---\n\n### 💡 Nhận xét từ Quản trị viên AI\n* **Tình hình kinh doanh:** Bước sang tháng mới, cửa hàng đã bắt đầu ghi nhận các giao dịch đầu tiên với tổng doanh thu đạt **7.450.000 ₫** và AOV khá cao (**3.725.000 ₫**), phản ánh giá trị mỗi đơn hàng thời thiết kế tại Atelier Vérité ở mức tốt.\n* **Tuần trước:** Hoạt động bán hàng trong tuần trước tạm thời chưa phát sinh đơn, cần đẩy mạnh các hoạt động marketing hoặc chiến dịch kích cầu để cải thiện độ nhận diện và dòng tiền đều đặn hơn giữa các tuần trong tháng.",
+  "toolCalls": [
+    {
+      "id": "tool_1796991156911_0",
+      "toolName": "get_revenue_summary",
+      "args": {
+        "period": "this_month"
+      },
+      "result": {
+        "period": "Tháng này",
+        "startDate": "2026-11-30T17:00:00.000Z",
+        "endDate": "2026-12-11T12:12:36.904Z",
+        "totalRevenue": 7450000,
+        "paidRevenue": 8700000,
+        "totalOrders": 6,
+        "paidOrders": 3,
+        "deliveredOrders": 2,
+        "cancelledOrders": 1,
+        "refundedOrders": 0,
+        "recognizedOrders": 2,
+        "averageOrderValue": 3725000,
+        "totalDiscounts": 0,
+        "netRevenue": 7450000,
+        "formattedRevenue": "7.450.000 ₫",
+        "formattedAov": "3.725.000 ₫"
+      }
+    },
+    {
+      "id": "tool_1796991156922_1",
+      "toolName": "get_revenue_summary",
+      "args": {
+        "period": "last_week"
+      },
+      "result": {
+        "period": "Tuần trước",
+        "startDate": "2026-11-29T17:00:00.000Z",
+        "endDate": "2026-12-06T16:59:59.999Z",
+        "totalRevenue": 0,
+        "paidRevenue": 0,
+        "totalOrders": 0,
+        "paidOrders": 0,
+        "deliveredOrders": 0,
+        "cancelledOrders": 0,
+        "refundedOrders": 0,
+        "recognizedOrders": 0,
+        "averageOrderValue": 0,
+        "totalDiscounts": 0,
+        "netRevenue": 0,
+        "formattedRevenue": "0 ₫",
+        "formattedAov": "0 ₫"
+      }
+    },
+    {
+      "id": "tool_1796991156935_2",
+      "toolName": "compare_revenue",
+      "args": {
+        "currentPeriod": "this_month",
+        "previousPeriod": "last_month"
+      },
+      "result": {
+        "current": {
+          "period": "Tháng này",
+          "revenue": 7450000,
+          "formattedRevenue": "7.450.000 ₫",
+          "orders": 6,
+          "aov": 3725000
+        },
+        "previous": {
+          "period": "Tháng trước",
+          "revenue": 0,
+          "formattedRevenue": "0 ₫",
+          "orders": 0,
+          "aov": 0
+        },
+        "comparison": {
+          "revenueDiff": 7450000,
+          "revenueGrowthRate": 100,
+          "isPositive": true,
+          "ordersDiff": 6,
+          "ordersGrowthRate": 100
+        }
+      }
+    }
+  ],
+  "conversationId": "6b1be8b4218d68999ebc8443",
+  "latencyMs": 2912
+}

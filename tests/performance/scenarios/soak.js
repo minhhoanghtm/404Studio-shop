@@ -7,9 +7,9 @@ assertSafeTarget();
 
 export const options = {
   stages: [
-    { duration: "2m", target: 50 },
-    { duration: __ENV.SOAK_DURATION || "30m", target: 50 },
-    { duration: "1m", target: 0 },
+    { duration: __ENV.SOAK_RAMP_DURATION || "2m", target: Number(__ENV.SOAK_VUS || 50) },
+    { duration: __ENV.SOAK_DURATION || "30m", target: Number(__ENV.SOAK_VUS || 50) },
+    { duration: __ENV.SOAK_COOLDOWN_DURATION || "1m", target: 0 },
   ],
   thresholds: SOAK_THRESHOLDS,
 };

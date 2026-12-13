@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1.0.0",
+  "historicalBaselineRequests": 152,
+  "cumulativeRequests": 152,
+  "emergencyStop": {
+    "active": false,
+    "reason": null,
+    "triggeredAt": null
+  },
+  "entries": []
+}

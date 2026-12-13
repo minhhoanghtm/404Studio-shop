@@ -20,7 +20,16 @@ import stockReceiptImportDefinition from "../../../services/import/definitions/s
 
 const qaMongoHost = process.env.MONGO_HOST || "127.0.0.1";
 const qaMongoPort = process.env.MONGO_PORT ?? String(27000 + 18);
-const LOCAL_URI = process.env.MONGO_CONNECTIONSTRING || `mongodb://${qaMongoHost}:${qaMongoPort}/atelier_verite_qa`;
+const baseUri = process.env.MONGO_CONNECTIONSTRING || `mongodb://${qaMongoHost}:${qaMongoPort}/atelier_verite_qa`;
+const LOCAL_URI = (() => {
+  try {
+    const u = new URL(baseUri);
+    u.pathname = `/atelier_verite_stock_int_${Date.now()}_qa`;
+    return u.toString();
+  } catch {
+    return baseUri;
+  }
+})();
 
 async function canConnectLocal() {
   try {
@@ -59,7 +68,7 @@ test("Real MongoDB Integration: Stock Receipts, Concurrency, Idempotency & Index
       StockMovement.createIndexes(),
     ]);
 
-    cat = await Category.create({ name: `Cat-${suffix}`, slug: `cat-${suffix}`, image: "https://example.com/cat.jpg" });
+    cat = await Category.create({ name: `Cat-${suffix}`, slug: `cat-${suffix}`, image: "/qa-placeholder.jpg" });
     prod = await Product.create({
       code: `IT-${suffix}`,
       name: `Integration Coat ${suffix}`,
@@ -269,6 +278,7 @@ test("Real MongoDB Integration: Stock Receipts, Concurrency, Idempotency & Index
     assert.equal(vAfterStale.sizes.find((s) => s.size === "S").stock, beforeS + 4); // Case A recovered +4
     assert.equal(vAfterStale.sizes.find((s) => s.size === "M").stock, beforeM + 6); // Case B NOT double-added!
   } finally {
+    await db.dropDatabase().catch(() => {});
     if (prevFlag === undefined) delete process.env.FEATURE_STOCK_RECEIPTS;
     else process.env.FEATURE_STOCK_RECEIPTS = prevFlag;
     await mongoose.disconnect().catch(() => {});

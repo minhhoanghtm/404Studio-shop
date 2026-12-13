@@ -17,6 +17,7 @@ import { createCampaignSchema } from "../../campaigns/campaign.validator.js";
 import { Order } from "../../orders/order.model.js";
 import * as tools from "./adminAiTools.service.js";
 import aiRouter from "./aiRouter.service.js";
+import { sanitizeAndValidateAiOutput } from "./aiOutputGuard.js";
 import { validateDesignAssets } from "../designAssetPolicy.js";
 import { getSocketIO } from "../../../sockets/index.js";
 
@@ -33,6 +34,8 @@ const STAGE_TOOL_LABELS = {
   get_customer_statistics: "Thống kê khách hàng",
   get_profit_summary: "Phân tích lợi nhuận",
   search_admin_products: "Tra cứu danh mục sản phẩm",
+  get_active_vouchers: "Tra cứu voucher đang hoạt động",
+  get_active_campaigns: "Tra cứu chiến dịch sale đang chạy",
 };
 
 function emitAdminAiProgress(authContext, payload) {
@@ -358,13 +361,13 @@ export const ADMIN_TOOL_DEFINITIONS = [
   // --- Inventory & Products Tools ---
   {
     name: "get_inventory_summary",
-    description: "Lấy tổng quan tình trạng tồn kho toàn cửa hàng: tổng số lượng, số mặt hàng sắp hết, số mặt hàng đã hết hoàn toàn.",
+    description: "Lấy tổng quan tình trạng tồn kho toàn cửa hàng: tổng sản phẩm, số sản phẩm đang hoạt động, số mặt hàng HẾT HÀNG (tồn = 0), số mặt hàng sắp hết (1..5), và số size hết hàng. BẮT BUỘC dùng khi hỏi hết hàng hoặc tổng quan kho.",
     level: 1,
     parameters: { type: "object", properties: {} },
   },
   {
     name: "get_low_stock_products",
-    description: "Lấy danh sách các sản phẩm có tồn kho thấp dưới ngưỡng quy định.",
+    description: "Chỉ lấy danh sách các sản phẩm CÒN HÀNG nhưng sắp hết (1 <= stock <= threshold, KHÔNG bao gồm sản phẩm hết hàng = 0).",
     level: 1,
     parameters: {
       type: "object",
@@ -397,6 +400,30 @@ export const ADMIN_TOOL_DEFINITIONS = [
       type: "object",
       properties: {
         period: { type: "string", default: "this_month" },
+      },
+    },
+  },
+  {
+    name: "get_active_vouchers",
+    description: "Chỉ đọc: Lấy danh sách mã giảm giá (voucher) đang hoạt động (ACTIVE và còn hạn), số lượng còn lại và điều kiện áp dụng.",
+    level: 1,
+    requiredPermission: "coupon:manage",
+    parameters: {
+      type: "object",
+      properties: {
+        limit: { type: "number", default: 20 },
+      },
+    },
+  },
+  {
+    name: "get_active_campaigns",
+    description: "Chỉ đọc: Lấy danh sách chiến dịch sale / flash sale đang hoạt động, thời gian áp dụng và các sản phẩm tiêu biểu.",
+    level: 1,
+    requiredPermission: "coupon:manage",
+    parameters: {
+      type: "object",
+      properties: {
+        limit: { type: "number", default: 20 },
       },
     },
   },
@@ -441,6 +468,30 @@ export class AdminAiAgentService {
 
     const toolDef = ADMIN_TOOL_DEFINITIONS.find((t) => t.name === toolName);
     const actionLevel = toolDef?.level || 1;
+
+    if (
+      toolDef?.requiredPermission &&
+      role !== "admin" &&
+      Array.isArray(authContext?.permissions) &&
+      !authContext.permissions.includes(toolDef.requiredPermission)
+    ) {
+      await this.recordAudit({
+        adminId: userId,
+        adminEmail: email,
+        adminRole: role,
+        toolName,
+        actionLevel: 4,
+        status: "blocked_security",
+        securityReason: `Thiếu quyền ${toolDef.requiredPermission}`,
+        ipAddress,
+        userAgent,
+      });
+      const error = new Error(
+        `Từ chối truy cập: Tài khoản không có quyền "${toolDef.requiredPermission}" để sử dụng công cụ ${toolName}.`
+      );
+      error.code = "FORBIDDEN_ADMIN_TOOL";
+      throw error;
+    }
 
     // Level 4 Check: Explicitly blocked
     if (actionLevel === 4 || ["delete_audit_log", "grant_superadmin", "retrieve_passwords"].includes(toolName)) {
@@ -561,6 +612,12 @@ export class AdminAiAgentService {
           break;
         case "get_order_statistics":
           result = await tools.getAdminOrderStatistics(args);
+          break;
+        case "get_active_vouchers":
+          result = await tools.getActiveVouchers(args);
+          break;
+        case "get_active_campaigns":
+          result = await tools.getActiveCampaigns(args);
           break;
         case "scan_proactive_insights":
           result = await tools.scanProactiveInsights();
@@ -705,8 +762,10 @@ export class AdminAiAgentService {
   async createLivePlan(history, message, mode, provider, authContext) {
     const plannerPrompt = [
       "Return ONLY valid JSON for a read-only fashion-commerce admin analytics & content assistant.",
-      'Schema: {"intent":"GENERAL_CHAT|BUSINESS_ANALYTICS|REVENUE_ANALYSIS|ORDER_ANALYSIS|INVENTORY_ANALYSIS|CUSTOMER_ANALYSIS|MARKETING_STRATEGY|MARKETING_COPYWRITING|PRODUCT_DESCRIPTION|REPORT_GENERATION|CLARIFICATION_REQUIRED","toolCalls":[{"name":"get_revenue_summary|compare_revenue|get_revenue_trend|get_sales_statistics|get_top_selling_products|get_slow_moving_products|get_inventory_summary|get_low_stock_products|get_order_statistics|get_customer_statistics|get_profit_summary|search_admin_products","args":{}}]}',
-      "RULE 1: For ANY question about the store's live data (revenue, orders, inventory, products, customers, profit, or writing a description for a specific product in the shop), you MUST include the matching read-only DB tool(s) in toolCalls.",
+      'Schema: {"intent":"GENERAL_CHAT|BUSINESS_ANALYTICS|REVENUE_ANALYSIS|ORDER_ANALYSIS|INVENTORY_ANALYSIS|CUSTOMER_ANALYSIS|MARKETING_STRATEGY|MARKETING_COPYWRITING|PRODUCT_DESCRIPTION|REPORT_GENERATION|CLARIFICATION_REQUIRED","toolCalls":[{"name":"get_revenue_summary|compare_revenue|get_revenue_trend|get_sales_statistics|get_top_selling_products|get_slow_moving_products|get_inventory_summary|get_low_stock_products|get_order_statistics|get_customer_statistics|get_profit_summary|search_admin_products|get_active_vouchers|get_active_campaigns","args":{}}]}',
+      "RULE 1: For ANY question about the store's live data (revenue, orders, inventory, products, customers, profit, active vouchers, active sale campaigns, or writing a description for a specific product in the shop), you MUST include the matching read-only DB tool(s) in toolCalls.",
+      'RULE 1B: For ANY question about out-of-stock ("hết hàng", "tồn = 0"), active vs total products, or inventory summary, you MUST include get_inventory_summary in toolCalls (do NOT use get_low_stock_products alone for out-of-stock questions).',
+      'RULE 1C: For active vouchers/coupons ("voucher", "mã giảm giá"), you MUST include get_active_vouchers in toolCalls. For active sale campaigns ("chiến dịch sale", "flash sale", "chiến dịch"), you MUST include get_active_campaigns in toolCalls.',
       'RULE 2: For monthly/periodic revenue summaries (e.g. "Tổng hợp doanh thu tháng này"), include get_revenue_summary(period:"this_month"), compare_revenue(currentPeriod:"this_month",previousPeriod:"last_month"), and get_revenue_trend(period:"this_month",interval:"day").',
       "RULE 3: For macro analysis (fashion trends, strategy), marketing content/copywriting, or generic product descriptions, return toolCalls: []. Never invent store numbers, discounts, or products.",
       `User request: ${message}`,
@@ -832,12 +891,19 @@ export class AdminAiAgentService {
       "get_revenue_summary", "compare_revenue", "get_revenue_trend", "get_sales_statistics", "get_top_selling_products",
       "get_slow_moving_products", "get_inventory_summary", "get_low_stock_products", "get_order_statistics",
       "get_customer_statistics", "get_profit_summary", "search_admin_products",
+      "get_active_vouchers", "get_active_campaigns",
     ]);
 
+    const seenSignatures = new Set();
     const plannedCalls = (Array.isArray(plan.toolCalls) ? plan.toolCalls.slice(0, 3) : [])
       .filter((call) => allowedTools.has(call?.name));
     if (plannedCalls.length > 0) {
       for (const call of plannedCalls) {
+        const args = call.args && typeof call.args === "object" && !Array.isArray(call.args) ? call.args : {};
+        const sig = `${call.name}:${JSON.stringify(args)}`;
+        if (seenSignatures.has(sig)) continue;
+        seenSignatures.add(sig);
+
         const stepLabel = STAGE_TOOL_LABELS[call.name] || "Truy vấn dữ liệu cửa hàng";
         emitAdminAiProgress(authContext, {
           conversationId: conv._id ? String(conv._id) : conversationId || null,
@@ -845,8 +911,12 @@ export class AdminAiAgentService {
           label: stepLabel,
           status: "in_progress",
         });
-        const args = call.args && typeof call.args === "object" ? call.args : {};
-        const result = await this.executeTool(call.name, args, authContext);
+        let result;
+        try {
+          result = await this.executeTool(call.name, args, authContext);
+        } catch (toolErr) {
+          result = { success: false, code: toolErr.code || "TOOL_EXECUTION_FAILED", error: toolErr.message };
+        }
         toolExecutions.push({ id: `tool_${Date.now()}_${toolExecutions.length}`, toolName: call.name, args, result });
         emitAdminAiProgress(authContext, {
           conversationId: conv._id ? String(conv._id) : conversationId || null,
@@ -867,7 +937,7 @@ export class AdminAiAgentService {
     const finalPrompt = [
       "Respond in 100% natural Vietnamese Markdown (headings, bullet lists, tables for metrics, bold highlights). Never include Chinese characters or machine-translated phrases.",
       "Never mention internal tool or function names (such as get_inventory_summary, get_revenue_summary, or TOOL_RESULTS) in your answer.",
-      "STRICT GROUNDING RULE: Any store-specific numbers, products, orders, revenue, stock, or customer data MUST come strictly from TOOL_RESULTS. If TOOL_RESULTS is empty or lacks the requested store data, state clearly that there is no matching data in the database—NEVER invent numbers or answers.",
+      "STRICT GROUNDING RULE: Any store-specific numbers, products, orders, revenue, stock, vouchers, campaigns, or customer data MUST come strictly from TOOL_RESULTS. If TOOL_RESULTS contains 0 vouchers or 0 campaigns from get_active_vouchers / get_active_campaigns, state clearly that there are currently no active vouchers or campaigns. If TOOL_RESULTS is empty because you do NOT have a read-only tool for a specific domain, state clearly that you do not have a direct lookup tool for that domain and direct the admin to the corresponding Admin page. Never fabricate store metrics.",
       "For macro analysis (fashion market trends, strategy), marketing copywriting, or product descriptions, use your LLM knowledge to write accurate, well-structured Markdown content without fabricating store metrics.",
       "This assistant is strictly read-only: never claim to have created, updated, or deleted any voucher, campaign, banner, order, or product.",
       `USER_REQUEST: ${message}`,
@@ -880,7 +950,13 @@ export class AdminAiAgentService {
       mode,
       authContext,
     });
-    const assistantContent = String(finalResult.message || "").trim();
+    const rawAssistantContent = String(finalResult.message || "").trim();
+    const guardedOutput = sanitizeAndValidateAiOutput(rawAssistantContent, {
+      allowForeignScript: /\b(english|tiếng anh|in english|translate)\b/i.test(message),
+      userQuestion: message,
+      sourceText: JSON.stringify(toolExecutions.map((t) => t.result)),
+    });
+    const assistantContent = guardedOutput.text;
     const providerUsed = finalResult.actualProvider || finalResult.primaryProvider || finalResult.provider || provider || "auto";
     if (!assistantContent) {
       emitAdminAiProgress(authContext, {

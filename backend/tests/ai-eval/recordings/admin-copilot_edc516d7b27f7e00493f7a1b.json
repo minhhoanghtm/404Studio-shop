@@ -1,0 +1,35 @@
+{
+  "hash": "edc516d7b27f7e00493f7a1b",
+  "recordedAt": "2026-12-11T12:12:44.319Z",
+  "requestKey": {
+    "id": "ADM-19-new-customers",
+    "endpoint": "/api/admin/ai/chat",
+    "role": "admin",
+    "actorEmail": "qa.superadmin@atelier.local",
+    "q": "Có bao nhiêu khách hàng trong hệ thống hiện tại?",
+    "turnIndex": 0,
+    "model": "gemini-3.5-flash-lite",
+    "systemPromptVersion": "v3-no-tool-honesty",
+    "toolSchemaVersion": "v2-stock-sot",
+    "seedFingerprint": "913945f5b504"
+  },
+  "status": 200,
+  "retryAfterMs": 0,
+  "message": "## Thống kê khách hàng hệ thống Atelier Vérité / 404Studio\n\nDưới đây là tổng quan về dữ liệu khách hàng hiện tại trong hệ thống:\n\n*   **Tổng số người dùng đăng ký:** **4** khách hàng\n*   **Khách hàng mới trong tháng:** **4** người\n*   **Khách hàng phát sinh đơn hàng (Active):** **3** khách hàng\n*   **Tỷ lệ khách hàng mua hàng aktif:** **75%**\n\n---\n*Lưu ý: Dữ liệu trên được trích xuất trực tiếp từ cơ sở dữ liệu hệ thống theo thời gian thực.*",
+  "toolCalls": [
+    {
+      "id": "tool_1796991162933_0",
+      "toolName": "get_customer_statistics",
+      "args": {},
+      "result": {
+        "period": "Tháng này",
+        "totalRegisteredUsers": 4,
+        "newUsersInPeriod": 4,
+        "activeBuyingCustomers": 3,
+        "activeCustomerSharePercentage": 75
+      }
+    }
+  ],
+  "conversationId": "6b1be8ba218d68999ebc844e",
+  "latencyMs": 2194
+}

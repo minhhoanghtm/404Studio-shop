@@ -54,6 +54,14 @@ describe("Cloudinary Media Integration & Guards", () => {
     expect(resolveCloudinaryFolder("unknown")).toBe("404studio/media");
   });
 
+  test("keeps staging uploads in the configured folder", () => {
+    const staging = { APP_ENV: "staging", CLOUDINARY_FOLDER: "atelier-verite-staging" };
+    expect(resolveCloudinaryFolder("product", staging)).toBe("atelier-verite-staging/products");
+    expect(resolveCloudinaryFolder("ai_reference", staging)).toBe("atelier-verite-staging/ai/references");
+    expect(() => resolveCloudinaryFolder("product", { APP_ENV: "staging" })).toThrow(/separate CLOUDINARY_FOLDER/);
+    expect(() => resolveCloudinaryFolder("product", { APP_ENV: "staging", CLOUDINARY_FOLDER: "404studio" })).toThrow(/separate CLOUDINARY_FOLDER/);
+  });
+
   test("builds f_auto,q_auto optimized URLs, responsive variants, and blur placeholder", () => {
     const raw = "https://res.cloudinary.com/demo/image/upload/v1700000000/404studio/products/dress.webp";
     const optimized = buildOptimizedCloudinaryUrl(raw);

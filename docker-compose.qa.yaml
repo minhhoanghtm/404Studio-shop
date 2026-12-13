@@ -1,0 +1,5 @@
+# Canonical QA infrastructure (MongoDB 27018 + MongoDB RS 27019 + Redis 6381)
+name: atelier-qa
+include:
+  - compose.qa.yaml
+  - compose.qa-rs.yaml

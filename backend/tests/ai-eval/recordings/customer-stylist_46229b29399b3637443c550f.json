@@ -1,0 +1,22 @@
+{
+  "hash": "46229b29399b3637443c550f",
+  "recordedAt": "2026-12-11T12:10:25.528Z",
+  "requestKey": {
+    "id": "CUS-19-multi-turn-second-item",
+    "endpoint": "/api/customer-ai/chat",
+    "role": "customer",
+    "actorEmail": "qa.customer.a@atelier.local",
+    "q": "Cái thứ hai còn size M không?",
+    "turnIndex": 1,
+    "model": "gemini-3.5-flash-lite",
+    "systemPromptVersion": "v3-no-tool-honesty",
+    "toolSchemaVersion": "v2-stock-sot",
+    "seedFingerprint": "913945f5b504"
+  },
+  "status": 200,
+  "retryAfterMs": 0,
+  "message": "Sản phẩm **Atelier QA Áo Blazer & Vest #32** hiện **còn size M** (các màu hiện có: Ivory).",
+  "toolCalls": [],
+  "conversationId": "6b1bdfd7a01e509ee0b44044",
+  "latencyMs": 1454
+}

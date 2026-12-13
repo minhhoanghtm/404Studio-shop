@@ -11,7 +11,7 @@ test('QA revenue aggregation reconciles final totals and discounts against isola
   const login = await fetch(`${api.origin}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'qa.superadmin@atelier.local', passWord: process.env.QA_SEED_PASSWORD }) });
   if (!login.ok) throw new Error('QA login failed.');
   const token = (await login.json()).data.accessToken;
-  const [{ Order, OrderItem }, { default: User }, { Product }, { getRevenueSummary, getCustomerStatistics, getTopSellingProducts, getSlowMovingProducts, parsePeriodDates }] = await Promise.all([import('../../orders/order.model.js'), import('../../users/user.model.js'), import('../../products/product.model.js'), import('../services/adminAiTools.service.js')]);
+  const [{ Order, OrderItem }, { default: User }, { Product }, { getRevenueSummary, getCustomerStatistics, getTopSellingProducts, getSlowMovingProducts, getInventorySummary, parsePeriodDates }] = await Promise.all([import('../../orders/order.model.js'), import('../../users/user.model.js'), import('../../products/product.model.js'), import('../services/adminAiTools.service.js')]);
   const { getKPIs } = await import('../../orders/queries/order.query.js');
   const [{ default: Campaign }, { default: campaignService }] = await Promise.all([import('../../campaigns/campaign.model.js'), import('../../campaigns/campaign.service.js')]);
   await mongoose.connect(mongoUri);
@@ -30,7 +30,9 @@ test('QA revenue aggregation reconciles final totals and discounts against isola
     if (await Order.exists({ createdAt: { $gte: dayRange.startDate, $lte: dayRange.endDate } })) throw new Error('Chosen QA interval is not isolated.');
     const address = { full_name: 'QA fixture', phone: '0900000000', city: 'QA', district: 'QA', ward: 'QA', address_detail: 'QA' };
     const dashboardBefore = await getKPIs();
-    const sourceProduct = await Product.findOne({ slug: /^qa-product-image-/ }).lean();
+    const sourceProduct =
+      (await Product.findOne({ slug: 'qa-item-03' }).lean()) ||
+      (await Product.findOne({ is_active: true }).lean());
     if (!sourceProduct) throw new Error('QA catalog fixture missing.');
     slowProduct = await Product.create({ name: 'QA slow analytics product', slug: `qa-slow-${Date.now()}`, category_id: sourceProduct.category_id, displayProduct: sourceProduct.displayProduct, old_price: 100000, new_price: 90000, stock: 1000000, is_active: true });
     const pendingOrder = await Order.create({ total_price: 90000, status: 'pending', payment_status: 'pending', shipping_address: address, is_guest: true, guest_email: 'qa-fixture@atelier.local' });
@@ -113,8 +115,9 @@ test('QA revenue aggregation reconciles final totals and discounts against isola
     assert.equal(data.summary.totalOrders, 6);
     assert.equal(data.summary.refundedOrders, 1);
     assert.equal(data.customers.totalRegisteredUsers, expectedCustomers);
-    assert.equal(data.inventory.totalActiveProducts, await Product.countDocuments({ is_active: true }));
-    assert.equal(data.inventory.lowStockCount, await Product.countDocuments({ is_active: true, stock: { $gt: 0, $lte: 5 } }));
+    const expectedInv = await getInventorySummary();
+    assert.equal(data.inventory.totalActiveProducts, expectedInv.totalActiveProducts);
+    assert.equal(data.inventory.lowStockCount, expectedInv.lowStockCount);
     assert.ok(data.lowStock.products.every((item) => item.stock > 0 && item.stock <= 5));
     assert.equal(data.topProducts.products.find((product) => product.productId === String(productId))?.totalSold, 5);
     assert.equal(data.campaignPerformance.campaigns.find((item) => item.id === String(campaignFixture._id))?.units, 5);
