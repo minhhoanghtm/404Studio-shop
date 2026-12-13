@@ -75,6 +75,7 @@ jobs:
             echo "APP_ENV=qa"
             echo "NODE_ENV=test"
             echo "QA_E2E_ENABLED=true"
+            echo "QA_API_URL=http://127.0.0.1:${BACKEND_PORT}/api"
             echo "MONGO_DATABASE=atelier_verite_main_${{ github.run_id }}_qa"
             echo "MONGO_CONNECTIONSTRING=mongodb://${MONGO_HOST}:${MONGO_PORT}/atelier_verite_main_${{ github.run_id }}_qa"
             echo "LOCAL_DEV_MONGO_URI=mongodb://${MONGO_HOST}:${MONGO_PORT}/atelier_verite_main_${{ github.run_id }}_qa"
@@ -118,6 +119,15 @@ jobs:
       - name: Run Backend QA Integration & Security Regression
         working-directory: ./backend
         run: |
+          node src/server.js >/tmp/main-reg-qa-backend-int.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -sf "http://127.0.0.1:${BACKEND_PORT}/api/health/readiness" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
           node --test --test-concurrency=1 --test-force-exit \
             src/modules/inventory/__tests__/stockReceipt.integration.node.test.mjs \
             src/modules/inventory/__tests__/stockDefinitions.qa.integration.node.test.mjs \
