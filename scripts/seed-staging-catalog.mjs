@@ -8,7 +8,7 @@ import {
   STAGING_CATEGORIES,
   STAGING_PRODUCTS,
 } from "./lib/stagingCatalogData.mjs";
-import { assertSafeSeedTarget } from "./seed-ecosystem.mjs";
+import { assertSafeSeedTarget, ensureReliableDnsForSrv } from "./seed-ecosystem.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const backendRoot = path.resolve(__dirname, "..", "backend");
@@ -20,6 +20,96 @@ export function parseCatalogArgs(argv = process.argv.slice(2)) {
     else if (arg.startsWith("--command=")) opts.command = arg.split("=")[1];
   }
   return opts;
+}
+
+export function checkCatalogIntegrity({ categories = [], products = [], variants = [] }) {
+  const errors = [];
+  const catIds = new Set();
+  const catSlugs = new Set();
+  const duplicateCategorySlugs = [];
+  for (const c of categories) {
+    catIds.add(String(c._id));
+    if (catSlugs.has(c.slug)) duplicateCategorySlugs.push(c.slug);
+    catSlugs.add(c.slug);
+  }
+  if (duplicateCategorySlugs.length) errors.push(`Duplicate category slugs: ${duplicateCategorySlugs.join(", ")}`);
+
+  const prodIds = new Set();
+  const prodSlugs = new Set();
+  const duplicateProductSlugs = [];
+  const orphanProducts = [];
+  const invalidPrices = [];
+  const invalidStock = [];
+  const invalidImages = [];
+  let totalImages = 0;
+
+  for (const p of products) {
+    prodIds.add(String(p._id));
+    if (prodSlugs.has(p.slug)) duplicateProductSlugs.push(p.slug);
+    prodSlugs.add(p.slug);
+    if (!p.category_id || !catIds.has(String(p.category_id))) orphanProducts.push(p.slug || String(p._id));
+    if (!(Number(p.new_price) > 0) || !(Number(p.old_price) >= Number(p.new_price))) {
+      invalidPrices.push(p.slug || String(p._id));
+    }
+    if (Number(p.stock) < 0 || Number.isNaN(Number(p.stock))) {
+      invalidStock.push(p.slug || String(p._id));
+    }
+    const imgs = Array.isArray(p.displayProduct) ? p.displayProduct : [];
+    totalImages += imgs.length;
+    if (
+      imgs.length === 0 ||
+      imgs.some((u) => !/^https:\/\//.test(String(u)) || /placeholder|via\.placeholder|dummyimage/i.test(String(u)))
+    ) {
+      invalidImages.push(p.slug || String(p._id));
+    }
+  }
+  if (duplicateProductSlugs.length) errors.push(`Duplicate product slugs: ${duplicateProductSlugs.join(", ")}`);
+  if (orphanProducts.length) errors.push(`Orphan products (missing category): ${orphanProducts.join(", ")}`);
+  if (invalidPrices.length) errors.push(`Invalid product prices: ${invalidPrices.join(", ")}`);
+  if (invalidStock.length) errors.push(`Invalid product stock: ${invalidStock.join(", ")}`);
+  if (invalidImages.length) errors.push(`Missing or placeholder images: ${invalidImages.join(", ")}`);
+
+  const variantSkus = new Set();
+  const sizeSkus = new Set();
+  const duplicateVariantSkus = [];
+  const duplicateSizeSkus = [];
+  const orphanVariants = [];
+
+  for (const v of variants) {
+    if (!v.product_id || !prodIds.has(String(v.product_id))) orphanVariants.push(v.sku || String(v._id));
+    if (variantSkus.has(v.sku)) duplicateVariantSkus.push(v.sku);
+    variantSkus.add(v.sku);
+    for (const s of v.sizes || []) {
+      if (sizeSkus.has(s.sku)) duplicateSizeSkus.push(s.sku);
+      sizeSkus.add(s.sku);
+    }
+  }
+  if (orphanVariants.length) errors.push(`Orphan variants (missing product): ${orphanVariants.join(", ")}`);
+  if (duplicateVariantSkus.length) errors.push(`Duplicate variant SKUs: ${duplicateVariantSkus.join(", ")}`);
+  if (duplicateSizeSkus.length) errors.push(`Duplicate size SKUs: ${duplicateSizeSkus.join(", ")}`);
+
+  return {
+    ok: errors.length === 0,
+    counts: {
+      categories: categories.length,
+      products: products.length,
+      activeProducts: products.filter((p) => p.is_active !== false).length,
+      variants: variants.length,
+      images: totalImages,
+    },
+    checks: {
+      orphanProducts: orphanProducts.length,
+      orphanVariants: orphanVariants.length,
+      duplicateCategorySlugs: duplicateCategorySlugs.length,
+      duplicateProductSlugs: duplicateProductSlugs.length,
+      duplicateVariantSkus: duplicateVariantSkus.length,
+      duplicateSizeSkus: duplicateSizeSkus.length,
+      invalidPrices: invalidPrices.length,
+      invalidStock: invalidStock.length,
+      invalidImages: invalidImages.length,
+    },
+    errors,
+  };
 }
 
 async function run() {
@@ -45,6 +135,7 @@ async function run() {
 
   const require = createRequire(path.join(backendRoot, "package.json"));
   const mongoose = require("mongoose");
+  await ensureReliableDnsForSrv(uri);
   await mongoose.connect(uri);
   const [{ default: Category }, { Product, ProductVariant }] = await Promise.all([
     import("../backend/src/modules/categories/category.model.js"),
@@ -106,12 +197,31 @@ async function run() {
     }
 
     if (opts.command === "validate") {
-      const [categories, products, variants] = await Promise.all([
-        Category.countDocuments({}),
-        Product.countDocuments({ is_active: true }),
-        ProductVariant.countDocuments({}),
+      const [categories, products, variants, catIdx, prodIdx, varIdx, connStatus] = await Promise.all([
+        Category.find({}).select("_id slug name").lean(),
+        Product.find({}).select("_id slug category_id old_price new_price stock is_active displayProduct").lean(),
+        ProductVariant.find({}).select("_id product_id sku sizes").lean(),
+        Category.collection.indexes(),
+        Product.collection.indexes(),
+        ProductVariant.collection.indexes(),
+        mongoose.connection.db.command({ connectionStatus: 1 }).catch(() => null),
       ]);
-      console.log(JSON.stringify({ categories, activeProducts: products, variants }, null, 2));
+      const integrity = checkCatalogIntegrity({ categories, products, variants });
+      const authUsers = (connStatus?.authInfo?.authenticatedUsers || []).map((u) => `${u.user}@${u.db}`);
+      const report = {
+        database: mongoose.connection.name,
+        authenticatedUsers: authUsers,
+        ...integrity,
+        indexes: {
+          categories: catIdx.map((i) => i.name),
+          products: prodIdx.map((i) => i.name),
+          variants: varIdx.map((i) => i.name),
+        },
+      };
+      console.log(JSON.stringify(report, null, 2));
+      if (!integrity.ok) {
+        throw new Error(`Catalog integrity validation failed: ${integrity.errors.join("; ")}`);
+      }
     }
 
     if (opts.command === "rollback") {
