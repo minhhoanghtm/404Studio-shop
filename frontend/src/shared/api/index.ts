@@ -203,6 +203,7 @@ export const rolesApi = {
 export const productsApi = {
   getProducts: (params?: {
     category?: string;
+    gender?: string;
     sort?: string;
     minPrice?: number;
     maxPrice?: number;
@@ -213,6 +214,7 @@ export const productsApi = {
   }) => {
     const query = new URLSearchParams();
     if (params?.category && params.category !== 'all') query.set('category', params.category);
+    if (params?.gender) query.set('gender', params.gender);
     if (params?.sort) query.set('sort', params.sort);
     if (params?.minPrice) query.set('minPrice', params.minPrice.toString());
     if (params?.maxPrice) query.set('maxPrice', params.maxPrice.toString());

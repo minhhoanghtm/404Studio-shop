@@ -20,7 +20,7 @@ const STYLE_CARDS: StyleCard[] = [
     frenchName: 'TAILLEUR ARCHITECTURAL',
     description: 'Ve áo dứt khoát, đệm vai cấu trúc mềm dựng canh tóc ngựa nổi, tôn vinh hình khối bề thế.',
     image: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&fm=webp&w=600&h=800&q=85',
-    link: '/products?category=women',
+    link: '/products?gender=N%E1%BB%AF',
   },
   {
     id: 'style-02',
@@ -29,7 +29,7 @@ const STYLE_CARDS: StyleCard[] = [
     frenchName: 'DRAPÉ SOIE LIQUIDE',
     description: 'Kỹ nghệ cắt xéo bias-cut 45° từ lụa dâu tằm 30-momme, giải phóng hoàn toàn gò bó.',
     image: 'https://images.unsplash.com/photo-1566174053879-31528523f8ae?auto=format&fit=crop&fm=webp&w=600&h=800&q=85',
-    link: '/products?category=women',
+    link: '/products?gender=N%E1%BB%AF',
   },
   {
     id: 'style-03',
@@ -38,7 +38,7 @@ const STYLE_CARDS: StyleCard[] = [
     frenchName: 'ÉLÉGANCE SILENCIEUSE',
     description: 'Âu phục may đo Savile Row len lông cừu nguyên bản, không phô trương nhãn mác bề ngoài.',
     image: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&fm=webp&w=600&h=800&q=85',
-    link: '/products?category=men',
+    link: '/products?gender=Nam',
   },
   {
     id: 'style-04',
@@ -47,15 +47,15 @@ const STYLE_CARDS: StyleCard[] = [
     frenchName: 'CUIR NUMÉROTÉ',
     description: 'Da bê Box Calf thuộc thảo mộc, khâu tay chỉ sáp dập chìm số thứ tự series văn khố lưu trữ.',
     image: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&fm=webp&w=600&h=800&q=85',
-    link: '/products?category=accessories',
+    link: '/products?category=tui-xach',
   },
 ];
 
 const QUICK_CHIPS = [
   { label: '#HauteCoutureFW26', link: '/collections?q=couture' },
-  { label: '#SavileRowTailoring', link: '/products?category=men' },
+  { label: '#SavileRowTailoring', link: '/products?gender=Nam' },
   { label: '#SilkDress30Momme', link: '/products?q=lụa' },
-  { label: '#BoxCalfskinTote', link: '/products?category=accessories' },
+  { label: '#BoxCalfskinTote', link: '/products?category=tui-xach' },
   { label: '#VirginWoolCoat', link: '/products?q=áo+khoác' },
   { label: '#BespokeAtelier', link: '/about' },
   { label: '#LimitedArchive', link: '/collections' },

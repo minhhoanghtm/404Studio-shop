@@ -622,11 +622,18 @@ const AppRoutes: React.FC = () => {
                 <Route path="shipping" element={<Navigate to="/support#shipping" replace />} />
                 <Route path="returns" element={<Navigate to="/returns-refunds" replace />} />
 
-                {/* Legacy Shop Aliases */}
+                {/* Legacy Shop & Editorial Redirects */}
+                <Route path="nam" element={<Navigate to="/products?gender=Nam" replace />} />
+                <Route path="nu" element={<Navigate to="/products?gender=N%E1%BB%AF" replace />} />
+                <Route path="unisex" element={<Navigate to="/products?gender=Unisex" replace />} />
+                <Route path="blog" element={<Navigate to="/journal" replace />} />
+                <Route path="blog/:slug" element={<Navigate to="/journal" replace />} />
+                <Route path="phu-kien" element={<Navigate to="/products?category=tui-xach" replace />} />
+                <Route path="moi-ve" element={<Navigate to="/products?sort=newest" replace />} />
                 <Route path="shop" element={<Navigate to="/products" replace />} />
-                <Route path="shop/women" element={<Navigate to="/products?category=women" replace />} />
-                <Route path="shop/men" element={<Navigate to="/products?category=men" replace />} />
-                <Route path="shop/accessories" element={<Navigate to="/products?category=accessories" replace />} />
+                <Route path="shop/women" element={<Navigate to="/products?gender=N%E1%BB%AF" replace />} />
+                <Route path="shop/men" element={<Navigate to="/products?gender=Nam" replace />} />
+                <Route path="shop/accessories" element={<Navigate to="/products?category=tui-xach" replace />} />
                 <Route path="shop/:category" element={<ProductsPage />} />
 
                 {/* Account Routes (Protected) */}

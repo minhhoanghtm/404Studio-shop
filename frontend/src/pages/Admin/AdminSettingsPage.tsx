@@ -12,13 +12,21 @@ import {
   Upload,
   Trash2,
   Image as ImageIcon,
+  Menu as MenuIcon,
 } from 'lucide-react';
 import { adminApi, uploadApi } from '@/shared/api';
 import { useToastStore } from '@/shared/stores/useToastStore';
 import { useWebsiteSettingsStore } from '@/shared/stores/useWebsiteSettingsStore';
 import { StatusToggle } from '@/shared/components';
+import {
+  DEFAULT_HEADER_MENU_CONFIG,
+  HeaderMenuConfig,
+  AboutContentConfig,
+  hasSavedHeaderMenu,
+  resolveHeaderMenuConfig,
+} from '@/shared/config/headerMenu';
 
-type SettingTabId = 'commerce' | 'reviews' | 'maintenance' | 'brand' | 'seo';
+type SettingTabId = 'commerce' | 'reviews' | 'maintenance' | 'brand' | 'seo' | 'navigation';
 
 export const AdminSettingsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<SettingTabId>('commerce');
@@ -54,6 +62,12 @@ export const AdminSettingsPage: React.FC = () => {
   const [metaTitle, setMetaTitle] = useState('ATELIER VÉRITÉ — Thời Trang May Đo Độc Bản');
   const [metaDescription, setMetaDescription] = useState('Khám phá các tuyệt tác thời trang may đo cao cấp tại ATELIER VÉRITÉ.');
   const [metaKeywords, setMetaKeywords] = useState('thời trang cao cấp, may đo độc bản, atelier verite, haute couture');
+
+  // Header Menu & /about Content
+  const [existingHomeContent, setExistingHomeContent] = useState<Record<string, any>>({});
+  const [headerMenu, setHeaderMenu] = useState<HeaderMenuConfig>(DEFAULT_HEADER_MENU_CONFIG);
+  const [hasCustomSavedMenu, setHasCustomSavedMenu] = useState(false);
+  const [aboutContent, setAboutContent] = useState<AboutContentConfig>({});
 
   // UI status
   const [isLoading, setIsLoading] = useState(true);
@@ -98,6 +112,12 @@ export const AdminSettingsPage: React.FC = () => {
         if (seo.metaTitle !== undefined) setMetaTitle(seo.metaTitle);
         if (seo.metaDescription !== undefined) setMetaDescription(seo.metaDescription);
         if (seo.metaKeywords !== undefined) setMetaKeywords(seo.metaKeywords);
+
+        const hc = res.data.homeContent && typeof res.data.homeContent === 'object' ? res.data.homeContent : {};
+        setExistingHomeContent(hc);
+        setHasCustomSavedMenu(hasSavedHeaderMenu(hc));
+        setHeaderMenu(resolveHeaderMenuConfig(hc));
+        setAboutContent(hc.aboutContent && typeof hc.aboutContent === 'object' ? hc.aboutContent : {});
       }
     } catch (err: any) {
       console.error('Lỗi khi tải cấu hình hệ thống:', err);
@@ -136,6 +156,11 @@ export const AdminSettingsPage: React.FC = () => {
         metaDescription: metaDescription.trim(),
         metaKeywords: metaKeywords.trim(),
       },
+      homeContent: {
+        ...existingHomeContent,
+        headerMenu,
+        aboutContent,
+      },
     };
 
     try {
@@ -160,6 +185,7 @@ export const AdminSettingsPage: React.FC = () => {
     { id: 'reviews' as SettingTabId, label: 'Kiểm Duyệt Đánh Giá', icon: MessageSquare },
     { id: 'maintenance' as SettingTabId, label: 'Bảo Trì Hệ Thống', icon: ShieldAlert },
     { id: 'brand' as SettingTabId, label: 'Thương Hiệu & Salon', icon: Building },
+    { id: 'navigation' as SettingTabId, label: 'Menu Header & Giới Thiệu', icon: MenuIcon },
     { id: 'seo' as SettingTabId, label: 'Tối Ưu SEO & Metadata', icon: Globe },
   ];
 
@@ -536,6 +562,170 @@ export const AdminSettingsPage: React.FC = () => {
                           )}
                         </div>
                       </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB: MENU HEADER & TRANG /about */}
+            {activeTab === 'navigation' && (
+              <div className="space-y-6 w-full">
+                <div className="bg-[var(--bg-card)] border border-[var(--border)] p-6 rounded-sm shadow-sm space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
+                    <div>
+                      <h3 className="font-display text-base text-[var(--text-primary)]">Điều Hướng Header (Tối đa 4 mục chính)</h3>
+                      <p className="text-xs text-[var(--text-muted)]">
+                        {hasCustomSavedMenu
+                          ? 'Đang giữ cấu hình menu tùy chỉnh đã lưu trong DB. Bấm "Áp dụng mặc định mới" nếu muốn chuyển sang bộ 4 mục mới.'
+                          : 'Đang dùng cấu hình mặc định mới (BỘ SƯU TẬP · SALE · VOUCHER · VỀ CHÚNG TÔI).'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHeaderMenu(DEFAULT_HEADER_MENU_CONFIG);
+                        setHasCustomSavedMenu(false);
+                        addToast('Đã nạp mặc định 4 mục mới. Nhấn Lưu Cấu Hình để áp dụng.', 'info');
+                      }}
+                      className="px-3.5 py-2 rounded-lg border border-[var(--accent)] text-[var(--accent)] hover:bg-[var(--accent)]/10 text-xs font-mono uppercase tracking-wider cursor-pointer shrink-0"
+                    >
+                      Áp dụng mặc định mới
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between py-2 border-b border-[var(--border)]">
+                    <div>
+                      <div className="text-xs font-semibold text-[var(--text-primary)]">Hiện menu con (BỘ SƯU TẬP)</div>
+                      <div className="text-[11px] text-[var(--text-muted)]">
+                        Bật để hiển thị mega menu danh mục sản phẩm &amp; bộ sưu tập nổi bật; tắt để dùng như liên kết thường.
+                      </div>
+                    </div>
+                    <StatusToggle
+                      checked={headerMenu.showCollectionsSubmenu}
+                      onChange={(checked) => setHeaderMenu((prev) => ({ ...prev, showCollectionsSubmenu: checked }))}
+                      ariaLabel="Hiện menu con Bộ sưu tập"
+                    />
+                  </div>
+
+                  <div className="space-y-3">
+                    {headerMenu.items.map((item, idx) => (
+                      <div key={item.id} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center p-3 rounded-sm bg-[var(--bg-alt)] border border-[var(--border)] text-xs">
+                        <div className="md:col-span-3">
+                          <label className="block font-mono text-[10px] uppercase text-[var(--text-muted)] mb-1">Nhãn (VI)</label>
+                          <input
+                            type="text"
+                            value={item.label}
+                            onChange={(e) => {
+                              const next = [...headerMenu.items];
+                              next[idx] = { ...item, label: e.target.value };
+                              setHeaderMenu((prev) => ({ ...prev, items: next }));
+                            }}
+                            className="w-full px-2.5 py-1.5 bg-[var(--input-bg)] border border-[var(--border)] rounded-sm text-[var(--text-primary)]"
+                          />
+                        </div>
+                        <div className="md:col-span-2">
+                          <label className="block font-mono text-[10px] uppercase text-[var(--text-muted)] mb-1">Nhãn (EN)</label>
+                          <input
+                            type="text"
+                            value={item.labelEn || ''}
+                            onChange={(e) => {
+                              const next = [...headerMenu.items];
+                              next[idx] = { ...item, labelEn: e.target.value };
+                              setHeaderMenu((prev) => ({ ...prev, items: next }));
+                            }}
+                            className="w-full px-2.5 py-1.5 bg-[var(--input-bg)] border border-[var(--border)] rounded-sm text-[var(--text-primary)]"
+                          />
+                        </div>
+                        <div className="md:col-span-4">
+                          <label className="block font-mono text-[10px] uppercase text-[var(--text-muted)] mb-1">Đường dẫn</label>
+                          <input
+                            type="text"
+                            value={item.href}
+                            onChange={(e) => {
+                              const next = [...headerMenu.items];
+                              next[idx] = { ...item, href: e.target.value };
+                              setHeaderMenu((prev) => ({ ...prev, items: next }));
+                            }}
+                            className="w-full px-2.5 py-1.5 bg-[var(--input-bg)] border border-[var(--border)] rounded-sm text-[var(--text-primary)] font-mono"
+                          />
+                        </div>
+                        <div className="md:col-span-1">
+                          <label className="block font-mono text-[10px] uppercase text-[var(--text-muted)] mb-1">Thứ tự</label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={item.order}
+                            onChange={(e) => {
+                              const next = [...headerMenu.items];
+                              next[idx] = { ...item, order: Number(e.target.value) || 1 };
+                              setHeaderMenu((prev) => ({ ...prev, items: next }));
+                            }}
+                            className="w-full px-2 py-1.5 bg-[var(--input-bg)] border border-[var(--border)] rounded-sm text-[var(--text-primary)]"
+                          />
+                        </div>
+                        <div className="md:col-span-2 flex items-center justify-end gap-2 pt-3 md:pt-0">
+                          <span className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Hiển thị</span>
+                          <StatusToggle
+                            checked={item.visible}
+                            onChange={(checked) => {
+                              const next = [...headerMenu.items];
+                              next[idx] = { ...item, visible: checked };
+                              setHeaderMenu((prev) => ({ ...prev, items: next }));
+                            }}
+                            ariaLabel={`Hiển thị ${item.label}`}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* /about Content Editor */}
+                <div className="bg-[var(--bg-card)] border border-[var(--border)] p-6 rounded-sm shadow-sm space-y-4 text-xs">
+                  <h3 className="font-display text-base text-[var(--text-primary)] border-b border-[var(--border)] pb-3">
+                    Nội Dung Trang Về Chúng Tôi (/about)
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block font-mono text-[10px] uppercase text-[var(--text-muted)] mb-1">Tiêu đề chính (Serif 1 dòng)</label>
+                      <input
+                        type="text"
+                        value={aboutContent.heroTitle || ''}
+                        onChange={(e) => setAboutContent((p) => ({ ...p, heroTitle: e.target.value }))}
+                        placeholder="Ví dụ: Về ATELIER VÉRITÉ"
+                        className="w-full px-3 py-2 bg-[var(--input-bg)] border border-[var(--border)] rounded-sm text-[var(--text-primary)]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-mono text-[10px] uppercase text-[var(--text-muted)] mb-1">Ảnh Hero URL (Cloudinary / /assets/...)</label>
+                      <input
+                        type="text"
+                        value={aboutContent.heroImage || ''}
+                        onChange={(e) => setAboutContent((p) => ({ ...p, heroImage: e.target.value }))}
+                        placeholder="/assets/atelier/about-salon.webp"
+                        className="w-full px-3 py-2 bg-[var(--input-bg)] border border-[var(--border)] rounded-sm text-[var(--text-primary)] font-mono"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block font-mono text-[10px] uppercase text-[var(--text-muted)] mb-1">Câu chuyện thương hiệu</label>
+                      <textarea
+                        rows={3}
+                        value={aboutContent.storyBody || ''}
+                        onChange={(e) => setAboutContent((p) => ({ ...p, storyBody: e.target.value }))}
+                        placeholder="[Điền nội dung] Giới thiệu câu chuyện thương hiệu..."
+                        className="w-full px-3 py-2 bg-[var(--input-bg)] border border-[var(--border)] rounded-sm text-[var(--text-primary)]"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block font-mono text-[10px] uppercase text-[var(--text-muted)] mb-1">Quy trình &amp; Chất liệu</label>
+                      <textarea
+                        rows={3}
+                        value={aboutContent.craftBody || ''}
+                        onChange={(e) => setAboutContent((p) => ({ ...p, craftBody: e.target.value }))}
+                        placeholder="[Điền nội dung] Quy trình chọn vải và hoàn thiện sản phẩm..."
+                        className="w-full px-3 py-2 bg-[var(--input-bg)] border border-[var(--border)] rounded-sm text-[var(--text-primary)]"
+                      />
                     </div>
                   </div>
                 </div>

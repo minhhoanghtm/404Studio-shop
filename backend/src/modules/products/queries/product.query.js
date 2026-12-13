@@ -112,6 +112,7 @@ const executeProductSearch = async (filterQuery) => {
     page = 1,
     limit = PRODUCTS_PAGE_SIZE,
     category,
+    gender,
     minPrice,
     maxPrice,
     rating,
@@ -173,6 +174,21 @@ const executeProductSearch = async (filterQuery) => {
       : [];
     const categoryIds = [...objectIds, ...matchedCategories.map((item) => item._id)];
     query.category_id = { $in: categoryIds };
+  }
+
+  if (gender) {
+    const rawGender = String(gender).trim().toLowerCase();
+    const normalizedGender =
+      rawGender === "nam" || rawGender === "men" || rawGender === "male"
+        ? "Nam"
+        : rawGender === "nữ" || rawGender === "nu" || rawGender === "women" || rawGender === "female"
+        ? "Nữ"
+        : rawGender === "unisex"
+        ? "Unisex"
+        : String(gender).trim();
+    if (normalizedGender) {
+      query.gender = normalizedGender;
+    }
   }
 
   const rawSubCategory = String(filterQuery.subCategory || filterQuery.sub_category || "").trim();

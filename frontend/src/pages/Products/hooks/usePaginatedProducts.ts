@@ -15,6 +15,7 @@ const parsePage = (value: string | null) => Math.max(1, Number.parseInt(value ||
 export const usePaginatedProducts = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const categoryParam = searchParams.get('category');
+  const genderParam = searchParams.get('gender') || '';
   const queryParam = searchParams.get('q') || '';
   const sortParam = searchParams.get('sort') as SortOption | null;
   const currentPage = parsePage(searchParams.get('page'));
@@ -46,6 +47,7 @@ export const usePaginatedProducts = () => {
       productsApi.getProducts({
         page: currentPage, limit: PRODUCTS_PAGE_SIZE,
         category: selectedCategory === 'all' ? undefined : selectedCategory,
+        gender: genderParam || undefined,
         search: searchQuery.trim() || undefined, sort: API_SORT[sortBy], onlyInStock,
       }).then((res: any) => {
         if (cancelled) return;
@@ -65,7 +67,7 @@ export const usePaginatedProducts = () => {
       }).finally(() => { if (!cancelled) setIsLoading(false); });
     }, searchQuery ? 250 : 0);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [currentPage, selectedCategory, searchQuery, sortBy, onlyInStock, loadAttempt]);
+  }, [currentPage, selectedCategory, genderParam, searchQuery, sortBy, onlyInStock, loadAttempt]);
 
   useEffect(() => { setSelectedCategory(categoryParam || 'all'); setSearchQueryState(queryParam); }, [categoryParam, queryParam]);
   const availableSubCategories = useMemo(() => Array.from(new Set(products.map((item) => item.subCategory).filter(Boolean))), [products]);
