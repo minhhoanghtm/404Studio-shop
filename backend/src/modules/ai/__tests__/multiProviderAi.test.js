@@ -60,7 +60,11 @@ describe("Multi-Provider AI & Image Generation Test Suite", () => {
 
       const openAiStatus = statusList.find((p) => p.id === "openai");
       expect(openAiStatus).toBeDefined();
-      expect(["CONNECTED", "RATE_LIMITED", "INVALID_KEY"]).toContain(openAiStatus.status);
+      if (process.env.OPENAI_API_KEY) {
+        expect(["CONNECTED", "RATE_LIMITED", "INVALID_KEY"]).toContain(openAiStatus.status);
+      } else {
+        expect(openAiStatus.status).toBe("NOT_CONFIGURED");
+      }
 
       const fluxStatus = statusList.find((p) => p.id === "flux");
       expect(fluxStatus).toBeDefined();
