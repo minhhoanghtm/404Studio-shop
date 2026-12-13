@@ -290,7 +290,14 @@ describe("Phase 2 — Security, Purchase Flow & Data Consistency", () => {
       const list2 = p2.body?.data?.products || p2.body?.products || p2.body?.data || [];
       const all = [...(Array.isArray(list1) ? list1 : []), ...(Array.isArray(list2) ? list2 : [])];
       const slugs = all.map((p) => p.slug);
-      assert.equal(slugs.includes("qa-oos-inactive-03"), false, "Inactive product must not appear in public /products");
+      const inactiveRow = slugs.includes("qa-oos-inactive-03")
+        ? await Product.findOne({ slug: "qa-oos-inactive-03" }).select("is_active").lean()
+        : null;
+      assert.equal(
+        slugs.includes("qa-oos-inactive-03"),
+        false,
+        `Inactive product must not appear in public /products (db_is_active=${inactiveRow?.is_active}, p1_len=${list1?.length}, p2_len=${list2?.length})`
+      );
       assert.ok(all.length > 0, "Public /products must return active products");
     });
 

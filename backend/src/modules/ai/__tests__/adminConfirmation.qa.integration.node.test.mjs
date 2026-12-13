@@ -125,6 +125,9 @@ test('QA admin confirmation binds owner and payload and can be claimed once', as
     assert.equal(savedPromotion.status, 'draft'); assert.equal(savedPromotion.discountRule.discountValue, 12);
     assert.equal((await fetch(`${api.origin}/api/admin/ai/confirm-action`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(promotionBody) })).status, 403);
     await User.updateOne({ _id: restrictedUser._id }, { $set: { 'permissionOverrides.allow': ['coupon:manage'], 'permissionOverrides.deny': ['product:update'] } });
+    const { default: getRedisConnection } = await import('../../../configs/redis.js');
+    const rbacRedis = getRedisConnection();
+    if (rbacRedis?.status === 'ready') await rbacRedis.del(`auth:rbac:u:${restrictedUser._id}`);
     const allowedPromotion = await agent.executeTool('prepare_promotion', { ...promotionArgs, name: 'QA manager promotion', slug: managerPromotionSlug }, { userId: restrictedUser._id, role: 'manager', email: restrictedEmail });
     apiActionIds.push(allowedPromotion.actionId);
     const allowedResponse = await fetch(`${api.origin}/api/admin/ai/confirm-action`, { method: 'POST', headers: { Authorization: `Bearer ${managerToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ actionId: allowedPromotion.actionId, actionType: allowedPromotion.actionType, confirmationToken: allowedPromotion.confirmationToken, payload: allowedPromotion.payload }) });
