@@ -314,9 +314,20 @@ describe("Phase 2 — Security, Purchase Flow & Data Consistency", () => {
     });
 
     test("Inventory threshold consistency: Admin low-stock filter vs DB ground truth", async () => {
-      const dbOutOfStockActive = await Product.countDocuments({ is_active: true, stock: 0, slug: /^qa-/ });
-      const dbLow5Active = await Product.countDocuments({ is_active: true, stock: { $gte: 1, $lte: 5 }, slug: /^qa-/ });
-      const dbLow19Active = await Product.countDocuments({ is_active: true, stock: { $gte: 1, $lte: 19 }, slug: /^qa-/ });
+      const canonicalSlugs = [
+        ...Array.from({ length: 36 }, (_, index) => `qa-item-${String(index + 1).padStart(2, "0")}`),
+        "qa-oos-active-01",
+        "qa-partial-color-02",
+        "qa-oos-inactive-03",
+        "qa-thresh-05",
+        "qa-thresh-06",
+        "qa-thresh-19",
+        "qa-thresh-20",
+        "qa-mismatch-stock",
+      ];
+      const dbOutOfStockActive = await Product.countDocuments({ is_active: true, stock: 0, slug: { $in: canonicalSlugs } });
+      const dbLow5Active = await Product.countDocuments({ is_active: true, stock: { $gte: 1, $lte: 5 }, slug: { $in: canonicalSlugs } });
+      const dbLow19Active = await Product.countDocuments({ is_active: true, stock: { $gte: 1, $lte: 19 }, slug: { $in: canonicalSlugs } });
 
       assert.equal(dbOutOfStockActive, 3, "Expected 3 active OOS QA products");
       assert.equal(dbLow5Active, 5, "Expected 5 active low-stock (1-5) QA products");

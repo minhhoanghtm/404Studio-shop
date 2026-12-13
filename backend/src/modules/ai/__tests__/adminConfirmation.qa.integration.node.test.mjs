@@ -131,7 +131,9 @@ test('QA admin confirmation binds owner and payload and can be claimed once', as
     assert.equal(allowedResponse.status, 200);
     assert.equal((await Campaign.findOne({ slug: managerPromotionSlug }).lean()).status, 'draft');
     const { Product } = await import('../../products/product.model.js');
-    const sourceProduct = await Product.findOne({ slug: /^qa-product-image-/ }).lean();
+    const sourceProduct =
+      (await Product.findOne({ slug: /^qa-product-image-/ }).lean()) ||
+      (await Product.findOne({ slug: 'qa-item-03' }).lean());
     assert.ok(sourceProduct);
     productFixture = await Product.create({ name: 'QA description action', slug: `qa-description-${Date.now()}`, category_id: sourceProduct.category_id, displayProduct: sourceProduct.displayProduct, old_price: 100000, new_price: 90000, stock: 10, description: 'Mô tả cũ', is_active: true });
     const description = await agent.executeTool('prepare_product_description', { productId: String(productFixture._id), description: 'Mô tả mới' }, { userId: actualUser, role: 'admin' });
@@ -206,7 +208,7 @@ test('QA admin confirmation binds owner and payload and can be claimed once', as
     await Campaign.deleteMany({ slug: managerPromotionSlug, name: 'QA manager promotion' });
     if (restrictedUser) { const { default: User } = await import('../../users/user.model.js'); await User.deleteOne({ _id: restrictedUser._id, email: restrictedUser.email }); }
     if (productFixture) { const { Product } = await import('../../products/product.model.js'); await Product.deleteOne({ _id: productFixture._id, slug: productFixture.slug }); }
-    await mongoose.disconnect();
     await closeRedisConnection();
+    await mongoose.disconnect();
   }
 });
