@@ -892,6 +892,7 @@ export class AdminAiAgentService {
       "get_slow_moving_products", "get_inventory_summary", "get_low_stock_products", "get_order_statistics",
       "get_customer_statistics", "get_profit_summary", "search_admin_products",
       "get_active_vouchers", "get_active_campaigns",
+      "prepare_voucher", "prepare_banner_publication", "prepare_campaign", "prepare_promotion", "prepare_product_description",
     ]);
 
     const seenSignatures = new Set();
