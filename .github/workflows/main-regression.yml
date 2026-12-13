@@ -100,6 +100,15 @@ jobs:
       - name: Run Backend QA Jest Suites (4 DB-Required Suites)
         working-directory: ./backend
         run: |
+          node src/server.js >/tmp/main-reg-qa-backend.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -sf "http://127.0.0.1:${BACKEND_PORT}/api/health" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
           node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand \
             src/modules/ai/__tests__/adminAi.test.js \
             src/modules/ai/__tests__/multiProviderAi.test.js \
