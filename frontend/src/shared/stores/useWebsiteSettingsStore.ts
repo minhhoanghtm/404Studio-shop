@@ -11,6 +11,9 @@ interface WebsiteSettingsState {
   faviconUrl: string;
   hotline: string;
   email: string;
+  address: string;
+  workingHours: string;
+  homeContent: Record<string, any>;
   metaTitle: string;
   metaDescription: string;
   isLoaded: boolean;
@@ -33,6 +36,9 @@ export const useWebsiteSettingsStore = create<WebsiteSettingsState>((set) => ({
   faviconUrl: '',
   hotline: '',
   email: '',
+  address: '',
+  workingHours: '',
+  homeContent: {},
   metaTitle: '',
   metaDescription: '',
   isLoaded: false,
@@ -52,6 +58,9 @@ export const useWebsiteSettingsStore = create<WebsiteSettingsState>((set) => ({
       faviconUrl: general?.faviconUrl !== undefined ? String(general.faviconUrl || '').trim() : state.faviconUrl,
       hotline: general?.hotline !== undefined ? String(general.hotline || '') : state.hotline,
       email: general?.email !== undefined ? String(general.email || '') : state.email,
+      address: general?.address !== undefined ? String(general.address || '').trim() : state.address,
+      workingHours: general?.workingHours !== undefined ? String(general.workingHours || '').trim() : state.workingHours,
+      homeContent: data.homeContent !== undefined && typeof data.homeContent === 'object' ? (data.homeContent || {}) : state.homeContent,
       metaTitle: seo?.metaTitle !== undefined ? String(seo.metaTitle || '').trim() : state.metaTitle,
       metaDescription: seo?.metaDescription !== undefined ? String(seo.metaDescription || '').trim() : state.metaDescription,
       isLoaded: true,
@@ -76,6 +85,9 @@ export const useWebsiteSettingsStore = create<WebsiteSettingsState>((set) => ({
         faviconUrl: String(general?.faviconUrl || '').trim(),
         hotline: general?.hotline || '',
         email: general?.email || '',
+        address: String(general?.address || '').trim(),
+        workingHours: String(general?.workingHours || '').trim(),
+        homeContent: data?.homeContent && typeof data.homeContent === 'object' ? data.homeContent : {},
         metaTitle: String(seo?.metaTitle || '').trim(),
         metaDescription: String(seo?.metaDescription || '').trim(),
         isLoaded: true,

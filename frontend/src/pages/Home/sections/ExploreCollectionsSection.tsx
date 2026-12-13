@@ -21,7 +21,7 @@ const COLLECTIONS: CollectionCard[] = [
     subtitle: 'Đầm lụa cắt canh xéo 30-momme & Áo choàng len phi cấu trúc',
     itemCount: '24 Thiết kế',
     image: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1200&q=85',
-    link: '/products?category=women',
+    link: '/products?gender=N%E1%BB%AF',
     gridClass: 'lg:col-span-7 aspect-[16/11]',
   },
   {
@@ -31,7 +31,7 @@ const COLLECTIONS: CollectionCard[] = [
     subtitle: 'Túi da Box Calfskin điêu khắc hình khối đánh số thứ tự riêng',
     itemCount: '16 Kiệt tác',
     image: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=1000&q=85',
-    link: '/products?category=accessories',
+    link: '/products?category=tui-xach',
     gridClass: 'lg:col-span-5 aspect-[4/5]',
   },
   {
@@ -51,7 +51,7 @@ const COLLECTIONS: CollectionCard[] = [
     subtitle: 'Âu phục Savile Row phom rủ tự nhiên với nẹp ve áo sắc nét',
     itemCount: '28 Thiết kế',
     image: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=1200&q=85',
-    link: '/products?category=men',
+    link: '/products?gender=Nam',
     gridClass: 'lg:col-span-7 aspect-[16/11]',
   },
 ];

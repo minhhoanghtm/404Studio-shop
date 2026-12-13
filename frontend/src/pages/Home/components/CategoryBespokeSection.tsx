@@ -8,14 +8,14 @@ export const CategoryBespokeSection: React.FC = () => {
       title: 'Thời trang Nữ',
       subtitle: 'Đầm lụa cắt xéo & Áo choàng phi cấu trúc',
       image: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1000&q=85',
-      link: '/products?category=women',
+      link: '/products?gender=N%E1%BB%AF',
       span: 'md:col-span-8',
     },
     {
       title: 'Đồ da & Phụ kiện',
       subtitle: 'Túi da Box thủ công đánh số riêng',
       image: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=1000&q=85',
-      link: '/products?category=accessories',
+      link: '/products?category=tui-xach',
       span: 'md:col-span-4',
     },
     {
@@ -29,7 +29,7 @@ export const CategoryBespokeSection: React.FC = () => {
       title: 'Thời trang Nam',
       subtitle: 'Âu phục may đo kiến trúc Savile Row & Paris',
       image: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=1000&q=85',
-      link: '/products?category=men',
+      link: '/products?gender=Nam',
       span: 'md:col-span-8',
     },
   ];

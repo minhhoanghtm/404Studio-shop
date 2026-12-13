@@ -27,7 +27,12 @@ import { useToastStore } from '../stores/useToastStore';
 import { useWebsiteSettingsStore } from '../stores/useWebsiteSettingsStore';
 import { useModal, ModalPortal } from '../context/ModalContext';
 import { Z_INDEX } from '../config/zIndex';
-import { productsApi } from '../api';
+import { productsApi, categoriesApi, collectionsApi, salesApi } from '../api';
+import {
+  resolveHeaderMenuConfig,
+  getLocalizedMenuLabel,
+  HeaderMenuItem,
+} from '../config/headerMenu';
 import { adaptBackendProduct } from '../utils/productAdapter';
 import { Product } from '../types';
 import { formatCurrency } from '../utils/formatters';
@@ -39,192 +44,35 @@ const UserProfileModal = React.lazy(() =>
   import('./profile').then((m) => ({ default: m.UserProfileModal }))
 );
 
-interface MegaColumn {
-  heading: string;
-  items: { label: string; href: string }[];
-}
-
-interface NavCategory {
+interface HeaderCategoryItem {
   id: string;
-  label: string;
-  href: string;
-  columns: MegaColumn[];
-  feature: {
-    eyebrow: string;
-    title: string;
-    href: string;
-    image: string;
-    alt: string;
-  };
+  name: string;
+  slug: string;
 }
 
-const MEGA_NAVIGATION: NavCategory[] = [
-  {
-    id: 'men',
-    label: 'Nam',
-    href: '/products?category=men',
-    columns: [
-      {
-        heading: 'Trang phục Nam',
-        items: [
-          { label: 'Áo sơ mi & Polo may đo', href: '/products?q=' + encodeURIComponent('Áo') },
-          { label: 'Blazer & Áo khoác cấu trúc', href: '/products?q=' + encodeURIComponent('Áo khoác') },
-          { label: 'Quần tây & Denim Nhật', href: '/products?q=' + encodeURIComponent('Quần') },
-          { label: 'Toàn bộ Thời trang Nam', href: '/products?category=men' },
-        ],
-      },
-      {
-        heading: 'Tuyển chọn Phom dáng',
-        items: [
-          { label: 'Len May Đo Savile', href: '/collections/noir-absolu' },
-          { label: 'Smart Casual Cuối tuần', href: '/products?category=men&sort=newest' },
-          { label: 'Ấn phẩm Nam FW26', href: '/lookbooks' },
-        ],
-      },
-    ],
-    feature: {
-      eyebrow: 'THỜI TRANG NAM · FW26',
-      title: 'Tỷ lệ Vai Kiến Trúc & Wool 380gsm',
-      href: '/products?category=men',
-      image: '/assets/atelier/mega-tailoring.webp',
-      alt: 'Âu phục may đo Atelier Vérité dành cho nam',
-    },
-  },
-  {
-    id: 'women',
-    label: 'Nữ',
-    href: '/products?category=women',
-    columns: [
-      {
-        heading: 'Trang phục Nữ',
-        items: [
-          { label: 'Váy & Đầm lụa cắt xéo', href: '/products?q=' + encodeURIComponent('Váy') },
-          { label: 'Áo lụa & Trench Coat', href: '/products?q=' + encodeURIComponent('Áo') },
-          { label: 'Quần ống suông Tailored', href: '/products?q=' + encodeURIComponent('Quần') },
-          { label: 'Toàn bộ Thời trang Nữ', href: '/products?category=women' },
-        ],
-      },
-      {
-        heading: 'Di sản Salon Paris',
-        items: [
-          { label: 'Haute Couture Độc bản', href: '/collections/noir-absolu' },
-          { label: 'L’Ombre Claire SS26', href: '/collections' },
-          { label: 'Đặt may riêng theo số đo', href: '/contact' },
-        ],
-      },
-    ],
-    feature: {
-      eyebrow: 'WOMENSWEAR · SS26',
-      title: 'Chuyển động Lụa Crepe & Phom Drape',
-      href: '/products?category=women',
-      image: '/assets/atelier/mega-womens.webp',
-      alt: 'Bộ sưu tập thời trang nữ Atelier Vérité',
-    },
-  },
-  {
-    id: 'collections',
-    label: 'Bộ sưu tập',
-    href: '/collections',
-    columns: [
-      {
-        heading: 'Ấn phẩm Mùa Mới',
-        items: [
-          { label: 'Noir Absolu FW26', href: '/collections/noir-absolu' },
-          { label: 'Tất cả Bộ sưu tập', href: '/collections' },
-          { label: 'Phụ kiện', href: '/products?category=accessories' },
-          { label: 'Ấn phẩm Lookbook', href: '/lookbooks' },
-        ],
-      },
-      {
-        heading: 'Tinh thần Atelier',
-        items: [
-          { label: 'Tuyên ngôn & Lịch sử', href: '/about' },
-          { label: 'Chế tác Thuần khiết 0% Polyester', href: '/products' },
-        ],
-      },
-    ],
-    feature: {
-      eyebrow: 'TINH HOA BỘ SƯU TẬP',
-      title: 'Lưu Trữ Sàn Diễn & Xa Xỉ Tối Giản',
-      href: '/collections',
-      image: '/assets/atelier/hero-editorial-1.webp',
-      alt: 'Bộ sưu tập trình diễn Atelier Vérité',
-    },
-  },
-  {
-    id: 'sale',
-    label: 'Sale',
-    href: '/sale',
-    columns: [
-      {
-        heading: 'Ưu đãi & Archive',
-        items: [
-          { label: 'Sản phẩm đang giảm giá', href: '/sale' },
-          { label: 'Thiết kế Archive Giá Ưu đãi', href: '/products?sort=price-asc' },
-          { label: 'Đặc quyền Thành viên Haute Circle', href: '/account/loyalty' },
-        ],
-      },
-    ],
-    feature: {
-      eyebrow: 'ĐẶC QUYỀN HỘI VIÊN',
-      title: 'Đặc quyền Archive Theo Mùa & Mã Thành Viên',
-      href: '/vouchers',
-      image: '/assets/atelier/hero-editorial-2.webp',
-      alt: 'Archive Sale Atelier Vérité',
-    },
-  },
-  {
-    id: 'vouchers',
-    label: 'Voucher',
-    href: '/vouchers',
-    columns: [
-      {
-        heading: 'Ví ưu đãi',
-        items: [
-          { label: 'Tất cả voucher', href: '/vouchers' },
-          { label: 'Đặc quyền thành viên', href: '/account/loyalty' },
-        ],
-      },
-    ],
-    feature: {
-      eyebrow: 'ATELIER VÉRITÉ',
-      title: 'Ví ưu đãi',
-      href: '/vouchers',
-      image: '/assets/atelier/hero-editorial-2.webp',
-      alt: 'Bộ sưu tập Atelier Vérité',
-    },
-  },
-  {
-    id: 'blog',
-    label: 'Blog',
-    href: '/journal',
-    columns: [
-      {
-        heading: 'Tạp chí Thời trang',
-        items: [
-          { label: 'Tất cả Bài viết & Khảo luận', href: '/journal' },
-          { label: 'Kỹ nghệ Rập Cắt & Vải Tự nhiên', href: '/about' },
-          { label: 'Hỗ trợ Bảo quản & Đổi trả', href: '/support' },
-        ],
-      },
-    ],
-    feature: {
-      eyebrow: 'LE JOURNAL · ESSAYS',
-      title: 'Chuyện Nghề Dệt May & Nghệ Thuật Tối Giản',
-      href: '/journal',
-      image: '/assets/atelier/about-salon.webp',
-      alt: 'Xưởng sáng tạo và tạp chí Atelier Vérité',
-    },
-  },
-];
+interface FeaturedCollectionInfo {
+  title: string;
+  subtitle: string;
+  href: string;
+  image: string;
+  alt: string;
+}
 
-const POPULAR_SEARCHES = ['Áo khoác dạ', 'Váy lụa midi', 'Quần tây xếp ly', 'Túi da Box', 'Blazer Nam'];
+const DEFAULT_FEATURED_COLLECTION: FeaturedCollectionInfo = {
+  title: 'Lưu Trữ Sàn Diễn & Bộ Sưu Tập Mới',
+  subtitle: 'ATELIER VÉRITÉ',
+  href: '/collections',
+  image: '/assets/atelier/hero-editorial-1.webp',
+  alt: 'Bộ sưu tập trình diễn Atelier Vérité',
+};
+
+const POPULAR_SEARCHES = ['Áo khoác dạ', 'Váy lụa midi', 'Quần tây xếp ly', 'Túi da', 'Áo polo'];
 const FEATURED_CATEGORIES = [
-  { label: 'Nam', href: '/products?category=men' },
-  { label: 'Nữ', href: '/products?category=women' },
+  { label: 'Tất cả sản phẩm', href: '/products' },
   { label: 'Bộ sưu tập', href: '/collections' },
   { label: 'Sale', href: '/sale' },
   { label: 'Voucher', href: '/vouchers' },
+  { label: 'Tạp chí', href: '/journal' },
 ];
 
 export const Header: React.FC = () => {
@@ -259,7 +107,20 @@ export const Header: React.FC = () => {
   const { trackSearch } = useBehaviorTracking();
   const brandName = (useWebsiteSettingsStore((state) => state.siteName) || 'ATELIER VÉRITÉ').toUpperCase();
   const logoUrl = useWebsiteSettingsStore((state) => state.logoUrl);
+  const homeContent = useWebsiteSettingsStore((state) => state.homeContent);
   const [avatarError, setAvatarError] = useState(false);
+  const [dbCategories, setDbCategories] = useState<HeaderCategoryItem[]>([]);
+  const [featuredCollection, setFeaturedCollection] = useState<FeaturedCollectionInfo>(DEFAULT_FEATURED_COLLECTION);
+  const [hasActiveSale, setHasActiveSale] = useState(false);
+
+  const navItemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
+  const megaMenuRef = useRef<HTMLDivElement>(null);
+
+  const menuConfig = React.useMemo(() => resolveHeaderMenuConfig(homeContent), [homeContent]);
+  const visibleNavItems = React.useMemo(
+    () => menuConfig.items.filter((item) => item.visible !== false),
+    [menuConfig]
+  );
 
   useEffect(() => {
     setAvatarError(false);
@@ -306,14 +167,67 @@ export const Header: React.FC = () => {
     return () => window.removeEventListener('scroll', update);
   }, []);
 
-  // Preload desktop Mega Menu editorial feature images for zero-flash hover reveal
+  // Fetch live categories, featured collection, and active sale status for header
   useEffect(() => {
-    if (typeof window === 'undefined' || window.innerWidth < 1024) return;
-    MEGA_NAVIGATION.forEach((item) => {
-      const img = new window.Image();
-      img.src = item.feature.image;
-    });
-  }, []);
+    let active = true;
+
+    categoriesApi
+      .getCategories()
+      .then((res: any) => {
+        if (!active) return;
+        const raw = Array.isArray(res?.data) ? res.data : res?.data?.categories || [];
+        const mapped: HeaderCategoryItem[] = raw
+          .filter((c: any) => c && (c.slug || c._id) && c.name)
+          .slice(0, 8)
+          .map((c: any) => ({
+            id: String(c._id || c.id || c.slug),
+            name: String(c.name).trim(),
+            slug: String(c.slug || c._id).trim(),
+          }));
+        setDbCategories(mapped);
+      })
+      .catch(() => {});
+
+    collectionsApi
+      .getCollections()
+      .then((res: any) => {
+        if (!active) return;
+        const list = Array.isArray(res?.data) ? res.data : [];
+        if (list.length === 0) return;
+        const targetSlug = menuConfig.featuredCollectionSlug;
+        const chosen =
+          (targetSlug ? list.find((c: any) => c.slug === targetSlug) : null) ||
+          list[list.length - 1] ||
+          list[0];
+        if (chosen) {
+          setFeaturedCollection({
+            title: chosen.title || DEFAULT_FEATURED_COLLECTION.title,
+            subtitle: [chosen.season, chosen.year].filter(Boolean).join(' · ') || 'ATELIER VÉRITÉ',
+            href: chosen.slug ? `/collections/${chosen.slug}` : '/collections',
+            image: chosen.heroImage || DEFAULT_FEATURED_COLLECTION.image,
+            alt: chosen.title || DEFAULT_FEATURED_COLLECTION.alt,
+          });
+        }
+      })
+      .catch(() => {});
+
+    salesApi
+      .getActiveSale()
+      .then((res: any) => {
+        if (!active) return;
+        const campaign = res?.data?.campaign;
+        const items = res?.data?.products;
+        const isLive = Boolean(campaign && (campaign._id || campaign.id)) || (Array.isArray(items) && items.length > 0);
+        setHasActiveSale(isLive);
+      })
+      .catch(() => {
+        if (active) setHasActiveSale(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [menuConfig.featuredCollectionSlug]);
 
   // Load featured products for the slide-down Search Panel from live API when opened
   useEffect(() => {
@@ -415,7 +329,43 @@ export const Header: React.FC = () => {
 
   // Solid header when scrolled past 80px, when mega/search panels open, or on inner routes
   const isSolid = !isHome || scrolled || Boolean(activeMegaId) || searchDrawerOpen;
-  const activeMega = MEGA_NAVIGATION.find((n) => n.id === activeMegaId) || null;
+
+  const itemHasSubmenu = (item: HeaderMenuItem): boolean => {
+    if (item.id === 'collections' || item.hasSubmenu) {
+      return menuConfig.showCollectionsSubmenu;
+    }
+    return Boolean(item.children && item.children.length > 0);
+  };
+
+  const activeMegaItem = visibleNavItems.find((n) => n.id === activeMegaId && itemHasSubmenu(n)) || null;
+
+  const isNavItemActive = (item: HeaderMenuItem) => {
+    if (item.href === '/') return location.pathname === '/';
+    return location.pathname === item.href || location.pathname.startsWith(`${item.href}/`);
+  };
+
+  const handleDesktopNavKeyDown = (e: React.KeyboardEvent<HTMLAnchorElement>, index: number, item: HeaderMenuItem) => {
+    const hasSub = itemHasSubmenu(item);
+    if (e.key === 'ArrowDown' && hasSub) {
+      e.preventDefault();
+      setSearchDrawerOpen(false);
+      setActiveMegaId(item.id);
+      window.requestAnimationFrame(() => {
+        const firstLink = megaMenuRef.current?.querySelector<HTMLAnchorElement>('a[href]');
+        firstLink?.focus();
+      });
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      const next = navItemRefs.current[(index + 1) % visibleNavItems.length];
+      next?.focus();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const prev = navItemRefs.current[(index - 1 + visibleNavItems.length) % visibleNavItems.length];
+      prev?.focus();
+    } else if (e.key === 'Escape') {
+      setActiveMegaId(null);
+    }
+  };
 
   const filteredSearchProducts = searchInput.trim()
     ? featuredProducts
@@ -480,10 +430,14 @@ export const Header: React.FC = () => {
             <span>{brandName}</span>
           </Link>
 
-          {/* Desktop 6-Item Main Navigation + Mega Menu Trigger */}
+          {/* Desktop 4-Item Main Navigation */}
           <nav className="hidden lg:flex items-center gap-6 xl:gap-8" aria-label="Điều hướng chính">
-            {MEGA_NAVIGATION.map((item) => {
-              const isOpen = activeMegaId === item.id;
+            {visibleNavItems.map((item, idx) => {
+              const hasSub = itemHasSubmenu(item);
+              const isOpen = hasSub && activeMegaId === item.id;
+              const isCurrent = isNavItemActive(item);
+              const showDot = Boolean(item.showSaleDot || item.id === 'sale') && hasActiveSale;
+              const labelText = getLocalizedMenuLabel(item, language);
               return (
                 <div
                   key={item.id}
@@ -491,21 +445,31 @@ export const Header: React.FC = () => {
                   onMouseEnter={() => {
                     cancelCloseMega();
                     setSearchDrawerOpen(false);
-                    setActiveMegaId(item.id);
+                    setActiveMegaId(hasSub ? item.id : null);
                   }}
                 >
                   <Link
-                    to={item.href}
-                    onFocus={() => {
-                      setSearchDrawerOpen(false);
-                      setActiveMegaId(item.id);
+                    ref={(el) => {
+                      navItemRefs.current[idx] = el;
                     }}
-                    aria-expanded={isOpen}
-                    className={`relative inline-flex items-center gap-1 py-2 text-[11.5px] font-sans font-medium uppercase tracking-[0.14em] transition-colors whitespace-nowrap ${navToneClass} after:content-[''] after:absolute after:left-0 after:bottom-1 after:h-[1.5px] after:w-full after:bg-current after:origin-left after:transition-transform after:duration-300 after:ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                      isOpen ? 'after:scale-x-100' : 'after:scale-x-0 hover:after:scale-x-100'
+                    to={item.href}
+                    onClick={() => setActiveMegaId(null)}
+                    onKeyDown={(e) => handleDesktopNavKeyDown(e, idx, item)}
+                    aria-expanded={hasSub ? isOpen : undefined}
+                    aria-controls={hasSub ? `header-megamenu-${item.id}` : undefined}
+                    aria-current={isCurrent ? 'page' : undefined}
+                    className={`relative inline-flex items-center gap-1.5 py-2 text-[11.5px] font-sans font-medium uppercase tracking-[0.14em] transition-colors whitespace-nowrap ${navToneClass} after:content-[''] after:absolute after:left-0 after:bottom-1 after:h-[1.5px] after:w-full after:bg-current after:origin-left after:transition-transform after:duration-300 after:ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      isOpen || isCurrent ? 'after:scale-x-100' : 'after:scale-x-0 hover:after:scale-x-100'
                     }`}
                   >
-                    <span>{item.label}</span>
+                    <span>{labelText}</span>
+                    {showDot && (
+                      <span
+                        data-testid="header-sale-active-dot"
+                        aria-label="Đang có chương trình giảm giá"
+                        className="inline-block w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0"
+                      />
+                    )}
                   </Link>
                 </div>
               );
@@ -721,48 +685,160 @@ export const Header: React.FC = () => {
         </div>
       </header>
 
-      {/* DESKTOP FULL-WIDTH MEGA MENU PANEL (Fade + Slide Down 8px) */}
-      {activeMega && (
+      {/* DESKTOP COMPACT MEGA MENU PANEL (Only when BỘ SƯU TẬP submenu or custom children enabled) */}
+      {activeMegaItem && (
         <div
+          id={`header-megamenu-${activeMegaItem.id}`}
+          ref={megaMenuRef}
+          role="region"
+          aria-label={`Menu con ${getLocalizedMenuLabel(activeMegaItem, language)}`}
           onMouseEnter={cancelCloseMega}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setActiveMegaId(null);
+              const idx = visibleNavItems.findIndex((i) => i.id === activeMegaItem.id);
+              if (idx >= 0) navItemRefs.current[idx]?.focus();
+            }
+          }}
           className="hidden lg:block absolute left-0 right-0 top-full bg-[#FDFCF9] dark:bg-[#121714] border-b border-[var(--border)] shadow-[0_10px_28px_rgba(52,72,59,0.08)] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] animate-[megaSlideIn_220ms_cubic-bezier(0.22,1,0.36,1)_forwards]"
           style={{ zIndex: Z_INDEX.dropdown }}
         >
-          <div className="max-w-[1440px] mx-auto px-10 py-10 grid grid-cols-12 gap-8 items-start">
-            <div className="col-span-7 grid grid-cols-2 gap-8">
-              {activeMega.columns.map((col) => (
-                <div key={col.heading} className="space-y-4">
-                  <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-[var(--accent)] border-b border-[var(--border)] pb-2">
-                    {col.heading}
-                  </p>
-                  <ul className="space-y-2.5">
-                    {col.items.map((link) => (
-                      <li key={link.label}>
+          <div className="max-w-[1440px] mx-auto px-10 py-8 grid grid-cols-12 gap-8 items-start">
+            {activeMegaItem.children && activeMegaItem.children.length > 0 ? (
+              <div className="col-span-7 space-y-4">
+                <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-[var(--accent)] border-b border-[var(--border)] pb-2">
+                  {getLocalizedMenuLabel(activeMegaItem, language)}
+                </p>
+                <ul className="grid grid-cols-2 gap-x-6 gap-y-2.5">
+                  {activeMegaItem.children.map((sub) => (
+                    <li key={sub.href + sub.label}>
+                      <Link
+                        to={sub.href}
+                        onClick={() => setActiveMegaId(null)}
+                        className="group inline-flex items-center gap-2 text-sm text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors"
+                      >
+                        <span>{getLocalizedMenuLabel(sub, language)}</span>
+                        <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-transform duration-200" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <div className="col-span-7 space-y-6">
+                <div className="grid grid-cols-2 gap-8">
+                  <div className="space-y-3">
+                    <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-[var(--accent)] border-b border-[var(--border)] pb-2">
+                      {language === 'EN' ? 'Explore' : 'Khám phá'}
+                    </p>
+                    <ul className="space-y-2.5">
+                      <li>
                         <Link
-                          to={link.href}
+                          to="/products"
                           onClick={() => setActiveMegaId(null)}
                           className="group inline-flex items-center gap-2 text-sm text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors"
                         >
-                          <span>{link.label}</span>
+                          <span>{language === 'EN' ? 'All Products' : 'Tất cả sản phẩm'}</span>
                           <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-transform duration-200" />
                         </Link>
                       </li>
-                    ))}
-                  </ul>
+                      <li>
+                        <Link
+                          to="/products?sort=newest"
+                          onClick={() => setActiveMegaId(null)}
+                          className="group inline-flex items-center gap-2 text-sm text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors"
+                        >
+                          <span>{language === 'EN' ? 'New Arrivals' : 'Hàng mới về'}</span>
+                          <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-transform duration-200" />
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          to="/collections"
+                          onClick={() => setActiveMegaId(null)}
+                          className="group inline-flex items-center gap-2 text-sm text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors"
+                        >
+                          <span>{language === 'EN' ? 'Curated Collections' : 'Bộ sưu tập chọn lọc'}</span>
+                          <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-transform duration-200" />
+                        </Link>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="space-y-3">
+                    <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-[var(--accent)] border-b border-[var(--border)] pb-2">
+                      {language === 'EN' ? 'Categories' : 'Danh mục sản phẩm'}
+                    </p>
+                    <ul className="grid grid-cols-2 gap-x-4 gap-y-2">
+                      {dbCategories.slice(0, 8).map((cat) => (
+                        <li key={cat.id}>
+                          <Link
+                            to={`/products?category=${encodeURIComponent(cat.slug)}`}
+                            onClick={() => setActiveMegaId(null)}
+                            className="text-sm text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors truncate block"
+                          >
+                            {cat.name}
+                          </Link>
+                        </li>
+                      ))}
+                      <li>
+                        <Link
+                          to="/products"
+                          onClick={() => setActiveMegaId(null)}
+                          className="text-sm font-medium text-[var(--accent)] hover:underline inline-flex items-center gap-1"
+                        >
+                          <span>{language === 'EN' ? 'View all' : 'Xem tất cả'}</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </Link>
+                      </li>
+                    </ul>
+                  </div>
                 </div>
-              ))}
-            </div>
+
+                {/* Small gender filter row */}
+                <div className="pt-3 border-t border-[var(--border)] flex items-center gap-3 text-xs font-sans text-[var(--text-muted)]">
+                  <span className="uppercase tracking-[0.14em] text-[10.5px] font-mono">
+                    {language === 'EN' ? 'Browse by:' : 'Xem theo:'}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      to="/products?gender=Nam"
+                      onClick={() => setActiveMegaId(null)}
+                      className="text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors"
+                    >
+                      Nam
+                    </Link>
+                    <span aria-hidden="true">·</span>
+                    <Link
+                      to="/products?gender=N%E1%BB%AF"
+                      onClick={() => setActiveMegaId(null)}
+                      className="text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors"
+                    >
+                      Nữ
+                    </Link>
+                    <span aria-hidden="true">·</span>
+                    <Link
+                      to="/products?gender=Unisex"
+                      onClick={() => setActiveMegaId(null)}
+                      className="text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors"
+                    >
+                      Unisex
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="col-span-5">
               <Link
-                to={activeMega.feature.href}
+                to={featuredCollection.href}
                 onClick={() => setActiveMegaId(null)}
                 className="group grid grid-cols-12 gap-5 items-center p-4 bg-[var(--bg-alt)] border border-[var(--border)] rounded-[4px] hover:border-[var(--accent)] transition-colors"
               >
                 <div className="col-span-5 aspect-[3/4] overflow-hidden rounded-[2px] bg-[var(--bg-page)]">
                   <img
-                    src={activeMega.feature.image}
-                    alt={activeMega.feature.alt}
+                    src={featuredCollection.image}
+                    alt={featuredCollection.alt}
                     width={360}
                     height={480}
                     className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
@@ -770,13 +846,13 @@ export const Header: React.FC = () => {
                 </div>
                 <div className="col-span-7 space-y-2">
                   <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[var(--accent)] block">
-                    {activeMega.feature.eyebrow}
+                    {featuredCollection.subtitle}
                   </span>
                   <p className="font-serif text-xl text-[var(--text-primary)] leading-snug">
-                    {activeMega.feature.title}
+                    {featuredCollection.title}
                   </p>
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.14em] text-[var(--text-primary)] group-hover:text-[var(--accent)] pt-2">
-                    Khám phá ngay <ArrowUpRight className="w-3.5 h-3.5" />
+                    {language === 'EN' ? 'Explore now' : 'Khám phá ngay'} <ArrowUpRight className="w-3.5 h-3.5" />
                   </span>
                 </div>
               </Link>
@@ -933,59 +1009,132 @@ export const Header: React.FC = () => {
             </div>
 
             <div className="flex-1 overflow-y-auto px-5 py-4 divide-y divide-[var(--border)]">
-              {MEGA_NAVIGATION.map((cat) => {
-                const isExpanded = Boolean(openAccordions[cat.id]);
+              {visibleNavItems.map((item) => {
+                const hasSub = itemHasSubmenu(item);
+                const isExpanded = Boolean(openAccordions[item.id]);
+                const showDot = Boolean(item.showSaleDot || item.id === 'sale') && hasActiveSale;
+                const labelText = getLocalizedMenuLabel(item, language);
                 return (
-                  <div key={cat.id} className="py-1">
+                  <div key={item.id} className="py-1">
                     <div className="flex items-center justify-between min-h-[48px]">
                       <Link
-                        to={cat.href}
+                        to={item.href}
                         onClick={() => setMobileOpen(false)}
-                        className="font-serif text-xl text-[var(--text-primary)] py-2 flex-1"
+                        className="font-serif text-xl text-[var(--text-primary)] py-2.5 min-h-[44px] flex-1 inline-flex items-center gap-2"
                       >
-                        {cat.label}
+                        <span>{labelText}</span>
+                        {showDot && (
+                          <span
+                            aria-label="Đang có chương trình giảm giá"
+                            className="inline-block w-2 h-2 rounded-full bg-[var(--accent)] shrink-0"
+                          />
+                        )}
                       </Link>
-                      <button
-                        type="button"
-                        onClick={() => toggleAccordion(cat.id)}
-                        aria-expanded={isExpanded}
-                        aria-label={`Mở rộng danh mục ${cat.label}`}
-                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[var(--text-muted)] cursor-pointer"
-                      >
-                        <ChevronDown
-                          className={`w-4 h-4 transition-transform duration-200 ${
-                            isExpanded ? 'rotate-180 text-[var(--accent)]' : ''
-                          }`}
-                        />
-                      </button>
+                      {hasSub && (
+                        <button
+                          type="button"
+                          onClick={() => toggleAccordion(item.id)}
+                          aria-expanded={isExpanded}
+                          aria-label={`Mở rộng danh mục ${labelText}`}
+                          className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[var(--text-muted)] cursor-pointer"
+                        >
+                          <ChevronDown
+                            className={`w-4 h-4 transition-transform duration-200 ${
+                              isExpanded ? 'rotate-180 text-[var(--accent)]' : ''
+                            }`}
+                          />
+                        </button>
+                      )}
                     </div>
-                    {isExpanded && (
+                    {hasSub && isExpanded && (
                       <div className="pb-3 pl-3 space-y-3">
-                        {cat.columns.map((col) => (
-                          <div key={col.heading} className="space-y-1.5">
-                            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-[var(--accent)]">
-                              {col.heading}
-                            </p>
+                        {item.children && item.children.length > 0 ? (
+                          <ul className="space-y-1">
+                            {item.children.map((sub) => (
+                              <li key={sub.href + sub.label}>
+                                <Link
+                                  to={sub.href}
+                                  onClick={() => setMobileOpen(false)}
+                                  className="flex items-center min-h-[44px] py-2 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                                >
+                                  {getLocalizedMenuLabel(sub, language)}
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <>
                             <ul className="space-y-1">
-                              {col.items.map((link) => (
-                                <li key={link.label}>
+                              <li>
+                                <Link
+                                  to="/products"
+                                  onClick={() => setMobileOpen(false)}
+                                  className="flex items-center min-h-[44px] py-2 text-sm text-[var(--text-primary)]"
+                                >
+                                  Tất cả sản phẩm
+                                </Link>
+                              </li>
+                              <li>
+                                <Link
+                                  to="/products?sort=newest"
+                                  onClick={() => setMobileOpen(false)}
+                                  className="flex items-center min-h-[44px] py-2 text-sm text-[var(--text-primary)]"
+                                >
+                                  Hàng mới về
+                                </Link>
+                              </li>
+                              {dbCategories.slice(0, 8).map((cat) => (
+                                <li key={cat.id}>
                                   <Link
-                                    to={link.href}
+                                    to={`/products?category=${encodeURIComponent(cat.slug)}`}
                                     onClick={() => setMobileOpen(false)}
-                                    className="block py-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                                    className="flex items-center min-h-[44px] py-2 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                                   >
-                                    {link.label}
+                                    {cat.name}
                                   </Link>
                                 </li>
                               ))}
                             </ul>
-                          </div>
-                        ))}
+                            <div className="pt-2 border-t border-[var(--border)] flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
+                              <span className="font-mono uppercase tracking-[0.12em]">Xem theo:</span>
+                              <Link to="/products?gender=Nam" onClick={() => setMobileOpen(false)} className="min-h-[44px] inline-flex items-center text-[var(--text-primary)]">
+                                Nam
+                              </Link>
+                              <span>·</span>
+                              <Link to="/products?gender=N%E1%BB%AF" onClick={() => setMobileOpen(false)} className="min-h-[44px] inline-flex items-center text-[var(--text-primary)]">
+                                Nữ
+                              </Link>
+                              <span>·</span>
+                              <Link to="/products?gender=Unisex" onClick={() => setMobileOpen(false)} className="min-h-[44px] inline-flex items-center text-[var(--text-primary)]">
+                                Unisex
+                              </Link>
+                            </div>
+                          </>
+                        )}
                       </div>
                     )}
                   </div>
                 );
               })}
+
+              {/* Shortcuts at bottom of drawer */}
+              <div className="py-3 flex items-center gap-4">
+                <Link
+                  to="/products"
+                  onClick={() => setMobileOpen(false)}
+                  className="min-h-[44px] inline-flex items-center text-sm font-medium text-[var(--text-primary)] hover:text-[var(--accent)]"
+                >
+                  {language === 'EN' ? 'All Products' : 'Tất cả sản phẩm'}
+                </Link>
+                <span className="text-[var(--border)]">·</span>
+                <Link
+                  to="/journal"
+                  onClick={() => setMobileOpen(false)}
+                  className="min-h-[44px] inline-flex items-center text-sm font-medium text-[var(--text-primary)] hover:text-[var(--accent)]"
+                >
+                  {language === 'EN' ? 'Journal' : 'Tạp chí'}
+                </Link>
+              </div>
 
               {/* Quick support links */}
               <div className="pt-4 space-y-2 text-xs text-[var(--text-secondary)]">

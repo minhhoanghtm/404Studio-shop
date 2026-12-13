@@ -290,11 +290,11 @@ export const QuickSearchModal: React.FC = () => {
                   </span>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 p-0.5 text-xs font-sans box-border">
                     {[
-                      { to: '/products?category=women', label: 'Thời trang Nữ' },
-                      { to: '/products?category=men', label: 'Thời trang Nam' },
-                      { to: '/products?category=outerwear', label: 'Áo khoác dạ Tailored' },
-                      { to: '/products?category=silk', label: 'Lụa & Dạ hội Couture' },
-                      { to: '/products?category=accessories', label: 'Đồ da & Phụ kiện' },
+                      { to: '/products?gender=N%E1%BB%AF', label: 'Thời trang Nữ' },
+                      { to: '/products?gender=Nam', label: 'Thời trang Nam' },
+                      { to: '/products?category=ao-khoac-nu', label: 'Áo khoác dạ Tailored' },
+                      { to: '/products?category=vay-va-dam', label: 'Váy & Đầm thiết kế' },
+                      { to: '/products?category=tui-xach', label: 'Đồ da & Phụ kiện' },
                       { to: '/collections/noir-absolu', label: 'Bộ sưu tập Runway FW26' },
                     ].map((item) => (
                       <Link
