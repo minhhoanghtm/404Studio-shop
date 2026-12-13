@@ -5,6 +5,8 @@ import {
   STAGING_CATEGORIES,
   STAGING_PRODUCTS,
 } from "../lib/stagingCatalogData.mjs";
+import { ensureReliableDnsForSrv } from "../seed-ecosystem.mjs";
+import { checkCatalogIntegrity } from "../seed-staging-catalog.mjs";
 
 test("Staging catalog has valid categories, real Cloudinary images, valid prices, and non-empty variant SKUs", () => {
   assert.equal(STAGING_CATALOG_PROVENANCE, "seed-staging-catalog-v1");
@@ -35,4 +37,63 @@ test("Staging catalog has valid categories, real Cloudinary images, valid prices
       assert.ok(v.sizes.every((s) => s.size && s.sku && s.stock > 0));
     }
   }
+});
+
+test("ensureReliableDnsForSrv switches loopback DNS to public resolvers for mongodb+srv", async () => {
+  let applied = null;
+  const fakeDns = {
+    getServers: () => ["127.0.0.1"],
+    setServers: (servers) => { applied = servers; },
+  };
+  const res = await ensureReliableDnsForSrv("mongodb+srv://user:pass@cluster0.example.mongodb.net/atelier_verite_staging", fakeDns);
+  assert.equal(res.updated, true);
+  assert.equal(res.reason, "loopback-dns");
+  assert.deepEqual(applied, ["8.8.8.8", "1.1.1.1"]);
+
+  let untouched = true;
+  const nonSrv = await ensureReliableDnsForSrv("mongodb://127.0.0.1:27017/atelier_verite_staging", {
+    getServers: () => ["127.0.0.1"],
+    setServers: () => { untouched = false; },
+  });
+  assert.equal(nonSrv.updated, false);
+  assert.equal(untouched, true);
+});
+
+test("checkCatalogIntegrity catches orphans, duplicates, and placeholder images", () => {
+  const clean = checkCatalogIntegrity({
+    categories: [{ _id: "c1", slug: "ao", name: "Áo" }],
+    products: [{
+      _id: "p1",
+      slug: "ao-1",
+      category_id: "c1",
+      old_price: 100,
+      new_price: 80,
+      stock: 10,
+      is_active: true,
+      displayProduct: ["https://res.cloudinary.com/demo/image/upload/v1/sample.jpg"],
+    }],
+    variants: [{ _id: "v1", product_id: "p1", sku: "SKU-1", sizes: [{ sku: "SKU-1-S" }] }],
+  });
+  assert.equal(clean.ok, true);
+  assert.equal(clean.counts.images, 1);
+
+  const dirty = checkCatalogIntegrity({
+    categories: [{ _id: "c1", slug: "ao", name: "Áo" }],
+    products: [{
+      _id: "p1",
+      slug: "ao-1",
+      category_id: "missing-cat",
+      old_price: 50,
+      new_price: 80,
+      stock: -1,
+      displayProduct: ["https://via.placeholder.com/300"],
+    }],
+    variants: [{ _id: "v1", product_id: "missing-prod", sku: "SKU-1", sizes: [{ sku: "SKU-1-S" }] }],
+  });
+  assert.equal(dirty.ok, false);
+  assert.equal(dirty.checks.orphanProducts, 1);
+  assert.equal(dirty.checks.orphanVariants, 1);
+  assert.equal(dirty.checks.invalidPrices, 1);
+  assert.equal(dirty.checks.invalidStock, 1);
+  assert.equal(dirty.checks.invalidImages, 1);
 });

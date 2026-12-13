@@ -1,6 +1,7 @@
 // Idempotent, dry-run & rollback-capable e-commerce ecosystem seed generator.
 // NEVER writes fake orders/sales/reviews to Production; strictly enforces target DB safety.
 import { createRequire } from "node:module";
+import dns from "node:dns";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -16,6 +17,37 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const backendRoot = path.resolve(__dirname, "..", "backend");
 
 const DEFAULT_SEED_PASSWORD = process.env.SEED_USER_PASSWORD || "Minhhoang.2004";
+const FALLBACK_DNS_SERVERS = ["8.8.8.8", "1.1.1.1"];
+
+/**
+ * Configures public DNS resolvers for mongodb+srv:// URIs when Node.js c-ares
+ * defaults to a local loopback stub (127.0.0.1 / ::1) or SRV lookup fails.
+ */
+export async function ensureReliableDnsForSrv(uri, dnsModule = dns) {
+  if (!String(uri || "").trim().startsWith("mongodb+srv://")) {
+    return { updated: false, reason: "not-srv" };
+  }
+  const current = typeof dnsModule.getServers === "function" ? dnsModule.getServers() : [];
+  const onlyLoopback = current.length > 0 && current.every((s) => s === "127.0.0.1" || s === "::1");
+  if (onlyLoopback) {
+    dnsModule.setServers(FALLBACK_DNS_SERVERS);
+    return { updated: true, reason: "loopback-dns", servers: FALLBACK_DNS_SERVERS };
+  }
+  try {
+    const parsed = new URL(uri.trim());
+    const resolveSrv = dnsModule.promises?.resolveSrv;
+    if (typeof resolveSrv === "function") {
+      await resolveSrv(`_mongodb._tcp.${parsed.hostname}`);
+    }
+    return { updated: false, reason: "srv-ok", servers: current };
+  } catch (err) {
+    if (["ECONNREFUSED", "ETIMEOUT", "ESERVFAIL"].includes(err?.code)) {
+      dnsModule.setServers(FALLBACK_DNS_SERVERS);
+      return { updated: true, reason: `srv-fallback:${err.code}`, servers: FALLBACK_DNS_SERVERS };
+    }
+    return { updated: false, reason: `srv-error:${err?.code || "unknown"}` };
+  }
+}
 
 export function parseCliArgs(argv = process.argv.slice(2)) {
   const opts = {
@@ -84,6 +116,7 @@ async function run() {
   const require = createRequire(path.join(backendRoot, "package.json"));
   const mongoose = require("mongoose");
   const bcrypt = require("bcrypt");
+  await ensureReliableDnsForSrv(uri);
   await mongoose.connect(uri);
   const [{ default: User }, { Product }, { Order, OrderItem }, { default: Review }, { recalculateProductReviewStats }] = await Promise.all([
     import("../backend/src/modules/users/user.model.js"),
