@@ -70,5 +70,5 @@ test('authenticated QA operations are atomic and enforce asset policy without a 
     response = await invoke(); assert.equal(response.status, 422);
     const after = await AdminDesignProject.findById(designId).lean();
     assert.deepEqual(after.layers, before.layers); assert.equal(after.versionHistory.length, before.versionHistory.length);
-  } finally { provider.mock.restore(); if (originalPublicBase === undefined) delete process.env.PUBLIC_BASE_URL; else process.env.PUBLIC_BASE_URL = originalPublicBase; await mongoose.disconnect(); await closeRedisConnection(); }
+  } finally { provider.mock.restore(); if (originalPublicBase === undefined) delete process.env.PUBLIC_BASE_URL; else process.env.PUBLIC_BASE_URL = originalPublicBase; await closeRedisConnection(); await mongoose.disconnect(); }
 });
